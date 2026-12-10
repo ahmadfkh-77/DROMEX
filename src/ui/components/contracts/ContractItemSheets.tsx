@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractItemDetail,ContractLoadDetail,ContractQuantitiesRepository} from '../../../data/repositories/ContractQuantitiesRepository';
-import {adjustmentPreview,siteEntryPreview,validateContractAdjustment,type ContractItem} from '../../../domain/contractQuantities';
+import {adjustmentPreview,contractLoadStatus,contractMoveHelper,contractRemoveHelper,contractTrackingMode,siteEntryPreview,validateContractAdjustment,type ContractItem} from '../../../domain/contractQuantities';
 import {AppField,Feedback} from '../AppPrimitives';
 import {DatePickerField,todayIso} from '../DatePickerField';
 import {FocusedSheet,SheetActions} from '../FocusedSheet';
@@ -81,7 +81,7 @@ export function LoadSheet({load,item,visible,onClose,onEdit,onOpen,onMove,onRemo
       <Fact label={company?'Truck · driver':'Truck · delivery'} value={[load.truckPlate,load.driverName].filter(Boolean).join(' · ')||'Not recorded'}/>
       <Fact label={company?'Customer':'Supplier'} value={load.partyName||'Not recorded'}/>
       {!company?<Fact label="Ticket" value={load.ticketNumber??'Not recorded'}/>:null}
-      <Fact label="Status" value={load.status==='Cancelled'?'Cancelled · left out of Used':load.unitId!==item.unitId?`Active · not counted, unit differs (${load.unitSymbol} ≠ ${item.unitSymbol})`:'Active · counted'}/>
+      <Fact label="Status" value={contractLoadStatus(item,load)}/>
     </View>
     <ActionButton label="Edit load (correction with a reason)" tone="navy" onPress={onEdit}/>
     <ActionButton label="Move to another target" onPress={onMove}/>
@@ -107,7 +107,7 @@ export function MoveOrRemoveSheet({mode,load,item,projectId,contracts,visible,on
     catch(cause){setError(message(cause,'Could not change the load.'));}finally{setBusy(false);}
   }
   return <FocusedSheet visible={visible} eyebrow={load.reference} title={mode==='move'?'Move to another target':'Remove from this target'} onClose={onClose} footer={<SheetActions primaryLabel={mode==='move'?'Move load':'Remove load'} onPrimary={()=>void save()} onCancel={onClose} busy={busy} disabled={!reason.trim()||(mode==='move'&&!target)}/>}>
-    <Text style={styles.helper}>{mode==='move'?`The load stops counting in ${item.name} and counts in the item you choose. Both histories keep the reason.`:`The load stops counting in ${item.name} and becomes not linked. The load itself is not changed.`}</Text>
+    <Text style={styles.helper}>{mode==='move'?contractMoveHelper(item,targets?.find(value=>value.id===target)??null):contractRemoveHelper(item)}</Text>
     {error?<Feedback kind="error">{error}</Feedback>:null}
     {mode==='move'?(targets===null?<Text style={styles.helper}>Looking for items…</Text>:targets.length?targets.map(value=><TouchableOpacity key={value.id} style={[styles.choice,target===value.id&&styles.choiceOn]} onPress={()=>setTarget(value.id)} accessibilityRole="radio" accessibilityState={{selected:target===value.id}}>
       <View style={styles.radio}>{target===value.id?<View style={styles.radioDot}/>:null}</View><Text style={styles.choiceTitle}>{value.name}</Text><Text style={styles.unit}>{value.unitSymbol}</Text>
@@ -120,7 +120,7 @@ export function MoveOrRemoveSheet({mode,load,item,projectId,contracts,visible,on
 export function LinkLoadsSheet({detail,contracts,visible,onClose,onDone}:{detail:ContractItemDetail;contracts:ContractQuantitiesRepository;visible:boolean;onClose:()=>void;onDone:()=>void}){
   const[loads,setLoads]=useState<ContractLoadDetail[]|null>(null);const[ticked,setTicked]=useState<Set<string>>(new Set());
   const[reason,setReason]=useState('');const[error,setError]=useState<string|null>(null);const[busy,setBusy]=useState(false);
-  const {item}=detail;
+  const {item}=detail,linkedManual=contractTrackingMode(item)==='linked_manual';
   useEffect(()=>{if(!visible)return;setTicked(new Set());setReason('');setError(null);setLoads(null);contracts.linkableLoads(item.id).then(setLoads).catch(cause=>{setLoads([]);setError(message(cause,'Could not list the loads.'));});},[visible,contracts,item.id]);
   const toggle=(id:string)=>setTicked(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next;});
   async function save(){
@@ -129,12 +129,12 @@ export function LinkLoadsSheet({detail,contracts,visible,onClose,onDone}:{detail
     catch(cause){setError(message(cause,'Could not link the loads.'));}finally{setBusy(false);}
   }
   return <FocusedSheet visible={visible} eyebrow={item.name.toUpperCase()} title="Link older loads" onClose={onClose} footer={<SheetActions primaryLabel={ticked.size?`Link ${ticked.size} load${ticked.size===1?'':'s'}`:'Link loads'} onPrimary={()=>void save()} onCancel={onClose} busy={busy} disabled={!ticked.size||!reason.trim()}/>}>
-    <Text style={styles.helper}>Loads of this project and of this item's materials that count toward no target yet. Linking them later needs a reason, kept in the history.</Text>
+    <Text style={styles.helper}>{linkedManual?"Loads of this project and of this target's materials that are not linked to any target yet. Linking lists them under Delivered records; Used does not change. The reason is kept in the history.":"Loads of this project and of this item's materials that count toward no target yet. Linking them later needs a reason, kept in the history."}</Text>
     {error?<Feedback kind="error">{error}</Feedback>:null}
     {loads===null?<Text style={styles.helper}>Looking for loads…</Text>:loads.length?loads.map(load=><TouchableOpacity key={load.id} style={[styles.choice,ticked.has(load.id)&&styles.choiceOn]} onPress={()=>toggle(load.id)} accessibilityRole="checkbox" accessibilityState={{checked:ticked.has(load.id)}}>
       <View style={[styles.box,ticked.has(load.id)&&styles.boxOn]}>{ticked.has(load.id)?<Text style={styles.tick}>✓</Text>:null}</View>
       <View style={styles.flex}><Text style={styles.choiceTitle}>{load.reference} · {contractDay(load.date)}</Text><Text style={styles.helper}>{load.materialName} · {load.source==='company'?'Company':'Supplier'}{load.partyName?` · ${load.partyName}`:''}</Text></View>
-      <Text style={[styles.unit,load.unitId!==item.unitId&&styles.unitBad]}>{load.quantity===null?'—':contractAmount(load.quantity)} {load.unitSymbol}</Text>
+      <Text style={[styles.unit,!linkedManual&&load.unitId!==item.unitId&&styles.unitBad]}>{load.quantity===null?'—':contractAmount(load.quantity)} {load.unitSymbol}</Text>
     </TouchableOpacity>):<Text style={styles.quiet}>No unlinked loads of {detail.materials.map(material=>material.name).join(', ')||'these materials'} in this project.</Text>}
     <AppField label="Reason *" value={reason} onChangeText={setReason} placeholder="For example Recorded before quantity targets"/>
   </FocusedSheet>;

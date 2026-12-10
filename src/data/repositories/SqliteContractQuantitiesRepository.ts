@@ -15,6 +15,8 @@ type ItemRow={tracking_mode:ContractItem['trackingMode'];entries_segment:number;
 type LoadRow={id:string;source:'company'|'supplier';reference:string;confirmed_at:string;item_id:string;item_name:string;unit_id:string|null;unit_symbol:string|null;quantity:number|null;status:string|null;contract_item_id:string|null;truck_plate:string|null;driver_name:string|null;party_name:string|null;ticket:string|null};
 
 const makeId=(prefix:string)=>`${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`;
+/** A Linked manual target only lists its loads, so it says linked, never counts. */
+const alreadyHere=(item:ContractItem)=>contractTrackingMode(item)==='linked_manual'?'This load is already linked to this target.':'This load already counts toward this target.';
 
 /** The unit a company load is billed in, as Project Totals reads it (DEC-481): the direct unit, or the conversion's output unit. */
 const COMPANY_UNIT="CASE WHEN l.quantity_method = 'direct' AND COALESCE(l.conversion_rule,'Entered directly') = 'Entered directly' THEN l.direct_unit_id ELSE c.output_unit_id END";
@@ -371,8 +373,8 @@ export class SqliteContractQuantitiesRepository implements ContractQuantitiesRep
     for(const ref of refs){
       const load=await this.loadRow(ref);
       await this.assertCanCount(item,load);
-      if(load.contract_item_id===contractItemId)throw new Error('This load already counts toward this target.');
-      if(load.contract_item_id)throw new Error(`${load.reference} already counts toward another target. Move it instead.`);
+      if(load.contract_item_id===contractItemId)throw new Error(alreadyHere(item));
+      if(load.contract_item_id)throw new Error(`${load.reference} ${contractTrackingMode(item)==='linked_manual'?'is already linked to':'already counts toward'} another target. Move it instead.`);
       rows.push({ref,load});
     }
     const clean=validateContractReason(reason,'linking a load to'),now=new Date().toISOString();
@@ -388,8 +390,8 @@ export class SqliteContractQuantitiesRepository implements ContractQuantitiesRep
   async moveLoad(ref:ContractLoadRef,toContractItemId:string,reason:string):Promise<void>{
     const load=await this.loadRow(ref);
     if(!load.contract_item_id)throw new Error('This load is not linked to a target.');
-    if(load.contract_item_id===toContractItemId)throw new Error('This load already counts toward this target.');
     const target=await this.item(toContractItemId);
+    if(load.contract_item_id===toContractItemId)throw new Error(alreadyHere(target));
     await this.assertCanCount(target,load);
     const from=load.contract_item_id,clean=validateContractReason(reason,'moving a load to'),now=new Date().toISOString();
     await this.db.withTransactionAsync(async()=>{

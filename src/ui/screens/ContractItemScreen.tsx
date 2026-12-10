@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractItemDetail,ContractLoadDetail,ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
-import {contractDeliveredLines,contractHistoryLabel,contractTrackingMode,groupContractLoadsByDay} from '../../domain/contractQuantities';
+import {contractDeliveredLines,contractHistoryLabel,contractTrackingMode,groupContractLoadsByDay,groupDeliveredRecordsByDay,hasQuantity,type ContractUnitTotal} from '../../domain/contractQuantities';
 import {localDateKey} from '../../domain/fuel';
 import type {Project} from '../../domain/loads';
 import {AppButton,AppCard,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
@@ -13,11 +13,13 @@ import {colors} from '../theme';
 
 type Sheet=null|'entry'|'adjust'|'finish'|'reopen'|'link'|'load'|'move'|'remove';
 type SourceFilter='all'|'company'|'supplier';
+const unitTotals=(totals:readonly ContractUnitTotal[])=>totals.map(total=>`${contractAmount(total.quantity)} ${total.unitSymbol}`).join(' · ');
 const whenText=(at:string)=>`${contractDay(localDateKey(new Date(at)))} · ${new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`;
 
 /**
  * DEC-522 Phase D2 (mockup tabs 2, 6 and 8). One target: its state, From loads / Adjustments / Used kept apart, the Not counted
  * loads, the loads counted grouped by day (each load opens its details, Edit, Move, Remove and Open), the adjustments and the history.
+ * A Linked manual target has Delivered records instead of the loads counted: the same rows, totalled per unit and never added to Used.
  * Every figure comes from the repository and the domain; this screen does no arithmetic.
  */
 export function ContractItemScreen({project,contracts,contractItemId,onBack,onEdit,onEditLoad,onOpenLoad}:{
@@ -38,20 +40,22 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
   useEffect(load,[load]);
   const done=(text:string)=>{setSheet(null);setSelected(null);setMessage(text);load();};
 
-  const grouped=useMemo(()=>{
-    if(!detail)return null;
-    const all=[...detail.loadsByDay.days.flatMap(day=>day.loads.map(entry=>entry.load)),...detail.loadsByDay.cancelled];
-    return groupContractLoadsByDay(detail.item,filter==='all'?all:all.filter(value=>value.source===filter));
-  },[detail,filter]);
+  const linked=useMemo(()=>detail?[...detail.loadsByDay.days.flatMap(day=>day.loads.map(entry=>entry.load)),...detail.loadsByDay.cancelled]:[],[detail]);
+  const shownLoads=useMemo(()=>filter==='all'?linked:linked.filter(value=>value.source===filter),[linked,filter]);
+  const grouped=useMemo(()=>detail?groupContractLoadsByDay(detail.item,shownLoads):null,[detail,shownLoads]);
+  // The card's count and overall total cover every linked load; the tabs filter only the days and their totals.
+  const records=useMemo(()=>detail?groupDeliveredRecordsByDay(detail.item,linked):null,[detail,linked]);
+  const shown=useMemo(()=>detail?groupDeliveredRecordsByDay(detail.item,shownLoads):null,[detail,shownLoads]);
   const firstDay=grouped?.days[0]?.day;
   const isOpen=(day:string)=>openDays?openDays.has(day):day===firstDay;
   const toggleDay=(day:string)=>setOpenDays(current=>{const next=new Set(current??(firstDay?[firstDay]:[]));if(next.has(day))next.delete(day);else next.add(day);return next;});
 
   if(error)return <AppPage><PageHeader eyebrow="Target" title="Target" onBack={onBack}/><Feedback kind="error">{error}</Feedback><AppButton label="Try again" tone="secondary" onPress={load}/></AppPage>;
-  if(!detail||!grouped)return <AppPage><PageHeader eyebrow="Target" title="Target" onBack={onBack}/><View style={styles.center}><ActivityIndicator size="large" color={colors.brand}/></View></AppPage>;
+  if(!detail||!grouped||!records||!shown)return <AppPage><PageHeader eyebrow="Target" title="Target" onBack={onBack}/><View style={styles.center}><ActivityIndicator size="large" color={colors.brand}/></View></AppPage>;
   const {item,usage}=detail,unit=item.unitSymbol,cancelled=Boolean(item.cancelledAt),complete=item.status==='complete';
   const mode=contractTrackingMode(item),byHand=mode!=='automatic';
   const materialName=(id:string)=>detail.materials.find(material=>material.id===id)?.name??'Material';
+  const loadActions=(value:ContractLoadDetail)=>({onOpen:()=>{setSelected(value);setSheet('load');},onEdit:()=>onEditLoad(value),onMove:()=>{setSelected(value);setSheet('move');}});
 
   return <AppPage>
     <PageHeader eyebrow="Target" title={item.name} onBack={onBack}/>
@@ -80,7 +84,6 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
       {mode==='linked_manual'&&usage.deliveredFromLoads.length?<View style={styles.delivered}>
         <Text style={styles.deliveredLabel}>FROM LOADS</Text>
         {contractDeliveredLines(usage,materialName).map(line=><Text key={line} style={styles.deliveredText}>{line}</Text>)}
-        <Text style={styles.helper}>Two units. Nothing is converted. Used is what you log below, in {unit}.</Text>
       </View>:null}
       {byHand&&!cancelled?<AppButton label="+ Log used quantity" onPress={()=>setSheet('entry')}/>:null}
       {!cancelled?<View style={styles.actions}>
@@ -95,6 +98,26 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
         <View style={styles.row}><Text style={styles.historyTitle}>{contractDay(entry.entryDate)}{entry.kind==='opening'?' · Opening value':''}</Text><Text style={[styles.amount,entry.amount<0&&styles.negative]}>{entry.amount<0?'− ':'+ '}{contractAmount(Math.abs(entry.amount))} {unit}</Text></View>
         {entry.note?<Text style={styles.helper}>{entry.note}</Text>:null}
       </View>):<Text style={styles.helper}>No entries yet. Tap + Log used quantity to record what was done.</Text>}
+    </AppCard>:null}
+
+    {mode==='linked_manual'&&(detail.materials.length||records.recordCount||records.cancelled.length)?<AppCard title={`Delivered records (${records.recordCount})`} hint="What the linked loads brought, each in its own unit. Never added to Used.">
+      {records.totals.length?<View style={styles.total}><Text style={styles.totalLabel}>Total delivered</Text><Text style={styles.totalValue}>{unitTotals(records.totals)}</Text></View>:null}
+      <SegmentedChoice mode="tabs" options={[{id:'all' as const,label:'All'},{id:'company' as const,label:'Company'},{id:'supplier' as const,label:'Supplier'}]} selectedId={filter} onSelect={setFilter}/>
+      {!shown.days.length?<Text style={styles.helper}>{filter==='all'?'No loads are linked to this target yet.':`No ${filter} loads are linked to this target yet.`}</Text>:null}
+      {shown.days.map(day=>{const open=isOpen(day.day);return <View key={day.day} style={styles.day}>
+        <TouchableOpacity style={styles.dayHead} onPress={()=>toggleDay(day.day)} accessibilityRole="button" accessibilityState={{expanded:open}}>
+          <View style={styles.flex}><Text style={styles.dayTitle}>{contractDay(day.day)}</Text><Text style={styles.helper}>{day.loads.length} load{day.loads.length===1?'':'s'}{day.noQuantityCount?` · ${day.noQuantityCount} with no quantity`:''}</Text></View>
+          <Text style={[styles.dayTotal,styles.dayTotals]}>{day.totals.length?unitTotals(day.totals):'—'}</Text><Text style={styles.mark}>{open?'×':'+'}</Text>
+        </TouchableOpacity>
+        {open?day.loads.map(value=><LoadRow delivered key={value.id} load={value} itemUnit={unit} {...loadActions(value)}/>):null}
+      </View>;})}
+      {shown.cancelled.length?<View style={styles.day}>
+        <TouchableOpacity style={styles.dayHead} onPress={()=>setShowCancelled(value=>!value)} accessibilityRole="button" accessibilityState={{expanded:showCancelled}}>
+          <View style={styles.flex}><Text style={styles.dayTitle}>Cancelled loads</Text><Text style={styles.helper}>{shown.cancelled.length} · not in the totals</Text></View><Text style={styles.mark}>{showCancelled?'×':'+'}</Text>
+        </TouchableOpacity>
+        {showCancelled?shown.cancelled.map(value=><LoadRow delivered key={value.id} load={value} itemUnit={unit} {...loadActions(value)}/>):null}
+      </View>:null}
+      {!cancelled?<AppButton label="Link older loads" tone="secondary" onPress={()=>setSheet('link')}/>:null}
     </AppCard>:null}
 
     {!byHand&&usage.notCounted.length?<AppCard title={`Not counted (${usage.notCounted.length})`} hint="Linked to this item but left out of Used. Never converted or guessed.">
@@ -124,7 +147,7 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
       {usage.adjustments.length?usage.adjustments.map(value=><View key={value.id} style={styles.history}>
         <View style={styles.row}><Text style={styles.historyTitle}>{whenText(value.createdAt)}</Text><Text style={styles.amount}>{value.amount<0?'− ':'+ '}{contractAmount(Math.abs(value.amount))} {unit}</Text></View>
         <Text style={styles.helper}>Reason: {value.reason}</Text>
-      </View>):<Text style={styles.helper}>No adjustments. Used is exactly the loads counted.</Text>}
+      </View>):<Text style={styles.helper}>{byHand?'No adjustments. Used is exactly the site entries.':'No adjustments. Used is exactly the loads counted.'}</Text>}
     </AppCard>
 
     <AppCard title="History">
@@ -136,21 +159,24 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
     <AdjustSheet detail={detail} contracts={contracts} visible={sheet==='adjust'} onClose={()=>setSheet(null)} onDone={()=>done('Adjustment saved. It is listed below with its reason.')}/>
     <FinishSheet detail={detail} contracts={contracts} visible={sheet==='finish'} onClose={()=>setSheet(null)} onDone={()=>done('Item finished. The quantity used did not change.')}/>
     <ReopenSheet detail={detail} contracts={contracts} visible={sheet==='reopen'} onClose={()=>setSheet(null)} onDone={()=>done('Item reopened. The finish stays in the history.')}/>
-    <LinkLoadsSheet detail={detail} contracts={contracts} visible={sheet==='link'} onClose={()=>setSheet(null)} onDone={()=>done('Loads linked. They now count toward this item.')}/>
+    <LinkLoadsSheet detail={detail} contracts={contracts} visible={sheet==='link'} onClose={()=>setSheet(null)} onDone={()=>done(mode==='linked_manual'?'Loads linked. They are listed under Delivered records. Used did not change.':'Loads linked. They now count toward this item.')}/>
     <LoadSheet load={selected} item={item} visible={sheet==='load'} onClose={()=>{setSheet(null);setSelected(null);}} onEdit={()=>{if(selected){setSheet(null);onEditLoad(selected);}}} onOpen={()=>{if(selected){setSheet(null);onOpenLoad(selected);}}} onMove={()=>setSheet('move')} onRemove={()=>setSheet('remove')}/>
-    <MoveOrRemoveSheet mode={sheet==='remove'?'remove':'move'} load={selected} item={item} projectId={item.projectId} contracts={contracts} visible={sheet==='move'||sheet==='remove'} onClose={()=>{setSheet(null);setSelected(null);}} onDone={()=>done(sheet==='remove'?'Load removed from this item.':'Load moved to the other item.')}/>
+    <MoveOrRemoveSheet mode={sheet==='remove'?'remove':'move'} load={selected} item={item} projectId={item.projectId} contracts={contracts} visible={sheet==='move'||sheet==='remove'} onClose={()=>{setSheet(null);setSelected(null);}} onDone={()=>done(sheet==='remove'?(mode==='linked_manual'?'Load removed from Delivered records. Used did not change.':'Load removed from this item.'):(mode==='linked_manual'?'Load moved to the other target. Used here did not change.':'Load moved to the other item.'))}/>
   </AppPage>;
 }
 
-function LoadRow({load,notCounted,itemUnit,onOpen,onEdit,onMove}:{load:ContractLoadDetail;notCounted:boolean;itemUnit:string;onOpen:()=>void;onEdit:()=>void;onMove:()=>void}){
+/** `delivered` is a Linked manual record: never struck through, tinted or red; a row outside the totals says so in plain muted text. */
+function LoadRow({load,notCounted=false,delivered=false,itemUnit,onOpen,onEdit,onMove}:{load:ContractLoadDetail;notCounted?:boolean;delivered?:boolean;itemUnit:string;onOpen:()=>void;onEdit:()=>void;onMove:()=>void}){
   const company=load.source==='company';
+  const noQuantity=delivered&&!hasQuantity(load);
+  const outside=!delivered?null:load.status==='Cancelled'?'Cancelled · not in the totals':noQuantity?'No quantity · not in the totals':null;
   return <View style={[styles.load,notCounted&&styles.loadNotCounted]}>
     <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${load.reference}, open details`}>
       <View style={styles.loadTop}><Text style={styles.loadRef}>{load.reference}</Text><Text style={[styles.source,company?styles.sourceCompany:styles.sourceSupplier]}>{company?'COMPANY':'SUPPLIER'}</Text><Text style={styles.helper}>{loadTime(load)}</Text>
-        <Text style={[styles.loadQty,notCounted&&styles.struck]}>{load.quantity===null?'—':contractAmount(load.quantity)} {load.unitSymbol}</Text></View>
+        <Text style={[styles.loadQty,notCounted&&styles.struck,outside!==null&&styles.quietQty]}>{noQuantity?'—':`${load.quantity===null?'—':contractAmount(load.quantity)} ${load.unitSymbol}`}</Text></View>
       <Text style={styles.loadLine}>{[load.materialName,load.truckPlate,load.driverName].filter(Boolean).join(' · ')}</Text>
       <Text style={styles.loadLine}>{company?`Customer: ${load.partyName||'not recorded'}`:`${load.partyName}${load.ticketNumber?` · Ticket ${load.ticketNumber}`:''}`}</Text>
-      {load.status==='Cancelled'?<Text style={styles.notCounted}>Cancelled · left out of Used</Text>:notCounted?<Text style={styles.notCounted}>Not counted: load {load.unitSymbol} · item {itemUnit}</Text>:null}
+      {delivered?(outside?<Text style={styles.outside}>{outside}</Text>:null):load.status==='Cancelled'?<Text style={styles.notCounted}>Cancelled · left out of Used</Text>:notCounted?<Text style={styles.notCounted}>Not counted: load {load.unitSymbol} · item {itemUnit}</Text>:null}
     </TouchableOpacity>
     <View style={styles.loadActions}>
       <TouchableOpacity style={styles.link} onPress={onEdit} accessibilityRole="button" accessibilityLabel={`Edit ${load.reference}`}><Text style={styles.linkText}>Edit</Text></TouchableOpacity>
@@ -188,6 +214,12 @@ const styles=StyleSheet.create({
   dayHead:{minHeight:56,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingVertical:8,backgroundColor:'#F2EEE6'},
   dayTitle:{color:colors.ink,fontSize:14,fontWeight:'800'},
   dayTotal:{color:colors.navy,fontSize:16,fontWeight:'800'},
+  dayTotals:{flexShrink:1,textAlign:'right'},
+  total:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10,backgroundColor:colors.background,borderRadius:10,paddingHorizontal:12,paddingVertical:10},
+  totalLabel:{color:colors.ink,fontSize:13,fontWeight:'800'},
+  totalValue:{flexShrink:1,textAlign:'right',color:colors.navy,fontSize:16,fontWeight:'800'},
+  quietQty:{color:colors.muted},
+  outside:{color:colors.muted,fontSize:12,fontWeight:'700'},
   mark:{color:colors.navy,fontSize:22,fontWeight:'800',width:24,textAlign:'center'},
   load:{paddingHorizontal:12,paddingTop:10,borderTopWidth:1,borderTopColor:'#EEE9DF',gap:2},
   loadNotCounted:{backgroundColor:'#FFFAF2'},

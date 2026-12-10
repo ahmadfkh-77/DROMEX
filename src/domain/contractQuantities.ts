@@ -327,6 +327,60 @@ export function groupContractLoadsByDay<T extends ContractLoad>(item:Pick<Contra
   return{days:[...byDay.values()].sort((a,b)=>b.day.localeCompare(a.day)),cancelled};
 }
 
+/* ── Delivered records of a Linked manual target ────────────────────────────────────────────────────────────────────────────── */
+
+/** A total of one unit only: units are never mixed or converted. */
+export type ContractUnitTotal={unitId:string;unitSymbol:string;quantity:number};
+export type ContractDeliveredDay<T extends ContractLoad>={day:string;loads:T[];totals:ContractUnitTotal[];noQuantityCount:number};
+export type ContractDeliveredRecords<T extends ContractLoad>={days:ContractDeliveredDay<T>[];totals:ContractUnitTotal[];/** The active linked loads, with or without a quantity. */recordCount:number;cancelled:T[]};
+
+export const hasQuantity=(load:Pick<ContractLoad,'quantity'>)=>load.quantity!==null&&Number.isFinite(load.quantity)&&load.quantity>0;
+
+/**
+ * The loads linked to a target as records of what arrived: one group per delivery day, newest first, with a total per unit for the day and
+ * overall. Nothing is judged against the target's unit and nothing here reaches Used. Cancelled loads are returned apart; they and loads with
+ * no quantity are in no total. `loads` arrive newest first: that order is kept within a day, and units are listed oldest delivery first.
+ */
+export function groupDeliveredRecordsByDay<T extends ContractLoad>(item:Pick<ContractItem,'id'>,loads:readonly T[]):ContractDeliveredRecords<T>{
+  const active:T[]=[],cancelled:T[]=[];
+  for(const load of loads)if(load.contractItemId===item.id)(load.status==='Active'?active:cancelled).push(load);
+  const units=new Map<string,string>();
+  for(const load of [...active].reverse())if(hasQuantity(load))units.set(load.unitId,load.unitSymbol);
+  const totalsOf=(rows:readonly T[]):ContractUnitTotal[]=>[...units].flatMap(([unitId,unitSymbol])=>{
+    const own=rows.filter(load=>load.unitId===unitId&&hasQuantity(load));
+    return own.length?[{unitId,unitSymbol,quantity:round6(own.reduce((sum,load)=>sum+load.quantity!,0))}]:[];
+  });
+  const byDay=new Map<string,T[]>();
+  for(const load of active)byDay.set(load.date,[...(byDay.get(load.date)??[]),load]);
+  const days=[...byDay].sort(([a],[b])=>b.localeCompare(a)).map(([day,rows])=>({day,loads:rows,totals:totalsOf(rows),noQuantityCount:rows.filter(load=>!hasQuantity(load)).length}));
+  return{days,totals:totalsOf(active),recordCount:active.length,cancelled};
+}
+
+/** The Status line of a load's details, in the words of how its target is tracked. */
+export function contractLoadStatus(item:Pick<ContractItem,'unitId'|'unitSymbol'|'trackingMode'>,load:ContractLoad):string{
+  if(contractTrackingMode(item)==='linked_manual'){
+    if(load.status==='Cancelled')return 'Cancelled · not in the totals';
+    return hasQuantity(load)?'Active · delivered record, not added to Used':'Active · no quantity, not in the delivered totals';
+  }
+  if(load.status==='Cancelled')return 'Cancelled · left out of Used';
+  return load.unitId!==item.unitId?`Active · not counted, unit differs (${load.unitSymbol} ≠ ${item.unitSymbol})`:'Active · counted';
+}
+
+type NamedTarget=Pick<ContractItem,'name'|'trackingMode'>;
+
+/** The sentence above the Move choices. `destination` is the chosen target, or null before one is chosen. */
+export function contractMoveHelper(from:NamedTarget,destination:NamedTarget|null):string{
+  if(contractTrackingMode(from)==='linked_manual')return `This delivered record moves to the target you choose. Used on ${from.name} does not change. An Automatic target counts the load if its unit matches. Both histories keep the reason.`;
+  if(destination&&contractTrackingMode(destination)==='linked_manual')return `The load stops counting in ${from.name} and becomes a delivered record on ${destination.name}. It is not added to Used there. Both histories keep the reason.`;
+  return `The load stops counting in ${from.name} and counts in the item you choose. Both histories keep the reason.`;
+}
+
+export function contractRemoveHelper(from:NamedTarget):string{
+  return contractTrackingMode(from)==='linked_manual'
+    ?`The load leaves Delivered records on ${from.name} and becomes not linked. Used does not change. The load itself is not changed.`
+    :`The load stops counting in ${from.name} and becomes not linked. The load itself is not changed.`;
+}
+
 /* ── Project summary ────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 export type ContractRow={item:ContractItem;usage:ContractUsage};
