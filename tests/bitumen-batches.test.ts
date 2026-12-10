@@ -201,8 +201,8 @@ describe('the Stock section on Home',()=>{
     const markers=[...home.matchAll(/ExpandableMenuSection title="([^"]+)"[^>]*marker="(\d+)"/g)].map(match=>[match[1],match[2]]);
     expect(markers).toEqual([['Daily Operations','01'],['Stock','02'],['Records','03'],['Reports & Finance','04'],['Setup','05']]);
   });
-  it('keeps every other Daily Operations item and numbers them 01 to 05',()=>{
+  it('keeps every other Daily Operations item and numbers them 01 to 04',()=>{
     const daily=section('Daily Operations');
-    expect([...daily.matchAll(/number="(\d+)" title="([^"]+)"/g)].map(match=>[match[1],match[2]])).toEqual([['01','Project Schedule'],['02','Waste Dump Tracking'],['03','Suppliers'],['04','Daily project reports'],['05','Quick Text']]);
+    expect([...daily.matchAll(/number="(\d+)" title="([^"]+)"/g)].map(match=>[match[1],match[2]])).toEqual([['01','Project Schedule'],['02','Waste Dump Tracking'],['03','Daily project reports'],['04','Quick Text']]);
   });
 });

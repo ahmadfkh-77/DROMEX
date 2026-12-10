@@ -62,11 +62,13 @@ function matchesSearch(purchase:QuarryPurchase,query:string){const haystack=[pur
 /** A typed quantity as a number above zero, or null while it is blank or not a number. */
 const typedQuantity=(value:string):number|null=>{const parsed=Number(value.trim().replace(',','.'));return value.trim()&&Number.isFinite(parsed)&&parsed>0?parsed:null;};
 type ExtraItem={contractItemId?:string;key:string;itemId:string;unitId:string;quantity:string;pieces:string;price:string;diameterMm:string;lengthPerBarM:string;calculatedWeightKg:string;weightSource:''|'typed'|'calculated'};
-export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,startEntry=false,initialPurchaseId,onOpenDocuments,onOpenFuelBatch,bitumen,onOpenBitumenBatch,stock,onOpenStockBatch,documents,onOpenDocument,fuel,contracts }: {
+export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,startEntry=false,startFromHome=false,initialPurchaseId,onOpenDocuments,onOpenFuelBatch,bitumen,onOpenBitumenBatch,stock,onOpenStockBatch,documents,onOpenDocument,fuel,contracts }: {
   /** DEC-522. Offers the target each item of the delivery counts toward; absent, the wizard is exactly as before. */
   contracts?:ContractQuantitiesRepository;
   /** DEC-506. Supplies the diesel batches shown as each supplier's Diesel deliveries. */
   fuel?:FuelRepository; repository: QuarryRepository; onBack: () => void;initialProjectId?:string|null;startEntry?:boolean;initialPurchaseId?:string|null;
+  /** DEC-561. Opened by the Home button: the form opens, and leaving it at step 1 returns Home. */
+  startFromHome?:boolean;
   /** DEC-500. Opens Invoices & Bills for one supplier. */
   onOpenDocuments?:(supplier:{id:string;name:string})=>void;
   /** Opens one diesel batch on the Fuel screen, from a supplier's Diesel deliveries in Purchase history. */
@@ -82,6 +84,10 @@ export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,star
   const [error,setError]=useState<string|null>(null); const [message,setMessage]=useState<string|null>(null); const [busy,setBusy]=useState(false);
   /** Opened straight to one Supplier Load (from Totals, search or a document): Back returns there. */
   const openedDirectly=useRef(false);
+  /** DEC-561. The Home button opens the form once; returnsHome applies only to the form it opened. */
+  const openedFromHome=useRef(false);const returnsHome=useRef(false);
+  /** The auto-save waits for the stored draft to be read, so a slow start never writes an empty draft over it. */
+  const draftRead=useRef(false);
   const [selected,setSelected]=useState<QuarryPurchase|null>(null);const[correction,setCorrection]=useState<QuarryCorrectionDraft|null>(null);
   const[fromDate,setFromDate]=useState('');const[toDate,setToDate]=useState('');const[searchQuery,setSearchQuery]=useState('');
   const[incrementing,setIncrementing]=useState<QuarryDailyCounter|null>(null);const[incrementQuantity,setIncrementQuantity]=useState('');const[incrementTicket,setIncrementTicket]=useState('');
@@ -105,9 +111,9 @@ export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,star
   const reducedMotion=useReducedMotion();
   const animatedToggle=useCallback((action:()=>void)=>{if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);action();},[reducedMotion]);
   const refresh=useCallback(async()=>{ const [nextSetup,nextPurchases,nextSteel]=await Promise.all([repository.getSetup(),repository.listPurchases(),repository.getSteelSettings().catch(()=>defaultSteelSettings())]); setSetup(nextSetup); setPurchases(nextPurchases); setSteelSettings(nextSteel); if(fuel){const overview=await fuel.getBatchOverview().catch(()=>null);setBatches(overview&&overview.started?overview.batches:[]);} if(bitumen){const overview=await bitumen.getOverview().catch(()=>null);setBitumenBatches(overview?overview.batches:[]);} if(stock){const overview=await stock.getOverview().catch(()=>null);setStockBatches(overview?flattenStockBatches(overview):[]);} },[repository,fuel,bitumen,stock]);
-  useEffect(()=>{void refresh();void Storage.getItem(quarryDraftKey).then(value=>{try{const restored=value?{...emptyQuarryPurchaseDraft,...JSON.parse(value) as Partial<QuarryPurchaseDraft>}:{...emptyQuarryPurchaseDraft};setDraft(initialProjectId&&!restored.projectId?{...restored,projectId:initialProjectId}:restored);if(startEntry){setEntryStep(1);setShowEntry(true);};}catch{setDraft({...emptyQuarryPurchaseDraft,projectId:initialProjectId??''});}});},[initialProjectId,refresh,startEntry]);
+  useEffect(()=>{void refresh();void Storage.getItem(quarryDraftKey).then(value=>{try{const restored=value?{...emptyQuarryPurchaseDraft,...JSON.parse(value) as Partial<QuarryPurchaseDraft>}:{...emptyQuarryPurchaseDraft};draftRead.current=true;setDraft(initialProjectId&&!restored.projectId?{...restored,projectId:initialProjectId}:restored);if(startEntry||(startFromHome&&!openedFromHome.current)){returnsHome.current=startFromHome;if(startFromHome)openedFromHome.current=true;setEntryStep(1);setShowEntry(true);}}catch{draftRead.current=true;setDraft({...emptyQuarryPurchaseDraft,projectId:initialProjectId??''});}});},[initialProjectId,refresh,startEntry,startFromHome]);
   useEffect(()=>{if(initialPurchaseId&&purchases.length&&!openedDirectly.current){const match=purchases.find(value=>value.id===initialPurchaseId);if(match)openedDirectly.current=true;if(match)openPurchase(match);}},[initialPurchaseId,purchases]);
-  useEffect(()=>{const timer=setTimeout(()=>void Storage.setItem(quarryDraftKey,JSON.stringify(draft)),450);return()=>clearTimeout(timer);},[draft]);const calculation=useMemo(()=>setup?calculateQuarryPurchase(draft,setup.vatRatePercent):null,[draft,setup]);
+  useEffect(()=>{if(!draftRead.current)return;const timer=setTimeout(()=>void Storage.setItem(quarryDraftKey,JSON.stringify(draft)),450);return()=>clearTimeout(timer);},[draft]);const calculation=useMemo(()=>setup?calculateQuarryPurchase(draft,setup.vatRatePercent):null,[draft,setup]);
   const correctionCalculation=useMemo(()=>setup&&correction?calculateQuarryPurchase({...correction,photos:[]},setup.vatRatePercent):null,[correction,setup]);
   /** What the delivery on screen adds up to, per unit: weights add only to the same unit and pieces only to pieces. */
   const deliveryTotals=useMemo(()=>{const units=new Map<string,number>();let pieces=0,items=0;for(const line of [{unitId:draft.unitId,quantity:draft.quantityCubicMetres,pieces:draft.pieces??''},...extras.map(extra=>({unitId:extra.unitId,quantity:extra.quantity,pieces:extra.pieces}))]){const quantity=Number(line.quantity.replace(',','.'));if(!Number.isFinite(quantity)||quantity<=0)continue;items+=1;const symbol=setup?.units.find(unit=>unit.id===line.unitId)?.symbol??'';units.set(symbol,Number(((units.get(symbol)??0)+quantity).toFixed(6)));pieces+=Number(line.pieces)||0;}return{items,pieces,text:[...units.entries()].map(([symbol,quantity])=>`${formatQuantity(quantity)} ${symbol}`.trim()).join(' · ')};},[draft.unitId,draft.quantityCubicMetres,draft.pieces,extras,setup]);
@@ -190,7 +196,7 @@ export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,star
     onSave={saveCorrection} onReactivate={reactivate} onCancel={cancelPurchase}/>;
   const stepNames=quarryEntrySteps;
   const goNextStep=()=>{const issues=quarryStepIssues(entryStep,validateQuarryPurchase(draft,setup));if(issues.length){setError(issues[0]!);return;}const contractIssue=entryStep===2?Object.values(contractIssues).find(Boolean):null;if(contractIssue){setError(contractIssue);return;}setError(null);setEntryStep(entryStep+1);};
-  const goBackStep=()=>{setError(null);if(entryStep>1){setEntryStep(entryStep-1);return;}Alert.alert('Leave this supplier load?','Your draft is kept, so you can come back to it.',[{text:'Keep editing',style:'cancel'},{text:'Leave',onPress:()=>setShowEntry(false)}]);};
+  const goBackStep=()=>{setError(null);if(entryStep>1){setEntryStep(entryStep-1);return;}Alert.alert('Leave this supplier load?','Your draft is kept, so you can come back to it.',[{text:'Keep editing',style:'cancel'},{text:'Leave',onPress:()=>{if(returnsHome.current){onBack();return;}setShowEntry(false);}}]);};
   const extraTotals=extras.map(extra=>calculateQuarryPurchase({...draft,itemId:extra.itemId,unitId:extra.unitId,quantityCubicMetres:extra.quantity,unitPriceUsd:extra.price,photos:[]},setup.vatRatePercent));
   const pricedTotals=[calculation,...extraTotals].filter(value=>value&&value.finalTotalUsd!=null).map(value=>value!.finalTotalUsd as number);
   const grandTotal=pricedTotals.length?pricedTotals.reduce((sum,value)=>sum+value,0):null;
@@ -285,7 +291,7 @@ export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,star
     <Header title="Suppliers" onBack={onBack}/>
     {message?<Text style={styles.success}>{message}</Text>:null}
     {error?<Text style={styles.error}>{error}</Text>:null}
-    <TouchableOpacity style={styles.primary} onPress={()=>{setError(null);{setEntryStep(1);setShowEntry(true);};}} accessibilityRole="button"><Text style={styles.primaryText}>Add Supplier Load</Text><Text style={styles.primaryHint}>Create one connected external-supply record</Text></TouchableOpacity>
+    <TouchableOpacity style={styles.primary} onPress={()=>{setError(null);returnsHome.current=false;{setEntryStep(1);setShowEntry(true);};}} accessibilityRole="button"><Text style={styles.primaryText}>Add Supplier Load</Text><Text style={styles.primaryHint}>Create one connected external-supply record</Text></TouchableOpacity>
     <SupplierTruckCounters counters={dailyCounters} finishedKeys={finishedCounters} busy={busy} incrementing={incrementing} incrementQuantity={incrementQuantity} onIncrementQuantity={setIncrementQuantity} incrementTicket={incrementTicket} onIncrementTicket={setIncrementTicket} onBeginIncrement={beginIncrement} onConfirmIncrement={()=>void confirmIncrement()} onCloseIncrement={()=>{setIncrementing(null);setIncrementQuantity('');setIncrementTicket('');}} onFinish={key=>changeFinished([key],true)} onResume={key=>changeFinished([key],false)} onFinishAll={keys=>changeFinished(keys,true)} onEditTrip={tripId=>{const purchase=purchases.find(value=>value.id===tripId);if(purchase)openPurchase(purchase);}}/>
     <View style={styles.summarySection}>
       <TouchableOpacity activeOpacity={.72} style={styles.summaryHeader} onPress={()=>animatedToggle(()=>setSummaryOpen(value=>!value))} accessibilityRole="button" accessibilityState={{expanded:summaryOpen}} accessibilityLabel={`Delivery Summary. Delivered material totals for ${deliveryCountText(summaryList.length,'supplier')}.`} accessibilityHint="Opens total delivered quantity, unit, and delivery count for every material">
