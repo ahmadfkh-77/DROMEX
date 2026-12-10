@@ -19,6 +19,7 @@ import { HeaderCompanyPicker } from '../components/HeaderCompanyPicker';
 import { AppButton, AppField, Feedback, PageHeader } from '../components/AppPrimitives';
 import { OpenSwitch } from '../components/OpenSwitch';
 import { LoadDocuments, type DocumentViewData } from '../components/LoadDocuments';
+import { useIncludeConversion } from '../receiptPrintStore';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { SignaturePad } from '../components/SignaturePad';
 import Svg, { Path } from 'react-native-svg';
@@ -73,6 +74,8 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   const [step, setStep] = useState(1);
   const [destinationMode, setDestinationMode] = useState<'project' | 'address'>('project');
   const [showDocuments, setShowDocuments] = useState(false);
+  // DEC-562. One remembered choice, shared by the draft preview and the confirmed load.
+  const [includeConversion, setIncludeConversion, readIncludeConversion] = useIncludeConversion();
   const [nextNumber, setNextNumber] = useState<LoadNumberPreview | null>(null);
   const [contractLabel, setContractLabel] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -193,7 +196,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   function createAnotherItemForSameDelivery() { if (!lastConfirmedDraft) return; setIssues([]); setError(null); setMessage(null); setDraft(createAnotherItemDraft(lastConfirmedDraft)); setConfirmed(null); }
   if (setupStatus === 'error') return <ErrorView message={setupError} onBack={onBack} onRetry={loadSetup} />;
   if (!options) return <LoadingView onBack={onBack} />;
-  if (confirmed) return <ConfirmedView record={confirmed} headers={headers} projectId={lastConfirmedDraft?.projectId || null} canRepeatDelivery={Boolean(lastConfirmedDraft)} onBack={onBack} onOpenCompanySetups={onOpenCompanySetups} onCreateAnotherItem={createAnotherItemForSameDelivery} onStartAnotherLoad={() => { setConfirmed(null); setMessage(null); setError(null); }} />;
+  if (confirmed) return <ConfirmedView includeConversion={includeConversion} onIncludeConversion={setIncludeConversion} readIncludeConversion={readIncludeConversion} record={confirmed} headers={headers} projectId={lastConfirmedDraft?.projectId || null} canRepeatDelivery={Boolean(lastConfirmedDraft)} onBack={onBack} onOpenCompanySetups={onOpenCompanySetups} onCreateAnotherItem={createAnotherItemForSameDelivery} onStartAnotherLoad={() => { setConfirmed(null); setMessage(null); setError(null); }} />;
 
   // DEC-524. Every detail of the load on step 4, each line opening the step that holds it, like Review and save on New Supplier Load.
   const driverRole = options.drivers.find((value) => value.id === draft.driverId)?.role;
@@ -337,7 +340,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
             <TouchableOpacity style={[styles.ruledRow, styles.ruledTotal]} onPress={() => goToStep(3)} accessibilityRole="button" accessibilityLabel={`Total: ${formatUsd(calculation.finalTotalUsd)}. Change`}><Text style={styles.ruledTotalLabel}>Total</Text><Text style={styles.ruledTotalValue}>{formatUsd(calculation.finalTotalUsd)}</Text></TouchableOpacity>
           </View>
           <TouchableOpacity style={styles.openLinkBox} onPress={() => setShowDocuments(!showDocuments)} accessibilityRole="button" accessibilityState={{ expanded: showDocuments }}><Text style={styles.openLink}>{showDocuments ? 'Hide documents' : 'Preview documents · Receipt and Authorization'}</Text></TouchableOpacity>
-          {showDocuments ? <LoadDocuments data={draftDocument(options, fittedDraft, calculation, nextNumber?.loadNumber ?? null)} isDraft /> : null}
+          {showDocuments ? <LoadDocuments data={draftDocument(options, fittedDraft, calculation, nextNumber?.loadNumber ?? null)} isDraft includeConversion={includeConversion} /> : null}
           <View style={styles.openGroup}><Text style={styles.openGroupLabel}>SUPPLIER SIGNATURE</Text>
             {options.deliverySignature ? (
               <View style={styles.sigOpen}>
@@ -404,7 +407,7 @@ function ErrorView({ message, onBack, onRetry }: { message: string | null; onBac
  * Phase 3. What happens after confirming: choose the document, choose the Header company, see a live preview,
  * print or share it, and only then start something new. Nothing here starts a new load by itself.
  */
-function ConfirmedView({ record, headers, projectId, canRepeatDelivery, onBack, onOpenCompanySetups, onCreateAnotherItem, onStartAnotherLoad }: { record: ConfirmedLoad; headers?: CompanyHeaderRepository; projectId: string | null; canRepeatDelivery: boolean; onBack: () => void; onOpenCompanySetups?: () => void; onCreateAnotherItem: () => void; onStartAnotherLoad: () => void }) {
+function ConfirmedView({ includeConversion, onIncludeConversion, readIncludeConversion, record, headers, projectId, canRepeatDelivery, onBack, onOpenCompanySetups, onCreateAnotherItem, onStartAnotherLoad }: { includeConversion: boolean; onIncludeConversion: (on: boolean) => void; readIncludeConversion: () => Promise<boolean>; record: ConfirmedLoad; headers?: CompanyHeaderRepository; projectId: string | null; canRepeatDelivery: boolean; onBack: () => void; onOpenCompanySetups?: () => void; onCreateAnotherItem: () => void; onStartAnotherLoad: () => void }) {
   const [kind, setKind] = useState<LoadDocumentKind>('receipt');
   const [paper, setPaper] = useState<PaperWidth>('58');
   // DEC-541. Off every time: the verification QR is chosen per document, never remembered.
@@ -436,13 +439,13 @@ function ConfirmedView({ record, headers, projectId, canRepeatDelivery, onBack, 
   async function rememberChoice() { if (headers && remember && projectId && header) await headers.setProjectHeaderDefault(projectId, header.kind); }
   async function print() {
     setBusy('print'); setError(null); setMessage(null); setPrintFailed(false);
-    try { await rememberChoice(); const printer = await printLoadBluetooth(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null); if (mounted.current) setMessage(`${label} sent to ${printer.name}.`); }
+    try { await rememberChoice(); const printer = await printLoadBluetooth(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null, await readIncludeConversion()); if (mounted.current) setMessage(`${label} sent to ${printer.name}.${printer.plainText ? ' The picture layout could not be made, so the plain text layout was used.' : ''}`); }
     catch (cause) { if (mounted.current) { setPrintFailed(true); setError(`${cause instanceof Error ? cause.message : 'Could not print.'} The confirmed record is still saved.`); } }
     finally { if (mounted.current) setBusy(null); }
   }
   async function share() {
     setBusy('pdf'); setError(null); setMessage(null); setPrintFailed(false);
-    try { await rememberChoice(); await exportAndShareLoadDocument(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null); if (mounted.current) setMessage(`${label} PDF created.`); }
+    try { await rememberChoice(); await exportAndShareLoadDocument(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null, await readIncludeConversion()); if (mounted.current) setMessage(`${label} PDF created.`); }
     catch (cause) { if (mounted.current) setError(`${cause instanceof Error ? cause.message : 'Could not create the PDF.'} The confirmed record is still saved.`); }
     finally { if (mounted.current) setBusy(null); }
   }
@@ -464,11 +467,13 @@ function ConfirmedView({ record, headers, projectId, canRepeatDelivery, onBack, 
           <MethodChoice title="Delivery Authorization" hint="Driver, truck and both signatures" selected={kind === 'authorization'} onPress={() => setKind('authorization')} />
         </View>
         <OpenSwitch label="Paper" options={[{ id: '58' as const, label: '58 mm' }, { id: '80' as const, label: '80 mm' }]} selectedId={paper} onSelect={setPaper} />
+        <OpenSwitch label="Include conversion" options={[{ id: 'off' as const, label: 'Off' }, { id: 'on' as const, label: 'On' }]} selectedId={includeConversion ? 'on' : 'off'} onSelect={(value) => onIncludeConversion(value === 'on')} />
+        <Text style={styles.openHelp}>Prints the Entered and Conversion lines. Quantity always prints. Your last choice is remembered.</Text>
         <OpenSwitch label="Verification QR code" options={[{ id: 'off' as const, label: 'No QR' }, { id: 'on' as const, label: 'Print QR' }]} selectedId={withQr ? 'on' : 'off'} onSelect={(value) => setWithQr(value === 'on')} />
         {withQr ? <Text style={styles.openHelp}>Adds a QR with the load number, date, material and quantity. Any phone camera reads it; DROMEX can check it is genuine.</Text> : null}
       </View>
       {headers ? <HeaderCompanyPicker headers={headers} value={headerKind} onChange={setHeaderKind} remember={projectId ? { checked: remember, onChange: setRemember } : undefined} onOpenSetups={onOpenCompanySetups} /> : null}
-      <LoadDocuments data={confirmedDocument(shown)} isDraft={false} kind={kind} paper={paper} />
+      <LoadDocuments data={confirmedDocument(shown)} isDraft={false} kind={kind} paper={paper} includeConversion={includeConversion} />
       <AppButton label={printFailed ? 'Retry Print' : `Bluetooth Print ${label}`} busy={busy === 'print'} disabled={busy !== null} onPress={() => void print()} />
       <AppButton label={`Share ${label} PDF`} tone="navy" busy={busy === 'pdf'} disabled={busy !== null} onPress={() => void share()} />
       <View style={styles.nextRule}><View style={styles.nextLine} /><Text style={styles.nextText}>Done printing? Choose what is next.</Text><View style={styles.nextLine} /></View>

@@ -5,7 +5,8 @@ import type {Buffer} from 'buffer';
 
 import type {ConfirmedLoad} from '../domain/loads';
 import type {QuickTextDocument} from '../domain/quickText';
-import {buildLoadEscPos,buildQuickTextEscPos,buildTestEscPos} from './escpos';
+import {buildQuickTextEscPos,buildTestEscPos} from './escpos';
+import {buildLoadPrintPayload} from './receiptPrint';
 import type {LoadDocumentKind,PaperWidth} from './documentTemplates';
 
 export type BluetoothPrinterDevice={name:string;address:string;bonded:boolean;type:string};
@@ -55,5 +56,6 @@ async function write(address:string,payload:Buffer){
 
 async function selected(){const printer=await getSavedBluetoothPrinter();if(!printer)throw new Error('No printer is selected. Open More → Setup → Bluetooth Printer first.');return printer;}
 export async function printBluetoothTest(printer:SavedBluetoothPrinter){await write(printer.address,buildTestEscPos(printer.name,printer.paperWidth));}
-export async function printLoadBluetooth(record:ConfirmedLoad,kind:LoadDocumentKind,paper?:PaperWidth,qrPayload:string|null=null){const printer=await selected();await write(printer.address,buildLoadEscPos(record,kind,paper??printer.paperWidth,qrPayload));return printer;}
+/** DEC-562. `plainText` is true when the picture receipt could not be made and the text layout was printed instead. */
+export async function printLoadBluetooth(record:ConfirmedLoad,kind:LoadDocumentKind,paper?:PaperWidth,qrPayload:string|null=null,includeConversion=true){const printer=await selected();const {payload,plainText}=await buildLoadPrintPayload(record,kind,paper??printer.paperWidth,qrPayload,includeConversion,printer.paperWidth);await write(printer.address,payload);return {...printer,plainText};}
 export async function printQuickTextBluetooth(record:QuickTextDocument){const printer=await selected();await write(printer.address,buildQuickTextEscPos(record));return printer;}

@@ -60,7 +60,7 @@ describe('ESC/POS thermal output',()=>{
     expect(output).toContain('NOT AN ACTIVE DELIVERY');
     expect(output).toContain('Reason: Customer changed the');
     expect(output).toContain('order');
-    expect(output).toContain('Cancelled 8/26/2026');
+    expect(output).toContain('Cancelled 26/08/2026');
     expect(output.indexOf('CANCELLED')).toBeLessThan(output.indexOf('RECEIPT'));
   });
 });

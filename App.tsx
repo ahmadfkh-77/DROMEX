@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SQLiteProvider } from 'expo-sqlite';
 
 import { migrateDatabase } from './src/data/database/migrations';
+import { ReceiptCaptureHost } from './src/ui/components/ReceiptCaptureHost';
 import { DromexApp } from './src/ui/DromexApp';
 import { colors } from './src/ui/theme';
 
@@ -19,6 +20,7 @@ export default function App() {
     <Suspense fallback={<DatabaseFallback />}>
       <SQLiteProvider databaseName="dromex.db" onInit={migrateDatabase} useSuspense>
         <DromexApp />
+        <ReceiptCaptureHost />
       </SQLiteProvider>
     </Suspense>
   );

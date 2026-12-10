@@ -3,6 +3,7 @@ import {truckCrewRoleLabel} from '../domain/people';
 
 import {directConversionLines,type ConfirmedLoad} from '../domain/loads';
 import type {QuickTextDocument} from '../domain/quickText';
+import {printedDateTime} from '../domain/recordFormat';
 import type {LoadDocumentKind,PaperWidth} from './documentTemplates';
 import {receiptQrRaster} from './receiptQrCode';
 
@@ -83,13 +84,14 @@ function companyHeader(doc:EscPosDocument,name:string,address:string|null,phone:
   doc.line('').line(divider(columns));
 }
 
-export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper:PaperWidth,qrPayload:string|null=null):Buffer{
+/** The plain text layout. Since DEC-562 it is the fallback for when the picture receipt cannot be made. */
+export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper:PaperWidth,qrPayload:string|null=null,includeConversion=true):Buffer{
   const doc=new EscPosDocument(paper),columns=paper==='58'?32:48;
   companyHeader(doc,record.companyName,record.companyAddress,record.companyPhone,record.companyEmail,record.companyTaxVatNumber);
   if(record.status==='Cancelled'){
     doc.align(1).bold(true).wrapped('*** CANCELLED ***').wrapped('NOT AN ACTIVE DELIVERY').bold(false);
     doc.wrapped(`Reason: ${record.cancellationReason??'—'}`);
-    doc.wrapped(`Cancelled ${record.cancelledAt?new Date(record.cancelledAt).toLocaleString():'—'}`);
+    doc.wrapped(`Cancelled ${record.cancelledAt?printedDateTime(record.cancelledAt):'—'}`);
     doc.line('').line(divider(columns)).align(0);
   }
   doc.align(0).bold(true);
@@ -98,13 +100,13 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
   // DEC-504. The load number sits first and bold; a load that never had one (before build 23) prints no line.
   if(record.loadNumber)labelled(doc,'Load No.',record.loadNumber,true);
   labelled(doc,'Transaction',record.transactionNumber);
-  labelled(doc,'Date',new Date(record.confirmedAt).toLocaleString());
+  labelled(doc,'Date',printedDateTime(record.confirmedAt));
   labelled(doc,'Customer',record.customerName);
   if(record.projectName)labelled(doc,'Project',record.projectName);
   labelled(doc,'Item',record.itemName);
   if(kind==='receipt'){
     doc.line('').line(divider(columns));
-    const conversion=directConversionLines(record);
+    const conversion=includeConversion?directConversionLines(record):null;
     if(conversion){labelled(doc,'Entered',conversion.entered);labelled(doc,'Conversion',conversion.rule);}
     labelled(doc,'Quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`);
     labelled(doc,'Unit price',record.unitPriceUsd==null?'Unpriced':`$${record.unitPriceUsd.toFixed(2)}`);
@@ -132,7 +134,7 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
       labelled(doc,'Full weight',`${record.fullWeightKg} kg`);
       labelled(doc,'Net weight',`${record.netWeightKg} kg`,true);
       labelled(doc,'Converted quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`);
-    }else{const conversion=directConversionLines(record);if(conversion)labelled(doc,'Entered',conversion.entered);labelled(doc,'Quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`,true);}
+    }else{const conversion=includeConversion?directConversionLines(record):null;if(conversion)labelled(doc,'Entered',conversion.entered);labelled(doc,'Quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`,true);}
     if(record.signaturePaths.length){
       doc.line('').line(divider(columns)).line('').align(1).raster(signatureRaster(record.signaturePaths,paper)).wrapped(`${crewRole} signature: ${record.driverName}`).align(0);
     }else labelled(doc,`${crewRole} signature`,'Unsigned');
