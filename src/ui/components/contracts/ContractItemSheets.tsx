@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractItemDetail,ContractLoadDetail,ContractQuantitiesRepository} from '../../../data/repositories/ContractQuantitiesRepository';
-import {adjustmentPreview,contractLoadStatus,contractMoveHelper,contractRemoveHelper,contractTrackingMode,siteEntryPreview,validateContractAdjustment,type ContractItem} from '../../../domain/contractQuantities';
+import {adjustmentPreview,contractFinishHelp,contractLoadStatus,contractMoveHelper,contractMovePendingHelper,contractRemoveHelper,contractTrackingMode,siteEntryPreview,validateContractAdjustment,type ContractItem} from '../../../domain/contractQuantities';
 import {AppField,Feedback} from '../AppPrimitives';
 import {DatePickerField,todayIso} from '../DatePickerField';
 import {FocusedSheet,SheetActions} from '../FocusedSheet';
@@ -47,7 +47,7 @@ export function FinishSheet({detail,contracts,visible,onClose,onDone}:{detail:Co
   const {item,usage}=detail,unit=item.unitSymbol;
   async function save(){setBusy(true);setError(null);try{await contracts.finishItem(item.id,day);onDone();}catch(cause){setError(message(cause,'Could not finish the item.'));}finally{setBusy(false);}}
   return <FocusedSheet visible={visible} eyebrow="FINISH" title={`Finish ${item.name}?`} onClose={onClose} footer={<SheetActions primaryLabel="Finish item" onPrimary={()=>void save()} onCancel={onClose} busy={busy} disabled={!day}/>}>
-    <Text style={styles.helper}>The work for this item is done. Loads can still be added later and will be counted.</Text>
+    <Text style={styles.helper}>{contractFinishHelp(contractTrackingMode(item))}</Text>
     {error?<Feedback kind="error">{error}</Feedback>:null}
     <DatePickerField label="Finished on *" value={day} onChange={setDay} maxDate={todayIso()}/>
     <Preview label="Quantity used" value={`${contractAmount(usage.used)} of ${contractAmount(usage.allowed)} ${unit} · ${contractPercent(usage)}`}/>
@@ -107,7 +107,7 @@ export function MoveOrRemoveSheet({mode,load,item,projectId,contracts,visible,on
     catch(cause){setError(message(cause,'Could not change the load.'));}finally{setBusy(false);}
   }
   return <FocusedSheet visible={visible} eyebrow={load.reference} title={mode==='move'?'Move to another target':'Remove from this target'} onClose={onClose} footer={<SheetActions primaryLabel={mode==='move'?'Move load':'Remove load'} onPrimary={()=>void save()} onCancel={onClose} busy={busy} disabled={!reason.trim()||(mode==='move'&&!target)}/>}>
-    <Text style={styles.helper}>{mode==='move'?contractMoveHelper(item,targets?.find(value=>value.id===target)??null):contractRemoveHelper(item)}</Text>
+    <Text style={styles.helper}>{mode==='move'?(target?null:contractMovePendingHelper(item,targets??[]))??contractMoveHelper(item,targets?.find(value=>value.id===target)??null):contractRemoveHelper(item)}</Text>
     {error?<Feedback kind="error">{error}</Feedback>:null}
     {mode==='move'?(targets===null?<Text style={styles.helper}>Looking for items…</Text>:targets.length?targets.map(value=><TouchableOpacity key={value.id} style={[styles.choice,target===value.id&&styles.choiceOn]} onPress={()=>setTarget(value.id)} accessibilityRole="radio" accessibilityState={{selected:target===value.id}}>
       <View style={styles.radio}>{target===value.id?<View style={styles.radioDot}/>:null}</View><Text style={styles.choiceTitle}>{value.name}</Text><Text style={styles.unit}>{value.unitSymbol}</Text>

@@ -205,7 +205,7 @@ export function LoadCorrectionPage(props: {
                   <TouchableOpacity style={styles.sheetPrimary} disabled={busy} onPress={() => void save()} accessibilityRole="button"><Text style={styles.sheetPrimaryText}>{busy ? 'Saving...' : 'Save correction'}</Text></TouchableOpacity>
                 </View>
               </> : <>
-                <Text style={styles.sheetTitle}>{sheetTitles[sheet]}</Text>
+                <Text style={styles.sheetTitle}>{sheet === 'target' ? lines.find((line) => line.key === 'target')?.label ?? sheetTitles.target : sheetTitles[sheet]}</Text>
                 {!noWas.includes(sheet) ? <Text style={styles.was2}>Was <Text style={styles.strong}>{baseLines.find((line) => line.sheet === sheet)?.value ?? 'Not linked'}</Text></Text> : null}
                 {renderSheet(sheet)}
                 {sheetIssues.length ? <Text style={styles.error}>{sheetIssues.join('\n')}</Text> : null}

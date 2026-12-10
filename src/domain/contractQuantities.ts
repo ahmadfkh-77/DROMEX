@@ -375,6 +375,12 @@ export function contractMoveHelper(from:NamedTarget,destination:NamedTarget|null
   return `The load stops counting in ${from.name} and counts in the item you choose. Both histories keep the reason.`;
 }
 
+/** Move, before a destination is picked, from an Automatic target when a choice is Linked manual; null keeps contractMoveHelper's words. */
+export function contractMovePendingHelper(from:NamedTarget,choices:readonly NamedTarget[]):string|null{
+  if(contractTrackingMode(from)!=='automatic'||!choices.some(isLinkedManual))return null;
+  return `The load stops counting in ${from.name} and moves to the target you choose. Both histories keep the reason.`;
+}
+
 export function contractRemoveHelper(from:NamedTarget):string{
   return contractTrackingMode(from)==='linked_manual'
     ?`The load leaves Delivered records on ${from.name} and becomes not linked. Used does not change. The load itself is not changed.`
@@ -441,6 +447,8 @@ export type ContractDayReport={
   targets:ContractDayProgress[];
   /** All live targets as of the work date, so the whole-project percent never depends on which targets moved that day. */
   summary:ContractProjectSummary;
+  /** Set only when a live target is Linked manual on the work date, so the section's words can say so. */
+  hasLinkedManual?:boolean;
 };
 
 /**
@@ -500,7 +508,7 @@ export function dailyContractProgress(entries:readonly ContractDayEntry[],workDa
     const usedToday=round6(countedToday.reduce((sum,load)=>sum+load.quantity!,0)+adjustedToday.reduce((sum,value)=>sum+value.amount,0)+enteredToday.reduce((sum,value)=>sum+value.amount,0));
     targets.push({item,usage,usedToday,notCountedToday});
   }
-  return{targets,summary:summarizeContractProject(rows)};
+  return{targets,summary:summarizeContractProject(rows),...(rows.some(row=>row.usage.tracking==='linked_manual')?{hasLinkedManual:true}:{})};
 }
 
 /** One live target as the Company Daily Report prints it, as of the end of the work date: the same usage rules as the Daily Report (DEC-537). */
@@ -538,8 +546,52 @@ export function finalContractReport(entries:readonly ContractDayEntry[]):Contrac
  * preselected and with none the load saves unlinked, so neither asks anything. Returns the message, or null when the load can be saved.
  */
 export function contractChoiceIssue(candidates:readonly ContractItem[],value:string|undefined):string|null{
-  return candidates.length>1&&value===undefined?'Choose the target this load counts toward, or Not linked.':null;
+  if(candidates.length<2||value!==undefined)return null;
+  return candidates.some(isLinkedManual)?'Choose the target to link this load to, or Not linked.':'Choose the target this load counts toward, or Not linked.';
 }
+
+/* ── Words around linking a load (Linked manual never says a load counts) ────────────────────── */
+
+type ModeOnly={trackingMode?:ContractTrackingMode};
+const isLinkedManual=(item:ModeOnly|null|undefined)=>!!item&&contractTrackingMode(item)==='linked_manual';
+const plain=(value:number)=>String(Number(value.toFixed(3)));
+const DELIVERED_ONLY='This load will be listed under Delivered records. Used does not change.';
+
+/** The heading of the target block on Make Receipt (`open`, capitals) and its card form. `chosen` is null before a choice and for Not linked. */
+export function contractChoiceHeading(chosen:ModeOnly|null,open:boolean):string{
+  if(isLinkedManual(chosen))return open?'LINKED TO TARGET':'Linked to target';
+  return open?'TARGET':'Counts toward target';
+}
+
+/** The line under a target's name in the list ("over target" replaces the percent there) and on the chosen target. */
+export function contractChoiceDetail(item:ContractItem,usage:Pick<ContractUsage,'used'|'overContract'>,place:'option'|'chosen'):string{
+  const share=place==='option'&&usage.overContract?'over target':`${(Math.round((usage.used/item.quantity)*1000)/10).toFixed(1)}%`;
+  return `${plain(usage.used)} of ${plain(item.quantity)} ${item.unitSymbol} ${isLinkedManual(item)?'logged by hand':'used'} · ${share}${item.status==='complete'?' · Complete':''}`;
+}
+
+export type ContractPreviewNote={tone:'amber'|'red'|'quiet';text:string};
+/**
+ * What the chosen target shows under it: whether the load's unit chip is red, the words after the two chips and the notes. A Linked manual
+ * target gets one grey sentence and no preview of Used, whatever the unit; an Automatic one warns about units, 90% and over target.
+ */
+export function contractLoadPreview(item:ContractItem,usage:Pick<ContractUsage,'used'|'overContract'>,{loadUnitId,loadUnitSymbol,loadQuantity}:{loadUnitId:string|null;loadUnitSymbol:string;loadQuantity:number|null}):{unitBad:boolean;countedSuffix:string|null;notes:ContractPreviewNote[]}{
+  if(isLinkedManual(item))return{unitBad:false,countedSuffix:null,notes:[{tone:'quiet',text:item.status==='complete'?`This target is marked Complete. ${DELIVERED_ONLY}`:DELIVERED_ONLY}]};
+  const same=loadUnitId!==null&&loadUnitId===item.unitId;
+  const notes:ContractPreviewNote[]=[];
+  if(loadUnitId&&!same)notes.push({tone:'amber',text:`Unit differs. This load is in ${loadUnitSymbol||'another unit'} and the item counts ${item.unitSymbol}. The load is saved but not counted; it is listed under Not counted, unit differs. Nothing is converted.`});
+  if(item.status==='complete')notes.push({tone:'amber',text:'This item is finished. The load will still count as used, and the item will be flagged.'});
+  if(same&&loadQuantity!==null&&loadQuantity>0){
+    const after=usage.used+loadQuantity,line=`${plain(after)} of ${plain(item.quantity)} ${item.unitSymbol} · ${(Math.round((after/item.quantity)*1000)/10).toFixed(1)}%`;
+    if(usage.overContract)notes.push({tone:'red',text:`${item.name} is already over target. This load will add ${plain(loadQuantity)} ${item.unitSymbol} (now ${line}). You can still confirm.`});
+    else if(after>item.quantity+1e-9)notes.push({tone:'red',text:`This load takes ${item.name} over target: ${line}. You can still confirm.`});
+    else if(after/item.quantity>=CONTRACT_NEAR_RATIO-1e-9)notes.push({tone:'amber',text:`After this load: ${line}. You can still confirm.`});
+    else notes.push({tone:'quiet',text:`After this load: ${line}.`});
+  }
+  return{unitBad:!same,countedSuffix:same?'· same unit, counted':null,notes};
+}
+
+/** The chosen target as the review line before Confirm writes it. */
+export const contractChoiceSummary=(item:Pick<ContractItem,'name'|'trackingMode'>):string=>isLinkedManual(item)?`${item.name} · delivered record`:item.name;
 
 /* ── Words for the screens ──────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -574,6 +626,33 @@ export function adjustmentPreview(usage:Pick<ContractUsage,'used'|'allowed'>,dir
 /* ── Counts toward target in a company load correction (DEC-536) ─────────────────────────────── */
 
 /** What a correction needs to know about a target to decide whether a load may count toward it. */
+/** The label of the correction line, its sheet and its field. `chosen` is null for Not linked; `choices` are the targets offered. */
+export function contractLinkFieldLabel(chosen:ModeOnly|null,choices:readonly ModeOnly[]):string{
+  if(isLinkedManual(chosen))return 'Linked to target';
+  return !chosen&&choices.some(isLinkedManual)?'Target':'Counts toward target';
+}
+
+export const contractLinkOptionDetail=(item:Pick<ContractItem,'quantity'|'unitSymbol'|'trackingMode'>):string=>
+  `${plain(item.quantity)} ${item.unitSymbol} target${isLinkedManual(item)?' · logged by hand':''}`;
+
+export function contractLinkHelp(chosen:ModeOnly|null,choices:readonly ModeOnly[]):string{
+  const scope='Only targets of this project that use this item are listed.';
+  if(isLinkedManual(chosen))return `Optional. This load is listed under this target's Delivered records. Used does not change. ${scope}`;
+  if(!chosen&&choices.some(isLinkedManual))return `Optional. The target to link this load to. ${scope}`;
+  return `Optional. The project's target this load counts toward. ${scope}`;
+}
+
+/** Shown on the Item sheet while the load still has its saved link. */
+export const contractLinkRemovedInfo=(linked:ModeOnly|null):string=>
+  `Changing the item removes the target link. Choose it again under ${isLinkedManual(linked)?'Linked to target if it should stay listed there':'Counts toward target if the load still counts'}.`;
+
+/** The field name a correction saves in its history for a changed link. Entries saved earlier keep their own words. */
+export function contractLinkHistoryField(was:ContractTrackingMode|null|undefined,now:ContractTrackingMode|null|undefined):string{
+  const modes=[was,now].filter((mode):mode is ContractTrackingMode=>!!mode);
+  if(!modes.includes('linked_manual'))return 'Counts toward target';
+  return modes.every(mode=>mode==='linked_manual')?'Linked to target':'Target';
+}
+
 export type ContractLinkFacts={id:string;projectId:string;cancelled:boolean;materialIds:readonly string[]};
 
 /**
@@ -601,6 +680,31 @@ export function plannedContractLink(input:{current:string|null;requested:string|
 }
 
 /* ── Screens for the tracking modes (DEC-556, Phase 2) ───────────────────────────────────────────────────────────────────────── */
+
+/* A target used by hand (Linked manual or Manual) is told about entries; an Automatic one about loads. */
+export const contractWarningHelp=(mode:ContractTrackingMode):string=>`${mode==='automatic'?'Loads can still be recorded':'Entries can still be logged'}; going over is allowed and will be shown as over target.`;
+export const contractOverHelp=(mode:ContractTrackingMode):string=>`All ${mode==='automatic'?'loads':'entries'} are kept and counted.`;
+export function contractFinishHelp(mode:ContractTrackingMode):string{
+  if(mode==='automatic')return 'The work for this item is done. Loads can still be added later and will be counted.';
+  return `The work for this target is done. Entries can still be logged later and will be counted.${mode==='linked_manual'?' Loads added later are only listed under Delivered records.':''}`;
+}
+/** Why a reason is asked: `tracking` for Change how used is tracked, `edit` for Save change. */
+export function contractReasonHelp(mode:ContractTrackingMode,change:'tracking'|'edit'):string{
+  const why=mode!=='automatic'?'Required because this target already has linked loads, adjustments or entries.'
+    :change==='tracking'?'Required because loads, adjustments or entries already count.':'Required because loads or adjustments already count.';
+  return `${why} ${change==='tracking'?'It is kept in the history.':'The old values stay in the history.'}`;
+}
+export const contractRemovedMaterialMessage=(mode:ContractTrackingMode,materialName:string):string=>
+  `${materialName} has loads ${mode==='linked_manual'?'linked to':'counted in'} this target. Move or remove those loads first.`;
+
+/* Daily Report, Totals and exports: the Linked manual words are used only when the project has such a target. */
+export const contractDailyHint=(hasLinkedManual:boolean|undefined):string=>hasLinkedManual
+  ?'As of this work date. Automatic targets count their linked loads. Linked manual targets count what was logged by hand. Units are never converted.'
+  :'Automatically calculated from the loads linked to each target, as of this work date. A load in another unit is never converted and is not counted.';
+export const contractDailyEmpty=(hasLinkedManual:boolean|undefined):string=>hasLinkedManual?'No quantity target changed on this date.':'No quantity target received a load on this date.';
+export const contractTotalsHelp=(hasLinkedManual:boolean):string=>
+  `Adds, beside each material that has a target in this project, the target quantity, what counts toward it and the % complete. ${hasLinkedManual?'A Linked manual target shows what was logged by hand, not its loads.':'Counted can be lower than Delivered when some loads are not linked to the target.'}`;
+export const contractCountedLabel=(tracking:ContractTrackingMode|undefined):string=>tracking==='linked_manual'?'Logged by hand':'Counted';
 
 export const contractTrackingLabel=(mode:ContractTrackingMode):string=>mode==='linked_manual'?'LINKED MANUAL':mode==='manual'?'MANUAL':'AUTOMATIC';
 

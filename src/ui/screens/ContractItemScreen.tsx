@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractItemDetail,ContractLoadDetail,ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
-import {contractDeliveredLines,contractHistoryLabel,contractTrackingMode,groupContractLoadsByDay,groupDeliveredRecordsByDay,hasQuantity,type ContractUnitTotal} from '../../domain/contractQuantities';
+import {contractDeliveredLines,contractHistoryLabel,contractOverHelp,contractTrackingMode,contractWarningHelp,groupContractLoadsByDay,groupDeliveredRecordsByDay,hasQuantity,type ContractUnitTotal} from '../../domain/contractQuantities';
 import {localDateKey} from '../../domain/fuel';
 import type {Project} from '../../domain/loads';
 import {AppButton,AppCard,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
@@ -70,9 +70,9 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
       <ContractBar item={item} usage={usage}/>
       <ContractWorkAndUse item={item} usage={usage}/>
       <ContractFigures item={item} usage={usage}/>
-      {!complete&&usage.warning==='near'?<Text style={styles.amber}><Text style={styles.bold}>90% of the target is used.</Text> {contractAmount(usage.remaining)} {unit} left. Loads can still be recorded; going over is allowed and will be shown as over target.</Text>:null}
-      {!complete&&usage.warning==='full'?<Text style={styles.amber}><Text style={styles.bold}>The target quantity is reached.</Text> Loads can still be recorded; going over is allowed and will be shown as over target.</Text>:null}
-      {usage.overContract?<Text style={styles.red}><Text style={styles.bold}>Over target by {contractAmount(usage.overBy)} {unit} ({contractPercent(usage)} used).</Text> All loads are kept and counted.{usage.valueOverUsd!==null?` Value over target: ${contractUsd(usage.valueOverUsd)}.`:''}</Text>:null}
+      {!complete&&usage.warning==='near'?<Text style={styles.amber}><Text style={styles.bold}>90% of the target is used.</Text> {contractAmount(usage.remaining)} {unit} left. {contractWarningHelp(mode)}</Text>:null}
+      {!complete&&usage.warning==='full'?<Text style={styles.amber}><Text style={styles.bold}>The target quantity is reached.</Text> {contractWarningHelp(mode)}</Text>:null}
+      {usage.overContract?<Text style={styles.red}><Text style={styles.bold}>Over target by {contractAmount(usage.overBy)} {unit} ({contractPercent(usage)} used).</Text> {contractOverHelp(mode)}{usage.valueOverUsd!==null?` Value over target: ${contractUsd(usage.valueOverUsd)}.`:''}</Text>:null}
       {complete&&usage.lateLoads.length?<Text style={styles.amber}><Text style={styles.bold}>A load was added after this item was finished.</Text> {usage.lateLoads.map(value=>`${value.reference} · ${contractDay(value.date)} · ${contractAmount(value.quantity!)} ${unit}`).join('; ')} {usage.lateLoads.length===1?'is':'are'} counted. Reopen the item if the work continued.</Text>:null}
       {complete&&!usage.overContract?<Text style={styles.green}><Text style={styles.bold}>{usage.savingUsd!==null?`Saving: ${contractAmount(usage.leftover)} ${unit} · ${contractUsd(usage.savingUsd)}`:`Leftover: ${contractAmount(usage.leftover)} ${unit}`}</Text>{usage.savingUsd!==null?` (${contractAmount(usage.leftover)} ${unit} × ${contractUsd(item.unitPriceUsd!)}).`:'.'}{item.completedOn?` Finished on ${contractDay(item.completedOn)}.`:''}</Text>:null}
       <View style={styles.facts}>

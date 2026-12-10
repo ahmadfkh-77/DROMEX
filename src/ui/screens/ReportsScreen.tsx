@@ -21,7 +21,7 @@ import {describeWallConsumptionQuantity,formatCubicMetres,formatVolumeCalculatio
 import {baseStatusLabels} from '../../domain/wallBase';
 import {describeFoundationQuantity,hasLegacyMaterialRecord} from '../../domain/foundations';
 import {CONTRACT_SECTION_PREFERENCE_KEY,CONTRACT_WHOLE_PROJECT_PREFERENCE_KEY,WALL_SECTION_PREFERENCE_KEY,describeContractSectionPreference,describeContractWholeProjectPreference,describeFoundationSectionPreference,describeWallSectionPreference,parseFoundationSectionPreference,parseSectionPreference,serializeFoundationSectionPreference,serializeSectionPreference,FOUNDATION_SECTION_PREFERENCE_KEY} from '../../domain/reportSectionPreferences';
-import {contractTrackingLabel,type ContractDayReport} from '../../domain/contractQuantities';
+import {contractDailyEmpty,contractDailyHint,contractTrackingLabel,type ContractDayReport} from '../../domain/contractQuantities';
 import { SearchableSelect } from '../components/SearchableSelect';
 import {CustomResourcePicker} from '../components/CustomResourcePicker';
 import {SupervisorSignoffPicker} from '../components/SupervisorSignoffPicker';
@@ -432,7 +432,7 @@ function DailyReportEditor({ setup, project, draft, reports, loadLinks={}, linke
 
       {/* DEC-537. Quantity Targets: read-only progress as of this work date, with the two stored switches for issued output. */}
       <LedgerSection number="06" title="Quantity Targets" badge={contractProgress?.summary.itemCount?(contractProgress.targets.length?`${contractProgress.targets.length} target${contractProgress.targets.length===1?'':'s'}`:'No targets today'):'No targets'} open={openSections.has('contracts')} onToggle={()=>toggleSection('contracts')} reducedMotion={reducedMotion}>
-        <Text style={styles.sectionHint}>Automatically calculated from the loads linked to each target, as of this work date. A load in another unit is never converted and is not counted.</Text>
+        <Text style={styles.sectionHint}>{contractDailyHint(contractProgress?.hasLinkedManual)}</Text>
         <SectionSwitch value={includeContractSection} onChange={value=>onToggleSectionPreference('contract',value)} label="Include in PDF and Excel exports" hint={describeContractSectionPreference(includeContractSection)}/>
         <SectionSwitch value={includeContractWholeProject} disabled={!includeContractSection} onChange={value=>onToggleSectionPreference('contractWhole',value)} label="Include whole-project completion" hint={describeContractWholeProjectPreference(includeContractWholeProject)}/>
         {contractProgress?.summary.itemCount?<>
@@ -445,7 +445,7 @@ function DailyReportEditor({ setup, project, draft, reports, loadLinks={}, linke
               <Text style={styles.recordMeta}>Target {targetQty(item.quantity)} {item.unitSymbol} · {usage.overContract?`over by ${targetQty(usage.overBy)} ${item.unitSymbol}`:`${targetQty(usage.remaining)} ${item.unitSymbol} remaining`}</Text>
               {target.notCountedToday?<Text style={styles.recordMeta}>{target.notCountedToday} load{target.notCountedToday===1?'':'s'} in another unit not counted</Text>:null}
             </View>;
-          }):<Text style={styles.helper}>No quantity target received a load on this date.</Text>}
+          }):<Text style={styles.helper}>{contractDailyEmpty(contractProgress.hasLinkedManual)}</Text>}
           {contractProgress.summary.overallPercentUsed!==null?<View style={styles.recordRow}>
             <View style={styles.recordTop}><Text style={styles.recordName}>Whole project · {contractProgress.summary.itemCount} target{contractProgress.summary.itemCount===1?'':'s'}</Text><Text style={styles.recordStrongValue}>{contractProgress.summary.overallPercentUsed.toFixed(1)}%</Text></View>
             <Text style={styles.recordMeta}>{contractProgress.summary.overallBasis==='value'?'Weighted by target value, because every target has a price.':'Average of the targets, because not every target has a price.'}</Text>

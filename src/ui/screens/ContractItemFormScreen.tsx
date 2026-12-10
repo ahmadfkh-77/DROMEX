@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,Alert,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractFormSetup,ContractItemDetail,ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
-import {contractChangeLines,contractHistoryDetail,contractHistoryLabel,contractModeChangeSummary,contractTrackingMode,validateContractItemDraft,type ContractItemDraft,type ContractModePlan,type ContractTrackingMode} from '../../domain/contractQuantities';
+import {contractChangeLines,contractHistoryDetail,contractHistoryLabel,contractModeChangeSummary,contractReasonHelp,contractTrackingMode,validateContractItemDraft,type ContractItemDraft,type ContractModePlan,type ContractTrackingMode} from '../../domain/contractQuantities';
 import {localDateKey} from '../../domain/fuel';
 import type {Project} from '../../domain/loads';
 import {AppButton,AppCard,AppField,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
@@ -73,6 +73,7 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
   const editing=Boolean(detail);
   const cancelled=Boolean(detail?.item.cancelledAt);
   const needsReason=editing&&Boolean(detail?.editNeedsReason);
+  const savedMode=detail?contractTrackingMode(detail.item):'automatic';
   const canSave=!busy&&!cancelled&&result.ok&&(!editing||(changes.length>0&&(!needsReason||reason.trim().length>0)));
   const groups=useMemo(()=>{
     const byCategory=new Map<string,{id:string;label:string;options:{id:string;label:string;detail?:string}[]}>();
@@ -155,7 +156,7 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
           <Text style={[styles.flex,styles.confirmText]}>I understand these entries will stop counting</Text>
         </TouchableOpacity>:null}
         <AppField label={needsModeReason?'Reason for the change *':'Reason for the change (optional)'} value={modeReason} onChangeText={setModeReason} placeholder="For example Tracked in metres on site"/>
-        {needsModeReason?<Text style={styles.helper}>Required because loads, adjustments or entries already count. It is kept in the history.</Text>:null}
+        {needsModeReason?<Text style={styles.helper}>{contractReasonHelp(savedMode,'tracking')}</Text>:null}
         <AppButton label="Change how used is tracked" onPress={()=>void switchMode()} disabled={!canSwitch} busy={busy}/>
         {!canSwitch&&!busy?<Text style={styles.helper}>The button stays grey until {plan.needsConfirm?'the box is ticked and ':''}{needsModeReason?'a reason is written':'you are ready'}.</Text>:null}
       </View>:null}
@@ -180,7 +181,7 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
     {editing&&changes.length?<Text style={styles.quiet}>Changed: {changes.join(' · ')}.</Text>:null}
     {needsReason&&changes.length?<AppCard>
       <AppField label="Reason for the change *" value={reason} onChangeText={setReason} placeholder="For example Variation order VO-03 approved"/>
-      <Text style={styles.helper}>Required because loads or adjustments already count. The old values stay in the history.</Text>
+      <Text style={styles.helper}>{contractReasonHelp(savedMode,'edit')}</Text>
     </AppCard>:null}
     {!cancelled?<AppButton label={editing?'Save change':'Save target'} onPress={()=>void save()} disabled={!canSave} busy={busy}/>:null}
 

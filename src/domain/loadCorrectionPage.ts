@@ -11,7 +11,8 @@ import { formatCorrectionDate } from './supplierCorrection';
 /** Which small sheet a line opens. */
 export type LoadCorrectionSheet = 'date' | 'customer' | 'place' | 'item' | 'target' | 'quantity' | 'conversion' | 'driver' | 'truck' | 'price' | 'notes';
 export type LoadCorrectionLine = { key: string; label: string; value: string; sheet: LoadCorrectionSheet; signature: string; locked: boolean };
-export type LoadCorrectionTarget = { label: string; signature: string };
+/** `title` is the line's own label when the target's tracking changes it (Linked to target). */
+export type LoadCorrectionTarget = { label: string; signature: string; title?: string };
 
 const clean = (value: string | undefined | null) => (value ?? '').trim().replace(/\s+/g, ' ');
 const numberText = (value: string | undefined) => { const text = clean(value).replace(',', '.'); const parsed = Number(text); return text && Number.isFinite(parsed) ? String(parsed) : text; };
@@ -57,7 +58,7 @@ export function loadCorrectionLines(selected: ConfirmedLoad, form: LoadCorrectio
     { key: 'place', label: 'Delivered to', value: place, sheet: 'place', signature: `${effective.projectId}|${effective.projectId ? '' : clean(effective.destinationAddress)}`, locked: locks.project },
     { key: 'item', label: 'Item', value: item, sheet: 'item', signature: effective.itemId, locked: false },
   ];
-  if (target) lines.push({ key: 'target', label: 'Counts toward target', value: target.label, sheet: 'target', signature: target.signature, locked: false });
+  if (target) lines.push({ key: 'target', label: target.title ?? 'Counts toward target', value: target.label, sheet: 'target', signature: target.signature, locked: false });
   lines.push(
     { key: 'quantity', label: 'Quantity', value: quantity, sheet: 'quantity', signature: isDirect ? `${numberText(effective.directQuantity)}|${effective.directUnitId}` : `${numberText(effective.requestedQuantityKg)}|${numberText(effective.emptyWeightKg)}|${numberText(effective.fullWeightKg)}`, locked: false },
     { key: 'conversion', label: 'Converted', value: conversion ? `${conversion.name} · ${calc.billedQuantity == null ? '—' : calc.billedQuantity.toFixed(conversion.decimalPlaces)} ${conversion.outputUnitSymbol}` : 'None', sheet: 'conversion', signature: effective.conversionId, locked: locks.unit },

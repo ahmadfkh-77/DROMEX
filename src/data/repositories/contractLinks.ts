@@ -1,6 +1,6 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 
-import {plannedContractLink,type ContractHistoryKind,type ContractLinkFacts} from '../../domain/contractQuantities';
+import {plannedContractLink,type ContractHistoryKind,type ContractLinkFacts,type ContractTrackingMode} from '../../domain/contractQuantities';
 
 /** Which load table a contract link lives on: company loads (`loads`) or supplier loads (`quarry_purchases`). */
 export type ContractLoadSource='company'|'supplier';
@@ -54,7 +54,7 @@ export async function linkAtConfirmation(db:SQLiteDatabase,source:ContractLoadSo
   await insertContractHistory(db,{contractItemId,kind:'load_linked',reason:null,details:{source,loadId,reference:load!.reference,atConfirmation:true},createdAt:now});
 }
 
-export type CompanyContractLinkPlan={previousId:string|null;previousName:string|null;final:string|null;finalName:string|null;automatic:'project'|'material'|null;problem:string|null};
+export type CompanyContractLinkPlan={previousId:string|null;previousName:string|null;final:string|null;finalName:string|null;automatic:'project'|'material'|null;problem:string|null;previousMode:ContractTrackingMode|null;finalMode:ContractTrackingMode|null};
 
 /**
  * DEC-536. Works out, before anything is saved, what a company load correction does to the load's target link (see plannedContractLink),
@@ -66,15 +66,17 @@ export async function planCompanyContractLink(db:SQLiteDatabase,loadId:string,re
   const ids=[...new Set([previousId,requested||null].filter((value):value is string=>!!value))];
   const targets:ContractLinkFacts[]=[];
   const names=new Map<string,string>();
+  const modes=new Map<string,ContractTrackingMode>();
   for(const id of ids){
-    const item=await db.getFirstAsync<{id:string;project_id:string;name:string;cancelled_at:string|null}>('SELECT id,project_id,name,cancelled_at FROM contract_items WHERE id=?',id);
+    const item=await db.getFirstAsync<{id:string;project_id:string;name:string;cancelled_at:string|null;tracking_mode:ContractTrackingMode|null}>('SELECT id,project_id,name,cancelled_at,tracking_mode FROM contract_items WHERE id=?',id);
     if(!item)continue;
     const materials=await db.getAllAsync<{item_id:string}>('SELECT item_id FROM contract_item_materials WHERE contract_item_id=? AND removed_at IS NULL',id);
     targets.push({id:item.id,projectId:item.project_id,cancelled:!!item.cancelled_at,materialIds:materials.map(value=>value.item_id)});
     names.set(item.id,item.name);
+    modes.set(item.id,item.tracking_mode??'automatic');
   }
   const plan=plannedContractLink({current:previousId,requested,projectId,itemId,itemName,targets});
-  return{previousId,previousName:previousId?names.get(previousId)??null:null,final:plan.final,finalName:plan.final?names.get(plan.final)??null:null,automatic:plan.automatic,problem:plan.problem};
+  return{previousId,previousName:previousId?names.get(previousId)??null:null,final:plan.final,finalName:plan.final?names.get(plan.final)??null:null,automatic:plan.automatic,problem:plan.problem,previousMode:previousId?modes.get(previousId)??null:null,finalMode:plan.final?modes.get(plan.final)??null:null};
 }
 
 /**

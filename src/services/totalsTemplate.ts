@@ -1,6 +1,6 @@
 import type {CompanyTotalsRecord} from '../data/repositories/CompanyTotalsRepository';
 import {buildMaterialTree,treeTotals,unitDifferences,type CompanyTotalsData,type MaterialNode,type RecordedValue,type UnitMeasures} from '../domain/companyTotals';
-import type {ContractTotalsTarget} from '../domain/contractQuantities';
+import {contractCountedLabel,type ContractTotalsTarget} from '../domain/contractQuantities';
 import {formatFuelPriceUsd,fuelPriceFromStored,fuelTypeLabels} from '../domain/fuel';
 import {contractModeBadgeHtml} from './contractModeBadge';
 import {breakAfterHyphens,colgroup,columnWidths,type ColumnSpec} from './pdfColumns';
@@ -72,7 +72,7 @@ function targetTiles(material:MaterialNode,targets:readonly ContractTotalsTarget
     const tone=target.warning==='over'?'over':target.warning==='near'?'near':'';
     return `<div class="figure target"><div class="target-name">Target &middot; ${t(target.name)}${contractModeBadgeHtml(target.tracking)}</div><div class="target-cells">
       <div class="figure-cell"><span class="figure-label">Target</span><b>${e(formatTotalQuantity(target.quantity,target.unitSymbol))}</b></div>
-      <div class="figure-cell"><span class="figure-label">Counted</span><b>${e(formatTotalQuantity(target.counted,target.unitSymbol))}</b></div>
+      <div class="figure-cell"><span class="figure-label">${contractCountedLabel(target.tracking)}</span><b>${e(formatTotalQuantity(target.counted,target.unitSymbol))}</b></div>
       <div class="figure-cell"><span class="figure-label">% complete</span><b class="${tone?`pct-${tone}`:''}">${target.percentUsed.toFixed(1)}%</b></div></div>
       <div class="target-bar ${tone}"><i style="width:${Math.min(100,Math.max(0,target.percentUsed))}%"></i></div>${target.overBy>0?`<div class="target-over">Over target by ${e(formatTotalQuantity(target.overBy,target.unitSymbol))}</div>`:''}</div>`;
   }).join('');

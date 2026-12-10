@@ -1,3 +1,4 @@
+import { contractLinkHistoryField, type ContractTrackingMode } from './contractQuantities';
 import type { SignerDisplay } from './documentSigners';
 import {
   calculateLoad,
@@ -150,7 +151,7 @@ export function correctedUnitSymbol(effective: LoadDraft, options: LoadSetupOpti
  * The fields this correction changes, each with what it was and what it becomes. Used for the CHANGED tags and
  * the list above the reason, and saved as the history entry. Only fields that really differ are returned.
  */
-export function correctionChanges(selected: ConfirmedLoad, draft: LoadCorrectionDraft, options: LoadSetupOptions, signerLabel: (selection: { signerId: string; display: SignerDisplay }) => string = (selection) => selection.signerId, target?: { was: string | null; now: string | null }): LoadCorrectionChange[] {
+export function correctionChanges(selected: ConfirmedLoad, draft: LoadCorrectionDraft, options: LoadSetupOptions, signerLabel: (selection: { signerId: string; display: SignerDisplay }) => string = (selection) => selection.signerId, target?: { was: string | null; now: string | null; wasMode?: ContractTrackingMode | null; nowMode?: ContractTrackingMode | null }): LoadCorrectionChange[] {
   const effective = correctionToLoadDraft(selected, draft);
   const isDirect = selected.quantityMethod === 'direct';
   const conversion = options.conversions.find((value) => value.id === effective.conversionId);
@@ -183,7 +184,7 @@ export function correctionChanges(selected: ConfirmedLoad, draft: LoadCorrection
   const before = selected.signaturePaths;
   const after = effective.driverSignaturePaths;
   if (!same(before, after)) rows.push(['Driver signature', before.length ? 'Signed' : 'Unsigned', after.length ? (before.length ? 'Re-signed' : 'Signed') : 'Unsigned']);
-  if (target) rows.splice(5, 0, ['Counts toward target', target.was ?? 'Not linked', target.now ?? 'Not linked']);
+  if (target) rows.splice(5, 0, [contractLinkHistoryField(target.wasMode, target.nowMode), target.was ?? 'Not linked', target.now ?? 'Not linked']);
   if (draft.supplierSignature !== undefined) {
     const was = selected.supplierSignature ? `${selected.supplierSignature.name}${selected.supplierSignature.display === 'name_only' ? ' (name only)' : ''}` : 'None';
     const now = draft.supplierSignature ? signerLabel(draft.supplierSignature) : 'None';
@@ -204,4 +205,6 @@ export type LoadCorrectionContext = {
   issuedDocumentCount: number;
   /** DEC-536. The name of the Quantity Target this load counts toward today, or null when it is not linked. */
   contractTargetName: string | null;
+  /** How that target is tracked, for the words only. Absent when not linked. */
+  contractTargetMode?: ContractTrackingMode;
 };

@@ -15,7 +15,7 @@ import {
   buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
   type CompanyTotalsData,type CompanyTotalsFilters,type CustomerChoice,type MaterialNode,type ProjectNode,type SupplierNode,type TotalsView,type UnitMeasures,
 } from '../../../domain/companyTotals';
-import type {ContractTotalsTarget} from '../../../domain/contractQuantities';
+import {contractTotalsHelp,type ContractTotalsTarget} from '../../../domain/contractQuantities';
 import {describeTotalsRange,formatTotalQuantity,validateTotalsFilters,type ProjectFuelFill} from '../../../domain/projectTotals';
 import {companyContactLine,customerBox} from '../../../domain/projectTotalsPdf';
 import {driverChoices,driverNamesLabel,type DriverChoice} from '../../../domain/totalsDrivers';
@@ -97,6 +97,13 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
   const fuelChoiceShown=Boolean(loadFuelFills)&&scope.kind==='project'&&!level.material;
   /** DEC-539. Quantity Targets belong to a project, so the choice is offered on Project Totals only, never on a records level. */
   const targetsChoiceShown=Boolean(loadContractTargets)&&scope.kind==='project'&&!(level.supplier);
+  /** Whether the export help must say a Linked manual target shows hand entries, not loads. Read only while the sheet is open. */
+  const[handTargets,setHandTargets]=useState(false);
+  useEffect(()=>{
+    let active=true;setHandTargets(false);
+    if(exportOpen&&targetsChoiceShown)loadContractTargets!(filters.toDate||null).then(values=>{if(active)setHandTargets(values.some(value=>value.tracking==='linked_manual'));}).catch(()=>{});
+    return()=>{active=false;};
+  },[exportOpen,targetsChoiceShown,filters.toDate]); // eslint-disable-line react-hooks/exhaustive-deps
   const[exportMessage,setExportMessage]=useState<{kind:'success'|'error';text:string}|null>(null);
 
   const issues=validateTotalsFilters({fromDate:filters.fromDate,toDate:filters.toDate,itemKey:'',supplierKey:'',unitKey:'',view:'all'});
@@ -313,7 +320,7 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
       {fuelChoiceShown?<SegmentedChoice label="Fuel" options={[{id:'leave',label:'Leave out'},{id:'include',label:'Include fuel list'}]} selectedId={exportFuel} onSelect={setExportFuel}/>:null}
       {fuelChoiceShown&&exportFuel==='include'?<Text style={styles.helper}>Adds fuel per type and equipment and every fill in the Covering dates. Prices and cost appear only with prices.</Text>:null}
       {targetsChoiceShown?<SegmentedChoice label="Quantity Targets" options={[{id:'leave',label:'Leave out'},{id:'show',label:'Show target and % complete'}]} selectedId={exportTargets} onSelect={setExportTargets}/>:null}
-      {targetsChoiceShown&&exportTargets==='show'?<Text style={styles.helper}>Adds, beside each material that has a target in this project, the target quantity, what counts toward it and the % complete. Counted can be lower than Delivered when some loads are not linked to the target.</Text>:null}
+      {targetsChoiceShown&&exportTargets==='show'?<Text style={styles.helper}>{contractTotalsHelp(handTargets)}</Text>:null}
       {headers?<HeaderCompanyPicker headers={headers} value={headerKind} onChange={setHeaderKind} remember={scope.kind==='project'&&!atRecords?{checked:rememberHeader,onChange:setRememberHeader}:undefined} onOpenSetups={onOpenCompanySetups?()=>{setExportOpen(false);onOpenCompanySetups();}:undefined}/>:null}
       {headers?<HeaderCustomizer value={headerCustom} onChange={setHeaderCustom}/>:null}
       {!atRecords&&driverOptions.length?<DriverPicker choices={driverOptions} selected={exportDrivers} onChange={setExportDrivers} total={exportDriverTotal} onTotal={setExportDriverTotal}/>:null}

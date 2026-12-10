@@ -1,7 +1,7 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 
 import {
-  applyContractItemEdit,cancelContractItem,contractTrackingMode,planTrackingModeChange,validateSiteEntry,candidateContractItems,computeContractUsage,contractTotalsTargets,dailyContractProgress,dailyContractTargetTable,finalContractReport,finishContractItem,groupContractLoadsByDay,
+  applyContractItemEdit,cancelContractItem,contractTrackingMode,planTrackingModeChange,validateSiteEntry,candidateContractItems,contractRemovedMaterialMessage,computeContractUsage,contractTotalsTargets,dailyContractProgress,dailyContractTargetTable,finalContractReport,finishContractItem,groupContractLoadsByDay,
   reopenContractItem,summarizeContractProject,validateContractAdjustment,validateContractItemDraft,validateContractReason,
   type ContractAdjustment,type ContractModeChange,type ContractModePlan,type ContractTrackingMode,type ContractSiteEntry,type ContractDayEntry,type ContractDayReport,type ContractFinalReport,type ContractHistoryKind,type ContractTotalsTarget,type ContractTargetRow,type ContractItem,type ContractItemDraft,type ContractItemValues,
 } from '../../domain/contractQuantities';
@@ -282,7 +282,7 @@ export class SqliteContractQuantitiesRepository implements ContractQuantitiesRep
     const removed=current.materialIds.filter(id=>!values.materialIds.includes(id));
     for(const materialId of removed){
       const used=await this.db.getFirstAsync<{name:string}>(`SELECT item_name name FROM (${COMPANY_LOADS} WHERE l.contract_item_id=? AND l.item_id=? UNION ALL ${SUPPLIER_LOADS} WHERE q.contract_item_id=? AND q.item_id=?) LIMIT 1`,contractItemId,materialId,contractItemId,materialId);
-      if(used)throw new Error(`${used.name} has loads counted in this target. Move or remove those loads first.`);
+      if(used)throw new Error(contractRemovedMaterialMessage(mode,used.name));
     }
     const now=new Date();
     const {item,entry}=applyContractItemEdit(current,{name:values.name,unitId:values.unitId,unitSymbol:values.unitSymbol,quantity:values.quantity,unitPriceUsd:values.unitPriceUsd,materialIds:values.materialIds},{hasHistory:await this.editNeedsReason(contractItemId),reason,now});

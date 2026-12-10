@@ -1,4 +1,4 @@
-import type {ContractDayReport} from '../domain/contractQuantities';
+import {contractDailyEmpty,type ContractDayReport} from '../domain/contractQuantities';
 import {contractModeBadgeHtml} from './contractModeBadge';
 import {normalizeCustomResourceSnapshots,type CustomResourceSnapshot} from '../domain/customDirectories';
 import type {LinkedQuarryLoad} from '../domain/projectReports';
@@ -78,7 +78,7 @@ export function contractProgressHtml(progress:ContractDayReport|null|undefined,i
     const remaining=usage.overContract?`over ${fmt(usage.overBy)} ${e(item.unitSymbol)}`:`${fmt(usage.remaining)} ${e(item.unitSymbol)}`;
     const note=target.notCountedToday?`<div class="target-note">${target.notCountedToday} load${target.notCountedToday===1?'':'s'} in another unit not counted</div>`:'';
     return `<tr><td dir="auto">${e(item.name)}${contractModeBadgeHtml(usage.tracking)}${note}</td><td class="number">${fmt(target.usedToday)} ${e(item.unitSymbol)}</td><td class="number">${fmt(usage.used)} ${e(item.unitSymbol)}</td><td class="number">${fmt(item.quantity)} ${e(item.unitSymbol)}</td><td class="number">${remaining}</td><td class="number target-percent"><b class="${tone?`pct-${tone}`:''}">${percentText(usage.percentUsed)}</b><div class="target-bar ${tone}"><i style="width:${Math.min(100,Math.max(0,usage.percentUsed))}%"></i></div></td></tr>`;
-  }).join('')||'<tr><td colspan="6" class="empty">No quantity target received a load on this date</td></tr>';
+  }).join('')||`<tr><td colspan="6" class="empty">${contractDailyEmpty(progress.hasLinkedManual).replace(/\.$/,'')}</td></tr>`;
   const {summary}=progress;
   const whole=includeWholeProject&&summary.overallPercentUsed!==null
     ?`<tr class="target-whole"><td colspan="5">Whole project &middot; ${summary.itemCount} target${summary.itemCount===1?'':'s'} &middot; ${summary.overallBasis==='value'?'weighted by target value':'average of the targets'}</td><td class="number">${percentText(summary.overallPercentUsed)}</td></tr>`:'';

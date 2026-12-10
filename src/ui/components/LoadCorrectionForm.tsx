@@ -5,7 +5,7 @@ import Svg,{Path} from 'react-native-svg';
 import type {ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
 import type {DocumentSignerRepository} from '../../data/repositories/DocumentSignerRepository';
 import type {LoadRepository} from '../../data/repositories/LoadRepository';
-import type {ContractItem} from '../../domain/contractQuantities';
+import {contractLinkFieldLabel,contractLinkHelp,contractLinkOptionDetail,contractLinkRemovedInfo,contractTrackingMode,type ContractItem} from '../../domain/contractQuantities';
 import type {DocumentSigner} from '../../domain/documentSigners';
 import {correctionBaseline,correctionChanges,correctionLocks,correctionToLoadDraft,correctionVatRate,loadLocalDate,validateLoadCorrection,type LoadCorrectionContext} from '../../domain/loadCorrection';
 import {changedLoadCorrectionLines,correctedTargetKept,loadCorrectionLines,loadCorrectionTotals} from '../../domain/loadCorrectionPage';
@@ -79,13 +79,18 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
   const targetName=targetId?(targetRow?.name??(targetId===selected.contractItemId?context?.contractTargetName:null)??'Chosen target'):null;
   const targetLabel=targetId?`${targetName}${targetRow?` · ${amount(targetRow.quantity)} ${targetRow.unitSymbol}`:''}`:'Not linked';
   const showTarget=candidates.length>0||!!selected.contractItemId;
-  const target=showTarget?{label:targetLabel,signature:targetId??''}:null;
+  // How the saved link and the chosen target are tracked decides the words: a Linked manual target never says the load counts.
+  const savedMode=selected.contractItemId?context?.contractTargetMode:undefined;
+  const chosenMode=targetRow?contractTrackingMode(targetRow):targetId&&targetId===selected.contractItemId?savedMode:undefined;
+  const chosenTarget=targetId?{trackingMode:chosenMode}:null;
+  const targetTitle=contractLinkFieldLabel(chosenTarget,candidates);
+  const target=showTarget?{label:targetLabel,signature:targetId??'',title:targetTitle}:null;
   const baseTarget=showTarget?{label:selected.contractItemId?(context?.contractTargetName??'Linked target'):'Not linked',signature:selected.contractItemId??''}:null;
-  const targetChange=(targetId??null)!==(selected.contractItemId??null)?{was:selected.contractItemId?context?.contractTargetName??null:null,now:targetName}:undefined;
+  const targetChange=(targetId??null)!==(selected.contractItemId??null)?{was:selected.contractItemId?context?.contractTargetName??null:null,now:targetName,wasMode:savedMode,nowMode:chosenMode}:undefined;
 
-  const changes=useMemo(()=>options?correctionChanges(selected,form,options,signerLabel,targetChange):[],[selected,form,options,signerLabel,targetChange?.was,targetChange?.now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changes=useMemo(()=>options?correctionChanges(selected,form,options,signerLabel,targetChange):[],[selected,form,options,signerLabel,targetChange?.was,targetChange?.now,targetChange?.wasMode,targetChange?.nowMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const issues=useMemo(()=>options?validateLoadCorrection(selected,form,options,payments):[],[selected,form,options,payments]);
-  const lines=useMemo(()=>options?loadCorrectionLines(selected,form,options,target,payments):[],[selected,form,options,target?.label,target?.signature,payments]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lines=useMemo(()=>options?loadCorrectionLines(selected,form,options,target,payments):[],[selected,form,options,target?.label,target?.signature,target?.title,payments]); // eslint-disable-line react-hooks/exhaustive-deps
   const baseLines=useMemo(()=>options?loadCorrectionLines(selected,correctionBaseline(selected),options,baseTarget,payments):[],[selected,options,baseTarget?.label,baseTarget?.signature,payments]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed=useMemo(()=>changedLoadCorrectionLines(baseLines,lines),[baseLines,lines]);
   const totals=useMemo(()=>options?loadCorrectionTotals(selected,form,options):{subtotal:null,vatRatePercent:0,vatAmount:null,total:null},[selected,form,options]);
@@ -174,11 +179,11 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
       case 'item':return <>
         <GroupedSearchableSelect variant="open" label="Load-enabled item *" groups={itemGroups} selectedId={form.itemId??''} onSelect={selectItem} placeholder="Choose category, then item"/>
         {help(`The load number stays ${selected.loadNumber??selected.transactionNumber} even if the item changes.`)}
-        {selected.contractItemId?<Text style={styles.info}>Changing the item removes the target link. Choose it again under Counts toward target if the load still counts.</Text>:null}
+        {selected.contractItemId?<Text style={styles.info}>{contractLinkRemovedInfo({trackingMode:savedMode})}</Text>:null}
       </>;
       case 'target':return <>
-        <SearchableSelect variant="open" label="Counts toward target" options={candidates.map(value=>({id:value.id,label:value.name,detail:`${amount(value.quantity)} ${value.unitSymbol} target`}))} selectedId={targetId??''} onSelect={id=>set('contractItemId',id)} allowClear placeholder="Not linked to a target"/>
-        {help("Optional. The project's target this load counts toward. Only targets of this project that use this item are listed.")}
+        <SearchableSelect variant="open" label={targetTitle} options={candidates.map(value=>({id:value.id,label:value.name,detail:contractLinkOptionDetail(value)}))} selectedId={targetId??''} onSelect={id=>set('contractItemId',id)} allowClear placeholder="Not linked to a target"/>
+        {help(contractLinkHelp(chosenTarget,candidates))}
         <Text style={styles.info}>Changing the project or the item removes this link automatically, and a line is added to the correction history.</Text>
       </>;
       case 'quantity':return isDirect?<>
