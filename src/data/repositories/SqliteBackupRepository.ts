@@ -8,7 +8,7 @@ import {Platform} from 'react-native';
 import type {BackupExportResult,BackupPreview,BackupProgressListener,RestoreResult,SelectedBackup} from '../../domain/backup';
 import {DATABASE_VERSION,migrateDatabase} from '../database/migrations';
 import type {BackupRepository} from './BackupRepository';
-import {createBackupArchive,decodeBackupArchive,materializeArchiveMedia,previewFromManifest,type DecodedArchive} from '../../services/backup/BackupArchive';
+import {createBackupArchive,decodeBackupArchive,materializeArchiveMedia,openableImage,previewFromManifest,type DecodedArchive} from '../../services/backup/BackupArchive';
 import {decryptBackupBytes,encryptBackupBytes,pause,validateNewBackupPassword,type BackupProgress} from '../../services/backup/BackupCrypto';
 import {readBytes,saveToSafDirectory,writeBytes} from '../../services/backup/BackupFiles';
 
@@ -63,10 +63,11 @@ export class SqliteBackupRepository implements BackupRepository{
       rollbackTo={database:await this.db.serializeAsync(),preferences:await readPreferences()};
       await backupDatabaseAsync({sourceDatabase:validated.database,destDatabase:this.db});
       await replacePreferences(validated.decoded.preferences);
-      await this.db.execAsync('PRAGMA foreign_keys = ON; PRAGMA wal_checkpoint(FULL);');
+      // A safeguard: SQLite keeps the live database in WAL mode through the copy; this makes sure of it.
+      await this.db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA wal_checkpoint(FULL);');
       return{preview:validated.preview,safetyBackupFilename:safety.filename,safetyBackupLocalUri:safety.localUri,safetyBackupDestinationUri:safetyDestinationUri};
     }catch(cause){
-      if(rollbackTo)try{const rollback=await deserializeDatabaseAsync(rollbackTo.database);try{await backupDatabaseAsync({sourceDatabase:rollback,destDatabase:this.db});await replacePreferences(rollbackTo.preferences);}finally{await rollback.closeAsync();}}catch{}
+      if(rollbackTo)try{const rollback=await deserializeDatabaseAsync(openableImage(rollbackTo.database));try{await backupDatabaseAsync({sourceDatabase:rollback,destDatabase:this.db});await replacePreferences(rollbackTo.preferences);}finally{await rollback.closeAsync();}}catch{}
       throw cause;
     }finally{await validated.database.closeAsync();}
   }
@@ -81,7 +82,7 @@ export class SqliteBackupRepository implements BackupRepository{
     report('unpack');await pause();
     const decoded=decodeBackupArchive(checked.plain);
     if(decoded.manifest.databaseVersion>DATABASE_VERSION)throw new Error('This backup was created by a newer DROMEX version. Update the app first.');
-    const database=await deserializeDatabaseAsync(decoded.databaseBytes);
+    const database=await deserializeDatabaseAsync(openableImage(decoded.databaseBytes));
     try{await assertDatabaseValid(database);if(decoded.manifest.databaseVersion<DATABASE_VERSION)await migrateDatabase(database);await assertDatabaseValid(database);this.checked=checked;return{decoded,database,preview:previewFromManifest(decoded.manifest,checked.encryptedBytes)};}catch(cause){await database.closeAsync();throw cause;}
   }
 

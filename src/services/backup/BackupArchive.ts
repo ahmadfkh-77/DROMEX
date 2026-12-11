@@ -36,7 +36,7 @@ export async function createBackupArchive(db:SQLiteDatabase,preferences:Array<[s
   const recordCounts=await collectCounts(db);
   // The database and manifest are compressed; photos and other attachments are stored as they are (a JPEG does not shrink, and
   // compressing it only costs time and memory). Both read back the same way.
-  const files:Zippable={'database.sqlite':await db.serializeAsync(),'preferences.json':strToU8(JSON.stringify(preferences))};
+  const files:Zippable={'database.sqlite':openableImage(await db.serializeAsync()),'preferences.json':strToU8(JSON.stringify(preferences))};
   const media:MediaLocator[]=[];
   const archivedByUri=new Map<string,string>();
   for(const spec of singleSpecs){
@@ -51,6 +51,17 @@ export async function createBackupArchive(db:SQLiteDatabase,preferences:Array<[s
   files['manifest.json']=strToU8(JSON.stringify(manifest));
   // Level 1: about half the time of level 6 on a phone, for a file only slightly larger. Any level reads back the same way.
   return{bytes:zipSync(files,{level:1}),manifest};
+}
+
+/**
+ * The phone keeps its database in WAL mode and a copy of it says so (bytes 18 and 19 of the SQLite header are 2). Such a copy cannot
+ * be opened from memory ("unable to open database file"), so those two bytes are set back to 1. The copy already holds every record,
+ * because it is read through the database itself. Anything else is returned untouched.
+ */
+export function openableImage(bytes:Uint8Array):Uint8Array{
+  if(bytes.length<100||(bytes[18]!==2&&bytes[19]!==2)||strFromU8(bytes.subarray(0,15))!=='SQLite format 3')return bytes;
+  const copy=bytes.slice();copy[18]=1;copy[19]=1;
+  return copy;
 }
 
 export function decodeBackupArchive(bytes:Uint8Array):DecodedArchive{
