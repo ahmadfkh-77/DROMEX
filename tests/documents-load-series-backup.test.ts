@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import {strToU8,zipSync} from 'fflate';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 
+vi.mock('expo-file-system',()=>({File:class{}}));
 vi.mock('expo-file-system/legacy',()=>({documentDirectory:'file:///test/'}));
 
 import {DATABASE_VERSION} from '../src/data/database/migrations';

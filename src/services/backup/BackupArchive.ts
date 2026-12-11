@@ -49,7 +49,8 @@ export async function createBackupArchive(db:SQLiteDatabase,preferences:Array<[s
   }
   const manifest:BackupManifest={format:BACKUP_ARCHIVE_FORMAT,formatVersion:BACKUP_ARCHIVE_VERSION,backupId,createdAt,appVersion:DROMEX_APP_VERSION,databaseVersion,recordCounts,preferenceCount:preferences.length,media};
   files['manifest.json']=strToU8(JSON.stringify(manifest));
-  return{bytes:zipSync(files,{level:6}),manifest};
+  // Level 1: about half the time of level 6 on a phone, for a file only slightly larger. Any level reads back the same way.
+  return{bytes:zipSync(files,{level:1}),manifest};
 }
 
 export function decodeBackupArchive(bytes:Uint8Array):DecodedArchive{

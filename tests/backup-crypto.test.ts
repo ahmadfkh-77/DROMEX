@@ -1,6 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {strToU8,zipSync} from 'fflate';
 
+vi.mock('expo-file-system',()=>({File:class{}}));
 vi.mock('expo-file-system/legacy',()=>({documentDirectory:'file:///test/'}));
 
 import {BACKUP_ARCHIVE_FORMAT,BACKUP_ARCHIVE_VERSION,decodeBackupArchive,previewFromManifest,type BackupManifest} from '../src/services/backup/BackupArchive';

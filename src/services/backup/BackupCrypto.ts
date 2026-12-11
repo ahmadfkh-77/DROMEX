@@ -1,7 +1,6 @@
 import {gcm} from '@noble/ciphers/aes';
-import {sha256} from '@noble/hashes/sha256';
-import {pbkdf2Async} from '@noble/hashes/pbkdf2';
 import {bytesToUtf8,utf8ToBytes} from '@noble/hashes/utils';
+import {pbkdf2Sha256} from './Pbkdf2Sha256';
 
 const MAGIC='DROMEX-ENCRYPTED-BACKUP';
 const FORMAT_VERSION=1;
@@ -9,7 +8,12 @@ const DEFAULT_ITERATIONS=310_000;
 const AAD=utf8ToBytes(`${MAGIC}:${FORMAT_VERSION}`);
 
 type Envelope={magic:string;formatVersion:number;kdf:'PBKDF2-HMAC-SHA256';iterations:number;salt:string;cipher:'AES-256-GCM';nonce:string;payload:string};
-type CryptoOptions={iterations?:number;randomBytes?:(size:number)=>Uint8Array};
+/** The slow parts, in the order they happen; `fraction` (0 to 1) is only known for the password step. */
+export type BackupStep='read'|'unlock'|'password'|'unpack'|'pack'|'encrypt'|'decrypt'|'save';
+export type BackupProgress=(step:BackupStep,fraction?:number)=>void;
+type CryptoOptions={iterations?:number;randomBytes?:(size:number)=>Uint8Array;onProgress?:BackupProgress};
+/** Lets the screen repaint before a long piece of work that cannot pause part way. */
+export const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 
 export async function encryptBackupBytes(plain:Uint8Array,password:string,options:CryptoOptions={}):Promise<Uint8Array>{
   validateNewBackupPassword(password);
@@ -17,8 +21,9 @@ export async function encryptBackupBytes(plain:Uint8Array,password:string,option
   if(!Number.isSafeInteger(iterations)||iterations<10_000||iterations>2_000_000)throw new Error('The backup encryption work factor is invalid.');
   const random=options.randomBytes??secureRandom;
   const salt=random(16),nonce=random(12);
-  const key=await derive(password,salt,iterations);
+  const key=await derive(password,salt,iterations,'password',options.onProgress);
   try{
+    options.onProgress?.('encrypt');await pause();
     const payload=gcm(key,nonce,AAD).encrypt(plain);
     // The same JSON envelope as always, written straight into bytes: the payload is encoded into the output without ever becoming
     // a giant string, so a large backup needs a fraction of the memory and time.
@@ -31,7 +36,7 @@ export async function encryptBackupBytes(plain:Uint8Array,password:string,option
   }finally{key.fill(0);}
 }
 
-export async function decryptBackupBytes(encrypted:Uint8Array,password:string):Promise<Uint8Array>{
+export async function decryptBackupBytes(encrypted:Uint8Array,password:string,options:{onProgress?:BackupProgress}={}):Promise<Uint8Array>{
   if(!password)throw new Error('Enter the backup password.');
   let envelope:Envelope;
   // The payload is the last, very large field. Read the small header on its own and decode the payload straight from the bytes;
@@ -47,7 +52,8 @@ export async function decryptBackupBytes(encrypted:Uint8Array,password:string):P
   let salt:Uint8Array,nonce:Uint8Array,payload:Uint8Array;
   try{salt=base64ToBytes(envelope.salt);nonce=base64ToBytes(envelope.nonce);payload=payloadBytes??base64ToBytes(envelope.payload);}catch{throw new Error('This backup file is damaged.');}
   if(salt.length!==16||nonce.length!==12||payload.length<16)throw new Error('This backup file is damaged.');
-  const key=await derive(password,salt,envelope.iterations);
+  const key=await derive(password,salt,envelope.iterations,'unlock',options.onProgress);
+  options.onProgress?.('decrypt');await pause();
   try{return gcm(key,nonce,AAD).decrypt(payload);}catch{throw new Error('The backup password is incorrect, or the backup file is damaged.');}finally{key.fill(0);}
 }
 
@@ -65,7 +71,7 @@ function splitEnvelope(bytes:Uint8Array):{header:string;start:number;end:number}
 
 export function validateNewBackupPassword(password:string){if(password.length<12)throw new Error('Use a backup password of at least 12 characters.');}
 
-async function derive(password:string,salt:Uint8Array,iterations:number){return pbkdf2Async(sha256,utf8ToBytes(password.normalize('NFC')),salt,{c:iterations,dkLen:32,asyncTick:12});}
+async function derive(password:string,salt:Uint8Array,iterations:number,step:'password'|'unlock',onProgress?:BackupProgress){onProgress?.(step,0);await pause();return pbkdf2Sha256(utf8ToBytes(password.normalize('NFC')),salt,iterations,fraction=>onProgress?.(step,fraction));}
 
 function secureRandom(size:number){const cryptoValue=(globalThis as {crypto?:{getRandomValues?:<T extends ArrayBufferView|null>(array:T)=>T}}).crypto;if(!cryptoValue?.getRandomValues)throw new Error('Secure random generation is unavailable on this device.');const bytes=new Uint8Array(size);cryptoValue.getRandomValues(bytes);return bytes;}
 
