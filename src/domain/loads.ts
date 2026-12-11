@@ -55,8 +55,9 @@ export type LoadItemOption = {
  * and a Driver or an Operator on a receipt (DEC-477). `role` is that person's current directory role.
  */
 export type DriverProfile = { id: string; name: string; phone: string | null; licenseNumber: string | null; notes: string | null; isActive: boolean; role: TruckCrewRole };
-export type TruckProfile = { id: string; plate: string; makeModel: string | null; capacityKg: number | null; ownerName: string | null; notes: string | null; isActive: boolean };
-export type MachineProfile = { id: string; name: string; machineType: string | null; identifier: string | null; notes: string | null; isActive: boolean };
+/** DEC-563. `groupId` is the Trucks / Machines directory group, or null; repositories always set it. */
+export type TruckProfile = { id: string; plate: string; makeModel: string | null; capacityKg: number | null; ownerName: string | null; notes: string | null; isActive: boolean; groupId?: string | null };
+export type MachineProfile = { id: string; name: string; machineType: string | null; identifier: string | null; notes: string | null; isActive: boolean; groupId?: string | null };
 export type TruckDraft = { plate: string; makeModel?: string; capacityKg?: number | null; ownerName?: string; notes?: string };
 export type MachineDraft = { name: string; machineType?: string; identifier?: string; notes?: string };
 export type QuantityMethod = 'weighbridge' | 'direct';

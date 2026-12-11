@@ -21,6 +21,7 @@ import {HeaderSignerField,type HeaderSignerValue} from './HeaderSignerField';
 import {LoadCorrectionPage,type CorrectionSheetKey} from './LoadCorrectionPage';
 import {LoadDocuments,type DocumentViewData} from './LoadDocuments';
 import {OpenSwitch} from './OpenSwitch';
+import {RecordSelect} from './RecordSelect';
 import {SearchableSelect} from './SearchableSelect';
 import {SegmentedChoice} from './SegmentedChoice';
 import {SignaturePad} from './SignaturePad';
@@ -206,7 +207,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
         <OpenSwitch label="Driver / Operator *" options={[{id:'saved' as const,label:'Saved person'},{id:'typed' as const,label:'Type a name'}]} selectedId={driverMode} onSelect={switchDriver}/>
         {driverMode==='saved'?<>
           <SegmentedChoice mode="tabs" options={crewFilterOptions} selectedId={crewFilter} onSelect={setCrewFilter}/>
-          <SearchableSelect variant="open" label="Saved driver or operator" options={crewOptions} selectedId={form.driverId??''} onSelect={selectDriver} placeholder="Choose the person driving"/>
+          <RecordSelect kind="person" variant="open" label="Saved driver or operator" options={crewOptions} selectedId={form.driverId??''} onSelect={selectDriver} placeholder="Choose the person driving"/>
         </>:<>
           <AppField variant="open" label="Driver name *" value={typedDriver} onChangeText={value=>{setTypedDriver(value);setForm(current=>({...current,driverId:'',driverName:value}));}} autoCapitalize="words"/>
           <View style={styles.notSaved}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.helper,styles.flex]}>Used on this load only. It is not added to People.</Text></View>
@@ -215,7 +216,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
       </>;
       case 'truck':return <>
         <OpenSwitch label="Truck *" options={[{id:'saved' as const,label:'Saved truck'},{id:'typed' as const,label:'Type a plate'}]} selectedId={truckMode} onSelect={switchTruck}/>
-        {truckMode==='saved'?<SearchableSelect variant="open" label="Saved truck" options={options!.trucks.map(value=>({id:value.id,label:value.plate,detail:[value.makeModel,value.ownerName].filter(Boolean).join(' · ')}))} selectedId={form.truckId??''} onSelect={selectTruck} placeholder="Choose the truck"/>
+        {truckMode==='saved'?<RecordSelect kind="truck" variant="open" label="Saved truck" options={options!.trucks.map(value=>({id:value.id,label:value.plate,detail:[value.makeModel,value.ownerName].filter(Boolean).join(' · ')}))} selectedId={form.truckId??''} onSelect={selectTruck} placeholder="Choose the truck"/>
           :<><AppField variant="open" label="Truck plate *" value={typedPlate} onChangeText={value=>{setTypedPlate(value);setForm(current=>({...current,truckId:'',truckPlate:value}));}} autoCapitalize="characters"/>
           <View style={styles.notSaved}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.helper,styles.flex]}>Used on this load only. It is not added to Trucks.</Text></View></>}
       </>;

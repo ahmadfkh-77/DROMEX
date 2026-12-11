@@ -6,6 +6,9 @@ import { Alert, LayoutAnimation, ScrollView, StyleSheet, Text, TouchableOpacity,
 
 import type { ContractQuantitiesRepository } from '../../data/repositories/ContractQuantitiesRepository';
 import type { LoadRepository } from '../../data/repositories/LoadRepository';
+import type { DirectoryGroupRepository, TruckCrewHints } from '../../data/repositories/DirectoryGroupRepository';
+import { fillDriverForTruck, lastTripDetail } from '../../domain/receiptCrew';
+import { RecordSelect } from '../components/RecordSelect';
 import { ContractItemChoice } from '../components/ContractItemChoice';
 import { truckCrewRoleLabel, type TruckCrewRole } from '../../domain/people';
 import { calculateLoad, createAnotherItemDraft, directConversionLines, emptyLoadDraft, formatUsd, receiptEntrySteps, receiptIssueStep, receiptStepIssues, type ConfirmedLoad, type LoadDraft, type LoadSetupOptions, validateLoadDraft } from '../../domain/loads';
@@ -31,7 +34,9 @@ import { accountVatLabel, resolveVatRate, startingVatChoice } from '../../domain
 import { VatChoiceControl } from '../components/AccountVatControl';
 import { colors } from '../theme';
 
-export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirectory, onOpenProjects, initialProjectId, seriesRepository, onOpenCompanySetups, headers, contracts }: { repository: LoadRepository;
+export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirectory, onOpenProjects, initialProjectId, seriesRepository, onOpenCompanySetups, headers, contracts, groups }: { repository: LoadRepository;
+  /** DEC-563. Trucks used today and each truck's last driver; absent, nothing is pinned or filled. */
+  groups?: Pick<DirectoryGroupRepository, 'getTruckCrewHints'>;
   /** DEC-522. Offers the contract item this load counts toward; absent, the screen is exactly as before. */
   contracts?: ContractQuantitiesRepository; onBack: () => void; onOpenSetup: () => void; onOpenDirectory: () => void; onOpenProjects: () => void; initialProjectId?: string | null;
   /** DEC-500. Previews the Company Load number this load will receive. */
@@ -60,11 +65,14 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   const [typedDriver, setTypedDriver] = useState('');
   const [typedPlate, setTypedPlate] = useState('');
   const [signatureMode, setSignatureMode] = useState<'draw' | 'name'>('draw');
+  const [crewHints, setCrewHints] = useState<TruckCrewHints | null>(null);
+  // DEC-563. The driver filled from the chosen truck's last trip; a driver the Owner picks is never replaced.
+  const [autoDriverId, setAutoDriverId] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   function setEntryModes(next: LoadDraft) {
     setDriverMode(!next.driverId && next.driverName.trim() ? 'typed' : 'saved'); setTypedDriver(next.driverId ? '' : next.driverName);
     setTruckMode(!next.truckId && next.truckPlate.trim() ? 'typed' : 'saved'); setTypedPlate(next.truckId ? '' : next.truckPlate);
-    setSignatureMode('draw');
+    setSignatureMode('draw'); setAutoDriverId(null);
   }
   const [lastConfirmedDraft, setLastConfirmedDraft] = useState<LoadDraft | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -104,6 +112,15 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
     });
   }, [initialProjectId, repository]);
   useEffect(() => { loadSetup(); }, [loadSetup]);
+
+  // DEC-563. Only a convenience: if it cannot be read, the truck list simply has no "Used today" and no driver is filled.
+  const [hintsRefresh, setHintsRefresh] = useState(0);
+  useEffect(() => {
+    if (!groups) return;
+    let active = true;
+    groups.getTruckCrewHints().then((value) => { if (active) setCrewHints(value); }).catch(() => { if (active) setCrewHints(null); });
+    return () => { active = false; };
+  }, [groups, hintsRefresh]);
 
   function animateLayout() { if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); }
 
@@ -157,13 +174,21 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   function selectCustomer(id: string) { animateLayout(); setDraft((current) => { const currentProject = options?.projects.find((value) => value.id === current.projectId); return { ...current, customerId: id, projectId: currentProject?.customerId === id ? current.projectId : '', vat: current.customerId === id ? current.vat : startingVatChoice(options?.customers.find((value) => value.id === id)?.vat) }; }); setIssues([]); }
   function selectProject(id: string) { animateLayout(); const selected = options?.projects.find((value) => value.id === id); setDraft((current) => ({ ...current, projectId: id, customerId: selected?.customerId ?? current.customerId, destinationAddress: selected ? '' : current.destinationAddress, vat: selected && selected.customerId !== current.customerId ? startingVatChoice(options?.customers.find((value) => value.id === selected.customerId)?.vat) : current.vat })); setIssues([]); }
   function selectItem(id: string) { const selected = options?.items.find((value) => value.id === id); setDraft((current) => ({ ...current, itemId: id, directUnitId: current.directUnitId || selected?.defaultUnitId || '', unitPriceUsd: selected?.defaultPriceUsd == null ? current.unitPriceUsd : String(selected.defaultPriceUsd) })); }
-  function selectDriver(id: string) { const selected = options?.drivers.find((value) => value.id === id); setDraft((current) => ({ ...current, driverId: id, driverName: selected?.name ?? '' })); }
-  function selectTruck(id: string) { const selected = options?.trucks.find((value) => value.id === id); setDraft((current) => ({ ...current, truckId: id, truckPlate: selected?.plate ?? '' })); }
+  function selectDriver(id: string) { const selected = options?.drivers.find((value) => value.id === id); setAutoDriverId(null); setDraft((current) => ({ ...current, driverId: id, driverName: selected?.name ?? '' })); }
+  function selectTruck(id: string) {
+    const selected = options?.trucks.find((value) => value.id === id);
+    const fill = fillDriverForTruck({ driverMode, driverId: draft.driverId, autoDriverId, lastDriverId: crewHints?.lastDriverByTruckId[id]?.personId ?? null, eligibleIds: crew.map((value) => value.id), signed: draft.driverSignaturePaths.length > 0 });
+    if (fill) setAutoDriverId(fill.autoDriverId);
+    setDraft((current) => ({ ...current, truckId: id, truckPlate: selected?.plate ?? '', ...(fill ? { driverId: fill.driverId, driverName: crew.find((value) => value.id === fill.driverId)?.name ?? '' } : {}) }));
+  }
   // Phase 2. A conversion only applies to a direct quantity when it starts from the entered unit, so a stale choice is dropped.
   function selectQuantityMethod(quantityMethod: LoadDraft['quantityMethod']) { animateLayout(); setDraft((current) => { const keeps = quantityMethod === 'weighbridge' || options?.conversions.some((value) => value.id === current.conversionId && value.inputUnitId === current.directUnitId); return { ...current, quantityMethod, conversionId: keeps ? current.conversionId : '' }; }); setIssues([]); }
   function selectDirectUnit(id: string) { setDraft((current) => ({ ...current, directUnitId: id, conversionId: options?.conversions.some((value) => value.id === current.conversionId && value.inputUnitId === id) ? current.conversionId : '' })); setIssues([]); }
-  function switchDriverMode(mode: 'saved' | 'typed') { if (mode === driverMode) return; animateLayout(); setDriverMode(mode); setDraft((current) => ({ ...current, driverId: '', driverName: mode === 'typed' ? typedDriver : '' })); setIssues([]); }
-  function switchTruckMode(mode: 'saved' | 'typed') { if (mode === truckMode) return; animateLayout(); setTruckMode(mode); setDraft((current) => ({ ...current, truckId: '', truckPlate: mode === 'typed' ? typedPlate : '' })); setIssues([]); }
+  function switchDriverMode(mode: 'saved' | 'typed') { if (mode === driverMode) return; animateLayout(); setDriverMode(mode); setAutoDriverId(null); setDraft((current) => ({ ...current, driverId: '', driverName: mode === 'typed' ? typedDriver : '' })); setIssues([]); }
+  function switchTruckMode(mode: 'saved' | 'typed') { if (mode === truckMode) return; animateLayout(); setTruckMode(mode);
+    // A driver filled from the truck goes with it, unless a signature is already drawn.
+    const fill = fillDriverForTruck({ driverMode, driverId: draft.driverId, autoDriverId, lastDriverId: null, eligibleIds: [], signed: draft.driverSignaturePaths.length > 0 });
+    setAutoDriverId(null); setDraft((current) => ({ ...current, truckId: '', truckPlate: mode === 'typed' ? typedPlate : '', ...(fill?.driverId === '' ? { driverId: '', driverName: '' } : {}) })); setIssues([]); }
   function typeDriver(value: string) { setTypedDriver(value); setDraft((current) => ({ ...current, driverId: '', driverName: value })); setIssues([]); }
   function typePlate(value: string) { setTypedPlate(value); setDraft((current) => ({ ...current, truckId: '', truckPlate: value })); setIssues([]); }
   function chooseSignatureMode(mode: 'draw' | 'name') { if (mode === signatureMode) return; animateLayout(); setSignatureMode(mode); if (mode === 'name') setDraft((current) => ({ ...current, driverSignaturePaths: [] })); }
@@ -190,7 +215,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
     if (nextIssues.length) { setIssues(nextIssues); const first = Math.min(...nextIssues.map(receiptIssueStep)); if (first < 4) goToStep(first); setIssues(nextIssues); return; }
     Alert.alert('Confirm this load?', 'Confirmation assigns the permanent load number and transaction number. The record cannot return to Draft.', [
       { text: 'Review again', style: 'cancel' },
-      { text: 'Confirm load', onPress: () => { setBusy(true); setError(null); const submittedDraft = fittedDraft; void repository.confirmLoad(fittedDraft).then((record) => { setConfirmed(record); setLastConfirmedDraft(submittedDraft); setContractRefresh((value) => value + 1); setDraft(emptyLoadDraft); setStep(1); setShowDocuments(false); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not confirm load.')).finally(() => setBusy(false)); } },
+      { text: 'Confirm load', onPress: () => { setBusy(true); setError(null); const submittedDraft = fittedDraft; void repository.confirmLoad(fittedDraft).then((record) => { setConfirmed(record); setLastConfirmedDraft(submittedDraft); setContractRefresh((value) => value + 1); setHintsRefresh((value) => value + 1); setAutoDriverId(null); setDraft(emptyLoadDraft); setStep(1); setShowDocuments(false); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not confirm load.')).finally(() => setBusy(false)); } },
     ]);
   }
   function createAnotherItemForSameDelivery() { if (!lastConfirmedDraft) return; setIssues([]); setError(null); setMessage(null); setDraft(createAnotherItemDraft(lastConfirmedDraft)); setConfirmed(null); }
@@ -210,8 +235,8 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
       ? [['Weighing', `Empty ${draft.emptyWeightKg || '—'} · Full ${draft.fullWeightKg || '—'} · Net ${calculation.netWeightKg ?? '—'} kg`, 2] as [string, string, number], ...(draft.requestedQuantityKg.trim() ? [['Requested', `${draft.requestedQuantityKg.trim()} kg`, 2] as [string, string, number]] : [])]
       : [['Entered', `${draft.directQuantity.trim().replace(',', '.') || '—'} ${directUnit?.symbol ?? ''}`.trim(), 2] as [string, string, number]]),
     ['Quantity', calculation.billedQuantity == null ? '—' : `${calculation.billedQuantity} ${billedUnitSymbol}${conversion ? ` (${conversion.name})` : ''}`.trim(), conversion ? 3 : 2],
-    [truckCrewRoleLabel(driverRole), `${draft.driverName.trim() || 'Not chosen'}${!draft.driverId && draft.driverName.trim() ? ' (not saved)' : ''}`, 2],
     ['Truck', `${draft.truckPlate.trim() || 'Not chosen'}${!draft.truckId && draft.truckPlate.trim() ? ' (not saved)' : ''}`, 2],
+    [truckCrewRoleLabel(driverRole), `${draft.driverName.trim() || 'Not chosen'}${!draft.driverId && draft.driverName.trim() ? ' (not saved)' : ''}`, 2],
     ...(contractLabel ? [['Target', contractLabel, 3] as [string, string, number]] : []),
     ['Price', priced ? `$${Number(draft.unitPriceUsd.trim().replace(',', '.')).toFixed(2)} per ${billedUnitSymbol || 'unit'}` : 'Unpriced', 3],
     ...(priced ? [['Subtotal', formatUsd(calculation.subtotalUsd), 3] as [string, string, number], ['VAT', vatRate > 0 ? `${vatRate}% · ${formatUsd(calculation.vatAmountUsd)}` : 'No VAT', 3] as [string, string, number]] : []),
@@ -276,26 +301,28 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
             </>}
           </View>
           <View style={styles.openGroup}><Text style={styles.openGroupLabel}>WHO CARRIED IT</Text>
+            <OpenSwitch label="Truck *" options={[{ id: 'saved' as const, label: 'Saved truck' }, { id: 'typed' as const, label: 'Type a plate' }]} selectedId={truckMode} onSelect={switchTruckMode} />
+            {truckMode === 'saved' ? (
+              <RecordSelect kind="truck" pinned={usedTodaySection(crewHints)} variant="open" label="Saved truck" options={options.trucks.map((value) => ({ id: value.id, label: value.plate, detail: [value.makeModel, value.ownerName].filter(Boolean).join(' · ') }))} selectedId={draft.truckId} onSelect={selectTruck} placeholder={options.trucks.length ? 'Choose the truck' : 'No saved trucks yet. Type a plate instead.'} />
+            ) : (
+              <>
+                <AppField variant="open" label="Truck plate *" value={typedPlate} onChangeText={typePlate} autoCapitalize="characters" />
+                <View style={styles.notSavedRow}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.openHelp, styles.flex]}>Used on this load only. It is not added to Trucks.</Text></View>
+              </>
+            )}
+            <View style={styles.crewGap} />
             {/* DEC-477. Drivers and Operators can both drive a truck. The filter only narrows the list; choosing an Operator never changes their directory role. */}
             <OpenSwitch label="Driver / Operator *" options={[{ id: 'saved' as const, label: 'Saved person' }, { id: 'typed' as const, label: 'Type a name' }]} selectedId={driverMode} onSelect={switchDriverMode} />
             {driverMode === 'saved' ? (
               <>
                 <SegmentedChoice mode="tabs" options={crewFilterOptions} selectedId={crewFilter} onSelect={setCrewFilter} />
-                <SearchableSelect variant="open" label="Saved driver or operator" options={crewOptions} selectedId={draft.driverId} onSelect={selectDriver} placeholder={crew.length ? 'Choose the person driving' : 'No saved drivers yet. Type a name instead.'} />
+                <RecordSelect kind="person" variant="open" label="Saved driver or operator" options={crewOptions} selectedId={draft.driverId} onSelect={selectDriver} placeholder={crew.length ? 'Choose the person driving' : 'No saved drivers yet. Type a name instead.'} />
+                {autoDriverId && autoDriverId === draft.driverId ? <View style={styles.notSavedRow}><Text style={styles.filledChip}>FILLED FROM LAST TRIP</Text><Text style={[styles.openHelp, styles.flex]}>Tap the name to change it.</Text></View> : null}
               </>
             ) : (
               <>
                 <AppField variant="open" label="Driver name *" value={typedDriver} onChangeText={typeDriver} autoCapitalize="words" />
                 <View style={styles.notSavedRow}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.openHelp, styles.flex]}>Used on this load only. It is not added to People.</Text></View>
-              </>
-            )}
-            <OpenSwitch label="Truck *" options={[{ id: 'saved' as const, label: 'Saved truck' }, { id: 'typed' as const, label: 'Type a plate' }]} selectedId={truckMode} onSelect={switchTruckMode} />
-            {truckMode === 'saved' ? (
-              <SearchableSelect variant="open" label="Saved truck" options={options.trucks.map((value) => ({ id: value.id, label: value.plate, detail: [value.makeModel, value.ownerName].filter(Boolean).join(' · ') }))} selectedId={draft.truckId} onSelect={selectTruck} placeholder={options.trucks.length ? 'Choose the truck' : 'No saved trucks yet. Type a plate instead.'} />
-            ) : (
-              <>
-                <AppField variant="open" label="Truck plate *" value={typedPlate} onChangeText={typePlate} autoCapitalize="characters" />
-                <View style={styles.notSavedRow}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.openHelp, styles.flex]}>Used on this load only. It is not added to Trucks.</Text></View>
               </>
             )}
           </View>
@@ -379,6 +406,13 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
       </View>
     </View>
   );
+}
+
+/** DEC-563. Trucks already on a load today head the truck list, latest trip first, with who drove last. */
+function usedTodaySection(hints: TruckCrewHints | null) {
+  const used = hints?.usedToday ?? [];
+  return { id: 'used_today', label: 'Used today', eyebrow: 'TODAY', restLabel: 'All other trucks', restEyebrow: 'TRUCKS', recordIds: used.map((value) => value.truck.id),
+    details: Object.fromEntries(used.map((value) => [value.truck.id, lastTripDetail(value.lastTripAt, value.lastDriver?.name ?? null)])) };
 }
 
 function LoadingView({ onBack }: { onBack: () => void }) {
@@ -500,6 +534,7 @@ export function confirmedDocument(record: ConfirmedLoad): DocumentViewData { ret
 function OpenResult({ label, value, plain = false }: { label: string; value: string; plain?: boolean }) { return <View style={styles.resultRow}><Text style={plain ? styles.resultLabel : styles.resultStrongLabel}>{label}</Text><Text style={plain ? styles.resultValue : styles.resultStrongValue}>{value}</Text></View>; }
 
 const styles = StyleSheet.create({ nextRule: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }, nextLine: { flex: 1, borderTopWidth: 1, borderTopColor: colors.line }, nextText: { color: colors.muted, fontSize: 12, fontWeight: '800' }, nextHint: { color: colors.muted, fontSize: 12, textAlign: 'center' },
+  crewGap: { height: 12 }, filledChip: { color: colors.resultDark, backgroundColor: colors.resultSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden', fontSize: 10, fontWeight: '900', letterSpacing: .6 },
   notSavedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, notSavedChip: { color: colors.warning, backgroundColor: '#FFF3D8', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden', fontSize: 10, fontWeight: '900', letterSpacing: .6 },
   sigOpen: { gap: 6 }, sigPreview: { height: 64, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: '#FFF' }, sigName: { color: colors.ink, fontSize: 14, fontWeight: '900' }, autoChip: { alignSelf: 'flex-start', color: colors.success, backgroundColor: '#E5F3EC', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden', fontSize: 10, fontWeight: '900', letterSpacing: .6 },
   screen: { flex: 1 }, content: { padding: 20, paddingBottom: 42, gap: 16 }, flex: { flex: 1, minWidth: 0 },

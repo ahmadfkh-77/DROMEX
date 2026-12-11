@@ -51,6 +51,8 @@ const V45_WORKER_PROFILES=`
 /** Removes everything migration 46 adds, so the database is back in its exact version-45 shape. */
 function revertToVersion45Shape(db:TestDatabase){
   const drop=(table:string,column:string)=>{if(columns(db,table).includes(column))db.raw.exec(`ALTER TABLE ${table} DROP COLUMN ${column};`);};
+  // Migration 71 (DEC-563) points group_id at custom_directories; it is removed first so the table can go.
+  for(const table of ['driver_profiles','truck_profiles','machine_profiles']){db.raw.exec(`DROP INDEX IF EXISTS idx_${table}_group;`);drop(table,'group_id');}
   db.raw.exec('DROP INDEX IF EXISTS idx_people_role_active; DROP TABLE IF EXISTS custom_directory_entries; DROP TABLE IF EXISTS custom_directories; DROP TABLE IF EXISTS supervisors;');
   for(const column of ['person_role','job_title','legacy_worker_id','role_history_json'])drop('driver_profiles',column);
   drop('loads','driver_role');

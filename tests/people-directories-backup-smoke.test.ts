@@ -79,6 +79,8 @@ describe('backup and restore of the People, directory and supervisor data',()=>{
     const legacy=new SqliteTestDatabase();open.push(legacy);
     await migrateDatabase(legacy as never);
     // Put the copy into the exact version-45 shape a real pre-feature backup has.
+    // Migration 71 (DEC-563) points group_id at custom_directories; it is removed first so the table can go.
+    for(const table of ['driver_profiles','truck_profiles','machine_profiles'])legacy.raw.exec(`DROP INDEX IF EXISTS idx_${table}_group; ALTER TABLE ${table} DROP COLUMN group_id;`);
     for(const [table,column] of [['driver_profiles','person_role'],['driver_profiles','job_title'],['driver_profiles','legacy_worker_id'],['driver_profiles','role_history_json'],['loads','driver_role'],['daily_project_reports','operators_json'],['daily_project_reports','custom_resources_json'],['daily_project_reports','supervisor_signoffs_json']] as const){
       if(table==='driver_profiles'&&column==='person_role')legacy.raw.exec('DROP INDEX IF EXISTS idx_people_role_active;');
       legacy.raw.exec(`ALTER TABLE ${table} DROP COLUMN ${column};`);

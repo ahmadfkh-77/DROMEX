@@ -25,6 +25,7 @@ import {DatePickerField,todayIso} from '../components/DatePickerField';
 import {FuelDestinationFields} from '../components/FuelDestinationFields';
 import {FuelHistoryView} from '../components/fuel/FuelHistoryView';
 import {FuelUsageView} from '../components/fuel/FuelUsageView';
+import {RecordSelect} from '../components/RecordSelect';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {colors} from '../theme';
 type Tab='batches'|'dashboard'|'history'|'usage'|'delivery'|'fill'|'gauge'|'price'|'sites'|'stations';
@@ -79,7 +80,7 @@ export function FuelTrackingScreen({repository,onBack,initialProjectId,lockedPro
       <Text style={styles.filterLabel}>Fuel type</Text>
       <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Fuel type for this fill"><FilterChip label="Diesel" selected={correction.fill.fuelType==='diesel'} onPress={()=>setCorrection({fill:{...correction.fill!,fuelType:'diesel'}})}/><FilterChip label="Gasoline" selected={correction.fill.fuelType==='gasoline'} onPress={()=>setCorrection({fill:{...correction.fill!,fuelType:'gasoline'}})}/></View>
       <AppField label="Litres *" value={correction.fill.litres} onChangeText={litres=>setCorrection({fill:{...correction.fill!,litres}})} keyboardType="decimal-pad"/>
-      <SearchableSelect label="Equipment *" options={(correction.fill.equipmentType==='truck'?setup.trucks:setup.machines).map(value=>({id:value.id,label:value.name,detail:value.detail}))} selectedId={correction.fill.equipmentId} onSelect={equipmentId=>setCorrection({fill:{...correction.fill!,equipmentId}})} placeholder="Select equipment"/>
+      <RecordSelect kind={correction.fill.equipmentType} label="Equipment *" options={(correction.fill.equipmentType==='truck'?setup.trucks:setup.machines).map(value=>({id:value.id,label:value.name,detail:value.detail}))} selectedId={correction.fill.equipmentId} onSelect={equipmentId=>setCorrection({fill:{...correction.fill!,equipmentId}})} placeholder="Select equipment"/>
       <FuelDestinationFields value={{destinationType:correction.fill.destinationType??'unassigned',projectId:correction.fill.projectId,companySiteId:correction.fill.companySiteId??''}} onChange={next=>setCorrection({fill:{...correction.fill!,...next}})} projects={setup.projects} companySites={setup.companySites} currentCompanySiteId={selected.companySiteId}/>
       <Text style={styles.helper}>Changing the fuel destination is recorded in this fill's history with the previous and new destination.</Text>
       <AppField label="Price per litre (USD)" value={correction.fill.pricePerLitreUsd} onChangeText={pricePerLitreUsd=>setCorrection({fill:{...correction.fill!,pricePerLitreUsd}})} keyboardType="decimal-pad"/>

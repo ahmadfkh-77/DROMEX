@@ -6,6 +6,9 @@ import type {AttendancePlace,AttendanceSubject} from '../../domain/attendance';
 import {addTypedPlace,countWorked,diffEditor,editorFromEntries,editorKey,missingPlaces,togglePlace,toggleWorked,type EditorState} from '../../domain/attendanceEditor';
 import {AppButton,AppPage,EmptyState,Feedback,PageHeader} from '../components/AppPrimitives';
 import {DatePickerField} from '../components/DatePickerField';
+import {useGroupIndex} from '../components/DirectoryGroupsContext';
+import {sectionRecords} from '../../domain/groupedPicker';
+import type {GroupRecordKind} from '../../domain/directoryGroups';
 import {colors} from '../theme';
 import {todayKey} from '../../domain/companyDailyReport';
 import {Fold} from './CompanyDailyReportScreen';
@@ -26,6 +29,7 @@ export function AttendanceScreen({repository,day,onDayChange,onBack}:{repository
   const[saving,setSaving]=useState(false);
   const[sheet,setSheet]=useState<AttendanceChoice|null>(null);
   const[open,setOpen]=useState<Record<string,boolean>>({people:true});
+  const groupIndex=useGroupIndex();
 
   const load=useCallback(async()=>{
     setStatus('loading');setError(null);
@@ -57,11 +61,13 @@ export function AttendanceScreen({repository,day,onDayChange,onBack}:{repository
     finally{setSaving(false);}
   };
 
-  const group=(id:string,title:string,list:AttendanceChoice[])=>{
+  const group=(id:string,title:string,list:AttendanceChoice[],kind:GroupRecordKind)=>{
     const worked=countWorked(editor,list.map(subjectOf));
     return <Fold key={id} title={title} hint={`${worked} of ${list.length} worked`} open={open[id]===true} onToggle={()=>setOpen(current=>({...current,[id]:!current[id]}))}>
       {!list.length?<Text style={styles.hint}>Nobody is listed here yet. Add them in People & equipment.</Text>:null}
-      {list.map(item=>{
+      {(sectionRecords(list,groupIndex,kind)??[{id:'all',label:'',records:list}]).map(section=><View key={section.id}>
+      {section.label?<Text style={styles.groupHeading} accessibilityRole="header">{section.label}</Text>:null}
+      {section.records.map(item=>{
         const subject=subjectOf(item);const entry=editor[editorKey(subject)];const on=Boolean(entry);
         return <View key={item.id} style={styles.row}>
           <View style={styles.rowTop}>
@@ -78,6 +84,7 @@ export function AttendanceScreen({repository,day,onDayChange,onBack}:{repository
             </Pressable>)}</View>:null}
         </View>;
       })}
+      </View>)}
     </Fold>;
   };
 
@@ -90,7 +97,7 @@ export function AttendanceScreen({repository,day,onDayChange,onBack}:{repository
       {status==='error'?<><Feedback kind="error">The attendance could not be read.</Feedback><AppButton label="Try again" tone="secondary" onPress={()=>void load()}/></>:null}
       {setup?<>
         {!setup.people.length&&!setup.trucks.length&&!setup.machines.length?<EmptyState title="No people or equipment yet" body="Add people, trucks and machines in People & equipment, then mark who worked here."/>:null}
-        {group('people','People',setup.people)}{group('trucks','Trucks',setup.trucks)}{group('machines','Machines',setup.machines)}
+        {group('people','People',setup.people,'person')}{group('trucks','Trucks',setup.trucks,'truck')}{group('machines','Machines',setup.machines,'machine')}
       </>:null}
       {error?<Feedback kind="error">{error}</Feedback>:null}
       {message?<Feedback kind="success">{message}</Feedback>:null}
@@ -143,6 +150,7 @@ function PlaceSheet({name,setup,chosen,onTogglePlace,onTyped,onDone}:{name:strin
 const styles=StyleSheet.create({
   flex:{flex:1},copy:{flex:1},hint:{color:colors.muted,fontSize:12},
   note:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.line,borderRadius:12,padding:10,gap:2},noteTitle:{color:colors.navy,fontWeight:'800',fontSize:14},
+  groupHeading:{color:colors.navy,fontSize:12,fontWeight:'900',letterSpacing:1.2,textTransform:'uppercase',marginTop:12},
   row:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.line,borderRadius:12,marginTop:8},
   rowTop:{flexDirection:'row',alignItems:'center',paddingHorizontal:6},
   name:{flex:1,flexDirection:'row',alignItems:'center',gap:10,minHeight:56,paddingHorizontal:4},

@@ -9,6 +9,7 @@ import type { ContractQuantitiesRepository } from '../../data/repositories/Contr
 import type { QuarryRepository } from '../../data/repositories/QuarryRepository';
 import {ContractItemChoice} from '../components/ContractItemChoice';
 import { calculateQuarryPurchase, validateQuarryPurchase, quarryEntrySteps, quarryStepIssues, emptyQuarryPurchaseDraft, groupQuarryPurchases, quarryDailyCounters, summarizeSupplierDeliveries, type QuarryCorrectionDraft, type QuarryDailyCounter, type QuarryPurchase, type QuarryPurchaseDraft, type QuarrySetup, type QuarrySupplierGroup, type SupplierMaterialTotal } from '../../domain/quarry';
+import {RecordSelect} from '../components/RecordSelect';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { GroupedSearchableSelect } from '../components/GroupedSearchableSelect';
 import {DatePickerField,todayIso} from '../components/DatePickerField';
@@ -229,8 +230,8 @@ export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,star
       <View style={styles.openGroup}><Text style={styles.openGroupLabel}>HOW IT CAME</Text>
         <OpenSwitch label="Delivery handled by" options={[{id:'company',label:'Our Driver'},{id:'supplier',label:'Supplier Delivering'}]} selectedId={draft.deliveryMethod} onSelect={id=>setDraft(current=>id==='company'?{...current,deliveryMethod:'company',supplierTruckPlate:''}:{...current,deliveryMethod:'supplier',driverId:'',truckId:''})}/>
         {draft.deliveryMethod==='company'?<>
-          <SearchableSelect variant="open" label="Driver *" options={setup.drivers.map((v)=>({id:v.id,label:v.name,detail:v.phone??undefined}))} selectedId={draft.driverId} onSelect={(v)=>update('driverId',v)}/>
-          <SearchableSelect variant="open" label="Truck plate *" options={setup.trucks.map((v)=>({id:v.id,label:v.plate,detail:v.makeModel??undefined}))} selectedId={draft.truckId} onSelect={(v)=>update('truckId',v)}/>
+          <RecordSelect kind="person" variant="open" label="Driver *" options={setup.drivers.map((v)=>({id:v.id,label:v.name,detail:v.phone??undefined}))} selectedId={draft.driverId} onSelect={(v)=>update('driverId',v)}/>
+          <RecordSelect kind="truck" variant="open" label="Truck plate *" options={setup.trucks.map((v)=>({id:v.id,label:v.plate,detail:v.makeModel??undefined}))} selectedId={draft.truckId} onSelect={(v)=>update('truckId',v)}/>
         </>:<>
           <Field variant="open" label="Supplier truck / plate (optional)" value={draft.supplierTruckPlate} onChangeText={(v)=>update('supplierTruckPlate',v)} placeholder="Leave blank if not known"/>
           <Text style={styles.openHelp}>No company driver is required. If the plate is blank, reports show Supplier Delivering.</Text>

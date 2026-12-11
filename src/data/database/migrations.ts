@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_VERSION = 70;
+export const DATABASE_VERSION = 71;
 
 type TableColumn = { name: string };
 
@@ -2610,6 +2610,25 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
         BEGIN SELECT RAISE(ABORT, 'A fill cannot change; cancel it and record a new one.'); END;
     `);
     currentVersion = 70;
+  }
+
+  if (currentVersion === 70) {
+    // Directory groups (DEC-563). A custom directory says what it belongs to: its own list ('own'), a heading the Owner typed
+    // ('title', kept in `title`), or a kind of real record whose directory then GROUPS those records. Each person, truck and
+    // machine stays one row and points at no more than one group through a nullable group_id. Purely additive: every existing
+    // directory reads 'own' with no title and every record has no group, so nothing already stored changes. Each column is
+    // added only if missing, so a run interrupted before user_version is written completes on the next start.
+    await addColumnIfMissing(db, 'custom_directories', 'belongs_to', "TEXT NOT NULL DEFAULT 'own' CHECK (belongs_to IN ('own','title','driver','operator','worker','truck','machine'))");
+    await addColumnIfMissing(db, 'custom_directories', 'title', 'TEXT');
+    await addColumnIfMissing(db, 'driver_profiles', 'group_id', 'TEXT REFERENCES custom_directories(id)');
+    await addColumnIfMissing(db, 'truck_profiles', 'group_id', 'TEXT REFERENCES custom_directories(id)');
+    await addColumnIfMissing(db, 'machine_profiles', 'group_id', 'TEXT REFERENCES custom_directories(id)');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_driver_profiles_group ON driver_profiles(group_id);
+      CREATE INDEX IF NOT EXISTS idx_truck_profiles_group ON truck_profiles(group_id);
+      CREATE INDEX IF NOT EXISTS idx_machine_profiles_group ON machine_profiles(group_id);
+    `);
+    currentVersion = 71;
   }
 
   await db.execAsync(`PRAGMA user_version = ${currentVersion}`);

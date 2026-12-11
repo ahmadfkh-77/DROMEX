@@ -5,9 +5,33 @@
  * each entry has a name, an optional identifier and optional notes. There are no custom fields. Both
  * live in two generic tables linked by stable ids; no directory ever gets a table of its own.
  */
+/**
+ * DEC-563. What a directory belongs to. `own` (its own list) and `title` (a heading the Owner typed)
+ * work exactly as custom directories always have: typed entries, Daily Reports only. The other five
+ * make the directory a GROUP of real records: people of that role, trucks or machines.
+ */
+export type DirectoryBelongsTo = 'own' | 'title' | DirectoryGroupKind;
+export type DirectoryGroupKind = 'driver' | 'operator' | 'worker' | 'truck' | 'machine';
+export const DIRECTORY_GROUP_KINDS: readonly DirectoryGroupKind[] = ['driver', 'operator', 'worker', 'truck', 'machine'];
+export const DIRECTORY_BELONGS_TO: readonly DirectoryBelongsTo[] = ['own', 'title', ...DIRECTORY_GROUP_KINDS];
+export const directoryGroupKindLabels: Record<DirectoryGroupKind, string> = { driver: 'Drivers', operator: 'Operators', worker: 'Workers', truck: 'Trucks', machine: 'Machines' };
+export const CUSTOM_DIRECTORY_TITLE_MAX = 60;
+
+export function isDirectoryBelongsTo(value: unknown): value is DirectoryBelongsTo {
+  return typeof value === 'string' && (DIRECTORY_BELONGS_TO as readonly string[]).includes(value);
+}
+
+export function isDirectoryGroupKind(value: unknown): value is DirectoryGroupKind {
+  return typeof value === 'string' && (DIRECTORY_GROUP_KINDS as readonly string[]).includes(value);
+}
+
 export type CustomDirectory = {
   id: string;
   name: string;
+  /** DEC-563. What the directory belongs to; every directory made before migration 71 is `own`. */
+  belongsTo: DirectoryBelongsTo;
+  /** DEC-563. The typed heading when `belongsTo` is `title`, otherwise null. */
+  title: string | null;
   description: string | null;
   displayOrder: number;
   isActive: boolean;
@@ -31,6 +55,11 @@ export type CustomDirectoryEntry = {
 export type CustomDirectoryOption = { directory: CustomDirectory; entries: CustomDirectoryEntry[] };
 
 export type CustomDirectoryDraft = { name: string; description?: string };
+/**
+ * DEC-563. The "Belongs to" part of a directory write, added to CustomDirectoryDraft. `belongsTo` absent
+ * means `own` on create and "unchanged" on update; `title` is read only when `belongsTo` is `title`.
+ */
+export type DirectoryKindChoice = { belongsTo?: DirectoryBelongsTo; title?: string };
 export type CustomDirectoryEntryDraft = { name: string; identifier?: string; notes?: string };
 
 export const CUSTOM_DIRECTORY_NAME_MAX = 60;
@@ -50,12 +79,18 @@ export function customDirectoryNameKey(value: string): string {
   return normalizeCustomDirectoryText(value).toLocaleLowerCase('en-US');
 }
 
-export function validateCustomDirectoryDraft(draft: CustomDirectoryDraft): string[] {
+export function validateCustomDirectoryDraft(draft: CustomDirectoryDraft & DirectoryKindChoice): string[] {
   const issues: string[] = [];
   const name = normalizeCustomDirectoryText(draft.name);
   if (!name) issues.push('Directory name is required.');
   else if (name.length > CUSTOM_DIRECTORY_NAME_MAX) issues.push(`Directory name must be ${CUSTOM_DIRECTORY_NAME_MAX} characters or fewer.`);
   if ((draft.description ?? '').trim().length > CUSTOM_DIRECTORY_DESCRIPTION_MAX) issues.push(`Description must be ${CUSTOM_DIRECTORY_DESCRIPTION_MAX} characters or fewer.`);
+  if (draft.belongsTo !== undefined && !isDirectoryBelongsTo(draft.belongsTo)) issues.push('Choose what the directory belongs to.');
+  else if (draft.belongsTo === 'title') {
+    const title = normalizeCustomDirectoryText(draft.title);
+    if (!title) issues.push('Title name is required.');
+    else if (title.length > CUSTOM_DIRECTORY_TITLE_MAX) issues.push(`Title name must be ${CUSTOM_DIRECTORY_TITLE_MAX} characters or fewer.`);
+  }
   return issues;
 }
 

@@ -27,6 +27,8 @@ import {
   validateProjectStartDate, validateProjectInformation,
 } from '../../domain/loads';
 import type { DirectoryProfiles, LoadRepository } from './LoadRepository';
+import { resolveDraftGroupId } from './directoryGroupChecks';
+import type { GroupChoice } from '../../domain/directoryGroups';
 import {paymentStatus} from '../../domain/financials';
 import {
   findPersonNameConflict, isPersonRole, isTruckCrewEligible, normalizePersonName, personRoleLabels, truckCrewRoleLabel, validatePersonDraft,
@@ -68,9 +70,13 @@ const NOT_SYSTEM_ROW = "substr(id,1,7) <> 'system_'";
 type PersonRow = {
   id: string; name: string; phone: string | null; license_number: string | null; notes: string | null; is_active: number;
   person_role: PersonRole; job_title: string | null; role_history_json: string | null; created_at: string; updated_at: string;
+  /** DEC-563 (migration 71). */
+  group_id?: string | null;
 };
-type TruckRow = { id: string; plate: string; make_model: string | null; capacity_kg: number | null; owner_name: string | null; notes: string | null; is_active: number };
-type MachineRow = { id: string; name: string; machine_type: string | null; identifier: string | null; notes: string | null; is_active: number };
+type TruckRow = { id: string; plate: string; make_model: string | null; capacity_kg: number | null; owner_name: string | null; notes: string | null; is_active: number; group_id?: string | null };
+type MachineRow = { id: string; name: string; machine_type: string | null; identifier: string | null; notes: string | null; is_active: number; group_id?: string | null };
+const truckFromRow = (row: TruckRow): TruckProfile => ({ id: row.id, plate: row.plate, makeModel: row.make_model, capacityKg: row.capacity_kg, ownerName: row.owner_name, notes: row.notes, isActive: row.is_active === 1, groupId: row.group_id ?? null });
+const machineFromRow = (row: MachineRow): MachineProfile => ({ id: row.id, name: row.name, machineType: row.machine_type, identifier: row.identifier, notes: row.notes, isActive: row.is_active === 1, groupId: row.group_id ?? null });
 type LoadRow = {
   id: string; transaction_number: string; confirmed_at: string; customer_id: string; project_id: string | null; item_id: string; truck_profile_id: string | null; customer_name: string;
   project_name: string | null; project_location: string | null; destination_address: string | null;
@@ -108,7 +114,7 @@ function roleHistory(value: string | null): PersonRoleChange[] {
 function personFromRow(row: PersonRow): PersonProfile {
   return {
     id: row.id, name: row.name, role: row.person_role, jobTitle: row.job_title, phone: row.phone, licenseNumber: row.license_number,
-    notes: row.notes, isActive: row.is_active === 1, roleHistory: roleHistory(row.role_history_json), createdAt: row.created_at, updatedAt: row.updated_at,
+    notes: row.notes, isActive: row.is_active === 1, roleHistory: roleHistory(row.role_history_json), groupId: row.group_id ?? null, createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
 function crewFromRow(row: PersonRow): DriverProfile {
@@ -360,21 +366,26 @@ export class SqliteLoadRepository implements LoadRepository {
     return (await this.db.getAllAsync<PersonRow>(`SELECT * FROM driver_profiles WHERE ${NOT_SYSTEM_ROW} ORDER BY is_active DESC, name COLLATE NOCASE, id`)).map(personFromRow);
   }
 
-  async createPerson(draft: PersonDraft): Promise<PersonProfile> {
+  async createPerson(draft: PersonDraft & GroupChoice): Promise<PersonProfile> {
     const issues = validatePersonDraft(draft); if (issues.length) throw new Error(issues.join('\n'));
     await this.assertNoPersonConflict(draft, null);
+    const groupId = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'person', role: draft.role }) ?? null;
     const now = new Date().toISOString(); const id = makeId('person');
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(`INSERT INTO driver_profiles (id, name, phone, license_number, notes, is_active, created_at, updated_at, person_role, job_title, role_history_json)
-        VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, '[]')`, id, normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), now, now, draft.role, clean(draft.jobTitle ?? ''));
+      await this.db.runAsync(`INSERT INTO driver_profiles (id, name, phone, license_number, notes, is_active, created_at, updated_at, person_role, job_title, role_history_json, group_id)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, '[]', ?)`, id, normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), now, now, draft.role, clean(draft.jobTitle ?? ''), groupId);
       const created = await this.personById(id);
       await this.enqueue('person', id, created);
     });
     return this.personById(id);
   }
 
-  /** A role change is appended to the person's own history; nothing that references them is touched. */
-  async updatePerson(id: string, draft: PersonDraft): Promise<PersonProfile> {
+  /**
+   * A role change is appended to the person's own history; nothing that references them is touched.
+   * DEC-563: a role change also takes the person out of their group (a group holds one role), unless the
+   * draft names a group of the new role; a draft without `groupId` otherwise keeps the group.
+   */
+  async updatePerson(id: string, draft: PersonDraft & GroupChoice): Promise<PersonProfile> {
     const issues = validatePersonDraft(draft); if (issues.length) throw new Error(issues.join('\n'));
     const current = await this.db.getFirstAsync<PersonRow>(`SELECT * FROM driver_profiles WHERE id = ? AND ${NOT_SYSTEM_ROW}`, id);
     if (!current) throw new Error('Person was not found.');
@@ -382,9 +393,11 @@ export class SqliteLoadRepository implements LoadRepository {
     const now = new Date().toISOString();
     const history = roleHistory(current.role_history_json);
     const nextHistory = current.person_role === draft.role ? history : [...history, { changedAt: now, fromRole: current.person_role, toRole: draft.role }];
+    const requested = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'person', role: draft.role });
+    const groupId = requested !== undefined ? requested : current.person_role === draft.role ? current.group_id ?? null : null;
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync('UPDATE driver_profiles SET name=?, phone=?, license_number=?, notes=?, person_role=?, job_title=?, role_history_json=?, updated_at=? WHERE id=?',
-        normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), draft.role, clean(draft.jobTitle ?? ''), JSON.stringify(nextHistory), now, id);
+      await this.db.runAsync('UPDATE driver_profiles SET name=?, phone=?, license_number=?, notes=?, person_role=?, job_title=?, role_history_json=?, group_id=?, updated_at=? WHERE id=?',
+        normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), draft.role, clean(draft.jobTitle ?? ''), JSON.stringify(nextHistory), groupId, now, id);
       await this.enqueue('person', id, await this.personById(id));
     });
     return this.personById(id);
@@ -406,42 +419,44 @@ export class SqliteLoadRepository implements LoadRepository {
     if (conflict) throw new Error(`${conflict.name} is already in People as ${conflict.role === 'operator' ? 'an' : 'a'} ${personRoleLabels[conflict.role]}${conflict.isActive ? '' : ' (inactive)'}. Open that person and change their role instead of adding them again.`);
   }
 
-  async createTruck(draft: TruckDraft): Promise<TruckProfile> {
+  async createTruck(draft: TruckDraft & GroupChoice): Promise<TruckProfile> {
     const plate = draft.plate.trim().toUpperCase(); if (!plate) throw new Error('Truck plate is required.');
     if (draft.capacityKg != null && (!Number.isInteger(draft.capacityKg) || draft.capacityKg <= 0)) throw new Error('Capacity must be a positive whole kilogram value.');
-    const now = new Date().toISOString(); const truck: TruckProfile = { id: makeId('truck'), plate, makeModel: clean(draft.makeModel ?? ''), capacityKg: draft.capacityKg ?? null, ownerName: clean(draft.ownerName ?? ''), notes: clean(draft.notes ?? ''), isActive: true };
+    const groupId = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'truck' }) ?? null;
+    const now = new Date().toISOString(); const truck: TruckProfile = { id: makeId('truck'), plate, makeModel: clean(draft.makeModel ?? ''), capacityKg: draft.capacityKg ?? null, ownerName: clean(draft.ownerName ?? ''), notes: clean(draft.notes ?? ''), isActive: true, groupId };
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(`INSERT INTO truck_profiles (id, plate, make_model, capacity_kg, owner_name, notes, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, truck.id, truck.plate, truck.makeModel, truck.capacityKg, truck.ownerName, truck.notes, now, now);
+      await this.db.runAsync(`INSERT INTO truck_profiles (id, plate, make_model, capacity_kg, owner_name, notes, group_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, truck.id, truck.plate, truck.makeModel, truck.capacityKg, truck.ownerName, truck.notes, groupId, now, now);
       await this.enqueue('truckProfile', truck.id, truck);
     }); return truck;
   }
 
-  async updateTruck(id:string,draft:TruckDraft):Promise<TruckProfile>{
+  async updateTruck(id:string,draft:TruckDraft & GroupChoice):Promise<TruckProfile>{
     const plate=draft.plate.trim().toUpperCase();if(!plate)throw new Error('Truck plate is required.');
     if(draft.capacityKg!=null&&(!Number.isInteger(draft.capacityKg)||draft.capacityKg<=0))throw new Error('Capacity must be a positive whole kilogram value.');
-    const now=new Date().toISOString();
-    try{const result=await this.db.runAsync('UPDATE truck_profiles SET plate=?,make_model=?,capacity_kg=?,owner_name=?,notes=?,updated_at=? WHERE id=?',plate,clean(draft.makeModel??''),draft.capacityKg??null,clean(draft.ownerName??''),clean(draft.notes??''),now,id);if(!result.changes)throw new Error('Truck was not found.');}
+    const groupId=await resolveDraftGroupId(this.db,draft.groupId,{kind:'truck'});const now=new Date().toISOString();
+    try{const result=await this.db.runAsync('UPDATE truck_profiles SET plate=?,make_model=?,capacity_kg=?,owner_name=?,notes=?,group_id=CASE WHEN ? THEN ? ELSE group_id END,updated_at=? WHERE id=?',plate,clean(draft.makeModel??''),draft.capacityKg??null,clean(draft.ownerName??''),clean(draft.notes??''),groupId===undefined?0:1,groupId??null,now,id);if(!result.changes)throw new Error('Truck was not found.');}
     catch(cause){if(cause instanceof Error&&cause.message.toLowerCase().includes('unique'))throw new Error('Another truck already uses this plate.');throw cause;}
     const row=await this.db.getFirstAsync<TruckRow>('SELECT * FROM truck_profiles WHERE id=?',id);if(!row)throw new Error('Truck was not found after saving.');
-    const truck:TruckProfile={id:row.id,plate:row.plate,makeModel:row.make_model,capacityKg:row.capacity_kg,ownerName:row.owner_name,notes:row.notes,isActive:row.is_active===1};await this.enqueue('truckProfile',id,{...truck,updatedAt:now});return truck;
+    const truck=truckFromRow(row);await this.enqueue('truckProfile',id,{...truck,updatedAt:now});return truck;
   }
 
-  async createMachine(draft: MachineDraft): Promise<MachineProfile> {
+  async createMachine(draft: MachineDraft & GroupChoice): Promise<MachineProfile> {
     const name = draft.name.trim().replace(/\s+/g, ' '); if (!name) throw new Error('Machine name is required.');
-    const now = new Date().toISOString(); const machine: MachineProfile = { id: makeId('machine'), name, machineType: clean(draft.machineType ?? ''), identifier: clean(draft.identifier ?? ''), notes: clean(draft.notes ?? ''), isActive: true };
+    const groupId = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'machine' }) ?? null;
+    const now = new Date().toISOString(); const machine: MachineProfile = { id: makeId('machine'), name, machineType: clean(draft.machineType ?? ''), identifier: clean(draft.identifier ?? ''), notes: clean(draft.notes ?? ''), isActive: true, groupId };
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync('INSERT INTO machine_profiles (id,name,machine_type,identifier,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', machine.id, machine.name, machine.machineType, machine.identifier, machine.notes, now, now);
+      await this.db.runAsync('INSERT INTO machine_profiles (id,name,machine_type,identifier,notes,group_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)', machine.id, machine.name, machine.machineType, machine.identifier, machine.notes, groupId, now, now);
       await this.enqueue('machineProfile', machine.id, machine);
     }); return machine;
   }
 
-  async updateMachine(id:string,draft:MachineDraft):Promise<MachineProfile>{
-    const name=draft.name.trim().replace(/\s+/g,' ');if(!name)throw new Error('Machine name is required.');const now=new Date().toISOString();
-    try{const result=await this.db.runAsync('UPDATE machine_profiles SET name=?,machine_type=?,identifier=?,notes=?,updated_at=? WHERE id=?',name,clean(draft.machineType??''),clean(draft.identifier??''),clean(draft.notes??''),now,id);if(!result.changes)throw new Error('Machine was not found.');}
+  async updateMachine(id:string,draft:MachineDraft & GroupChoice):Promise<MachineProfile>{
+    const name=draft.name.trim().replace(/\s+/g,' ');if(!name)throw new Error('Machine name is required.');const groupId=await resolveDraftGroupId(this.db,draft.groupId,{kind:'machine'});const now=new Date().toISOString();
+    try{const result=await this.db.runAsync('UPDATE machine_profiles SET name=?,machine_type=?,identifier=?,notes=?,group_id=CASE WHEN ? THEN ? ELSE group_id END,updated_at=? WHERE id=?',name,clean(draft.machineType??''),clean(draft.identifier??''),clean(draft.notes??''),groupId===undefined?0:1,groupId??null,now,id);if(!result.changes)throw new Error('Machine was not found.');}
     catch(cause){if(cause instanceof Error&&cause.message.toLowerCase().includes('unique'))throw new Error('Another machine already uses this name or identifier.');throw cause;}
     const row=await this.db.getFirstAsync<MachineRow>('SELECT * FROM machine_profiles WHERE id=?',id);if(!row)throw new Error('Machine was not found after saving.');
-    const machine:MachineProfile={id:row.id,name:row.name,machineType:row.machine_type,identifier:row.identifier,notes:row.notes,isActive:row.is_active===1};await this.enqueue('machineProfile',id,{...machine,updatedAt:now});return machine;
+    const machine=machineFromRow(row);await this.enqueue('machineProfile',id,{...machine,updatedAt:now});return machine;
   }
 
   async getDirectoryProfiles(): Promise<DirectoryProfiles> {
@@ -452,8 +467,8 @@ export class SqliteLoadRepository implements LoadRepository {
     ]);
     return {
       people,
-      trucks: truckRows.map((row) => ({ id: row.id, plate: row.plate, makeModel: row.make_model, capacityKg: row.capacity_kg, ownerName: row.owner_name, notes: row.notes, isActive: row.is_active === 1 })),
-      machines: machineRows.map((row) => ({ id: row.id, name: row.name, machineType: row.machine_type, identifier: row.identifier, notes: row.notes, isActive: row.is_active === 1 })),
+      trucks: truckRows.map(truckFromRow),
+      machines: machineRows.map(machineFromRow),
     };
   }
 

@@ -10,6 +10,7 @@ import {AppButton,AppCard,AppField,Feedback} from './AppPrimitives';
 import {DatePickerField} from './DatePickerField';
 import {FuelDestinationFields} from './FuelDestinationFields';
 import {Preview,Step} from './fuel/FuelFillForm';
+import {RecordSelect} from './RecordSelect';
 import {SearchableSelect} from './SearchableSelect';
 import {colors,radius} from '../theme';
 
@@ -128,7 +129,7 @@ export function RecordFillView({repository,overview,setup,startBatchId,busy,erro
       </>:<View style={styles.empty}><Text style={styles.emptyTitle}>No open batch</Text><Text style={styles.emptyBody}>No bitumen batch has bitumen left. Record a bitumen delivery first.</Text></View>}
     </Step>
     <Step number={2} title="Truck">
-      <SearchableSelect label="Truck *" options={setup.trucks.map(truck=>({id:truck.id,label:truck.name,detail:truck.detail??'Saved truck profile'}))} selectedId={draft.truckId} onSelect={truckId=>set({truckId})} placeholder="Select truck"/>
+      <RecordSelect kind="truck" label="Truck *" options={setup.trucks.map(truck=>({id:truck.id,label:truck.name,detail:truck.detail??'Saved truck profile'}))} selectedId={draft.truckId} onSelect={truckId=>set({truckId})} placeholder="Select truck"/>
     </Step>
     <Step number={3} title="Destination">
       <FuelDestinationFields wording={{label:'Where will it be used *',hints:{project:'Bitumen used on a construction project',company_site:'Bitumen used at a saved company location, such as the plant or yard',unassigned:'Where the bitumen went was not recorded'},siteHelp:'No active company sites are saved yet. Add one from Company Sites, then choose it here.'}}

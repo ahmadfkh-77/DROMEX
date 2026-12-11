@@ -9,6 +9,7 @@ import {colors,radius} from '../../theme';
 import {AppButton,AppField,Feedback} from '../AppPrimitives';
 import {DatePickerField,todayIso} from '../DatePickerField';
 import {FuelDestinationFields} from '../FuelDestinationFields';
+import {RecordSelect} from '../RecordSelect';
 import {SearchableSelect} from '../SearchableSelect';
 import {SegmentedChoice} from '../SegmentedChoice';
 
@@ -122,7 +123,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
 
     <Step number={3} title="Equipment">
       <SegmentedChoice label="Equipment type *" options={[{id:'machine',label:'Machine'},{id:'truck',label:'Truck'}]} selectedId={draft.equipmentType} onSelect={equipmentType=>onChange({...draft,equipmentType,equipmentId:''})}/>
-      <SearchableSelect label={`${draft.equipmentType==='truck'?'Truck':'Machine'} *`} options={equipmentPool.map(value=>({id:value.id,label:value.name,detail:value.detail??`Saved ${draft.equipmentType} profile`}))} selectedId={draft.equipmentId} onSelect={equipmentId=>onChange({...draft,equipmentId})} placeholder={`Select ${draft.equipmentType}`}/>
+      <RecordSelect kind={draft.equipmentType} label={`${draft.equipmentType==='truck'?'Truck':'Machine'} *`} options={equipmentPool.map(value=>({id:value.id,label:value.name,detail:value.detail??`Saved ${draft.equipmentType} profile`}))} selectedId={draft.equipmentId} onSelect={equipmentId=>onChange({...draft,equipmentId})} placeholder={`Select ${draft.equipmentType}`}/>
     </Step>
 
     <Step number={4} title="Destination">

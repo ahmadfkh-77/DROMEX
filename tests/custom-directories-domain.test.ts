@@ -6,7 +6,7 @@ import {
   type CustomDirectory,type CustomDirectoryEntry,type CustomResourceSnapshot,
 } from '../src/domain/customDirectories';
 
-const directory=(id:string,name:string,displayOrder=0):CustomDirectory=>({id,name,description:null,displayOrder,isActive:true,createdAt:'2026-09-01T00:00:00.000Z',updatedAt:'2026-09-01T00:00:00.000Z'});
+const directory=(id:string,name:string,displayOrder=0):CustomDirectory=>({id,name,belongsTo:'own',title:null,description:null,displayOrder,isActive:true,createdAt:'2026-09-01T00:00:00.000Z',updatedAt:'2026-09-01T00:00:00.000Z'});
 const entry=(id:string,directoryId:string,name:string,identifier:string|null=null):CustomDirectoryEntry=>({id,directoryId,name,identifier,notes:null,displayOrder:0,isActive:true,createdAt:'2026-09-01T00:00:00.000Z',updatedAt:'2026-09-01T00:00:00.000Z'});
 
 describe('custom directory names (DEC-478)',()=>{

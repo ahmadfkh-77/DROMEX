@@ -8,6 +8,7 @@ import { AppField, PageHeader } from './AppPrimitives';
 import { DatePickerField, todayIso } from './DatePickerField';
 import { GroupedSearchableSelect } from './GroupedSearchableSelect';
 import { OpenSwitch } from './OpenSwitch';
+import {RecordSelect} from './RecordSelect';
 import { SearchableSelect } from './SearchableSelect';
 import { SteelItemFields } from './SteelItemFields';
 import { colors } from '../theme';
@@ -243,8 +244,8 @@ export function SupplierLoadCorrectionPage(props: {
                 {sheet === 'delivery' ? <>
                   <OpenSwitch label="Delivery handled by" options={[{ id: 'company' as const, label: 'Our Driver' }, { id: 'supplier' as const, label: 'Supplier Delivering' }]} selectedId={correction.deliveryMethod} onSelect={(id) => set(id === 'company' ? { deliveryMethod: 'company', supplierTruckPlate: '' } : { deliveryMethod: 'supplier', driverId: '', truckId: '' })} />
                   {correction.deliveryMethod === 'company' ? <>
-                    <SearchableSelect variant="open" label="Driver *" options={setup.drivers.map((v) => ({ id: v.id, label: v.name, detail: v.phone ?? undefined }))} selectedId={correction.driverId} onSelect={(value) => set({ driverId: value })} />
-                    <SearchableSelect variant="open" label="Truck plate *" options={setup.trucks.map((v) => ({ id: v.id, label: v.plate, detail: v.makeModel ?? undefined }))} selectedId={correction.truckId} onSelect={(value) => set({ truckId: value })} />
+                    <RecordSelect kind="person" variant="open" label="Driver *" options={setup.drivers.map((v) => ({ id: v.id, label: v.name, detail: v.phone ?? undefined }))} selectedId={correction.driverId} onSelect={(value) => set({ driverId: value })} />
+                    <RecordSelect kind="truck" variant="open" label="Truck plate *" options={setup.trucks.map((v) => ({ id: v.id, label: v.plate, detail: v.makeModel ?? undefined }))} selectedId={correction.truckId} onSelect={(value) => set({ truckId: value })} />
                   </> : <>
                     <AppField variant="open" label="Supplier truck / plate (optional)" value={correction.supplierTruckPlate} onChangeText={(value) => set({ supplierTruckPlate: value })} placeholder="Leave blank if not known" />
                     <Text style={styles.help}>No company driver is required. If the plate is blank, reports show Supplier Delivering.</Text>

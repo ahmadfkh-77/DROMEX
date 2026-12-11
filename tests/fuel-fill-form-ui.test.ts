@@ -44,7 +44,7 @@ describe('Record Fill form (approved Screen B)',()=>{
 
   it('chooses equipment only from saved profiles',()=>{
     expect(form).toContain('label="Equipment type *"');
-    expect(form).toMatch(/SearchableSelect label=\{`\$\{draft\.equipmentType==='truck'\?'Truck':'Machine'\} \*`\}/);
+    expect(form).toMatch(/RecordSelect kind=\{draft\.equipmentType\} label=\{`\$\{draft\.equipmentType==='truck'\?'Truck':'Machine'\} \*`\}/);
     expect(form).not.toMatch(/AppField label="(Machine|Truck|Equipment)/);
   });
 

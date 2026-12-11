@@ -4,6 +4,7 @@ import type {
   MachineDraft, MachineProfile, MeasurementUnit, Project, ProjectDraft, ProjectInformationDraft, TruckDraft, TruckProfile, UnitDraft,
 } from '../../domain/loads';
 import type { PersonDraft, PersonProfile } from '../../domain/people';
+import type { GroupChoice } from '../../domain/directoryGroups';
 import type { ConsultingAgencyOption } from '../../domain/profiles';
 
 export type DirectoryProfiles = {
@@ -39,13 +40,14 @@ export interface LoadRepository {
    * edits the same record and appends to its role history; people are deactivated, never deleted.
    */
   listPeople(): Promise<PersonProfile[]>;
-  createPerson(draft: PersonDraft): Promise<PersonProfile>;
-  updatePerson(id: string, draft: PersonDraft): Promise<PersonProfile>;
+  /** DEC-563: `groupId` puts the new or edited person in a group of their role (see GroupChoice). */
+  createPerson(draft: PersonDraft & GroupChoice): Promise<PersonProfile>;
+  updatePerson(id: string, draft: PersonDraft & GroupChoice): Promise<PersonProfile>;
   setPersonActive(id: string, isActive: boolean): Promise<void>;
-  createTruck(draft: TruckDraft): Promise<TruckProfile>;
-  updateTruck(id:string,draft:TruckDraft):Promise<TruckProfile>;
-  createMachine(draft: MachineDraft): Promise<MachineProfile>;
-  updateMachine(id:string,draft:MachineDraft):Promise<MachineProfile>;
+  createTruck(draft: TruckDraft & GroupChoice): Promise<TruckProfile>;
+  updateTruck(id:string,draft:TruckDraft & GroupChoice):Promise<TruckProfile>;
+  createMachine(draft: MachineDraft & GroupChoice): Promise<MachineProfile>;
+  updateMachine(id:string,draft:MachineDraft & GroupChoice):Promise<MachineProfile>;
   getDirectoryProfiles(): Promise<DirectoryProfiles>;
   setTruckActive(id: string, isActive: boolean): Promise<void>;
   setMachineActive(id: string, isActive: boolean): Promise<void>;
