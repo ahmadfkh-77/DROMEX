@@ -82,9 +82,10 @@ The Android application is unchanged and remains offline-first on local SQLite
 DEC-567 to DEC-577 record a newer direction: one central database behind the
 API, devices that work offline and sync, server-assigned numbers, a Windows
 desktop client, Owner-created accounts with no email, and per-person
-permissions. Nothing of it is implemented. Proposed supersessions and the
-questions OQ-188 to OQ-202 await the Owner; until then the documents below
-describe what was built.
+permissions. Nothing of it is implemented. DEC-578 confirms the Owner's
+answers on ten points; the rest of OQ-188 to OQ-202, including parts of OQ-192
+and OQ-193, await the Owner.
+The documents below describe what was built.
 
 ## Governing decisions
 

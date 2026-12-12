@@ -1583,7 +1583,7 @@ four stated ways:
 ## 14. Owner recovery: the verified design
 
 > **2026-12-12:** without email, recovery of a forgotten Owner password is open
-> (OQ-189).
+> (DEC-578: an audited reset typed on the server, plus the authenticator).
 
 **This section records an approved decision (DEC-423), not an open
 question.** It follows the Owner's explicit direction: a secure combination
@@ -1745,8 +1745,8 @@ resort, and the single-Owner rule never bent to provide either.
 
 ## 14A. Transactional email, Admin invitations, and password reset
 
-> **2026-12-12:** DEC-573 decides there is no email. Superseding this section is
-> proposed, not confirmed; it still describes the code. See section 24.
+> **2026-12-12:** there is no email (DEC-573). DEC-578 supersedes this section;
+> it still describes the code until the login rework. See section 24.
 
 Status: **approved design (DEC-439 through DEC-442, closing OQ-161,
 2026-09-16); the provider-neutral email transport foundation is
@@ -3341,8 +3341,8 @@ research; nothing here has been approved to start.
 ## 24. Direction of 2026-12-12: accounts, deactivation, second step, permissions
 
 Recorded in DEC-573 to DEC-575. **Nothing here is implemented and no code is
-removed.** The supersessions listed are **proposals awaiting the Owner's
-confirmation**; until then the earlier sections describe the code as it is.
+removed.** DEC-578 confirms the supersessions listed. The earlier sections still
+describe the code until the login rework.
 
 ### Accounts
 
@@ -3359,14 +3359,19 @@ confirmation**; until then the earlier sections describe the code as it is.
 - **Proposed:** lock and wipe a deactivated device's local data on its next
   connection, only after unsent records are safely held (OQ-194).
 
-### What this leaves open
+### Answered by DEC-578
 
-- The Owner's own forgotten password has no recovery without email (OQ-189).
-- Admin accounts and authenticator enrolment exist only through invitations; a
-  replacement first-sign-in path is needed (OQ-190), including for DEC-496.
-- The sign-in name (OQ-191).
+- The Owner recovers a forgotten password by an audited reset typed on the
+  server, plus the authenticator. Not built.
+- A new account enrols the authenticator at first sign-in, restricted until
+  done; this also replaces the invitation step of DEC-496. Accepted risk:
+  whoever knows the first password could enrol first.
+- The sign-in name is email-shaped and never mailed.
+- Until permissions exist on the phone and desktop, only the Owner uses them.
+- Restricted users get server-supplied totals, or none. System settings include
+  Company and PDF settings.
 
-### Proposed supersessions
+### Supersessions (confirmed by DEC-578)
 
 | Record or section | What becomes obsolete |
 | --- | --- |
@@ -3375,7 +3380,7 @@ confirmation**; until then the earlier sections describe the code as it is.
 | DEC-441, DEC-487; reset code, migration 0010, forgot and reset pages | Emailed password reset (the password-write and session-revocation parts may be reused) |
 | DEC-443 (3)(a) to (3)(g) | Emailed-reset and email-based activation conditions; (3)(h), separate approval, stays |
 | DEC-496 (1) and (3) | "Issue a fresh invitation" and the forced new password |
-| Section 17 | "The Owner never sees or sets another person's password" |
+| Section 17 (**still proposed**, DEC-573 (8)) | "The Owner never sees or sets another person's password" |
 
 ### Second login step
 

@@ -67,8 +67,8 @@ the user is told; a silently discarded payment is not.
 
 ## Transaction numbers under synchronisation
 
-> **2026-12-12:** DEC-568 and DEC-569 give the newer direction; replacing the
-> device-coded sequence is proposed. See the section at the end.
+> **2026-12-12:** DEC-568 and DEC-569 give the newer direction; DEC-578 confirms
+> replacing the device-coded sequence. See the section at the end.
 
 Governed by DEC-413.
 
@@ -98,7 +98,8 @@ tested explicitly rather than assumed.
 
 Recorded in DEC-567 to DEC-572 and DEC-577. **Nothing here is implemented.**
 Where this section and the text above differ, this section is the Owner's newer
-direction; the items marked proposed still await confirmation.
+direction; DEC-578 confirms the numbering and document points except those open in OQ-192
+and OQ-193; other items marked proposed still await confirmation.
 
 ### Devices
 
@@ -122,15 +123,20 @@ accessed 2026-12-12), so check the real laptop.
 | --- | --- |
 | Saved, not yet synced | **Waiting for number**, plus a temporary reference: a short code from the unique ID, with date and time |
 | Printed while offline | The receipt says **Provisional, official number to follow** and carries the reference |
-| Synced | The server's plain sequential number, with no device code or prefix; the temporary reference stays visible; the receipt can be reprinted |
+| Synced | The server's plain sequential number, with no device code (prefixes: DEC-578, OQ-192); the temporary reference stays visible; the receipt can be reprinted |
 
-Existing records keep their numbers. Which series this covers is OQ-192. The
+Existing records keep their numbers. The server numbers every series, one
+sequence each; internal batch numbers keep their prefixes (DEC-578). Load No.
+and Supplier Load prefixes are still open (OQ-192). The
 receipt and screen changes need an approved mockup before any code.
 
 Official Invoices and Bills (DEC-569): gapless and date-ordered, numbered by the
 server only at issue, online. Drafts have no number. Cancelled documents keep
 theirs. Corrections are new documents that reference the original. Existing
-numbers never change.
+numbers never change. The format stays `PREFIX-YYYY-NNN`, one series per kind
+and year; the issue date is not before the last issued one and not in the future;
+a reissued document references the cancelled one. Whether internal statements
+are included is open (OQ-193).
 
 **Continuing existing document numbers (design only, not done).**
 
@@ -140,7 +146,7 @@ numbers never change.
 3. Report duplicates, gaps, typed overrides and out-of-date-order numbers to the
    Owner. None is renumbered or filled in.
 4. Start each server series above the highest value found; gapless is promised
-   from that point only (details: OQ-193).
+   from that point only (DEC-578).
 5. Release the server issue and the removal of local issue together.
 
 Follow-up, not a blocker: the Owner will ask their accountant about local rules.
@@ -173,5 +179,6 @@ These must be designed before any synchronisation code.
   must not sync.
 - Balances, stock, fuel levels and allocations are computed on the device, so
   two offline devices can spend the same balance, and a device with partial data
-  shows wrong figures (OQ-199).
+  shows wrong figures. Restricted users get server figures or none (DEC-578);
+  the double-spend risk remains for design.
 - The dormant Firebase code is last-write-wins and is not to be reused.

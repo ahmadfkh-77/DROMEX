@@ -131,20 +131,20 @@ DEC-406 to DEC-444 and DEC-487 to DEC-499 in
 OQ-168 in `requirements/open-questions.md`; GitHub and npm documentation pages listed in the OQ-165 table, accessed
 2026-10-04.
 
-## Direction of 2026-12-12 (proposals; the table above is unchanged)
+## Direction of 2026-12-12 (the table above is unchanged)
 
-DEC-573 removes email, so these rows cannot be met as written. **Proposed**, for
-the Owner to confirm:
+DEC-573 removes email, so these rows cannot be met as written. DEC-578 confirms
+the A1 to A6 changes (A7 stays). The other rows remain **proposals**:
 
 | Gate | Proposal |
 | --- | --- |
-| A1 | Retire: emailed password reset |
+| A1 | Replaced by A6: emailed password reset |
 | A2, A3, A4 | Retire: provider account, sending-domain records, Reply-To mailbox |
 | A5 | Retire: delivered test message |
-| A6 | Replace: a rehearsed Owner password recovery without email (OQ-189) |
+| A6 | Replace: a rehearsed Owner password recovery without email (DEC-578) |
 | A7 | Keep: separate explicit approval |
-| B1 | Amend: rehearse the Owner recovery chosen in OQ-189 |
-| B2 | Keep; its invitation step needs a replacement (OQ-190) |
+| B1 | Amend: rehearse the server-side Owner reset of DEC-578 |
+| B2 | Keep; its invitation step becomes enrolment at next sign-in (DEC-578) |
 | B10 | Widen to phone and desktop: duplicates, interruption, concurrent edits, conflict rejection, quarantine |
 | B12, B13 | Keep; name a non-email alert channel (OQ-201) |
 | B14 | Keep; drop the email provider key |
