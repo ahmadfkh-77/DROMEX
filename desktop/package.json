@@ -1,0 +1,58 @@
+{
+  "name": "dromex-desktop",
+  "version": "0.30.0",
+  "private": true,
+  "description": "DROMEX for Windows. Renders the phone app's own source (../src); holds no business rules of its own.",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "node ../node_modules/typescript/bin/tsc -p tsconfig.json",
+    "dist": "node build.mjs && electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-native-web": "0.21.4"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "com.dromex.desktop",
+    "productName": "DROMEX",
+    "copyright": null,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "forceCodeSigning": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "DROMEX-Setup-${version}.${ext}",
+      "icon": "../assets/dromex-icon.png",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true
+    }
+  }
+}

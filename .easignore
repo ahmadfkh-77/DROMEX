@@ -22,3 +22,6 @@ firebase/functions/lib/
 .env
 .env.*
 !.env.example
+
+# The laptop program is not part of the phone build.
+desktop/
