@@ -77,6 +77,15 @@ What does **not** exist, and must not be assumed to exist:
 The Android application is unchanged and remains offline-first on local SQLite
 (DEC-331). The Firebase implementation remains present and dormant (DEC-407).
 
+## Direction recorded 2026-12-12
+
+DEC-567 to DEC-577 record a newer direction: one central database behind the
+API, devices that work offline and sync, server-assigned numbers, a Windows
+desktop client, Owner-created accounts with no email, and per-person
+permissions. Nothing of it is implemented. Proposed supersessions and the
+questions OQ-188 to OQ-202 await the Owner; until then the documents below
+describe what was built.
+
 ## Governing decisions
 
 | Decision | Subject |

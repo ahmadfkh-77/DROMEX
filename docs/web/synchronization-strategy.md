@@ -1,5 +1,8 @@
 # Android Synchronisation Strategy
 
+> **2026-12-12:** the scope is now every device, the desktop included. See
+> [the dated section at the end](#direction-of-2026-12-12-several-devices-offline-one-database).
+
 Status: **planned. Nothing in this document is implemented.** No
 synchronisation code, endpoint, or schema exists.
 
@@ -64,6 +67,9 @@ the user is told; a silently discarded payment is not.
 
 ## Transaction numbers under synchronisation
 
+> **2026-12-12:** DEC-568 and DEC-569 give the newer direction; replacing the
+> device-coded sequence is proposed. See the section at the end.
+
 Governed by DEC-413.
 
 - Existing transaction numbers are preserved exactly.
@@ -87,3 +93,85 @@ customer document, so a collision must become work for a person.
 Simultaneous edits, interrupted synchronisation, duplicate delivery, payments,
 corrections, cancellations, project renaming, and transaction numbering, each
 tested explicitly rather than assumed.
+
+## Direction of 2026-12-12: several devices, offline, one database
+
+Recorded in DEC-567 to DEC-572 and DEC-577. **Nothing here is implemented.**
+Where this section and the text above differ, this section is the Owner's newer
+direction; the items marked proposed still await confirmation.
+
+### Devices
+
+The Android phone, the Windows desktop program and later devices all follow the
+same rule: save locally first with a durable client-generated unique ID, queue
+the change as pending, send it when online, receive the others. The server
+applies each mutation once, by ID. After sync, devices hold the same records,
+limited to what their user may see (DEC-575).
+
+The desktop extends the built app of DEC-565 and DEC-566. Today it blocks every
+network request and only one device may record real entries; that stands until
+synchronisation is accepted. Each laptop needs Windows disk encryption
+(BitLocker or Device Encryption) and a Windows password. Not every Windows 11
+Home device offers Device Encryption
+([Microsoft](https://support.microsoft.com/en-us/windows/device-encryption-in-windows-cf7e2b6f-3e70-4882-9532-18633605b7df),
+accessed 2026-12-12), so check the real laptop.
+
+### Numbers and provisional receipts
+
+| State | What the person sees |
+| --- | --- |
+| Saved, not yet synced | **Waiting for number**, plus a temporary reference: a short code from the unique ID, with date and time |
+| Printed while offline | The receipt says **Provisional, official number to follow** and carries the reference |
+| Synced | The server's plain sequential number, with no device code or prefix; the temporary reference stays visible; the receipt can be reprinted |
+
+Existing records keep their numbers. Which series this covers is OQ-192. The
+receipt and screen changes need an approved mockup before any code.
+
+Official Invoices and Bills (DEC-569): gapless and date-ordered, numbered by the
+server only at issue, online. Drafts have no number. Cancelled documents keep
+theirs. Corrections are new documents that reference the original. Existing
+numbers never change.
+
+**Continuing existing document numbers (design only, not done).**
+
+1. Freeze issuing on every device at an agreed cutover date.
+2. Collect every issued document and every counter from every device and backup
+   that ever issued. A counter may have been raised above the last issued number.
+3. Report duplicates, gaps, typed overrides and out-of-date-order numbers to the
+   Owner. None is renumbered or filled in.
+4. Start each server series above the highest value found; gapless is promised
+   from that point only (details: OQ-193).
+5. Release the server issue and the removal of local issue together.
+
+Follow-up, not a blocker: the Owner will ask their accountant about local rules.
+
+### Order and conflicts
+
+Order comes from the event date and time plus the server-received time, never
+from a number (DEC-570). New records never conflict. Edits, cancellations and
+payments against the same record are rejected when stale and shown to a person
+(DEC-571, DEC-412). Possible duplicates are flagged, never merged. Totals are
+computed from synced records; issued documents are immutable.
+
+Records from a deactivated account: DEC-499 holds them for Owner review; the
+per-record accept or discard detail awaits confirmation (OQ-188).
+
+### Gaps in what exists today
+
+These must be designed before any synchronisation code.
+
+- `sync_outbox` has no mutation ID, base version or intent, and several payloads
+  are partial. The statement above that the local write "is already correct"
+  covers atomicity only.
+- Many record types are not in the Firebase table list (`SyncSchema.ts`), and
+  not every write path has been checked for an outbox entry.
+- Most tables have no version or updated-at value.
+- A backup restore copies the device code and every number counter, so two
+  devices set up from one backup issue identical numbers (OQ-200).
+- Some new records can still collide on a natural key (one Daily Report per
+  project and date, unique names and codes). The one-row `load_drafts` table
+  must not sync.
+- Balances, stock, fuel levels and allocations are computed on the device, so
+  two offline devices can spend the same balance, and a device with partial data
+  shows wrong figures (OQ-199).
+- The dormant Firebase code is last-write-wins and is not to be reused.

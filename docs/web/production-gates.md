@@ -130,3 +130,27 @@ DEC-406 to DEC-444 and DEC-487 to DEC-499 in
 `requirements/decisions.md`; OQ-158, OQ-159, OQ-160, OQ-162 to OQ-165 and
 OQ-168 in `requirements/open-questions.md`; GitHub and npm documentation pages listed in the OQ-165 table, accessed
 2026-10-04.
+
+## Direction of 2026-12-12 (proposals; the table above is unchanged)
+
+DEC-573 removes email, so these rows cannot be met as written. **Proposed**, for
+the Owner to confirm:
+
+| Gate | Proposal |
+| --- | --- |
+| A1 | Retire: emailed password reset |
+| A2, A3, A4 | Retire: provider account, sending-domain records, Reply-To mailbox |
+| A5 | Retire: delivered test message |
+| A6 | Replace: a rehearsed Owner password recovery without email (OQ-189) |
+| A7 | Keep: separate explicit approval |
+| B1 | Amend: rehearse the Owner recovery chosen in OQ-189 |
+| B2 | Keep; its invitation step needs a replacement (OQ-190) |
+| B10 | Widen to phone and desktop: duplicates, interruption, concurrent edits, conflict rejection, quarantine |
+| B12, B13 | Keep; name a non-email alert channel (OQ-201) |
+| B14 | Keep; drop the email provider key |
+| New | Gapless document numbering proven, with the cutover reconciled (DEC-569) |
+| New | Device identity and restore behaviour on enrolled devices (OQ-200) |
+
+The second login step is postponed (DEC-574) and is not a new gate. The
+"Recommended order" above is proposed to give way to DEC-577. "Owner-only
+actions" would lose the email provider, mail DNS records and mailbox.

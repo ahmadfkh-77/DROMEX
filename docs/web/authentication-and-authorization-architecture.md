@@ -458,6 +458,8 @@ enforcement, required by the decisions cited inline below and recorded in
 
 ## 6. Owner and Admin account model
 
+> **2026-12-12:** see section 24 (accounts, deactivation, permissions).
+
 Implements DEC-408 without change.
 
 - Exactly one Owner **once the system is initialised** — but that rule is
@@ -1580,6 +1582,9 @@ four stated ways:
 
 ## 14. Owner recovery: the verified design
 
+> **2026-12-12:** without email, recovery of a forgotten Owner password is open
+> (OQ-189).
+
 **This section records an approved decision (DEC-423), not an open
 question.** It follows the Owner's explicit direction: a secure combination
 of single-use recovery codes stored securely outside the application, and a
@@ -1739,6 +1744,9 @@ tested, transactional, audited administrative procedure as the last
 resort, and the single-Owner rule never bent to provide either.
 
 ## 14A. Transactional email, Admin invitations, and password reset
+
+> **2026-12-12:** DEC-573 decides there is no email. Superseding this section is
+> proposed, not confirmed; it still describes the code. See section 24.
 
 Status: **approved design (DEC-439 through DEC-442, closing OQ-161,
 2026-09-16); the provider-neutral email transport foundation is
@@ -3053,6 +3061,11 @@ All **verified** against official documentation on that date unless marked.
 
 ## 15. Future Android authentication and synchronization
 
+> **2026-12-12:** the paragraph below on OQ-163 is out of date. DEC-499 holds
+> such records for Owner review; OQ-188 asks for confirmation of the detail.
+> On transaction numbers below, DEC-568 and DEC-569 give the newer direction.
+> Threat row 25 in section 3 is out of date in the same way.
+
 Nothing here is implemented, and none of it may be built before the central
 schema and API rules are approved and stable. This is the forward plan the
 present design must not foreclose.
@@ -3324,3 +3337,67 @@ research; nothing here has been approved to start.
 | Authentication and permission UX | All screens from §17, to DESIGN.md, with the §18 accessibility requirements | API enforcement accepted; `impeccable` loaded at this point |
 | Hardening and production readiness | Security headers; CSP; database least-privilege roles; the §19 test suite complete; a restore test that actually runs; a rehearsed rollback | All prior accepted; OQ-158 closed by measurement |
 | Business tables, domain-rule sharing, write paths, Android synchronization | | OQ-159, OQ-162, OQ-163, OQ-164 closed |
+
+## 24. Direction of 2026-12-12: accounts, deactivation, second step, permissions
+
+Recorded in DEC-573 to DEC-575. **Nothing here is implemented and no code is
+removed.** The supersessions listed are **proposals awaiting the Owner's
+confirmation**; until then the earlier sections describe the code as it is.
+
+### Accounts
+
+- The Owner creates every account. No public sign-up, no email of any kind.
+- The app generates a strong password; the Owner may type their own. Both must
+  meet DEC-488 (15 to 128 characters, common-password blocklist).
+- No forced change at first login. The person may change it. A forced change can
+  be added later. Accepted trade-off: an Owner who knows a password weakens
+  proof of who did an action.
+- A lost password is reset by the Owner.
+- Deactivation: every session ends at once, the password stops working, the app
+  locks on the device's next connection, history is kept, nothing is deleted,
+  and it is audited. No offline-timeout lock or app PIN for now.
+- **Proposed:** lock and wipe a deactivated device's local data on its next
+  connection, only after unsent records are safely held (OQ-194).
+
+### What this leaves open
+
+- The Owner's own forgotten password has no recovery without email (OQ-189).
+- Admin accounts and authenticator enrolment exist only through invitations; a
+  replacement first-sign-in path is needed (OQ-190), including for DEC-496.
+- The sign-in name (OQ-191).
+
+### Proposed supersessions
+
+| Record or section | What becomes obsolete |
+| --- | --- |
+| DEC-439, DEC-442, DEC-489; section 14A | Email provider, links, running-server email configuration |
+| DEC-440, DEC-444; invitation code, migrations 0008 and 0009, invitation page | Invitation flow (migrations are not edited; a forward migration supersedes them) |
+| DEC-441, DEC-487; reset code, migration 0010, forgot and reset pages | Emailed password reset (the password-write and session-revocation parts may be reused) |
+| DEC-443 (3)(a) to (3)(g) | Emailed-reset and email-based activation conditions; (3)(h), separate approval, stays |
+| DEC-496 (1) and (3) | "Issue a fresh invitation" and the forced new password |
+| Section 17 | "The Owner never sees or sets another person's password" |
+
+### Second login step
+
+Postponed (DEC-574). The authenticator stays as built. Revisit near deployment
+(OQ-197): WhatsApp business-platform cost (Lebanon rate unknown), Meta business
+account and phone number, dependency on Meta, and a fallback so the Owner is
+never locked out.
+
+### Permissions
+
+Per-person checklist, deny by default, optional presets; editing a preset never
+changes existing people without a separate confirmed step. Owner-only, never
+grantable or in a preset: create, deactivate and reset accounts, change
+permissions, backups and restores, system settings. Per-project limits, a
+plain-words summary per person, every change audited, enforced by the server,
+and a device receives only permitted data. **Proposed:** save a custom setup as
+a preset (OQ-195). Accountant permissions are undecided (OQ-196).
+
+Changes this needs in sections 6 to 10, at the permission phase: remove
+`users.*`, `security.*` and `backup.*` from the grantable catalogue and add a
+rule for system settings; drop the two Admins with the same initial permissions (section 6, DEC-408); add keys
+for the modules added since the catalogue was written (bitumen and stock
+batches, Quantity Targets, invoices and bills, signers, load number series,
+attendance, directory groups, company setups, company daily report); and define
+scope for records with no project (payments and opening balances).

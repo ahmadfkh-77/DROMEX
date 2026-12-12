@@ -70,3 +70,10 @@ The following are not complete until each has been demonstrated with evidence:
 
 Until every box is ticked with evidence, backups are described as **untested**,
 never as working.
+
+## Direction of 2026-12-12 (planning only, DEC-576)
+
+Backups are made on the VPS and also copied off it, encrypted, with failure
+alerting and a real test restore before any real data. Without email the alert
+channel is undecided (OQ-201), and a silent or dead VPS must be noticed from
+outside it. Who holds the backup key is also undecided.

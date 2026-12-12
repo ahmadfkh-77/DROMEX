@@ -157,3 +157,14 @@ key login for a non-root sudo user, root SSH login disabled, a read-only deploy
 key configured). **The repository has not been cloned onto it, Docker has not
 been configured on it, and nothing has been deployed.** No deployment or
 rollback procedure has been exercised, so none is documented here as working.
+
+## Direction of 2026-12-12 (planning only, DEC-576)
+
+Nothing is approved for deployment. At deployment the Owner buys a domain under
+their own account (preferably `.com`, with a subdomain such as
+`app.example.com`); DEC-409 records `app.fakihbrothers.com`, so the address is to
+be confirmed (OQ-201). HTTPS is through a reverse proxy with automatic free
+certificates, which needs DNS records, ports 80 and 443 and persistent
+certificate storage (see [Caddy](https://caddyserver.com/docs/automatic-https)
+and [Let's Encrypt](https://letsencrypt.org/about/), accessed 2026-12-12; no
+proxy is chosen). Security headers are set at the proxy (gate B16).
