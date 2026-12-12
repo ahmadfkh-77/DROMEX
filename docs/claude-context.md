@@ -844,6 +844,13 @@ values on its next save.
 - **Open**: none of the new screens or PDFs has been run on a device. Whether the Site entries section should cap its list, and whether entries should be checked against a project completion date, are undecided. Automatic to Manual stays refused while materials are linked (use Linked manual).
 - **Status**: awaiting the Owner's phone testing. `output/*.apk` is git-ignored; the accepted installer remains `output/DROMEX-0.20.0-build28.apk`. The release commit `c046d47` is not pushed. Nothing is merged into `main`.
 
+## Build 55 — DROMEX 0.30.0, Android version code 55 (built 2026-12-11, not yet accepted)
+
+- **Artifact**: `output/DROMEX-0.30.0-build55.apk` (84,831,375 bytes, SHA-256 `56d20447b3ce6ca31252ed5ff9a28b9e18f518a4d303bf26bf51bef9b247d677`), package `com.dromex.management`, versionCode 55, versionName 0.30.0. EAS build `1e7c619e-eb97-4801-9161-c6e732828aee` (profile `preview`, account drofk12, eas-cli 24.7.0), built from commit `ddaf6d4` plus the uncommitted version code change in `app.json` and `src/appVersion.ts`. Same signing certificate as build 54 (SHA-256 `a4b21ecf…33e8`); ZIP structure checked; not installed on a device.
+- **New since build 54**: the update batch, phases 1 to 5, including receipts printed as a picture (DEC-562), groups for drivers, trucks and machines (DEC-563, database version 71), and faster backup and restore with the fix that lets app-made backups be opened again (DEC-564).
+- **Tests**: typecheck clean, 256 files and 3,344 tests green before the build.
+- **Status**: awaiting the Owner's phone testing and approval of a printed receipt and of the backup progress box.
+
 ## Standing rules this project expects every session to follow
 
 Everything in `CLAUDE.md`'s "Operating rules" applies without exception, notably:
