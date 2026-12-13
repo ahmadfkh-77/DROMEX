@@ -3406,3 +3406,98 @@ for the modules added since the catalogue was written (bitumen and stock
 batches, Quantity Targets, invoices and bills, signers, load number series,
 attendance, directory groups, company setups, company daily report); and define
 scope for records with no project (payments and opening balances).
+
+## 25. Login rework and permissions: phase plan (PROPOSED, 2026-12-12)
+
+**Plan only. No code is approved.** Implements DEC-573, DEC-575 and DEC-578 for
+the **web application**, where the account code exists. The phone and desktop
+are unchanged; only the Owner uses them (DEC-578 (8)). Screens are mocked in
+`output/login-rework-mockup.html` and need the Owner's approval.
+
+### What the code blocks today
+
+- An account that never finished setup cannot be deactivated
+  (`accounts/admin-accounts.ts` and the guard in migration 0009), and
+  re-enabling requires a finished authenticator setup.
+- The session-create hook in `auth/config.ts` refuses every account that is not
+  active, so first sign-in setup needs its own restricted session.
+- For Admins, authenticator setup is reachable only from an invitation
+  (`dromex_admin_enrolment.invitation_id NOT NULL`). The Owner's own setup is by
+  the terminal activation command.
+- Better Auth 1.7.4 has no public API to remove another user's second factor
+  (read in the installed source, not executed).
+- The library's account lockout covers authenticator codes, not passwords, and
+  code checks on an existing session have no attempt limit.
+
+### Choices needed before the slices that use them
+
+| # | Choice | Recommendation |
+| --- | --- | --- |
+| P1 | Removing a person's authenticator (amends DEC-496 (1) "one transaction" and its (5) / DEC-431 "Better Auth's own API") | Block the account in one DROMEX transaction first, then remove the factor through Better Auth's internal context in one boundary-tested module, retryable, with the version pinned |
+| P2 | What "together with the authenticator" means for Owner recovery (DEC-578 (2)) | A current authenticator code or a recovery code (the recovery code part amends DEC-435 (4)); if both are lost there is no path |
+| P3 | Which actions need password and authenticator code again within 10 minutes (DEC-497) | Create, reset password, reset authenticator, reactivate, change permissions (applying a preset to people included). Not deactivate or end a session. A recovery code never counts. Repeated failures end the session and are audited |
+| P4 | Does an unused first or reset password expire? (new rule) | Yes, after 72 hours |
+| P5 | Load number series, business document settings, signers, removing completion sign-off details, demo data switch | Owner only |
+| P6 | Recovery codes for people other than the Owner | None. A lost authenticator is reset by the Owner (DEC-494) |
+| P7 | The sentence "the Owner never sees or sets another person's password" (section 17, still proposed for removal) | Remove it; DEC-573 (2) lets the Owner type and see a first password |
+| P8 | How a reactivated person gets back in | Reactivating always makes a new password; the authenticator stays |
+
+### Slices, each with its own tests and a CI run
+
+1. **Migration 0012.** (a) password issue time, expiry and first use;
+   (b) authenticator reset history with reason and actor, once per 24 hours
+   enforced under a row lock; (c) transitions active to pending, pending to
+   disabled, disabled to pending; (d) a record for password and authenticator
+   resets (the status-change table only allows disabled and enabled); (e) a
+   setup table and setup-session table without an invitation; (f) a replaced
+   audit event list that keeps every historical name. Migrations 0008 to 0011
+   are not edited. Safe to run twice.
+2. Owner re-authentication (10 minutes, bound to the session, own limits).
+3. Owner creates an account; generated password returned once, never logged.
+4. First sign-in authenticator setup: a new route access class replacing
+   `invitation`, and a short-lived setup session the ordinary gate always
+   refuses; the password expiry is checked here and at sign-in.
+5. Deactivate and reactivate any account, including never-finished ones.
+6. Owner resets a password.
+7. Owner resets an authenticator. It **always sets a new password** too
+   (DEC-578 (5)), so it needs slice 6.
+8. A person changes their own password or replaces their own authenticator
+   (adds an Origin check on signed-in writes).
+9. **Migration 0013** and the permission model: storage, presets, one
+   effective-permission function. No business table exists yet, so only account
+   actions can be enforced until the database phase.
+10. Web screens including the permission editor, after mockup approval, with
+    real-browser tests.
+11. Terminal Owner password recovery (command stays disabled).
+12. Remove emailed password reset.
+13. Remove invitations.
+14. Remove email, updating startup and configuration tests with it.
+
+The new paths are built beside the old ones and the old ones removed last, so
+the Owner is never without a recovery path in the code and tests stay green. The
+Owner activation command keeps refusing every run until slice 11 is rehearsed
+and separately approved (DEC-578 (3), DEC-443 (3)(h)). CI runs on `verify/**`
+branches or by hand, not on this documentation branch.
+
+### Tests required in addition to the usual ones
+
+Identical status, body and comparable timing for unknown, deactivated and wrong
+sign-ins; "password expired" only after a correct password; the DEC-488 password
+writer boundary extended to create, reset, change and recovery; an allowlist
+test for P1's module and a version pin; re-authentication expiry and session
+binding; classification of the new route class; no password in any log, audit
+record or URL.
+
+### Security points carried into every slice
+
+The password is shown once and never stored in the browser, a URL, a log or the
+audit trail. The Owner cannot be the target of reset or deactivation. Whoever
+knows the first password could set up the authenticator first (accepted,
+DEC-578 (4)); the Owner sees when and from what kind of device setup completed.
+Password guessing is limited per address only today; slice 4 must add a
+per-account limit.
+
+### Backup, offline and data
+
+No business data changes. Server migrations are forward-only. The Android
+database and backups are untouched. The web application needs a connection.
