@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { FuelType } from '../../domain/fuel';
+import type { ContractDayReport, ContractFinalReport } from '../../domain/contractQuantities';
+import { fuelPriceFromStored, type FuelType } from '../../domain/fuel';
+import { SqliteContractQuantitiesRepository } from './SqliteContractQuantitiesRepository';
 import type { DailyProjectReport, DailyProjectReportDraft, DailyReportMaterial, LinkedFoundationActivity, LinkedFuelFill, LinkedProjectLoad, LinkedQuarryLoad, LinkedWallWork, LinkedWasteDump, ProjectCompletionLoad, ProjectCompletionWasteDump, ProjectReportSetup, ReportPresenceOption, WorkerSafetyEntry } from '../../domain/projectReports';
 import { validateDailyReport } from '../../domain/projectReports';
 import type { PersonRole } from '../../domain/people';
@@ -179,9 +181,17 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     return rows.map(row=>({id:row.id,purchaseNumber:row.purchase_number,confirmedAt:row.confirmed_at,supplierId:row.supplier_id,supplierName:row.supplier_name,itemId:row.item_id,itemName:row.item_name,quantity:row.quantity_cubic_metres,unitId:row.unit_id,unitSymbol:row.unit_symbol??'m³',deliveryMethod:row.delivery_method??'company',deliveryLabel:(row.delivery_method??'company')==='supplier'?'Supplier Delivering':row.driver_name,truckPlate:row.truck_plate.trim()||null,supplierTicketNumber:row.supplier_ticket_number,notes:row.notes,unitPriceUsd:row.unit_price_usd_cents==null?null:row.unit_price_usd_cents/100,subtotalUsd:row.subtotal_usd_cents==null?null:row.subtotal_usd_cents/100,vatAmountUsd:row.vat_amount_usd_cents==null?null:row.vat_amount_usd_cents/100,finalTotalUsd:row.final_total_usd_cents==null?null:row.final_total_usd_cents/100}));
   }
 
+  async listLinkedContractProgress(projectId:string,workDate:string):Promise<ContractDayReport> {
+    return new SqliteContractQuantitiesRepository(this.db).progressOn(projectId,workDate);
+  }
+
+  async listProjectContractFinal(projectId:string):Promise<ContractFinalReport> {
+    return new SqliteContractQuantitiesRepository(this.db).finalReport(projectId);
+  }
+
   async listLinkedFuelFills(projectId:string,workDate:string):Promise<LinkedFuelFill[]> {
     const rows=await this.db.getAllAsync<{id:string;confirmed_at:string;equipment_name:string;fuel_type:FuelType;litres:number;price_per_litre_usd_cents:number|null;consumption_cost_usd_cents:number|null;odometer_reading:string|null;notes:string|null}>(`SELECT id,confirmed_at,equipment_name,fuel_type,litres,price_per_litre_usd_cents,consumption_cost_usd_cents,odometer_reading,notes FROM fuel_movements WHERE project_id=? AND movement_type='fill' AND status='Active' AND date(confirmed_at,'localtime')=? ORDER BY confirmed_at`,projectId,workDate);
-    return rows.map(row=>({id:row.id,confirmedAt:row.confirmed_at,equipmentName:row.equipment_name??'Unknown equipment',fuelType:row.fuel_type,litres:row.litres,pricePerLitreUsd:row.price_per_litre_usd_cents==null?null:row.price_per_litre_usd_cents/100,consumptionCostUsd:row.consumption_cost_usd_cents==null?null:row.consumption_cost_usd_cents/100,odometerReading:row.odometer_reading,notes:row.notes}));
+    return rows.map(row=>({id:row.id,confirmedAt:row.confirmed_at,equipmentName:row.equipment_name??'Unknown equipment',fuelType:row.fuel_type,litres:row.litres,pricePerLitreUsd:row.price_per_litre_usd_cents==null?null:fuelPriceFromStored(row.price_per_litre_usd_cents),consumptionCostUsd:row.consumption_cost_usd_cents==null?null:row.consumption_cost_usd_cents/100,odometerReading:row.odometer_reading,notes:row.notes}));
   }
 
   async listLinkedWallWork(projectId: string, workDate: string): Promise<LinkedWallWork[]> {
@@ -267,8 +277,8 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
   }
 
   async listLinkedWasteDumps(projectId: string, workDate: string): Promise<LinkedWasteDump[]> {
-    const rows=await this.db.getAllAsync<{id:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null}>("SELECT id,dumped_at,material_type,dump_location,truck_plate,driver_name FROM waste_dumps WHERE project_id=? AND work_date=? AND status='Active' ORDER BY dumped_at",projectId,workDate);
-    return rows.map((row)=>({id:row.id,dumpedAt:row.dumped_at,materialType:row.material_type??'Unspecified material',dumpLocation:row.dump_location??'Unspecified location',truckPlate:row.truck_plate,driverName:row.driver_name}));
+    const rows=await this.db.getAllAsync<{id:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null;notes:string|null}>("SELECT id,dumped_at,material_type,dump_location,truck_plate,driver_name,notes FROM waste_dumps WHERE project_id=? AND work_date=? AND status='Active' ORDER BY dumped_at,id",projectId,workDate);
+    return rows.map((row)=>({id:row.id,dumpedAt:row.dumped_at,materialType:row.material_type??'Unspecified material',dumpLocation:row.dump_location??'Unspecified location',truckPlate:row.truck_plate,driverName:row.driver_name,notes:row.notes?.trim()||null}));
   }
 
   async listProjectLoads(projectId: string): Promise<ProjectCompletionLoad[]> {
@@ -277,8 +287,8 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
   }
 
   async listProjectWasteDumps(projectId: string): Promise<ProjectCompletionWasteDump[]> {
-    const rows = await this.db.getAllAsync<{id:string;work_date:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null}>("SELECT id,work_date,dumped_at,material_type,dump_location,truck_plate,driver_name FROM waste_dumps WHERE project_id=? AND status='Active' ORDER BY dumped_at", projectId);
-    return rows.map((row) => ({ id:row.id, workDate:row.work_date, dumpedAt:row.dumped_at, materialType:row.material_type??'Unspecified material', dumpLocation:row.dump_location??'Unspecified location', truckPlate:row.truck_plate, driverName:row.driver_name }));
+    const rows = await this.db.getAllAsync<{id:string;work_date:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null;notes:string|null}>("SELECT id,work_date,dumped_at,material_type,dump_location,truck_plate,driver_name,notes FROM waste_dumps WHERE project_id=? AND status='Active' ORDER BY dumped_at,id", projectId);
+    return rows.map((row) => ({ id:row.id, workDate:row.work_date, dumpedAt:row.dumped_at, materialType:row.material_type??'Unspecified material', dumpLocation:row.dump_location??'Unspecified location', truckPlate:row.truck_plate, driverName:row.driver_name, notes:row.notes?.trim()||null }));
   }
 
   async saveReport(draft: DailyProjectReportDraft): Promise<DailyProjectReport> {

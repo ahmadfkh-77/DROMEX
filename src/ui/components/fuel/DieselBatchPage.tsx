@@ -1,13 +1,14 @@
 import {useMemo,useState} from 'react';
 import {Alert,ScrollView,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
-import {localDateKey,type FuelMovement} from '../../../domain/fuel';
+import {formatFuelPriceUsd,localDateKey,type FuelMovement} from '../../../domain/fuel';
 import type {BatchDetail,DieselBatchOverview} from '../../../domain/fuelBatches';
-import {batchDestinationTotals,buildFillRows,fuelDayLabel,groupFillsByDay} from '../../../domain/fuelBatchViews';
+import {batchDestinationTotals,buildFillRows,fuelDayLabel,groupFillsByDay,machineTotals} from '../../../domain/fuelBatchViews';
 import {formatLitres,formatMoney} from '../../../domain/fuelFillForm';
 import {colors,radius} from '../../theme';
 import {AppButton,AppField,EmptyState,Feedback} from '../AppPrimitives';
 import {BatchStatusBadge,FuelDayCard,SectionTitle} from './FuelBatchParts';
+import {CloseBatchCard,ClosureCard,ReopenBatchCard} from '../BatchClosureCards';
 
 /**
  * DEC-505, Screen C of the approved design: one batch, its four figures, its details, where its diesel
@@ -20,14 +21,25 @@ type Props={
   onBack:()=>void;
   onRecordFill:(batch:BatchDetail)=>void;
   onCancel:(batch:BatchDetail,reason:string)=>Promise<void>;
+  onEdit?:(batch:BatchDetail)=>void;
+  /** Close a batch by hand, even with diesel left, and reopen it. The leftover is set aside and kept with the reason. */
+  onCloseBatch?:(batch:BatchDetail,closedOn:string,reason:string)=>Promise<void>;
+  onReopenBatch?:(batch:BatchDetail,reason:string)=>Promise<void>;
+  startClosing?:boolean;
   exportAction?:React.ReactNode;
 };
 
-export function DieselBatchPage({batch,overview,movements,onBack,onRecordFill,onCancel,exportAction}:Props){
+export function DieselBatchPage({batch,overview,movements,onBack,onRecordFill,onCancel,onEdit,onCloseBatch,onReopenBatch,startClosing=false,exportAction}:Props){
   const[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
+  const[sheet,setSheet]=useState<null|'close'|'reopen'>(startClosing&&(batch.status==='in_use'||batch.status==='waiting')?'close':null);
+  const act=async(action:()=>Promise<void>)=>{setBusy(true);setError(null);try{await action();setSheet(null);}catch(cause){setError(cause instanceof Error?cause.message:'That could not be saved.');}finally{setBusy(false);}};
+  const nextOpen=overview.batches.find(value=>value.id!==batch.id&&(value.status==='in_use'||value.status==='waiting'));
+  const nextText=batch.status!=='in_use'?'The batch in use does not change.':nextOpen?`Next in use: ${nextOpen.batchNumber}. Fills after this draw from it.`:'No other batch is open. Record a delivery to continue.';
+  const closure=batch.closure?{...batch.closure,leftover:batch.closedLeftoverLitres??batch.closure.leftover}:null;
   const rows=useMemo(()=>buildFillRows(movements,overview,{batchId:batch.id}),[batch.id,movements,overview]);
   const days=groupFillsByDay(rows,{byDestination:true});
   const totals=batchDestinationTotals(rows);
+  const machines=machineTotals(rows);
   const adjustments=overview.adjustments.filter(adjustment=>adjustment.batchId===batch.id);
   const open=batch.status==='in_use'||batch.status==='waiting';
   const subtitle=batch.kind==='opening'?`Opening stock · ${batch.openingBasis==='calculated'?'Calculated (no dip reading)':'From a dip reading'}`:`Invoice ${batch.invoiceNumber??'not recorded'}`;
@@ -58,19 +70,47 @@ export function DieselBatchPage({batch,overview,movements,onBack,onRecordFill,on
     {overview.overfillAlert&&open?<View style={styles.overfill} accessibilityRole="alert"><Text style={styles.overfillText}>Overfill Alert on the tank: {formatLitres(overview.outstandingShortfallLitres)} filled with no diesel left in any batch.</Text></View>:null}
 
     {open?<AppButton label="Record Fill" tone="primary" onPress={()=>onRecordFill(batch)}/>:null}
+    {error&&sheet?<Feedback kind="error">{error}</Feedback>:null}
+    {sheet==='close'&&onCloseBatch?<CloseBatchCard batchLabel={batch.batchNumber} leftoverText={`${formatLitres(batch.remainingLitres)} are left in this batch. They are set aside and no longer counted in the tank.`} nextText={nextText} busy={busy} onConfirm={(closedOn,why)=>void act(()=>onCloseBatch(batch,closedOn,why))} onClose={()=>setSheet(null)}/>:null}
+    {sheet==='reopen'&&onReopenBatch?<ReopenBatchCard batchLabel={batch.batchNumber} busy={busy} onConfirm={why=>void act(()=>onReopenBatch(batch,why))} onClose={()=>setSheet(null)}/>:null}
+    <ClosureCard closure={closure} history={batch.closureHistory??[]} format={formatLitres} busy={busy} onReopen={sheet||!onReopenBatch?undefined:()=>setSheet('reopen')}/>
+    {open&&!sheet&&onCloseBatch?<AppButton label="Close this batch" tone="secondary" onPress={()=>setSheet('close')}/>:null}
 
     <View style={styles.card}>
       <SectionTitle title="Batch details"/>
-      <Detail label="Supplier" value={batch.supplierName??'Not recorded'}/>
+      <Detail label="Supplier" value={batch.supplierName??'No supplier'} muted={!batch.supplierName}/>
       <Detail label="Invoice number" value={batch.invoiceNumber??'Not recorded'}/>
       <Detail label="Arrival date" value={fuelDayLabel(localDateKey(batch.arrivedAt))}/>
-      <Detail label="Price per litre" value={batch.pricePerLitreUsd==null?'Unpriced':formatMoney(batch.pricePerLitreUsd)}/>
+      <Detail label="Price per litre" value={batch.pricePerLitreUsd==null?'Unpriced':formatFuelPriceUsd(batch.pricePerLitreUsd)} muted={batch.pricePerLitreUsd==null}/>
       <Detail label="Fuel type" value="Diesel"/>
+      {onEdit&&batch.status!=='cancelled'?<AppButton label="Edit Batch" tone="secondary" onPress={()=>onEdit(batch)}/>:null}
+      {!batch.supplierName&&batch.status!=='cancelled'?<Text style={styles.sub}>Add the supplier and invoice number whenever you have them.</Text>:null}
     </View>
+
+    {batch.history&&batch.history.length?<View style={styles.card}>
+      <SectionTitle title="Edit history"/>
+      {batch.history.map(entry=><View key={entry.correctedAt+entry.reason} style={styles.historyItem}>
+        <Text style={styles.historyWhen}>{fuelDayLabel(localDateKey(entry.correctedAt))} · {entry.kind==='details'?'Details':'Correction'}</Text>
+        <Text style={styles.sub}>{entry.kind==='details'?'No reason needed for supplier, invoice or price':`Reason: ${entry.reason}`}</Text>
+        {entry.changes.map(change=><View key={change.field} style={styles.detail}><Text style={styles.detailLabel}>{change.field}</Text><Text style={styles.detailValue}>{change.originalValue??'not recorded'} → {change.newValue??'not recorded'}</Text></View>)}
+      </View>)}
+      <Text style={styles.sub}>The original values are always kept. Nothing here can be deleted.</Text>
+    </View>:null}
 
     <View style={styles.card}>
       <SectionTitle title="Totals by destination"/>
       {totals.length?[group('project','PROJECTS'),group('company_site','COMPANY SITES'),group('unassigned','UNASSIGNED')]:<Text style={styles.sub}>No fills have drawn from this batch yet.</Text>}
+    </View>
+
+    <View style={styles.card}>
+      <SectionTitle title="Totals by machines" detail="largest first"/>
+      {machines.length?<View style={styles.destGroup}>
+        {machines.map(machine=><View key={machine.key} style={styles.destRow}>
+          <View style={styles.destName}><Text style={styles.destNameText}>{machine.name}</Text><Text style={styles.sub}>{machine.type} · {machine.fills} fill{machine.fills===1?'':'s'}</Text></View>
+          <Text style={styles.destValue}>{formatLitres(machine.litres)}</Text>
+        </View>)}
+        <View style={styles.destRow}><Text style={[styles.destName,styles.destValue]}>Total filled</Text><Text style={styles.destValue}>{formatLitres(machines.reduce((sum,machine)=>sum+machine.litres,0))}</Text></View>
+      </View>:<Text style={styles.sub}>No fills have drawn from this batch yet.</Text>}
     </View>
 
     {adjustments.map(adjustment=><View key={`${adjustment.gaugeId}:${adjustment.batchId}`} style={styles.adjustment}>
@@ -101,8 +141,8 @@ function Tile({label,value,tone='white'}:{label:string;value:string;tone?:'white
   </View>;
 }
 
-function Detail({label,value,strong=false}:{label:string;value:string;strong?:boolean}){
-  return <View style={styles.detail}><Text style={styles.detailLabel}>{label}</Text><Text style={[styles.detailValue,strong&&styles.detailStrong]}>{value}</Text></View>;
+function Detail({label,value,strong=false,muted=false}:{label:string;value:string;strong?:boolean;muted?:boolean}){
+  return <View style={styles.detail}><Text style={styles.detailLabel}>{label}</Text><Text style={[styles.detailValue,strong&&styles.detailStrong,muted&&styles.detailMuted]}>{value}</Text></View>;
 }
 
 const styles=StyleSheet.create({
@@ -131,10 +171,14 @@ const styles=StyleSheet.create({
   detailLabel:{color:colors.muted,fontSize:13},
   detailValue:{color:colors.ink,fontSize:13,fontWeight:'700',textAlign:'right',flexShrink:1},
   detailStrong:{fontWeight:'900'},
+  detailMuted:{color:colors.warning},
+  historyItem:{borderLeftWidth:3,borderLeftColor:'#CDB2E3',paddingLeft:10,gap:4},
+  historyWhen:{color:colors.ink,fontSize:13,fontWeight:'800'},
   destGroup:{gap:2},
   destLabel:{color:colors.muted,fontSize:11,fontWeight:'900',letterSpacing:.8,marginTop:4},
   destRow:{flexDirection:'row',justifyContent:'space-between',gap:12,paddingVertical:7,borderTopWidth:1,borderTopColor:'#EFEAE1'},
   destName:{color:colors.ink,fontSize:13,flex:1,minWidth:0},
+  destNameText:{color:colors.ink,fontSize:13,fontWeight:'700'},
   destValue:{color:colors.ink,fontSize:13,fontWeight:'900',fontVariant:['tabular-nums']},
   adjustment:{backgroundColor:'#FFF4DC',borderRadius:radius.md,borderWidth:1,borderColor:'#F1CF83',padding:14,gap:6},
   adjustmentTitle:{color:colors.warning,fontSize:13,fontWeight:'900'},

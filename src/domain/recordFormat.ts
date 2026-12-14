@@ -92,3 +92,10 @@ export function companyLoadTotalsFileName(input:{projectName:string|null;fromDat
 export function totalsFileName(input:{title:string;scopeName:string|null;fromDate:string;toDate:string;includePrices:boolean}):string{
   return `${[safeFileNamePart(input.title,40),safeFileNamePart(input.scopeName,45),periodFileLabel(input.fromDate,input.toDate)??'All dates',input.includePrices?'With prices':'No prices'].filter(Boolean).join(' - ')}.pdf`;
 }
+
+/** DEC-562. The date on a printed receipt: dd/mm/yyyy HH:mm, 24 hour, local time. PDFs and screens keep their own format. */
+export function printedDateTime(value:string):string{
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return value;
+  return `${two(date.getDate())}/${two(date.getMonth()+1)}/${date.getFullYear()} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}

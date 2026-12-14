@@ -1,5 +1,6 @@
+import {noVatChoice,validateAccountVat,type VatChoice} from './accountVat';
 import type { CompanySettings, Customer } from './profiles';
-import type { SignerSnapshot } from './documentSigners';
+import type { SignerDisplay, SignerSnapshot } from './documentSigners';
 import type { TruckCrewRole } from './people';
 
 export type MeasurementUnit = {
@@ -54,8 +55,9 @@ export type LoadItemOption = {
  * and a Driver or an Operator on a receipt (DEC-477). `role` is that person's current directory role.
  */
 export type DriverProfile = { id: string; name: string; phone: string | null; licenseNumber: string | null; notes: string | null; isActive: boolean; role: TruckCrewRole };
-export type TruckProfile = { id: string; plate: string; makeModel: string | null; capacityKg: number | null; ownerName: string | null; notes: string | null; isActive: boolean };
-export type MachineProfile = { id: string; name: string; machineType: string | null; identifier: string | null; notes: string | null; isActive: boolean };
+/** DEC-563. `groupId` is the Trucks / Machines directory group, or null; repositories always set it. */
+export type TruckProfile = { id: string; plate: string; makeModel: string | null; capacityKg: number | null; ownerName: string | null; notes: string | null; isActive: boolean; groupId?: string | null };
+export type MachineProfile = { id: string; name: string; machineType: string | null; identifier: string | null; notes: string | null; isActive: boolean; groupId?: string | null };
 export type TruckDraft = { plate: string; makeModel?: string; capacityKg?: number | null; ownerName?: string; notes?: string };
 export type MachineDraft = { name: string; machineType?: string; identifier?: string; notes?: string };
 export type QuantityMethod = 'weighbridge' | 'direct';
@@ -64,7 +66,35 @@ export type QuantityMethod = 'weighbridge' | 'direct';
  * requires a non-empty value at runtime. `driverId`, when present and different from the load's person,
  * reassigns the Driver / Operator through the same reasoned, audited correction (DEC-477).
  */
-export type LoadCorrectionDraft = { requestedQuantityKg: string; emptyWeightKg: string; fullWeightKg: string; directQuantity: string; unitPriceUsd: string; destinationAddress: string; notes: string; correctionReason?: string; driverId?: string };
+/**
+ * Phase 4. Everything else about a confirmed load that can be corrected. Every field is optional: an absent field
+ * means "leave as confirmed", so the older partial form of a correction keeps working unchanged.
+ */
+export type LoadFullCorrectionFields = {
+  /** Changes the load's VAT (needs the correction reason). Left out, the load keeps the VAT it was saved with. */
+  vat?: VatChoice;
+  /** Local calendar date (yyyy-mm-dd). The time of day of the confirmation is kept. */
+  recordDate?: string;
+  customerId?: string;
+  /** '' means no project. */
+  projectId?: string;
+  itemId?: string;
+  /** The driver or operator name; with an empty `driverId` it is typed for this load only. */
+  driverName?: string;
+  /** '' with a typed `truckPlate` means a plate typed for this load only. */
+  truckId?: string;
+  truckPlate?: string;
+  /** A weighbridge load's conversion, or a direct load's optional conversion ('' = none). */
+  conversionId?: string;
+  directUnitId?: string;
+  /** The driver's drawn signature; [] removes it. Absent keeps it (it is removed when the driver changes). */
+  driverSignaturePaths?: string[];
+  /** A saved signer for the supplier signature; null removes it. Absent keeps it. */
+  supplierSignature?: { signerId: string; display: SignerDisplay } | null;
+  /** DEC-536. The Quantity Target this load counts toward: an item id, or '' / null for Not linked. Absent keeps the link, which is still removed automatically when the project or the material no longer fits it (Option 1, DEC-522). */
+  contractItemId?: string | null;
+};
+export type LoadCorrectionDraft = { requestedQuantityKg: string; emptyWeightKg: string; fullWeightKg: string; directQuantity: string; unitPriceUsd: string; destinationAddress: string; notes: string; correctionReason?: string; driverId?: string } & LoadFullCorrectionFields;
 export type LoadStatus = 'Active' | 'Cancelled';
 export type LoadCorrectionChange = { field: string; originalValue: string | null; newValue: string | null };
 export type LoadCorrectionEntry = { correctedAt: string; correctedBy: string; reason: string; changes: LoadCorrectionChange[] };
@@ -82,6 +112,8 @@ export type LoadSetupOptions = {
   companySettings: CompanySettings;
   /** DEC-503. The default signer a new load will carry on its Delivery Authorization, for preview. */
   deliverySignature?: SignerSnapshot | null;
+  /** Phase 2. Why no supplier signature will print, when the Plant Company signer is set but cannot sign; null otherwise. */
+  supplierSignatureNote?: string | null;
 };
 
 export type UnitDraft = { name: string; symbol: string };
@@ -101,9 +133,13 @@ export type ProjectDraft = {
 };
 
 export type LoadDraft = {
+  /** The VAT choice for this load: No VAT (the start), Universal or Own %. It starts from the customer's account and can be changed here. */
+  vat: VatChoice;
   recordDate:string;
   customerId: string;
   projectId: string;
+  /** DEC-522. The contract item this load counts toward: an id, '' for Not linked, absent while not chosen. Never printed on the receipt. */
+  contractItemId?: string;
   destinationAddress: string;
   itemId: string;
   driverId: string;
@@ -119,12 +155,15 @@ export type LoadDraft = {
   directUnitId: string;
   unitPriceUsd: string;
   notes: string;
+  /** Phase 2. The driver's drawn signature, captured while making the receipt. Empty = unsigned (name only). */
+  driverSignaturePaths: string[];
 };
 
 export const emptyLoadDraft: LoadDraft = {
+  vat: noVatChoice,
   recordDate:localLoadDate(),customerId: '', projectId: '', destinationAddress: '', itemId: '', driverId: '', truckId: '', driverName: '',
   truckPlate: '', quantityMethod: 'weighbridge', requestedQuantityKg: '', emptyWeightKg: '', fullWeightKg: '',
-  conversionId: '', directQuantity: '', directUnitId: '', unitPriceUsd: '', notes: '',
+  conversionId: '', directQuantity: '', directUnitId: '', unitPriceUsd: '', notes: '', driverSignaturePaths: [],
 };
 
 function localLoadDate(date=new Date()){return`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
@@ -187,6 +226,7 @@ export function isMeaningfulLoadDraft(draft: LoadDraft): boolean {
     || draft.directUnitId
     || draft.unitPriceUsd.trim()
     || draft.notes.trim()
+    || draft.driverSignaturePaths.length > 0
   );
 }
 
@@ -217,6 +257,19 @@ export function createAnotherItemDraft(source: SharedDeliveryContext): LoadDraft
   };
 }
 
+/** The conversion rule text a plain direct load keeps (Phase 2 reads it to tell plain and converted direct loads apart). */
+export const ENTERED_DIRECTLY = 'Entered directly';
+
+/**
+ * Phase 2. A direct load may also carry a conversion: the entered quantity (in its entered unit) becomes the
+ * billed quantity in the conversion's output unit. Returns the two lines a document shows, or null for a plain
+ * direct or weighbridge load.
+ */
+export function directConversionLines(load: Pick<ConfirmedLoad, 'quantityMethod' | 'directQuantity' | 'directUnitSymbol' | 'conversionRule'>): { entered: string; rule: string } | null {
+  if (load.quantityMethod !== 'direct' || load.directQuantity == null || !load.conversionRule || load.conversionRule === ENTERED_DIRECTLY) return null;
+  return { entered: `${load.directQuantity} ${load.directUnitSymbol ?? ''}`.trim(), rule: load.conversionRule };
+}
+
 export type LoadCalculation = {
   netWeightKg: number | null;
   convertedQuantity: number | null;
@@ -228,6 +281,13 @@ export type LoadCalculation = {
 
 export type ConfirmedLoad = Omit<LoadCalculation, 'netWeightKg' | 'convertedQuantity' | 'billedQuantity'> & {
   quantityMethod: QuantityMethod;
+  /** Phase 4. The ids behind this load, used to pre-fill and compare a correction. Absent only on hand-built records. */
+  customerId?: string;
+  projectId?: string | null;
+  itemId?: string;
+  truckId?: string | null;
+  conversionId?: string;
+  directUnitId?: string | null;
   netWeightKg: number | null;
   convertedQuantity: number;
   billedQuantity: number;
@@ -277,6 +337,8 @@ export type ConfirmedLoad = Omit<LoadCalculation, 'netWeightKg' | 'convertedQuan
   loadNumber?: string | null;
   /** The series display name snapshotted when the number was generated. */
   loadNumberSeriesName?: string | null;
+  /** DEC-522. The contract item this load counts toward, or null when it is not linked. Never printed on the receipt. */
+  contractItemId?: string | null;
   /** DEC-503. The supplier's (Owner's) signature on the Delivery Authorization, as this load keeps it. */
   supplierSignature?: SignerSnapshot | null;
 };
@@ -320,6 +382,12 @@ export function calculateLoad(
   if (draft.quantityMethod === 'direct') {
     const quantity = positiveDecimal(draft.directQuantity);
     if (quantity == null) return { netWeightKg: null, convertedQuantity: null, billedQuantity: null, subtotalUsd: null, vatAmountUsd: null, finalTotalUsd: null };
+    // Phase 2. An optional conversion that starts from the entered unit.
+    if (conversion && conversion.inputUnitId === draft.directUnitId) {
+      const converted = (quantity / conversion.inputQuantity) * conversion.outputQuantity;
+      const factor = 10 ** conversion.decimalPlaces;
+      return calculateValue(null, converted, Math.round((converted + Number.EPSILON) * factor) / factor, draft.unitPriceUsd, vatRatePercent);
+    }
     return calculateValue(null, quantity, quantity, draft.unitPriceUsd, vatRatePercent);
   }
   const empty = wholeNumber(draft.emptyWeightKg);
@@ -359,13 +427,19 @@ export function validateLoadDraft(draft: LoadDraft, options: LoadSetupOptions): 
   if (!options.items.some((value) => value.id === draft.itemId)) issues.push('Select a load-enabled item.');
   const driver = options.drivers.find((value) => value.id === draft.driverId);
   const truck = options.trucks.find((value) => value.id === draft.truckId);
-  if (!driver) issues.push('Select a saved driver or operator.');
-  if (!truck) issues.push('Select a saved truck.');
+  // Phase 2. A driver or truck may be typed for this load only (no saved id); a chosen saved id must still exist.
+  if (draft.driverId && !driver) issues.push('Select a saved driver or operator.');
+  if (draft.truckId && !truck) issues.push('Select a saved truck.');
   if (!draft.driverName.trim()) issues.push('Driver or operator name is required.');
   if (!draft.truckPlate.trim()) issues.push('Truck plate is required.');
   if (draft.quantityMethod === 'direct') {
     if (positiveDecimal(draft.directQuantity) == null) issues.push('Direct quantity must be greater than zero with no more than six decimals.');
     if (!options.units.some((value) => value.id === draft.directUnitId)) issues.push('Select the direct quantity unit.');
+    if (draft.conversionId) {
+      const chosen = options.conversions.find((value) => value.id === draft.conversionId);
+      if (!chosen) issues.push('Select a conversion or choose No conversion.');
+      else if (chosen.inputUnitId !== draft.directUnitId) issues.push('The conversion must start from the unit entered.');
+    }
   } else {
     const empty = wholeNumber(draft.emptyWeightKg);
     const full = wholeNumber(draft.fullWeightKg);
@@ -389,8 +463,25 @@ export function validateLoadDraft(draft: LoadDraft, options: LoadSetupOptions): 
     const priceText=draft.unitPriceUsd.trim().replace(',', '.');const price = Number(priceText);
     if (!/^\d+(\.\d{1,2})?$/.test(priceText)||!Number.isFinite(price) || price < 0) issues.push('Unit price must be zero or more with no more than two decimals.');
   }
+  if (draft.vat?.mode === 'custom') { try { validateAccountVat(draft.vat); } catch { issues.push('The VAT rate on the price must be a percentage from 0 to 100.'); } }
   if (!options.companySettings.companyName.trim()) issues.push('Save the required company name in Settings.');
   return issues;
+}
+
+/** DEC-524. The four steps of Make Receipt, the same pattern as New Supplier Load. */
+export const receiptEntrySteps = ['Who and where', 'What left', 'Price (optional)', 'Review and sign'] as const;
+
+/** The step (1 to 4) that holds the field a validation message is about. Anything not tied to a field belongs to step 4. */
+export function receiptIssueStep(issue: string): 1 | 2 | 3 | 4 {
+  if (/conversion|price|VAT/i.test(issue)) return 3;
+  if (/customer|record date|project|destination/i.test(issue)) return 1;
+  if (/item|driver|operator|truck|quantity|weight|unit/i.test(issue)) return 2;
+  return 4;
+}
+
+/** The checks Next stops for on one step. Step 4 rechecks everything before confirming. */
+export function receiptStepIssues(step: number, issues: readonly string[]): string[] {
+  return step >= 4 ? [...issues] : issues.filter((issue) => receiptIssueStep(issue) === step);
 }
 
 export function formatUsd(value: number | null): string {

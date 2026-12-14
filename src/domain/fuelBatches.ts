@@ -1,3 +1,5 @@
+import type { BatchClosure } from './batchClosure';
+
 /**
  * DEC-505. Diesel batches and their derived first-in-first-out allocation.
  *
@@ -38,8 +40,12 @@ export type BatchSummary = {
   adjustmentLitres: number;
   remainingLitres: number;
   status: BatchStatus;
+  /** What was left in the batch when it was closed by hand; null for a batch that was not. */
+  closedLeftoverLitres?: number | null;
 };
-export type AllocationInput = { batches: BatchInput[]; fills: FillInput[]; gauges: GaugeInput[] };
+/** A batch the Owner closed by hand. From `closedAt` on, no fill draws from it and what was left is no longer counted in the tank. */
+export type ClosureInput = { batchId: string; closedAt: string };
+export type AllocationInput = { batches: BatchInput[]; fills: FillInput[]; gauges: GaugeInput[]; closures?: ClosureInput[] };
 export type AllocationResult = {
   batches: BatchSummary[];
   fills: Record<string, FillAllocation>;
@@ -65,17 +71,18 @@ export const batchStatusLabels: Record<BatchStatus, string> = {
   cancelled: 'Cancelled',
 };
 
-type Working = { input: BatchInput; arrived: boolean; remaining: number; filled: number; adjustment: number };
+type Working = { input: BatchInput; arrived: boolean; remaining: number; filled: number; adjustment: number; closedLeftover: number | null };
 type Outstanding = { fillId: string; left: number };
 type Event =
   | { at: string; order: 0; id: string; kind: 'arrival'; batch: Working }
   | { at: string; order: 1; id: string; kind: 'gauge'; gauge: GaugeInput }
-  | { at: string; order: 2; id: string; kind: 'fill'; fill: FillInput };
+  | { at: string; order: 2; id: string; kind: 'fill'; fill: FillInput }
+  | { at: string; order: 3; id: string; kind: 'close'; batch: Working };
 
 export function allocateDieselBatches(input: AllocationInput): AllocationResult {
   const working = new Map<string, Working>();
   const active = input.batches.filter((batch) => batch.status === 'Active').sort((a, b) => a.arrivedAt.localeCompare(b.arrivedAt) || a.batchNumber.localeCompare(b.batchNumber));
-  for (const batch of active) working.set(batch.id, { input: batch, arrived: false, remaining: 0, filled: 0, adjustment: 0 });
+  for (const batch of active) working.set(batch.id, { input: batch, arrived: false, remaining: 0, filled: 0, adjustment: 0, closedLeftover: null });
   const order = active.map((batch) => working.get(batch.id)!);
 
   // Records with the same timestamp keep the order they were supplied in (entry order), never a random one.
@@ -83,6 +90,7 @@ export function allocateDieselBatches(input: AllocationInput): AllocationResult 
     ...order.map((batch): Event => ({ at: batch.input.arrivedAt, order: 0, id: batch.input.id, kind: 'arrival', batch })),
     ...input.gauges.map((gauge): Event => ({ at: gauge.confirmedAt, order: 1, id: gauge.id, kind: 'gauge', gauge })),
     ...input.fills.map((fill): Event => ({ at: fill.confirmedAt, order: 2, id: fill.id, kind: 'fill', fill })),
+    ...(input.closures ?? []).filter((closure) => working.has(closure.batchId)).map((closure): Event => ({ at: closure.closedAt, order: 3, id: closure.batchId, kind: 'close', batch: working.get(closure.batchId)! })),
   ].map((event, index) => ({ event, index })).sort((a, b) => a.event.at.localeCompare(b.event.at) || a.event.order - b.event.order || a.index - b.index).map(({ event }) => event);
 
   const fills: Record<string, FillAllocation> = {};
@@ -104,6 +112,13 @@ export function allocateDieselBatches(input: AllocationInput): AllocationResult 
         batch.filled = round3(batch.filled + take);
         batch.remaining = round3(batch.remaining - take);
         pending.left = round3(pending.left - take);
+      }
+    } else if (event.kind === 'close') {
+      // Closed by hand: what is left is set aside, the batch takes no more fills, and the tank no longer counts it.
+      const batch = event.batch;
+      if (batch.arrived && batch.closedLeftover === null) {
+        batch.closedLeftover = round3(Math.max(0, batch.remaining));
+        batch.remaining = 0;
       }
     } else if (event.kind === 'gauge') {
       const calculated = round3(arrived().reduce((sum, batch) => sum + batch.remaining, 0));
@@ -162,7 +177,8 @@ export function allocateDieselBatches(input: AllocationInput): AllocationResult 
         return { id: batch.id, batchNumber: batch.batchNumber, arrivedAt: batch.arrivedAt, deliveredLitres: batch.deliveredLitres, pricePerLitreUsd: batch.pricePerLitreUsd, filledLitres: 0, adjustmentLitres: 0, remainingLitres: 0, status: 'cancelled' };
       }
       const status: BatchStatus = state.remaining <= EPSILON ? 'closed' : state === firstOpen ? 'in_use' : 'waiting';
-      return { id: batch.id, batchNumber: batch.batchNumber, arrivedAt: batch.arrivedAt, deliveredLitres: batch.deliveredLitres, pricePerLitreUsd: batch.pricePerLitreUsd, filledLitres: state.filled, adjustmentLitres: state.adjustment, remainingLitres: state.remaining, status };
+      const closedLeftoverLitres = state.closedLeftover;
+      return { id: batch.id, batchNumber: batch.batchNumber, arrivedAt: batch.arrivedAt, deliveredLitres: batch.deliveredLitres, pricePerLitreUsd: batch.pricePerLitreUsd, filledLitres: state.filled, adjustmentLitres: state.adjustment, remainingLitres: state.remaining, status, closedLeftoverLitres };
     })
     .sort((a, b) => a.arrivedAt.localeCompare(b.arrivedAt) || a.batchNumber.localeCompare(b.batchNumber));
 
@@ -233,15 +249,26 @@ export function previewTankFill(state: AllocationInput, fill: { litres: number; 
   };
 }
 
+/** DEC-506. One saved change to a batch: free details (supplier, invoice, price) or a reasoned correction. */
+export type BatchCorrectionChange = { field: string; originalValue: string | null; newValue: string | null };
+export type BatchCorrectionEntry = { correctedAt: string; kind: 'details' | 'correction'; reason: string; changes: BatchCorrectionChange[] };
 export type BatchDetail = BatchSummary & {
   kind: 'delivery' | 'opening';
   invoiceNumber: string | null;
+  supplierId?: string | null;
   supplierName: string | null;
+  /** The delivery's total with VAT as recorded; null when Unpriced and for an Opening stock batch (never a purchase). */
+  finalTotalUsd?: number | null;
+  history?: BatchCorrectionEntry[];
   openingBasis: 'dip' | 'calculated' | null;
   deliveryMovementId: string | null;
   openingGaugeMovementId: string | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
+  /** Set while the batch is closed by hand: what was left over, when and why. */
+  closure?: BatchClosure | null;
+  /** Every close and reopen of this batch, oldest first. */
+  closureHistory?: BatchClosure[];
 };
 export type FillBatchInfo = FillAllocation & { cost: FillCost };
 export type AdjustmentDetail = AdjustmentRecord & { batchNumber: string };
@@ -250,6 +277,8 @@ export type AllocationChange = { id: number; movementId: string; causedByMovemen
 export type AllocationNoteLine = { batch: string | null; litres: number; kind: PortionKind | 'shortfall' };
 export type DieselBatchOverview = {
   started: boolean;
+  /** The open batch the owner chose to draw from first, or null when fills simply draw from the oldest open batch. */
+  usingBatchId?: string | null;
   startedAt: string | null;
   /** The sum of the batches' remaining litres once tracking has started; the ledger balance before that. */
   tankLitres: number;
@@ -261,6 +290,37 @@ export type DieselBatchOverview = {
   adjustments: AdjustmentDetail[];
   changes: AllocationChange[];
 };
+/**
+ * Phase A. "Use this batch first". The owner may name one open batch that new fills draw from first (for example a new delivery while
+ * a little is left in the old one). The choice is honoured only while that batch is still open: when it is empty, closed or cancelled,
+ * fills fall back to the oldest open batch. It changes how the batches are labelled and listed, never an amount, and it affects only
+ * fills recorded after it was chosen, because each fill stores the batch it drew from.
+ */
+export function applyUsingBatch<T extends { id: string; status: BatchStatus }>(batches: T[], requestedId: string | null): { batches: T[]; usingBatchId: string | null } {
+  const isOpen = (batch: T) => batch.status === 'in_use' || batch.status === 'waiting';
+  const chosen = requestedId ? batches.find((batch) => batch.id === requestedId && isOpen(batch)) : undefined;
+  if (!chosen) return { batches, usingBatchId: null };
+  const first = batches.find(isOpen);
+  if (!first || first.id === chosen.id) return { batches: batches.map((batch) => (batch.id === chosen.id ? { ...batch, status: 'in_use' as const } : batch)), usingBatchId: chosen.id };
+  const relabelled = batches.map((batch) => (batch.id === chosen.id ? { ...batch, status: 'in_use' as const } : batch.status === 'in_use' ? { ...batch, status: 'waiting' as const } : batch));
+  const moved = relabelled.find((batch) => batch.id === chosen.id)!;
+  const without = relabelled.filter((batch) => batch.id !== chosen.id);
+  const at = without.findIndex((batch) => batch.id === first.id);
+  return { batches: [...without.slice(0, at), moved, ...without.slice(at)], usingBatchId: chosen.id };
+}
+
+/** DEC-506. What the Edit Batch screen sends. Supplier, invoice and price are free; litres and date need a reason. */
+export type BatchEditDraft = { supplierId: string; invoiceNumber: string; pricePerLitreUsd: string; litres: string; recordDate: string; reason: string };
+
+/** The quantity of a batch can never go below what has already been used from it. */
+export function minimumBatchLitres(batch: Pick<BatchSummary, 'filledLitres'>): number {
+  return round3(batch.filledLitres);
+}
+export function batchLitresIssue(litres: number, batch: Pick<BatchSummary, 'filledLitres'>): string | null {
+  const minimum = minimumBatchLitres(batch);
+  if (litres < minimum - EPSILON) return `The quantity cannot be below the ${minimum.toLocaleString('en-US', { maximumFractionDigits: 3 })} L already used from this batch.`;
+  return null;
+}
 export type StartDieselBatchesDraft = { dipLitres: string; pricePerLitreUsd: string };
 export type TankFillPreviewDraft = { litres: string; batchId: string; recordDate: string };
 export type TankFillPreviewResult = FillPreview & { cost: FillCost };

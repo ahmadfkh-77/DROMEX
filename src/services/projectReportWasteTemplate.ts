@@ -1,7 +1,9 @@
-import {fuelTypeLabels} from '../domain/fuel';
+import {formatFuelPriceUsd,fuelTypeLabels} from '../domain/fuel';
 import {loadNumberLabel} from '../domain/loadNumberSeries';
-import {customResourcesHtml,DAILY_REPORT_SECTIONS_CSS,supervisorSignoffHtml,supplierLoadsHtml} from './dailyReportSectionsTemplate';
-import {consultantSignoffState,netWorkMinutes,type DailyProjectReport,type LinkedFoundationActivity,type LinkedFuelFill,type LinkedProjectLoad,type LinkedQuarryLoad,type LinkedWallWork,type LinkedWasteDump,type ProjectReportSetup,type ReportProject} from '../domain/projectReports';
+import {contractProgressHtml,customResourcesHtml,DAILY_REPORT_SECTIONS_CSS,supervisorSignoffHtml,supplierLoadsHtml} from './dailyReportSectionsTemplate';
+import {clockTime,dumpsByTruck,dumpsSummaryLine,orderedDumps} from '../domain/wasteDumpList';
+import {breakAfterHyphens,colgroup,columnWidths} from './pdfColumns';
+import {consultantSignoffState,netWorkMinutes,type DailyProjectReport,type DailyReportSectionOptions,type LinkedFoundationActivity,type LinkedFuelFill,type LinkedProjectLoad,type LinkedQuarryLoad,type LinkedWallWork,type LinkedWasteDump,type ProjectReportSetup,type ReportProject} from '../domain/projectReports';
 import {buildLiftDiagram,liftDiagramLiftFrom,liftStatusText} from '../domain/constructionLiftDiagram';
 import {liftHasManualOverride,reportStoneVolume,type ConstructionLiftReportGroup} from '../domain/constructionLiftReport';
 import {concreteMatrixVariance,type LegacyCompositeStage} from '../domain/wallConstructionLift';
@@ -111,7 +113,7 @@ function legacyStageHtml(stage:LegacyCompositeStage|null){
 export function wallConstructionSectionHtml(walls:LinkedWallWork[],foundationActivity:LinkedFoundationActivity[]=[]){
   const head='<thead><tr><th>Material and purpose</th><th>Consumed quantity</th><th>Volume calculation</th><th>Notes</th></tr></thead>';
   const metres=(value:number)=>String(Number(value.toFixed(2)));
-  if(!walls.length&&!foundationActivity.length)return `<section class="wall-section"><h2>Wall construction that day</h2><table class="wall-table">${head}<tbody><tr><td colspan="4" class="empty">No wall construction recorded for this date</td></tr></tbody></table></section>`;
+  if(!walls.length&&!foundationActivity.length)return `<section class="wall-section"><h2>Wall construction</h2><table class="wall-table">${head}<tbody><tr><td colspan="4" class="empty">No wall construction recorded for this date</td></tr></tbody></table></section>`;
   const records=walls.reduce((sum,wall)=>sum+wall.entries.length,0);
   const wallBlock=(wall:LinkedWallWork)=>{
     const rows=wall.entries.map(entry=>{
@@ -161,12 +163,12 @@ export function wallConstructionSectionHtml(walls:LinkedWallWork[],foundationAct
   const sectionBlocks=[...sections.entries()].sort(([first],[second])=>first.localeCompare(second)).map(([name,group])=>
     `<div class="construction-section"><h3 class="construction-section-title">${name===UNASSIGNED_SECTION?'No Construction Section':e(name)}</h3>${group.walls.map(wallBlock).join('')}${group.foundations.map(foundationOnlyBlock).join('')}</div>`
   ).join('');
-  return `<section class="wall-section"><h2>Wall construction that day</h2><p class="wall-summary">${walls.length} wall${walls.length===1?'':'s'} &middot; ${records} material record${records===1?'':'s'}${foundationActivity.length?` &middot; ${foundationActivity.length} foundation${foundationActivity.length===1?'':'s'} not yet linked to a wall`:''}. Calculated volumes use the wall's length, height, and thickness less deductions.</p>${sectionBlocks}</section>`;
+  return `<section class="wall-section"><h2>Wall construction</h2><p class="wall-summary">${walls.length} wall${walls.length===1?'':'s'} &middot; ${records} material record${records===1?'':'s'}${foundationActivity.length?` &middot; ${foundationActivity.length} foundation${foundationActivity.length===1?'':'s'} not yet linked to a wall`:''}. Calculated volumes use the wall's length, height, and thickness less deductions.</p>${sectionBlocks}</section>`;
 }
 
-export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,project:ReportProject,loads:LinkedProjectLoad[],quarry:LinkedQuarryLoad[],waste:LinkedWasteDump[],fuel:LinkedFuelFill[],company:ProjectReportSetup['company'],logo:string|null,photos:(string|null)[],includePrices?:boolean,ministryLogo?:string|null,wallWork?:LinkedWallWork[],foundationActivity?:LinkedFoundationActivity[]):string;
+export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,project:ReportProject,loads:LinkedProjectLoad[],quarry:LinkedQuarryLoad[],waste:LinkedWasteDump[],fuel:LinkedFuelFill[],company:ProjectReportSetup['company'],logo:string|null,photos:(string|null)[],includePrices?:boolean,ministryLogo?:string|null,wallWork?:LinkedWallWork[],foundationActivity?:LinkedFoundationActivity[],sections?:DailyReportSectionOptions):string;
 export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,project:ReportProject,loads:LinkedProjectLoad[],waste:LinkedWasteDump[],company:ProjectReportSetup['company'],logo:string|null,photos:(string|null)[]):string;
-export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,project:ReportProject,loads:LinkedProjectLoad[],quarryOrWaste:LinkedQuarryLoad[]|LinkedWasteDump[],wasteOrCompany:LinkedWasteDump[]|ProjectReportSetup['company'],fuelOrLogo:LinkedFuelFill[]|string|null,companyOrPhotos:ProjectReportSetup['company']|(string|null)[],logo?:string|null,photosArg?:(string|null)[],includePricesArg=false,ministryLogoArg?:string|null,wallWorkArg:LinkedWallWork[]=[],foundationActivityArg:LinkedFoundationActivity[]=[]){
+export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,project:ReportProject,loads:LinkedProjectLoad[],quarryOrWaste:LinkedQuarryLoad[]|LinkedWasteDump[],wasteOrCompany:LinkedWasteDump[]|ProjectReportSetup['company'],fuelOrLogo:LinkedFuelFill[]|string|null,companyOrPhotos:ProjectReportSetup['company']|(string|null)[],logo?:string|null,photosArg?:(string|null)[],includePricesArg=false,ministryLogoArg?:string|null,wallWorkArg:LinkedWallWork[]=[],foundationActivityArg:LinkedFoundationActivity[]=[],sectionsArg:DailyReportSectionOptions={}){
   const current=Array.isArray(wasteOrCompany);const quarry=current?quarryOrWaste as LinkedQuarryLoad[]:[];const waste=current?wasteOrCompany as LinkedWasteDump[]:quarryOrWaste as LinkedWasteDump[];const fuel=current?fuelOrLogo as LinkedFuelFill[]:[];const company=(current?companyOrPhotos:wasteOrCompany) as ProjectReportSetup['company'];const resolvedLogo=current?logo:fuelOrLogo as string|null;const photos=(current?photosArg:companyOrPhotos) as (string|null)[];
   const includePrices=current&&includePricesArg;
   const minutes=netWorkMinutes(report);
@@ -175,9 +177,41 @@ export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,projec
   const timeNote=report.workStartTime&&report.workEndTime?`${e(report.workStartTime)} to ${e(report.workEndTime)}${report.breakMinutes?` &middot; ${e(report.breakMinutes)} min break`:''}`:'No working time entered';
   const wasteGroups=[...waste.reduce((map,dump)=>{const key=`${dump.dumpLocation}\u0000${dump.materialType}`;const prior=map.get(key);map.set(key,{location:dump.dumpLocation,material:dump.materialType,count:(prior?.count??0)+1});return map;},new Map<string,{location:string;material:string;count:number}>()).values()];
   const materialRows=report.materials.map(material=>`<tr><td>${e(material.movement==='used'?'Used':'Transported')}</td><td>${e(material.itemName)}</td><td class="number">${fmt(material.quantity)}</td><td>${e(material.unitSymbol)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No materials recorded</td></tr>';
-  const loadRows=loads.map(load=>`<tr><td>${e(loadNumberLabel(load.loadNumber))}</td><td>${e(load.transactionNumber)}</td><td>${e(load.itemName)}</td><td>${fmt(load.quantity)} ${e(load.unitSymbol)}</td><td>${e(load.driverName)}</td><td>${e(load.truckPlate)}</td>${includePrices?`<td class="number">${load.finalTotalUsd==null?'Unpriced':`$${load.finalTotalUsd.toFixed(2)}`}</td>`:''}</tr>`).join('')||`<tr><td colspan="${includePrices?7:6}" class="empty">No project-linked loads for this date</td></tr>`;
-  const fuelRows=fuel.map(fill=>`<tr><td>${new Date(fill.confirmedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</td><td>${e(fill.equipmentName)}</td><td>${e(fuelTypeLabels[fill.fuelType])}</td><td class="number">${fmt(fill.litres)} L</td>${includePrices?`<td class="number">${fill.pricePerLitreUsd==null?'Unpriced':`$${fill.pricePerLitreUsd.toFixed(2)}/L`}</td><td class="number">${fill.consumptionCostUsd==null?'&mdash;':`$${fill.consumptionCostUsd.toFixed(2)}`}</td>`:''}<td>${display(fill.odometerReading)}</td></tr>`).join('')||`<tr><td colspan="${includePrices?7:5}" class="empty">No project-linked fuel fills for this date</td></tr>`;
+  const loadRows=loads.map(load=>`<tr><td>${breakAfterHyphens(e(loadNumberLabel(load.loadNumber)))}</td><td>${breakAfterHyphens(e(load.transactionNumber))}</td><td>${e(load.itemName)}</td><td class="number">${fmt(load.quantity)} ${e(load.unitSymbol)}</td><td>${e(load.driverName)}</td><td>${e(load.truckPlate)}</td>${includePrices?`<td class="number">${load.finalTotalUsd==null?'Unpriced':`$${load.finalTotalUsd.toFixed(2)}`}</td>`:''}</tr>`).join('')||`<tr><td colspan="${includePrices?7:6}" class="empty">No project-linked loads for this date</td></tr>`;
+  const fuelRows=fuel.map(fill=>`<tr><td>${new Date(fill.confirmedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</td><td>${e(fill.equipmentName)}</td><td>${e(fuelTypeLabels[fill.fuelType])}</td><td class="number">${fmt(fill.litres)} L</td>${includePrices?`<td class="number">${fill.pricePerLitreUsd==null?'Unpriced':`${formatFuelPriceUsd(fill.pricePerLitreUsd)}/L`}</td><td class="number">${fill.consumptionCostUsd==null?'&mdash;':`$${fill.consumptionCostUsd.toFixed(2)}`}</td>`:''}<td>${display(fill.odometerReading)}</td></tr>`).join('')||`<tr><td colspan="${includePrices?7:5}" class="empty">No project-linked fuel fills for this date</td></tr>`;
   const fuelLitres=fuel.reduce((sum,fill)=>sum+fill.litres,0),fuelCost=fuel.reduce((sum,fill)=>sum+(fill.consumptionCostUsd??0),0),unpricedFuel=fuel.filter(fill=>fill.consumptionCostUsd==null).reduce((sum,fill)=>sum+fill.litres,0);
+  // Every dump on its own line, in time order and numbered, with a line per truck above it. Notes print as typed.
+  const truckRows=dumpsByTruck(waste).map(truck=>`<tr><td>${display(truck.truckPlate)}</td><td>${display(truck.driverName)}</td><td class="number">${truck.count}</td><td>${e(truck.first)}</td><td>${e(truck.last)}</td></tr>`).join('');
+  const dumpRows=orderedDumps(waste).map((dump,index)=>`<tr><td class="number">${index+1}</td><td>${e(clockTime(dump.dumpedAt))}</td><td>${e(dump.materialType)}</td><td>${e(dump.dumpLocation)}</td><td>${display(dump.truckPlate)}</td><td>${display(dump.driverName)}</td><td class="dump-note">${display(dump.notes)}</td></tr>`).join('');
+  // Column widths come from the content (see pdfColumns.ts), so every word fits its column and the widths add up to exactly 100%.
+  const loadsColgroup=colgroup(columnWidths([
+    {header:'Load number',kind:'code',cells:loads.map(load=>loadNumberLabel(load.loadNumber))},
+    {header:'Transaction',kind:'code',cells:loads.map(load=>load.transactionNumber)},
+    {header:'Item',cells:loads.map(load=>load.itemName)},
+    {header:'Quantity',kind:'number',cells:loads.map(load=>`${fmt(load.quantity)} ${load.unitSymbol}`)},
+    {header:'Driver',cells:loads.map(load=>load.driverName)},
+    {header:'Truck',cells:loads.map(load=>load.truckPlate)},
+    ...(includePrices?[{header:'Total',kind:'amount' as const,cells:loads.map(load=>load.finalTotalUsd==null?'Unpriced':`$${load.finalTotalUsd.toFixed(2)}`)}]:[]),
+  ]));
+  const fuelColgroup=colgroup(columnWidths([
+    {header:'Time',cells:fuel.map(fill=>clockTime(fill.confirmedAt))},
+    {header:'Equipment',cells:fuel.map(fill=>fill.equipmentName)},
+    {header:'Fuel type',cells:fuel.map(fill=>fuelTypeLabels[fill.fuelType])},
+    {header:'Litres',kind:'number',cells:fuel.map(fill=>`${fmt(fill.litres)} L`)},
+    ...(includePrices?[{header:'Price',kind:'amount' as const,cells:fuel.map(fill=>fill.pricePerLitreUsd==null?'Unpriced':`${formatFuelPriceUsd(fill.pricePerLitreUsd)}/L`)},{header:'Cost',kind:'amount' as const,cells:fuel.map(fill=>fill.consumptionCostUsd==null?'—':`$${fill.consumptionCostUsd.toFixed(2)}`)}]:[]),
+    {header:'Odometer',cells:fuel.map(fill=>String(fill.odometerReading??'—'))},
+  ]));
+  const trucks=dumpsByTruck(waste),dumpsInOrder=orderedDumps(waste);
+  const truckColgroup=colgroup(columnWidths([
+    {header:'Truck plate',cells:trucks.map(truck=>truck.truckPlate??'—')},{header:'Driver',cells:trucks.map(truck=>truck.driverName??'—')},
+    {header:'Dumps',kind:'number',cells:trucks.map(truck=>String(truck.count))},{header:'First',cells:trucks.map(truck=>truck.first)},{header:'Last',cells:trucks.map(truck=>truck.last)},
+  ]));
+  const dumpColgroup=colgroup(columnWidths([
+    {header:'No.',kind:'number',cells:dumpsInOrder.map((_,index)=>String(index+1))},{header:'Time',cells:dumpsInOrder.map(dump=>clockTime(dump.dumpedAt))},
+    {header:'Material',cells:dumpsInOrder.map(dump=>dump.materialType)},{header:'Dump location',cells:dumpsInOrder.map(dump=>dump.dumpLocation)},
+    {header:'Truck plate',cells:dumpsInOrder.map(dump=>dump.truckPlate??'—')},{header:'Driver',cells:dumpsInOrder.map(dump=>dump.driverName??'—')},{header:'Notes',cells:dumpsInOrder.map(dump=>dump.notes??'—')},
+  ]));
+  const dumpList=waste.length?`<h3 class="dump-sub">Dumps by truck</h3><table class="fixed dump-table">${truckColgroup}<thead><tr><th>Truck plate</th><th>Driver</th><th class="number">Dumps</th><th>First</th><th>Last</th></tr></thead><tbody>${truckRows}</tbody></table><h3 class="dump-sub">Each dump, in time order</h3><table class="fixed dump-table dump-list">${dumpColgroup}<thead><tr><th class="number">No.</th><th>Time</th><th>Material</th><th>Dump location</th><th>Truck plate</th><th>Driver</th><th>Notes</th></tr></thead><tbody>${dumpRows}</tbody></table>`:'';
   const wasteRows=wasteGroups.map(group=>`<tr><td>${e(group.material)}</td><td>${e(group.location)}</td><td class="number">${group.count}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">No completed waste dumps for this date</td></tr>';
   const safetyRows=[...report.workers.map(name=>({name,type:'Worker',key:'worker'})),...report.drivers.map(name=>({name,type:'Truck Driver',key:'driver'})),...(report.operators??[]).map(name=>({name,type:'Operator',key:'operator'}))].map(person=>{const safety=(report.workerSafety??[]).find(value=>value.workerName===person.name&&(value.participantType??'worker')===person.key);const status=safety?.status==='compliant'?'Compliant':safety?.status==='missing'?'Missing PPE':'Not checked';const statusColor=safety?.status==='compliant'?'#287A55':safety?.status==='missing'?'#9A6512':'#65717D';const details=safety?.status==='missing'?(safety.missingItems.join(', ')||'Missing item not specified'):'—';return`<tr><td>${e(person.name)}</td><td>${e(person.type)}</td><td><span style="color:${statusColor};font-weight:700">${e(status)}</span></td><td>${e(details)}</td><td>${display(safety?.notes)}</td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">No workers, truck drivers, or operators recorded</td></tr>';
   const photoHtml=photos.filter((photo):photo is string=>!!photo).map((src,index)=>`<figure><img src="${src}"/><figcaption>Photo ${index+1} &middot; ${e(report.workDate)}</figcaption></figure>`).join('')||'<div class="empty-photo">No photos attached to this daily report</div>';
@@ -264,7 +298,9 @@ export function buildProjectReportHtmlWithWaste(report:DailyProjectReport,projec
     th,td{border:1px solid #d9d5ce;padding:2.2mm 2mm;vertical-align:top}
     .table-accent-company th:first-child,.table-accent-supplier th:first-child{border-left-width:3px}
     .table-accent-company th{border-top:2px solid #c84b31}.table-accent-supplier th{border-top:2px solid #173f67}
-    .number{text-align:right}.empty{text-align:center;color:#65717d;padding:5mm}
+    .dump-sub{font-size:9.5pt;font-weight:700;color:#173f67;margin:4mm 0 1.5mm;break-after:avoid;page-break-after:avoid}.dump-table tr{break-inside:avoid;page-break-inside:avoid}.dump-note{white-space:pre-wrap}
+    .number{text-align:right;font-variant-numeric:tabular-nums}.empty{text-align:center;color:#65717d;padding:5mm}
+    table.fixed{table-layout:fixed}th,td{overflow-wrap:anywhere}
     .page-two{page-break-before:always}.notes-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm}
     .photos{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.photos figure{margin:0;break-inside:avoid}.photos img{width:100%;height:73mm;object-fit:contain;background:#f5f2ec;border-radius:2mm;border:1px solid #e3d6c2}.photos figcaption{font-size:7.5pt;color:#65717d;margin-top:1mm}
     .empty-photo{grid-column:1/-1;background:#f5f2ec;color:#65717d;padding:16mm;text-align:center;border:1px dashed #d9d5ce}
@@ -365,13 +401,14 @@ ${DAILY_REPORT_SECTIONS_CSS}
     <section class="section"><h2>People and equipment</h2><table><thead><tr><th>Section</th><th>Count</th><th>Present today</th></tr></thead><tbody><tr><td>Workers</td><td class="number">${report.workers.length}</td><td>${list(report.workers)}</td></tr><tr><td>Drivers</td><td class="number">${report.drivers.length}</td><td>${list(report.drivers)}</td></tr><tr><td>Operators</td><td class="number">${(report.operators??[]).length}</td><td>${list(report.operators??[])}</td></tr><tr><td>Trucks</td><td class="number">${report.truckPlates.length}</td><td>${list(report.truckPlates)}</td></tr><tr><td>Machines</td><td class="number">${report.machines.length}</td><td>${list(report.machines)}</td></tr></tbody></table></section>
     ${resourcesSection}
     <section class="section"><h2>Worker safety / PPE</h2><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Missing PPE</th><th>Notes</th></tr></thead><tbody>${safetyRows}</tbody></table></section>
-    <section class="section"><h2>Materials used or transported</h2><table class="materials"><thead><tr><th>Movement</th><th>Material</th><th>Quantity</th><th>Unit</th></tr></thead><tbody>${materialRows}</tbody></table></section>
+    <section class="section"><h2>Materials used or transported</h2><table class="materials"><thead><tr><th>Movement</th><th>Material</th><th class="number">Quantity</th><th>Unit</th></tr></thead><tbody>${materialRows}</tbody></table></section>
     <div class="page-two">
       <header><div class="brand">${resolvedLogo?`<img src="${resolvedLogo}"/>`:`<div class="brand-name">${e(company.name)}</div>`}</div><div class="report-title"><h1>DAILY PROJECT REPORT</h1><p>${e(project.name)} &middot; ${e(report.workDate)}</p>${modeBadge}</div></header>
-      <section><h2>Loads delivered that day</h2><div class="source-label"><h3>Company Loads</h3><span class="source-chip source-chip-company">${e(company.name)}</span></div><table class="table-accent-company"><thead><tr><th>Load number</th><th>Transaction</th><th>Item</th><th>Quantity</th><th>Driver</th><th>Truck</th>${includePrices?'<th>Total</th>':''}</tr></thead><tbody>${loadRows}</tbody></table><div class="source-label keep-next"><h3>Supplier Loads</h3><span class="source-chip source-chip-supplier">SUPPLIER</span></div>${supplierLoadsHtml(quarry,includePrices)}</section>
-      <section><h2>Fuel used that day</h2><table><thead><tr><th>Time</th><th>Equipment</th><th>Fuel type</th><th>Litres</th>${includePrices?'<th>Price</th><th>Cost</th>':''}<th>Odometer</th></tr></thead><tbody>${fuelRows}</tbody></table></section>
-      <section><h2>Waste dumps completed that day</h2><div class="two"><div class="card"><strong>${waste.length}</strong><b>TOTAL DUMPS</b><small>Total completed dumps: ${waste.length}</small></div><table class="waste"><thead><tr><th>Material</th><th>Dump location</th><th>Dumps</th></tr></thead><tbody>${wasteRows}</tbody></table></div></section>
-      ${wallConstructionSectionHtml(current?wallWorkArg:[],current?foundationActivityArg:[])}
+      <section><h2>Loads delivered</h2><div class="source-label"><h3>Company Loads</h3><span class="source-chip source-chip-company">${e(company.name)}</span></div><table class="table-accent-company fixed">${loadsColgroup}<thead><tr><th>Load number</th><th>Transaction</th><th>Item</th><th class="number">Quantity</th><th>Driver</th><th>Truck</th>${includePrices?'<th class="number">Total</th>':''}</tr></thead><tbody>${loadRows}</tbody></table><div class="source-label keep-next"><h3>Supplier Loads</h3><span class="source-chip source-chip-supplier">SUPPLIER</span></div>${supplierLoadsHtml(quarry,includePrices)}</section>
+      ${current?contractProgressHtml(sectionsArg.contractProgress,sectionsArg.includeWholeProject!==false):''}
+      <section><h2>Fuel used</h2><table class="fixed">${fuelColgroup}<thead><tr><th>Time</th><th>Equipment</th><th>Fuel type</th><th class="number">Litres</th>${includePrices?'<th class="number">Price</th><th class="number">Cost</th>':''}<th>Odometer</th></tr></thead><tbody>${fuelRows}</tbody></table></section>
+      <section><h2>Waste dumps completed</h2><div class="two"><div class="card"><strong>${waste.length}</strong><b>TOTAL DUMPS</b><small>Total completed dumps: ${waste.length}</small>${waste.length?`<small>${e(dumpsSummaryLine(waste))}</small>`:''}</div><table class="waste"><thead><tr><th>Material</th><th>Dump location</th><th class="number">Dumps</th></tr></thead><tbody>${wasteRows}</tbody></table></div>${dumpList}</section>
+      ${sectionsArg.includeWall===false?'':wallConstructionSectionHtml(current?wallWorkArg:[],current?foundationActivityArg:[])}
       <section><h2>Site notes and follow-up</h2><div class="notes-grid"><div class="panel"><h3>General notes</h3><p>${display(report.notes)}</p></div><div class="panel panel-attention"><h3>Problems, delays, or incidents</h3><p>${display(report.problemsDelaysIncidents)}</p></div><div class="panel"><h3>Next work planned</h3><p>${display(report.nextWorkPlanned)}</p></div><div class="panel"><h3>Daily report status</h3><p>Saved project-day record<br/>Updated ${e(updatedLabel)}</p></div></div></section>
       ${consultantSection}
       <section><h2>Photo evidence</h2><div class="photos">${photoHtml}</div></section>

@@ -119,12 +119,13 @@ describe('Company Load Number Series',()=>{
     expect(series).toContain('The default series is used by every item that has no series of its own.');
   });
   it('shows the load number on Make Company Load, Load History and Corrections, honestly for legacy loads',()=>{
-    expect(receipt).toContain('Load number on confirmation');
+    expect(receipt).toContain('(given on confirm)');
     expect(receipt).toContain('previewNextLoadNumber(');
     expect(receipt).toContain('loadNumberLabel(record.loadNumber)');
     expect(history).toContain('loadNumberLabel(load.loadNumber)');
     expect(history).toContain('${load.loadNumber??\'\'}');
-    expect(corrections).toContain('A correction never changes the load number.');
+    expect(corrections).toContain('LoadCorrectionForm');
+    expect(read('src/ui/components/LoadCorrectionPage.tsx')).toContain('The load number and the time of day never change.');
   });
   it('totals company loads by series or item, keeps cancelled loads apart, and exports a PDF',()=>{
     expect(loadTotals).toContain("label:'Number series'");
@@ -153,7 +154,9 @@ describe('Totals PDF export',()=>{
     expect(explorer).toContain(`<SegmentedChoice label="Prices" options={[{id:'without',label:'Without prices'},{id:'with',label:'With prices'}]}`);
     expect(explorer).toContain('label="Project column"');
     expect(explorer).toContain('primaryLabel="Export PDF"');
-    expect(explorer).toContain('totals.getCompanyTotals(nodeFilters)');
+    // The export asks for the same totals as the screen, narrowed to the ticked drivers only when the Owner chose that Total.
+    expect(explorer).toContain('totals.getCompanyTotals(totalFilters)');
+    expect(explorer).toContain("exportDriverTotal==='selected'?{...nodeFilters,driverKeys}:nodeFilters");
     expect(company).toContain('profiles={profiles}');
     expect(read('src/ui/screens/ProjectTotalsScreen.tsx')).toContain('profiles={profiles}');
     expect(app).toContain('<CompanyTotalsScreen profiles={profileRepository}');

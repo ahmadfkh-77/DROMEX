@@ -1,10 +1,12 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 
-import {localDateKey} from '../../domain/fuel';
+import {fuelPriceFromStored,localDateKey} from '../../domain/fuel';
 import {
   allocateDieselBatches,fillCost,formatBatchNumber,previewTankFill,
-  type AllocationChange,type AllocationInput,type AllocationNoteLine,type AllocationResult,type BatchDetail,type BatchInput,type DieselBatchOverview,type FillBatchInfo,type TankFillPreviewResult,
+  applyUsingBatch,type AllocationChange,type AllocationInput,type AllocationNoteLine,type AllocationResult,type BatchCorrectionEntry,type BatchDetail,type BatchInput,type DieselBatchOverview,type FillBatchInfo,type TankFillPreviewResult,
 } from '../../domain/fuelBatches';
+import {activeClosure,type BatchClosure} from '../../domain/batchClosure';
+import {loadClosures} from './batchClosures';
 
 /**
  * DEC-505. The SQLite side of diesel batches: which records feed the allocation, the persisted copy of
@@ -14,8 +16,9 @@ import {
 type BatchRow={
   id:string;batch_number:string;year:number;sequence:number;kind:'delivery'|'opening';delivery_movement_id:string|null;opening_basis:'dip'|'calculated'|null;
   opening_gauge_movement_id:string|null;arrived_at:string;delivered_litres:number;price_per_litre_usd_cents:number|null;invoice_number:string|null;
-  supplier_id:string|null;supplier_name:string|null;status:'Active'|'Cancelled';cancellation_reason:string|null;cancelled_at:string|null;created_at:string;
+  supplier_id:string|null;supplier_name:string|null;status:'Active'|'Cancelled';cancellation_reason:string|null;cancelled_at:string|null;created_at:string;correction_history_json?:string|null;
 };
+const parseHistory=(value:string|null|undefined):BatchCorrectionEntry[]=>{try{const parsed=JSON.parse(value??'[]');return Array.isArray(parsed)?parsed as BatchCorrectionEntry[]:[];}catch{return [];}};
 type FillRow={id:string;confirmed_at:string;litres:number;batch_id:string|null;price_per_litre_usd_cents:number|null;consumption_cost_usd_cents:number|null};
 type GaugeRow={id:string;confirmed_at:string;litres:number};
 type CachedLineRow={movement_id:string;kind:string;litres:number;batch_number:string|null};
@@ -30,7 +33,7 @@ export async function batchTrackingStart(db:SQLiteDatabase):Promise<string|null>
   return row?.started_at??null;
 }
 
-const toBatchInput=(row:BatchRow):BatchInput=>({id:row.id,batchNumber:row.batch_number,arrivedAt:row.arrived_at,deliveredLitres:row.delivered_litres,pricePerLitreUsd:row.price_per_litre_usd_cents==null?null:row.price_per_litre_usd_cents/100,status:row.status});
+const toBatchInput=(row:BatchRow):BatchInput=>({id:row.id,batchNumber:row.batch_number,arrivedAt:row.arrived_at,deliveredLitres:row.delivered_litres,pricePerLitreUsd:row.price_per_litre_usd_cents==null?null:fuelPriceFromStored(row.price_per_litre_usd_cents),status:row.status});
 
 async function loadState(db:SQLiteDatabase){
   const startedAt=await batchTrackingStart(db);
@@ -42,12 +45,14 @@ async function loadState(db:SQLiteDatabase){
     ORDER BY confirmed_at, created_at, rowid`,startedAt);
   const gaugeRows=await db.getAllAsync<GaugeRow>(`SELECT id,confirmed_at,litres FROM fuel_movements
     WHERE movement_type = 'gauge' AND status = 'Active' AND confirmed_at >= ? ORDER BY confirmed_at, created_at, rowid`,startedAt);
+  const closures=await loadClosures(db,'diesel');
   const input:AllocationInput={
+    closures:closures.filter(closure=>!closure.reopenedAt).map(closure=>({batchId:closure.batchId,closedAt:closure.closedAt})),
     batches:batchRows.map(toBatchInput),
     fills:fillRows.map(row=>({id:row.id,confirmedAt:row.confirmed_at,litres:row.litres,preferredBatchId:row.batch_id})),
     gauges:gaugeRows.map(row=>({id:row.id,confirmedAt:row.confirmed_at,litres:row.litres})),
   };
-  return {startedAt,batchRows,fillRows,input};
+  return {startedAt,batchRows,fillRows,input,closures};
 }
 
 const noteLines=(result:AllocationResult,fillId:string):AllocationNoteLine[]=>{
@@ -95,7 +100,7 @@ export async function recalculateDieselBatches(db:SQLiteDatabase,causedByMovemen
     if(!allocation)continue;
     const cost=fillCost(allocation,result.batches);
     const costCents=cost.fullyPriced&&cost.costUsd!=null?cents(cost.costUsd):null;
-    const priceCents=costCents==null?null:Math.round(costCents/row.litres);
+    const priceCents=costCents==null?null:Math.round(costCents/row.litres*1000)/1000;
     if(costCents!==row.consumption_cost_usd_cents||priceCents!==row.price_per_litre_usd_cents)
       await db.runAsync('UPDATE fuel_movements SET price_per_litre_usd_cents = ?, consumption_cost_usd_cents = ?, fuel_price_history_id = NULL, price_override_reason = NULL WHERE id = ?',priceCents,costCents,row.id);
     const previous=before.get(row.id);
@@ -107,9 +112,10 @@ export async function recalculateDieselBatches(db:SQLiteDatabase,causedByMovemen
   }
 }
 
-const toDetail=(row:BatchRow,summary:AllocationResult['batches'][number]):BatchDetail=>({
+const toDetail=(row:BatchRow,summary:AllocationResult['batches'][number],totals:Map<string,number|null>,closures:readonly BatchClosure[]):BatchDetail=>({
   ...summary,
-  kind:row.kind,invoiceNumber:row.invoice_number,supplierName:row.supplier_name,openingBasis:row.opening_basis,deliveryMovementId:row.delivery_movement_id,
+  closure:activeClosure(closures,row.id),closureHistory:closures.filter(closure=>closure.batchId===row.id),
+  kind:row.kind,invoiceNumber:row.invoice_number,supplierId:row.supplier_id,supplierName:row.supplier_name,finalTotalUsd:row.delivery_movement_id?(totals.get(row.delivery_movement_id)??null):null,history:parseHistory(row.correction_history_json),openingBasis:row.opening_basis,deliveryMovementId:row.delivery_movement_id,
   openingGaugeMovementId:row.opening_gauge_movement_id,cancellationReason:row.cancellation_reason,cancelledAt:row.cancelled_at,
 });
 
@@ -121,11 +127,15 @@ export async function loadBatchOverview(db:SQLiteDatabase):Promise<DieselBatchOv
   const rows=new Map(state.batchRows.map(row=>[row.id,row]));
   const fills:Record<string,FillBatchInfo>={};
   for(const [fillId,allocation] of Object.entries(result.fills))fills[fillId]={...allocation,cost:fillCost(allocation,result.batches)};
+  const totalRows=await db.getAllAsync<{id:string;final_total_usd_cents:number|null}>("SELECT id,final_total_usd_cents FROM fuel_movements WHERE movement_type = 'delivery'");
+  const totals=new Map(totalRows.map(row=>[row.id,row.final_total_usd_cents==null?null:row.final_total_usd_cents/100]));
   const events=await db.getAllAsync<EventRow>('SELECT * FROM fuel_allocation_events ORDER BY id');
   const changes:AllocationChange[]=events.map(event=>({id:event.id,movementId:event.movement_id,causedByMovementId:event.caused_by_movement_id,before:JSON.parse(event.before_json),after:JSON.parse(event.after_json),createdAt:event.created_at}));
+  const settings=await db.getFirstAsync<{using_batch_id:string|null}>("SELECT using_batch_id FROM fuel_batch_settings WHERE id='batches'");
+  const using=applyUsingBatch(result.batches.map(summary=>toDetail(rows.get(summary.id)!,summary,totals,state.closures)),settings?.using_batch_id??null);
   return {
-    started:true,startedAt:state.startedAt,tankLitres:result.tankLitres,overfillAlert:result.overfillAlert,outstandingShortfallLitres:result.outstandingShortfallLitres,
-    batches:result.batches.map(summary=>toDetail(rows.get(summary.id)!,summary)),
+    started:true,usingBatchId:using.usingBatchId,startedAt:state.startedAt,tankLitres:result.tankLitres,overfillAlert:result.overfillAlert,outstandingShortfallLitres:result.outstandingShortfallLitres,
+    batches:using.batches,
     fills,
     adjustments:result.adjustments.map(adjustment=>({...adjustment,batchNumber:rows.get(adjustment.batchId)?.batch_number??''})),
     changes,
@@ -176,6 +186,17 @@ export async function startTracking(db:SQLiteDatabase,input:{startedAt:string;li
   await db.runAsync(`INSERT INTO fuel_batches (id,batch_number,year,sequence,kind,opening_basis,opening_gauge_movement_id,arrived_at,delivered_litres,price_per_litre_usd_cents,created_at)
     VALUES (?,?,?,?,'opening',?,?,?,?,?,?)`,id,number.batchNumber,number.year,number.sequence,input.basis,input.gaugeMovementId,input.startedAt,roundLitres(input.litres),input.priceCents,new Date().toISOString());
   return id;
+}
+
+/** DEC-506. Appends one entry to a batch's own history, which every batch keeps (an Opening stock batch has no delivery row). */
+export async function appendBatchHistory(db:SQLiteDatabase,batchId:string,entry:BatchCorrectionEntry):Promise<void>{
+  const row=await db.getFirstAsync<{correction_history_json:string|null}>('SELECT correction_history_json FROM fuel_batches WHERE id = ?',batchId);
+  await db.runAsync('UPDATE fuel_batches SET correction_history_json = ? WHERE id = ?',JSON.stringify([...parseHistory(row?.correction_history_json),entry]),batchId);
+}
+
+/** Supplier, invoice and price of an Opening stock batch, which has no delivery to hold them. */
+export async function updateOpeningBatchDetails(db:SQLiteDatabase,batchId:string,details:{supplierId:string|null;supplierName:string|null;invoiceNumber:string|null;priceCents:number|null}):Promise<void>{
+  await db.runAsync('UPDATE fuel_batches SET supplier_id = ?, supplier_name = ?, invoice_number = ?, price_per_litre_usd_cents = ? WHERE id = ?',details.supplierId,details.supplierName,details.invoiceNumber,details.priceCents,batchId);
 }
 
 export async function cancelOpeningBatch(db:SQLiteDatabase,batchId:string,reason:string,cancelledAt:string):Promise<void>{

@@ -5,7 +5,11 @@ import {
   describeRoleChange,filterPeople,peopleRoleCounts,personRoleLabels,personRolePluralLabels,personRoles,possibleDuplicatePersonIds,
   type PeopleRoleFilter,type PersonDraft,type PersonProfile,type PersonRole,
 } from '../../domain/people';
+import type {GroupChoice,GroupHeading} from '../../domain/directoryGroups';
+import {NO_GROUP_LABEL} from '../../domain/directoryGroups';
+import {groupFieldState} from '../../domain/directoryManage';
 import {colors} from '../theme';
+import {GroupField,LinkButton} from './DirectoryParts';
 import {AppButton,AppField,Feedback} from './AppPrimitives';
 import {useReducedMotion} from './ExpandableMenu';
 import {FocusedSheet,SheetActions} from './FocusedSheet';
@@ -27,19 +31,22 @@ function initials(name:string):string{
  * Every filter, count and duplicate flag comes from domain/people.ts; this component only arranges
  * them. A role change is always confirmed first, because it changes what new selections offer.
  */
-export function PeopleDirectory({people,busy,onSave,onSetActive}:{
+export function PeopleDirectory({people,busy,onSave,onSetActive,groups,onSelectMode}:{
   people:PersonProfile[]|null;
   busy:boolean;
   /** Resolves on success; rejects with a message the sheet shows while staying open. */
-  onSave:(draft:PersonDraft,id:string|null)=>Promise<void>;
+  onSave:(draft:PersonDraft&GroupChoice,id:string|null)=>Promise<void>;
   onSetActive:(person:PersonProfile,isActive:boolean)=>void;
+  /** DEC-563. The active groups of people (any role), in directory display order. */
+  groups:readonly GroupHeading[];
+  /** Starts selecting for a bulk move, keeping the current filter and search. */
+  onSelectMode:(filter:PeopleRoleFilter,query:string)=>void;
 }){
   const reducedMotion=useReducedMotion();
   const[filter,setFilter]=useState<PeopleRoleFilter>('all');
   const[query,setQuery]=useState('');
   const[inactiveOpen,setInactiveOpen]=useState(false);
-  const[editing,setEditing]=useState<Editing|null>(null);
-  const[sheetError,setSheetError]=useState<string|null>(null);
+  const[target,setTarget]=useState<PersonSheetTarget|null>(null);
 
   const all=useMemo(()=>people??[],[people]);
   const counts=useMemo(()=>peopleRoleCounts(all),[all]);
@@ -50,24 +57,10 @@ export function PeopleDirectory({people,busy,onSave,onSetActive}:{
   const filterLabel=filter==='all'?'people':personRolePluralLabels[filter];
   const filterOptions=[{id:'all' as const,label:'All',count:counts.all},...personRoles.map(role=>({id:role,label:personRolePluralLabels[role],count:counts[role]}))];
 
-  function openCreate(){setSheetError(null);setEditing({id:null,draft:blank(filter==='all'?'worker':filter)});}
-  function openEdit(person:PersonProfile){setSheetError(null);setEditing({id:person.id,draft:{name:person.name,role:person.role,jobTitle:person.jobTitle??'',phone:person.phone??'',licenseNumber:person.licenseNumber??'',notes:person.notes??''}});}
-  function update(patch:Partial<PersonDraft>){setEditing(current=>current?{...current,draft:{...current.draft,...patch}}:current);}
-  async function persist(){if(!editing)return;setSheetError(null);try{await onSave(editing.draft,editing.id);setEditing(null);}catch(cause){setSheetError(cause instanceof Error?cause.message:'The person could not be saved.');}}
-  function save(){
-    if(!editing)return;
-    const current=editing.id?all.find(person=>person.id===editing.id):null;
-    const change=current?describeRoleChange(current,editing.draft.role):null;
-    if(!change){void persist();return;}
-    Alert.alert(
-      'Change role?',
-      change,
-      [{text:'Keep current role',style:'cancel'},{text:`Change to ${personRoleLabels[editing.draft.role]}`,onPress:()=>void persist()}],
-    );
-  }
+  function openCreate(){setTarget({person:null,role:filter==='all'?'worker':filter});}
+  function openEdit(person:PersonProfile){setTarget({person,role:person.role});}
   function toggleInactive(){if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setInactiveOpen(value=>!value);}
 
-  const editingPerson=editing?.id?all.find(person=>person.id===editing.id)??null:null;
 
   return <View style={styles.section}>
     <SegmentedChoice mode="tabs" options={filterOptions} selectedId={filter} onSelect={setFilter}/>
@@ -79,40 +72,70 @@ export function PeopleDirectory({people,busy,onSave,onSetActive}:{
     <AppButton label="Add person" onPress={openCreate} disabled={busy||!people} hint="One record per person. Change the role later instead of adding them twice."/>
 
     {!people?<View style={styles.loading}><ActivityIndicator size="large" color={colors.brand}/><Text style={styles.helper}>Loading people…</Text></View>:<>
-      <View style={styles.headingRow}><Text style={styles.heading}>Active {filterLabel}</Text><Text style={styles.headingCount}>{active.length}</Text></View>
-      {active.length?active.map(person=><PersonRow key={person.id} person={person} duplicate={duplicates.has(person.id)} busy={busy} onEdit={()=>openEdit(person)} onToggle={()=>onSetActive(person,false)}/>)
+      <View style={styles.headingRow}><Text style={styles.heading}>Active {filterLabel}</Text><Text style={styles.headingCount}>{active.length}</Text><View style={styles.flex}/>{groups.length&&active.length?<LinkButton label="Select" onPress={()=>onSelectMode(filter,query)} accessibilityLabel={`Select ${filterLabel} to move`}/>:null}</View>
+      {active.length?active.map(person=><PersonRow key={person.id} groups={groups} person={person} duplicate={duplicates.has(person.id)} busy={busy} onEdit={()=>openEdit(person)} onToggle={()=>onSetActive(person,false)}/>)
         :<Empty title={query.trim()?'No matches':`No active ${filterLabel} yet`} body={query.trim()?`No active ${filterLabel} match "${query.trim()}".`:'Add a person above. Their role decides where they can be selected.'} onClear={query.trim()?()=>setQuery(''):undefined}/>}
       <TouchableOpacity activeOpacity={.75} style={styles.band} onPress={toggleInactive} accessibilityRole="button" accessibilityState={{expanded:inactiveOpen}} accessibilityLabel={`Inactive people, ${inactive.length}`}>
         <View style={styles.flex}><Text style={styles.bandTitle}>Inactive people</Text><Text style={styles.helper}>{inactiveOpen?'Tap to hide':'Tap to view'} · {inactive.length} record{inactive.length===1?'':'s'}</Text></View>
         <Text style={styles.bandMark}>{inactiveOpen?'×':'+'}</Text>
       </TouchableOpacity>
-      {inactiveOpen?(inactive.length?inactive.map(person=><PersonRow key={person.id} person={person} duplicate={duplicates.has(person.id)} busy={busy} onEdit={()=>openEdit(person)} onToggle={()=>onSetActive(person,true)}/>)
+      {inactiveOpen?(inactive.length?inactive.map(person=><PersonRow key={person.id} groups={groups} person={person} duplicate={duplicates.has(person.id)} busy={busy} onEdit={()=>openEdit(person)} onToggle={()=>onSetActive(person,true)}/>)
         :<Empty title="No inactive people" body="People you deactivate stay in history and appear here."/>):null}
     </>}
 
-    <FocusedSheet visible={!!editing} eyebrow={editing?.id?'EDIT PERSON':'NEW PERSON'} title={editing?.draft.name.trim()||(editing?.id?'Person':'Add person')} onClose={()=>setEditing(null)}
-      footer={<SheetActions primaryLabel="Save person" onPrimary={save} onCancel={()=>setEditing(null)} busy={busy}/>}>
-      {editing?<>
-        {sheetError?<Feedback kind="error">{sheetError}</Feedback>:null}
-        <AppField label="Name *" value={editing.draft.name} onChangeText={name=>update({name})} maxLength={80} autoCapitalize="words"/>
-        <SegmentedChoice label="Role *" options={roleOptions} selectedId={editing.draft.role} onSelect={role=>update({role})}
-          hint={editing.draft.role==='worker'?'Workers are listed under Workers in Daily Reports and cannot be named on a receipt.':editing.draft.role==='driver'?'Drivers can be named on receipts, Supplier Loads and Waste Dumps.':'Operators run machines and can also be named on a receipt as Driver / Operator.'}/>
-        <AppField label="Job title / trade" value={editing.draft.jobTitle} onChangeText={jobTitle=>update({jobTitle})} placeholder="Mason, foreman, excavator operator…"/>
-        <AppField label="Phone" value={editing.draft.phone} onChangeText={phone=>update({phone})} keyboardType="phone-pad"/>
-        <AppField label="Licence number" value={editing.draft.licenseNumber} onChangeText={licenseNumber=>update({licenseNumber})}/>
-        <AppField label="Notes" value={editing.draft.notes} onChangeText={notes=>update({notes})} multiline/>
-        {editingPerson?.roleHistory.length?<View style={styles.history}>
-          <Text style={styles.historyTitle}>Role history</Text>
-          {editingPerson.roleHistory.slice().reverse().map(change=><Text key={change.changedAt} style={styles.helper}>{personRoleLabels[change.fromRole]} → {personRoleLabels[change.toRole]} · {new Date(change.changedAt).toLocaleDateString()}</Text>)}
-          <Text style={styles.helper}>Reports and receipts made before each change keep the role recorded at the time.</Text>
-        </View>:null}
-      </>:null}
-    </FocusedSheet>
+    {target?<PersonSheet key={target.person?.id??'new'} target={target} groups={groups} busy={busy} onSave={onSave} onClose={()=>setTarget(null)}/>:null}
   </View>;
 }
 
-function PersonRow({person,duplicate,busy,onEdit,onToggle}:{person:PersonProfile;duplicate:boolean;busy:boolean;onEdit:()=>void;onToggle:()=>void}){
-  const detail=[person.jobTitle,person.phone,person.licenseNumber?`Licence ${person.licenseNumber}`:null].filter(Boolean).join(' · ');
+export type PersonSheetTarget={person:PersonProfile|null;role:PersonRole;
+  /** A new person added from inside a group directory starts in that group. */
+  groupId?:string};
+
+/** DEC-476. The one person form, with the DEC-563 Group field. A role change is confirmed first. */
+export function PersonSheet({target,groups,busy,onSave,onClose}:{target:PersonSheetTarget;groups:readonly GroupHeading[];busy:boolean;
+  onSave:(draft:PersonDraft&GroupChoice,id:string|null)=>Promise<void>;onClose:()=>void}){
+  const person=target.person;
+  const[editing,setEditing]=useState<Editing>(()=>person
+    ?{id:person.id,draft:{name:person.name,role:person.role,jobTitle:person.jobTitle??'',phone:person.phone??'',licenseNumber:person.licenseNumber??'',notes:person.notes??''}}
+    :{id:null,draft:blank(target.role)});
+  const[groupPick,setGroupPick]=useState<string|null|undefined>(target.groupId);
+  const[sheetError,setSheetError]=useState<string|null>(null);
+  const group=groupFieldState({groups,record:{kind:'person',role:editing.draft.role},currentGroupId:person?.groupId??null,pick:groupPick});
+  function update(patch:Partial<PersonDraft>){setEditing(current=>({...current,draft:{...current.draft,...patch}}));}
+  async function persist(){setSheetError(null);try{await onSave({...editing.draft,...group.save},editing.id);onClose();}catch(cause){setSheetError(cause instanceof Error?cause.message:'The person could not be saved.');}}
+  function save(){
+    const change=person?describeRoleChange(person,editing.draft.role):null;
+    if(!change){void persist();return;}
+    const left=groups.find(value=>value.id===person?.groupId);
+    Alert.alert(
+      'Change role?',
+      left?`${change}\n\nThey will leave the group ${left.name}.`:change,
+      [{text:'Keep current role',style:'cancel'},{text:`Change to ${personRoleLabels[editing.draft.role]}`,onPress:()=>void persist()}],
+    );
+  }
+
+  return <FocusedSheet visible eyebrow={editing.id?'EDIT PERSON':'NEW PERSON'} title={editing.draft.name.trim()||(editing.id?'Person':'Add person')} onClose={onClose}
+    footer={<SheetActions primaryLabel="Save person" onPrimary={save} onCancel={onClose} busy={busy}/>}>
+    {sheetError?<Feedback kind="error">{sheetError}</Feedback>:null}
+    <AppField label="Name *" value={editing.draft.name} onChangeText={name=>update({name})} maxLength={80} autoCapitalize="words"/>
+    <SegmentedChoice label="Role *" options={roleOptions} selectedId={editing.draft.role} onSelect={role=>update({role})}
+      hint={editing.draft.role==='worker'?'Workers are listed under Workers in Daily Reports and cannot be named on a receipt.':editing.draft.role==='driver'?'Drivers can be named on receipts, Supplier Loads and Waste Dumps.':'Operators run machines and can also be named on a receipt as Driver / Operator.'}/>
+    <GroupField groups={group.options} selectedId={group.shownId} onSelect={setGroupPick}/>
+    <AppField label="Job title / trade" value={editing.draft.jobTitle} onChangeText={jobTitle=>update({jobTitle})} placeholder="Mason, foreman, excavator operator…"/>
+    <AppField label="Phone" value={editing.draft.phone} onChangeText={phone=>update({phone})} keyboardType="phone-pad"/>
+    <AppField label="Licence number" value={editing.draft.licenseNumber} onChangeText={licenseNumber=>update({licenseNumber})}/>
+    <AppField label="Notes" value={editing.draft.notes} onChangeText={notes=>update({notes})} multiline/>
+    {person?.roleHistory.length?<View style={styles.history}>
+      <Text style={styles.historyTitle}>Role history</Text>
+      {person.roleHistory.slice().reverse().map(change=><Text key={change.changedAt} style={styles.helper}>{personRoleLabels[change.fromRole]} → {personRoleLabels[change.toRole]} · {new Date(change.changedAt).toLocaleDateString()}</Text>)}
+      <Text style={styles.helper}>Reports and receipts made before each change keep the role recorded at the time.</Text>
+    </View>:null}
+  </FocusedSheet>;
+}
+
+export function PersonRow({person,groups=[],duplicate,busy,onEdit,onToggle}:{person:PersonProfile;groups?:readonly GroupHeading[];duplicate:boolean;busy:boolean;onEdit:()=>void;onToggle:()=>void}){
+  const groupName=groups.length?groups.find(group=>group.id===person.groupId)?.name??NO_GROUP_LABEL:null;
+  const detail=[groupName,person.jobTitle,person.phone,person.licenseNumber?`Licence ${person.licenseNumber}`:null].filter(Boolean).join(' · ');
   return <View style={[styles.record,!person.isActive&&styles.recordInactive]}>
     <View style={styles.recordTop}>
       <View style={[styles.avatar,!person.isActive&&styles.avatarInactive]}><Text style={styles.avatarText}>{initials(person.name)}</Text></View>
@@ -157,6 +180,6 @@ const styles=StyleSheet.create({
   band:{minHeight:56,backgroundColor:colors.creamSoft,borderRadius:14,borderWidth:1,borderColor:colors.line,paddingHorizontal:16,flexDirection:'row',alignItems:'center',gap:10},
   bandTitle:{color:colors.ink,fontSize:15,fontWeight:'800'},bandMark:{color:colors.brandDark,fontSize:24,fontWeight:'700',width:22,textAlign:'center'},
   empty:{borderWidth:1,borderColor:colors.line,borderStyle:'dashed',borderRadius:14,padding:18,gap:5},emptyTitle:{color:colors.ink,fontSize:15,fontWeight:'800'},
-  history:{backgroundColor:colors.surface,borderRadius:13,padding:14,gap:4,borderLeftWidth:3,borderLeftColor:colors.navy},
+  history:{backgroundColor:colors.surface,borderRadius:13,padding:14,gap:4,borderWidth:1,borderColor:colors.line},
   historyTitle:{color:colors.ink,fontSize:14,fontWeight:'900'},
 });

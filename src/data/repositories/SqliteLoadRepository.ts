@@ -1,8 +1,10 @@
+import { resolveVatRate, validateAccountVat } from '../../domain/accountVat';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
   calculateLoad,
   emptyLoadDraft,
+  ENTERED_DIRECTLY,
   type ConfirmedLoad,
   type ConversionDraft,
   type ConversionOption,
@@ -25,6 +27,8 @@ import {
   validateProjectStartDate, validateProjectInformation,
 } from '../../domain/loads';
 import type { DirectoryProfiles, LoadRepository } from './LoadRepository';
+import { resolveDraftGroupId } from './directoryGroupChecks';
+import type { GroupChoice } from '../../domain/directoryGroups';
 import {paymentStatus} from '../../domain/financials';
 import {
   findPersonNameConflict, isPersonRole, isTruckCrewEligible, normalizePersonName, personRoleLabels, truckCrewRoleLabel, validatePersonDraft,
@@ -33,9 +37,13 @@ import {
 import { resolveConsultingAgencySelectorOptions, type ConsultingAgencyOption } from '../../domain/profiles';
 import { SqliteProfileRepository } from './SqliteProfileRepository';
 import { issueLoadNumber } from './SqliteLoadNumberSeriesRepository';
-import { defaultDeliverySignature, deliverySignatureFor, recordSignerEvent } from './SqliteDocumentSignerRepository';
+import { deliverySignatureFor, recordSignerEvent } from './SqliteDocumentSignerRepository';
+import { supplierSignatureForNewLoad } from './SqliteCompanyHeaderRepository';
+import type { ContractTrackingMode } from '../../domain/contractQuantities';
+import { correctionChanges, correctionToLoadDraft, correctionVatRate, isFullCorrection, loadLocalDate, validateLoadCorrection, type LoadCorrectionContext } from '../../domain/loadCorrection';
 import type { SignerDisplay, SignerSnapshot } from '../../domain/documentSigners';
 import { parseStoredSignature } from '../../domain/supervisors';
+import { applyCompanyContractLink, linkAtConfirmation, planCompanyContractLink } from './contractLinks';
 
 type UnitRow = { id: string; name: string; symbol: string; is_active: number };
 type ConversionRow = {
@@ -62,11 +70,15 @@ const NOT_SYSTEM_ROW = "substr(id,1,7) <> 'system_'";
 type PersonRow = {
   id: string; name: string; phone: string | null; license_number: string | null; notes: string | null; is_active: number;
   person_role: PersonRole; job_title: string | null; role_history_json: string | null; created_at: string; updated_at: string;
+  /** DEC-563 (migration 71). */
+  group_id?: string | null;
 };
-type TruckRow = { id: string; plate: string; make_model: string | null; capacity_kg: number | null; owner_name: string | null; notes: string | null; is_active: number };
-type MachineRow = { id: string; name: string; machine_type: string | null; identifier: string | null; notes: string | null; is_active: number };
+type TruckRow = { id: string; plate: string; make_model: string | null; capacity_kg: number | null; owner_name: string | null; notes: string | null; is_active: number; group_id?: string | null };
+type MachineRow = { id: string; name: string; machine_type: string | null; identifier: string | null; notes: string | null; is_active: number; group_id?: string | null };
+const truckFromRow = (row: TruckRow): TruckProfile => ({ id: row.id, plate: row.plate, makeModel: row.make_model, capacityKg: row.capacity_kg, ownerName: row.owner_name, notes: row.notes, isActive: row.is_active === 1, groupId: row.group_id ?? null });
+const machineFromRow = (row: MachineRow): MachineProfile => ({ id: row.id, name: row.name, machineType: row.machine_type, identifier: row.identifier, notes: row.notes, isActive: row.is_active === 1, groupId: row.group_id ?? null });
 type LoadRow = {
-  id: string; transaction_number: string; confirmed_at: string; customer_name: string;
+  id: string; transaction_number: string; confirmed_at: string; customer_id: string; project_id: string | null; item_id: string; truck_profile_id: string | null; customer_name: string;
   project_name: string | null; project_location: string | null; destination_address: string | null;
   item_name: string; item_code: string | null; category_name: string; driver_name: string;
   truck_plate: string; requested_quantity_kg: number | null; empty_weight_kg: number;
@@ -85,7 +97,7 @@ type LoadRow = {
   status: 'Active' | 'Cancelled'; cancellation_reason: string | null; cancelled_at: string | null;
   correction_history_json: string | null;
   driver_profile_id: string | null; driver_role: TruckCrewRole | null;
-  load_number?: string | null; load_number_series_name?: string | null;
+  load_number?: string | null; load_number_series_name?: string | null; contract_item_id?: string | null;
   supplier_signature_json?: string | null;
 };
 
@@ -102,7 +114,7 @@ function roleHistory(value: string | null): PersonRoleChange[] {
 function personFromRow(row: PersonRow): PersonProfile {
   return {
     id: row.id, name: row.name, role: row.person_role, jobTitle: row.job_title, phone: row.phone, licenseNumber: row.license_number,
-    notes: row.notes, isActive: row.is_active === 1, roleHistory: roleHistory(row.role_history_json), createdAt: row.created_at, updatedAt: row.updated_at,
+    notes: row.notes, isActive: row.is_active === 1, roleHistory: roleHistory(row.role_history_json), groupId: row.group_id ?? null, createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
 function crewFromRow(row: PersonRow): DriverProfile {
@@ -144,8 +156,10 @@ function projectFromRow(row: ProjectRow): Project {
 }
 function loadFromRow(row: LoadRow): ConfirmedLoad {
   const quantityMethod = row.quantity_method ?? 'weighbridge';
+  const directConverted = quantityMethod === 'direct' && (row.conversion_rule ?? ENTERED_DIRECTLY) !== ENTERED_DIRECTLY;
   return {
     quantityMethod,
+    customerId: row.customer_id, projectId: row.project_id, itemId: row.item_id, truckId: row.truck_profile_id, conversionId: row.conversion_id, directUnitId: row.direct_unit_id,
     id: row.id, transactionNumber: row.transaction_number, confirmedAt: row.confirmed_at,
     customerName: row.customer_name, projectName: row.project_name, projectLocation: row.project_location,
     destinationAddress: row.destination_address, itemName: row.item_name, itemCode: row.item_code,
@@ -154,8 +168,9 @@ function loadFromRow(row: LoadRow): ConfirmedLoad {
     emptyWeightKg: quantityMethod === 'weighbridge' ? row.empty_weight_kg : null,
     fullWeightKg: quantityMethod === 'weighbridge' ? row.full_weight_kg : null,
     netWeightKg: quantityMethod === 'weighbridge' ? row.net_weight_kg : null,
-    conversionName: quantityMethod === 'weighbridge' ? row.conversion_name : null,
-    conversionRule: quantityMethod === 'weighbridge' ? row.conversion_rule : null,
+    // Phase 2. A direct load shows its conversion only when one was used; a plain direct load keeps these empty, as before.
+    conversionName: quantityMethod === 'weighbridge' || directConverted ? row.conversion_name : null,
+    conversionRule: quantityMethod === 'weighbridge' || directConverted ? row.conversion_rule : null,
     directQuantity: row.direct_quantity, directUnitName: row.direct_unit_name, directUnitSymbol: row.direct_unit_symbol,
     outputUnitSymbol: row.output_unit_symbol, convertedQuantity: row.converted_quantity,
     billedQuantity: row.billed_quantity, unitPriceUsd: row.unit_price_usd_cents == null ? null : row.unit_price_usd_cents / 100,
@@ -170,7 +185,7 @@ function loadFromRow(row: LoadRow): ConfirmedLoad {
     companyReceiptFooter: row.company_receipt_footer, companyLogoUri: row.company_logo_uri,
     status: row.status ?? 'Active', cancellationReason: row.cancellation_reason, cancelledAt: row.cancelled_at,
     correctionHistory: safeCorrectionHistory(row.correction_history_json),
-    loadNumber: row.load_number ?? null, loadNumberSeriesName: row.load_number_series_name ?? null,
+    loadNumber: row.load_number ?? null, loadNumberSeriesName: row.load_number_series_name ?? null, contractItemId: row.contract_item_id ?? null,
     supplierSignature: parseSupplierSignature(row.supplier_signature_json),
   };
 }
@@ -206,8 +221,9 @@ export class SqliteLoadRepository implements LoadRepository {
     const drivers: DriverProfile[] = crewRows.map(crewFromRow);
     const trucks: TruckProfile[] = truckRows.map((row) => ({ id: row.id, plate: row.plate, makeModel: row.make_model, capacityKg: row.capacity_kg, ownerName: row.owner_name, notes: row.notes, isActive: row.is_active === 1 }));
     const machines: MachineProfile[] = machineRows.map((row) => ({ id: row.id, name: row.name, machineType: row.machine_type, identifier: row.identifier, notes: row.notes, isActive: row.is_active === 1 }));
-    const deliverySignature = await defaultDeliverySignature(this.db);
-    return { customers: customers.filter((value) => value.isActive), companySettings, units: unitRows.map(unitFromRow), conversions: conversionRows.map(conversionFromRow), projects: projectRows.map(projectFromRow), items, drivers, trucks, machines, deliverySignature };
+    // Phase 2. The Plant Company's default signer signs new loads; the Delivery Authorization default signer is the fallback.
+    const supplier = await supplierSignatureForNewLoad(this.db);
+    return { customers: customers.filter((value) => value.isActive), companySettings, units: unitRows.map(unitFromRow), conversions: conversionRows.map(conversionFromRow), projects: projectRows.map(projectFromRow), items, drivers, trucks, machines, deliverySignature: supplier.signature, supplierSignatureNote: supplier.note };
   }
 
   async createUnit(draft: UnitDraft): Promise<MeasurementUnit> {
@@ -350,21 +366,26 @@ export class SqliteLoadRepository implements LoadRepository {
     return (await this.db.getAllAsync<PersonRow>(`SELECT * FROM driver_profiles WHERE ${NOT_SYSTEM_ROW} ORDER BY is_active DESC, name COLLATE NOCASE, id`)).map(personFromRow);
   }
 
-  async createPerson(draft: PersonDraft): Promise<PersonProfile> {
+  async createPerson(draft: PersonDraft & GroupChoice): Promise<PersonProfile> {
     const issues = validatePersonDraft(draft); if (issues.length) throw new Error(issues.join('\n'));
     await this.assertNoPersonConflict(draft, null);
+    const groupId = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'person', role: draft.role }) ?? null;
     const now = new Date().toISOString(); const id = makeId('person');
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(`INSERT INTO driver_profiles (id, name, phone, license_number, notes, is_active, created_at, updated_at, person_role, job_title, role_history_json)
-        VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, '[]')`, id, normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), now, now, draft.role, clean(draft.jobTitle ?? ''));
+      await this.db.runAsync(`INSERT INTO driver_profiles (id, name, phone, license_number, notes, is_active, created_at, updated_at, person_role, job_title, role_history_json, group_id)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, '[]', ?)`, id, normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), now, now, draft.role, clean(draft.jobTitle ?? ''), groupId);
       const created = await this.personById(id);
       await this.enqueue('person', id, created);
     });
     return this.personById(id);
   }
 
-  /** A role change is appended to the person's own history; nothing that references them is touched. */
-  async updatePerson(id: string, draft: PersonDraft): Promise<PersonProfile> {
+  /**
+   * A role change is appended to the person's own history; nothing that references them is touched.
+   * DEC-563: a role change also takes the person out of their group (a group holds one role), unless the
+   * draft names a group of the new role; a draft without `groupId` otherwise keeps the group.
+   */
+  async updatePerson(id: string, draft: PersonDraft & GroupChoice): Promise<PersonProfile> {
     const issues = validatePersonDraft(draft); if (issues.length) throw new Error(issues.join('\n'));
     const current = await this.db.getFirstAsync<PersonRow>(`SELECT * FROM driver_profiles WHERE id = ? AND ${NOT_SYSTEM_ROW}`, id);
     if (!current) throw new Error('Person was not found.');
@@ -372,9 +393,11 @@ export class SqliteLoadRepository implements LoadRepository {
     const now = new Date().toISOString();
     const history = roleHistory(current.role_history_json);
     const nextHistory = current.person_role === draft.role ? history : [...history, { changedAt: now, fromRole: current.person_role, toRole: draft.role }];
+    const requested = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'person', role: draft.role });
+    const groupId = requested !== undefined ? requested : current.person_role === draft.role ? current.group_id ?? null : null;
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync('UPDATE driver_profiles SET name=?, phone=?, license_number=?, notes=?, person_role=?, job_title=?, role_history_json=?, updated_at=? WHERE id=?',
-        normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), draft.role, clean(draft.jobTitle ?? ''), JSON.stringify(nextHistory), now, id);
+      await this.db.runAsync('UPDATE driver_profiles SET name=?, phone=?, license_number=?, notes=?, person_role=?, job_title=?, role_history_json=?, group_id=?, updated_at=? WHERE id=?',
+        normalizePersonName(draft.name), clean(draft.phone ?? ''), clean(draft.licenseNumber ?? ''), clean(draft.notes ?? ''), draft.role, clean(draft.jobTitle ?? ''), JSON.stringify(nextHistory), groupId, now, id);
       await this.enqueue('person', id, await this.personById(id));
     });
     return this.personById(id);
@@ -396,42 +419,44 @@ export class SqliteLoadRepository implements LoadRepository {
     if (conflict) throw new Error(`${conflict.name} is already in People as ${conflict.role === 'operator' ? 'an' : 'a'} ${personRoleLabels[conflict.role]}${conflict.isActive ? '' : ' (inactive)'}. Open that person and change their role instead of adding them again.`);
   }
 
-  async createTruck(draft: TruckDraft): Promise<TruckProfile> {
+  async createTruck(draft: TruckDraft & GroupChoice): Promise<TruckProfile> {
     const plate = draft.plate.trim().toUpperCase(); if (!plate) throw new Error('Truck plate is required.');
     if (draft.capacityKg != null && (!Number.isInteger(draft.capacityKg) || draft.capacityKg <= 0)) throw new Error('Capacity must be a positive whole kilogram value.');
-    const now = new Date().toISOString(); const truck: TruckProfile = { id: makeId('truck'), plate, makeModel: clean(draft.makeModel ?? ''), capacityKg: draft.capacityKg ?? null, ownerName: clean(draft.ownerName ?? ''), notes: clean(draft.notes ?? ''), isActive: true };
+    const groupId = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'truck' }) ?? null;
+    const now = new Date().toISOString(); const truck: TruckProfile = { id: makeId('truck'), plate, makeModel: clean(draft.makeModel ?? ''), capacityKg: draft.capacityKg ?? null, ownerName: clean(draft.ownerName ?? ''), notes: clean(draft.notes ?? ''), isActive: true, groupId };
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(`INSERT INTO truck_profiles (id, plate, make_model, capacity_kg, owner_name, notes, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, truck.id, truck.plate, truck.makeModel, truck.capacityKg, truck.ownerName, truck.notes, now, now);
+      await this.db.runAsync(`INSERT INTO truck_profiles (id, plate, make_model, capacity_kg, owner_name, notes, group_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, truck.id, truck.plate, truck.makeModel, truck.capacityKg, truck.ownerName, truck.notes, groupId, now, now);
       await this.enqueue('truckProfile', truck.id, truck);
     }); return truck;
   }
 
-  async updateTruck(id:string,draft:TruckDraft):Promise<TruckProfile>{
+  async updateTruck(id:string,draft:TruckDraft & GroupChoice):Promise<TruckProfile>{
     const plate=draft.plate.trim().toUpperCase();if(!plate)throw new Error('Truck plate is required.');
     if(draft.capacityKg!=null&&(!Number.isInteger(draft.capacityKg)||draft.capacityKg<=0))throw new Error('Capacity must be a positive whole kilogram value.');
-    const now=new Date().toISOString();
-    try{const result=await this.db.runAsync('UPDATE truck_profiles SET plate=?,make_model=?,capacity_kg=?,owner_name=?,notes=?,updated_at=? WHERE id=?',plate,clean(draft.makeModel??''),draft.capacityKg??null,clean(draft.ownerName??''),clean(draft.notes??''),now,id);if(!result.changes)throw new Error('Truck was not found.');}
+    const groupId=await resolveDraftGroupId(this.db,draft.groupId,{kind:'truck'});const now=new Date().toISOString();
+    try{const result=await this.db.runAsync('UPDATE truck_profiles SET plate=?,make_model=?,capacity_kg=?,owner_name=?,notes=?,group_id=CASE WHEN ? THEN ? ELSE group_id END,updated_at=? WHERE id=?',plate,clean(draft.makeModel??''),draft.capacityKg??null,clean(draft.ownerName??''),clean(draft.notes??''),groupId===undefined?0:1,groupId??null,now,id);if(!result.changes)throw new Error('Truck was not found.');}
     catch(cause){if(cause instanceof Error&&cause.message.toLowerCase().includes('unique'))throw new Error('Another truck already uses this plate.');throw cause;}
     const row=await this.db.getFirstAsync<TruckRow>('SELECT * FROM truck_profiles WHERE id=?',id);if(!row)throw new Error('Truck was not found after saving.');
-    const truck:TruckProfile={id:row.id,plate:row.plate,makeModel:row.make_model,capacityKg:row.capacity_kg,ownerName:row.owner_name,notes:row.notes,isActive:row.is_active===1};await this.enqueue('truckProfile',id,{...truck,updatedAt:now});return truck;
+    const truck=truckFromRow(row);await this.enqueue('truckProfile',id,{...truck,updatedAt:now});return truck;
   }
 
-  async createMachine(draft: MachineDraft): Promise<MachineProfile> {
+  async createMachine(draft: MachineDraft & GroupChoice): Promise<MachineProfile> {
     const name = draft.name.trim().replace(/\s+/g, ' '); if (!name) throw new Error('Machine name is required.');
-    const now = new Date().toISOString(); const machine: MachineProfile = { id: makeId('machine'), name, machineType: clean(draft.machineType ?? ''), identifier: clean(draft.identifier ?? ''), notes: clean(draft.notes ?? ''), isActive: true };
+    const groupId = await resolveDraftGroupId(this.db, draft.groupId, { kind: 'machine' }) ?? null;
+    const now = new Date().toISOString(); const machine: MachineProfile = { id: makeId('machine'), name, machineType: clean(draft.machineType ?? ''), identifier: clean(draft.identifier ?? ''), notes: clean(draft.notes ?? ''), isActive: true, groupId };
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync('INSERT INTO machine_profiles (id,name,machine_type,identifier,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', machine.id, machine.name, machine.machineType, machine.identifier, machine.notes, now, now);
+      await this.db.runAsync('INSERT INTO machine_profiles (id,name,machine_type,identifier,notes,group_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)', machine.id, machine.name, machine.machineType, machine.identifier, machine.notes, groupId, now, now);
       await this.enqueue('machineProfile', machine.id, machine);
     }); return machine;
   }
 
-  async updateMachine(id:string,draft:MachineDraft):Promise<MachineProfile>{
-    const name=draft.name.trim().replace(/\s+/g,' ');if(!name)throw new Error('Machine name is required.');const now=new Date().toISOString();
-    try{const result=await this.db.runAsync('UPDATE machine_profiles SET name=?,machine_type=?,identifier=?,notes=?,updated_at=? WHERE id=?',name,clean(draft.machineType??''),clean(draft.identifier??''),clean(draft.notes??''),now,id);if(!result.changes)throw new Error('Machine was not found.');}
+  async updateMachine(id:string,draft:MachineDraft & GroupChoice):Promise<MachineProfile>{
+    const name=draft.name.trim().replace(/\s+/g,' ');if(!name)throw new Error('Machine name is required.');const groupId=await resolveDraftGroupId(this.db,draft.groupId,{kind:'machine'});const now=new Date().toISOString();
+    try{const result=await this.db.runAsync('UPDATE machine_profiles SET name=?,machine_type=?,identifier=?,notes=?,group_id=CASE WHEN ? THEN ? ELSE group_id END,updated_at=? WHERE id=?',name,clean(draft.machineType??''),clean(draft.identifier??''),clean(draft.notes??''),groupId===undefined?0:1,groupId??null,now,id);if(!result.changes)throw new Error('Machine was not found.');}
     catch(cause){if(cause instanceof Error&&cause.message.toLowerCase().includes('unique'))throw new Error('Another machine already uses this name or identifier.');throw cause;}
     const row=await this.db.getFirstAsync<MachineRow>('SELECT * FROM machine_profiles WHERE id=?',id);if(!row)throw new Error('Machine was not found after saving.');
-    const machine:MachineProfile={id:row.id,name:row.name,machineType:row.machine_type,identifier:row.identifier,notes:row.notes,isActive:row.is_active===1};await this.enqueue('machineProfile',id,{...machine,updatedAt:now});return machine;
+    const machine=machineFromRow(row);await this.enqueue('machineProfile',id,{...machine,updatedAt:now});return machine;
   }
 
   async getDirectoryProfiles(): Promise<DirectoryProfiles> {
@@ -442,8 +467,8 @@ export class SqliteLoadRepository implements LoadRepository {
     ]);
     return {
       people,
-      trucks: truckRows.map((row) => ({ id: row.id, plate: row.plate, makeModel: row.make_model, capacityKg: row.capacity_kg, ownerName: row.owner_name, notes: row.notes, isActive: row.is_active === 1 })),
-      machines: machineRows.map((row) => ({ id: row.id, name: row.name, machineType: row.machine_type, identifier: row.identifier, notes: row.notes, isActive: row.is_active === 1 })),
+      trucks: truckRows.map(truckFromRow),
+      machines: machineRows.map(machineFromRow),
     };
   }
 
@@ -469,13 +494,17 @@ export class SqliteLoadRepository implements LoadRepository {
     const item = options.items.find((value) => value.id === draft.itemId)!;
     const conversion = options.conversions.find((value) => value.id === draft.conversionId);
     const directUnit = options.units.find((value) => value.id === draft.directUnitId);
-    const calculation = calculateLoad(draft, conversion, options.companySettings.vatRatePercent);
+    const vatRate = resolveVatRate(validateAccountVat(draft.vat), options.companySettings.vatRatePercent);
+    const calculation = calculateLoad(draft, conversion, vatRate);
     if (calculation.convertedQuantity == null || calculation.billedQuantity == null || (draft.quantityMethod === 'weighbridge' && calculation.netWeightKg == null)) throw new Error('Load calculations are incomplete.');
     if (draft.quantityMethod === 'direct' && !directUnit) throw new Error('The direct quantity unit is unavailable.');
     if (draft.quantityMethod === 'weighbridge' && !conversion) throw new Error('The selected conversion is unavailable.');
     // DEC-477. The person's name and role are snapshotted from the directory as they are now, so a
     // draft saved before a rename or role change still confirms with what is true at confirmation.
-    const crew = options.drivers.find((value) => value.id === draft.driverId)!;
+    // Phase 2. A driver or truck may be typed for this load only: no saved person or truck is created or linked.
+    const crew = draft.driverId ? options.drivers.find((value) => value.id === draft.driverId) : undefined;
+    const driverName = crew?.name ?? clean(draft.driverName) ?? '';
+    const enteredQuantity = draft.quantityMethod === 'direct' ? Number(draft.directQuantity.trim().replace(',', '.')) : null;
     const enteredAt=new Date().toISOString();const now=new Date(),[year=0,month=0,day=0]=draft.recordDate.split('-').map(Number);const confirmedAt=new Date(year,month-1,day,now.getHours(),now.getMinutes(),now.getSeconds(),now.getMilliseconds()).toISOString(); const id = makeId('load');
     let transactionNumber = '';
     await this.db.withTransactionAsync(async () => {
@@ -486,6 +515,8 @@ export class SqliteLoadRepository implements LoadRepository {
       const price = draft.unitPriceUsd.trim() ? Number(draft.unitPriceUsd.replace(',', '.')) : null;
       const paymentStatus: ConfirmedLoad['paymentStatus'] = price == null ? 'Unpriced' : price === 0 ? 'No Payment Due' : 'Unpaid';
       const isDirect = draft.quantityMethod === 'direct';
+      // Phase 2. A direct load keeps the entered quantity and unit; with a conversion it is billed in the output unit.
+      const directConverted = isDirect && !!conversion;
       const retainedRow = conversion ? null : await this.db.getFirstAsync<ConversionRow>(`SELECT c.*, iu.name input_unit_name, iu.symbol input_unit_symbol,
         ou.name output_unit_name, ou.symbol output_unit_symbol FROM conversion_options c
         JOIN measurement_units iu ON iu.id=c.input_unit_id JOIN measurement_units ou ON ou.id=c.output_unit_id WHERE c.id=?`, 'conversion_kg_ton');
@@ -501,24 +532,31 @@ export class SqliteLoadRepository implements LoadRepository {
         VALUES (${Array.from({length:48},()=>'?').join(', ')})`,
         id, transactionNumber, confirmedAt, customer.id, customer.name, project?.id ?? null, project?.name ?? null,
         project?.location ?? null, clean(draft.destinationAddress), item.id, item.name, item.internalCode, item.categoryName,
-        crew.name, draft.truckPlate.trim().toUpperCase(), crew.id, draft.truckId, !isDirect && draft.requestedQuantityKg.trim() ? Number(draft.requestedQuantityKg) : null,
+        driverName, draft.truckPlate.trim().toUpperCase(), crew?.id ?? null, draft.truckId || null, !isDirect && draft.requestedQuantityKg.trim() ? Number(draft.requestedQuantityKg) : null,
         isDirect ? 0 : Number(draft.emptyWeightKg), isDirect ? 1 : Number(draft.fullWeightKg), isDirect ? 1 : calculation.netWeightKg,
-        retainedConversion.id, isDirect ? 'Direct quantity' : retainedConversion.name,
-        isDirect ? 'Entered directly' : `${retainedConversion.inputQuantity} ${retainedConversion.inputUnitSymbol} = ${retainedConversion.outputQuantity} ${retainedConversion.outputUnitSymbol}`,
-        isDirect ? directUnit!.symbol : retainedConversion.outputUnitSymbol, calculation.convertedQuantity, calculation.billedQuantity, price == null ? null : Math.round(price * 100),
-        calculation.subtotalUsd == null ? null : Math.round(calculation.subtotalUsd * 100), price == null ? null : Math.round(options.companySettings.vatRatePercent * 100),
+        retainedConversion.id, isDirect && !directConverted ? 'Direct quantity' : retainedConversion.name,
+        isDirect && !directConverted ? ENTERED_DIRECTLY : `${retainedConversion.inputQuantity} ${retainedConversion.inputUnitSymbol} = ${retainedConversion.outputQuantity} ${retainedConversion.outputUnitSymbol}`,
+        isDirect && !directConverted ? directUnit!.symbol : retainedConversion.outputUnitSymbol, calculation.convertedQuantity, calculation.billedQuantity, price == null ? null : Math.round(price * 100),
+        calculation.subtotalUsd == null ? null : Math.round(calculation.subtotalUsd * 100), price == null ? null : Math.round(vatRate * 100),
         calculation.vatAmountUsd == null ? null : Math.round(calculation.vatAmountUsd * 100), calculation.finalTotalUsd == null ? null : Math.round(calculation.finalTotalUsd * 100),
         paymentStatus, clean(draft.notes), options.companySettings.companyName, options.companySettings.address,
         options.companySettings.phone, options.companySettings.email, options.companySettings.taxVatNumber, options.companySettings.receiptFooter, options.companySettings.logoUri,
-        draft.quantityMethod, isDirect ? calculation.billedQuantity : null, isDirect ? directUnit!.id : null, isDirect ? directUnit!.name : null, isDirect ? directUnit!.symbol : null,enteredAt,crew.role);
+        draft.quantityMethod, isDirect ? enteredQuantity : null, isDirect ? directUnit!.id : null, isDirect ? directUnit!.name : null, isDirect ? directUnit!.symbol : null,enteredAt,crew?.role ?? null);
+      // Phase 2. The driver's signature, drawn while making the receipt, is saved with the load in the same transaction.
+      if (draft.driverSignaturePaths.length) {
+        await this.db.runAsync("UPDATE loads SET signature_json = ?, signature_status = 'Signed' WHERE id = ?", JSON.stringify(draft.driverSignaturePaths), id);
+        await this.enqueue('loadSignature', id, { loadId: id, signaturePaths: draft.driverSignaturePaths, signatureStatus: 'Signed' });
+      }
       // DEC-500. The Company Load number is generated in this same transaction, so the load and its number are saved together or not at all.
       const issued = await issueLoadNumber(this.db, { loadId: id, itemId: item.id, recordDate: draft.recordDate, issuedAt: enteredAt });
       // DEC-503. The default supplier signature is copied onto the load in the same transaction.
-      const supplierSignature = await defaultDeliverySignature(this.db);
+      const supplierSignature = (await supplierSignatureForNewLoad(this.db)).signature;
       if (supplierSignature) {
         await this.db.runAsync('UPDATE loads SET supplier_signature_json = ? WHERE id = ?', JSON.stringify(supplierSignature), id);
         await recordSignerEvent(this.db, supplierSignature.signerId, 'used', enteredAt, null, `Delivery Authorization ${transactionNumber}`);
       }
+      // DEC-522. The chosen contract item is checked and saved with the load; a wrong choice rolls the whole confirmation back.
+      await linkAtConfirmation(this.db, 'company', id, draft.contractItemId, enteredAt);
       await this.db.runAsync('UPDATE device_state SET next_load_sequence = next_load_sequence + 1 WHERE id = ?', 'local');
       await this.db.runAsync('DELETE FROM load_drafts WHERE id = ?', 'current');
       await this.db.runAsync("DELETE FROM sync_outbox WHERE entity_type='loadDraft' AND entity_id='current'");
@@ -563,6 +601,7 @@ export class SqliteLoadRepository implements LoadRepository {
     const row=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!row)throw new Error('Load was not found.');
     if((row.status??'Active')==='Cancelled')throw new Error('A cancelled load cannot be corrected.');
     const reason=(draft.correctionReason??'').trim();if(!reason)throw new Error('Correction reason is required.');
+    if(isFullCorrection(draft))return this.correctLoadFull(row,draft,reason);
     const isDirect=(row.quantity_method??'weighbridge')==='direct';
     const whole=(value:string,optional=false)=>optional&&!value.trim()?null:/^\d+$/.test(value.trim())?Number(value):NaN;
     const directText=draft.directQuantity.trim().replace(',','.');
@@ -576,7 +615,10 @@ export class SqliteLoadRepository implements LoadRepository {
     if(!isDirect&&requested!=null&&!Number.isInteger(requested))throw new Error('Requested quantity must be a whole kilogram value.');
     const priceText=draft.unitPriceUsd.trim().replace(',','.');if(priceText&&!/^\d+(\.\d{1,2})?$/.test(priceText))throw new Error('Unit price must be zero or more with no more than two decimals.');const price=priceText?Number(priceText):null;
     let net:number;let converted:number;let billed:number;
-    if(isDirect){net=1;converted=direct;billed=direct;}else{const conversion=await this.db.getFirstAsync<{input_quantity:number;output_quantity:number;decimal_places:number}>('SELECT input_quantity,output_quantity,decimal_places FROM conversion_options WHERE id=?',row.conversion_id);if(!conversion)throw new Error('The retained conversion is unavailable.');net=(full as number)-(empty as number);converted=net/conversion.input_quantity*conversion.output_quantity;const factor=10**conversion.decimal_places;billed=Math.round((converted+Number.EPSILON)*factor)/factor;}
+    if(isDirect&&(row.conversion_rule??ENTERED_DIRECTLY)!==ENTERED_DIRECTLY){
+      // Phase 2. A direct load that used a conversion keeps it: the corrected entered quantity is converted with the retained rule.
+      const conversion=await this.db.getFirstAsync<{input_quantity:number;output_quantity:number;decimal_places:number}>('SELECT input_quantity,output_quantity,decimal_places FROM conversion_options WHERE id=?',row.conversion_id);if(!conversion)throw new Error('The retained conversion is unavailable.');net=1;converted=direct/conversion.input_quantity*conversion.output_quantity;const factor=10**conversion.decimal_places;billed=Math.round((converted+Number.EPSILON)*factor)/factor;
+    }else if(isDirect){net=1;converted=direct;billed=direct;}else{const conversion=await this.db.getFirstAsync<{input_quantity:number;output_quantity:number;decimal_places:number}>('SELECT input_quantity,output_quantity,decimal_places FROM conversion_options WHERE id=?',row.conversion_id);if(!conversion)throw new Error('The retained conversion is unavailable.');net=(full as number)-(empty as number);converted=net/conversion.input_quantity*conversion.output_quantity;const factor=10**conversion.decimal_places;billed=Math.round((converted+Number.EPSILON)*factor)/factor;}
     const subtotal=price==null?null:Math.round(billed*price*100);const vat=price==null?null:Math.round((subtotal??0)*(row.vat_rate_basis_points??0)/10000);const total=subtotal==null?null:subtotal+(vat??0);
     const paid=await this.activePaymentCents(loadId);
     if(total==null&&paid>0)throw new Error('A load with active payments cannot be corrected to Unpriced.');
@@ -606,8 +648,106 @@ export class SqliteLoadRepository implements LoadRepository {
     const history=[...safeCorrectionHistory(row.correction_history_json),{correctedAt:now,correctedBy:'Admin',reason,changes}];
     const crewChanged=crew.id!==(row.driver_profile_id??'');
     await this.db.withTransactionAsync(async()=>{
-      await this.db.runAsync('UPDATE loads SET requested_quantity_kg=?,empty_weight_kg=?,full_weight_kg=?,net_weight_kg=?,direct_quantity=?,converted_quantity=?,billed_quantity=?,unit_price_usd_cents=?,subtotal_usd_cents=?,vat_amount_usd_cents=?,final_total_usd_cents=?,payment_status=?,destination_address=?,notes=?,correction_history_json=?,updated_at=? WHERE id=?',requested,empty,full,net,isDirect?billed:null,converted,billed,price==null?null:Math.round(price*100),subtotal,vat,total,paymentStatusValue,clean(draft.destinationAddress),clean(draft.notes),JSON.stringify(history),now,loadId);
+      await this.saveVersion(row,reason,changes,now);
+      await this.db.runAsync('UPDATE loads SET requested_quantity_kg=?,empty_weight_kg=?,full_weight_kg=?,net_weight_kg=?,direct_quantity=?,converted_quantity=?,billed_quantity=?,unit_price_usd_cents=?,subtotal_usd_cents=?,vat_amount_usd_cents=?,final_total_usd_cents=?,payment_status=?,destination_address=?,notes=?,correction_history_json=?,updated_at=? WHERE id=?',requested,empty,full,net,isDirect?direct:null,converted,billed,price==null?null:Math.round(price*100),subtotal,vat,total,paymentStatusValue,clean(draft.destinationAddress),clean(draft.notes),JSON.stringify(history),now,loadId);
       if(crewChanged)await this.db.runAsync('UPDATE loads SET driver_profile_id=?,driver_name=?,driver_role=? WHERE id=?',crew.id,crew.name,crew.role,loadId);
+      await this.enqueue('load',loadId,{id:loadId,correctedAt:now,reason,changes,paymentStatus:paymentStatusValue,updatedAt:now});
+    });
+    const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
+  }
+  /** Saves the load exactly as it is now, before a correction changes it. Append-only: version n is the load before correction n. */
+  private async saveVersion(row:LoadRow,reason:string,changes:unknown,correctedAt:string):Promise<void>{
+    const next=await this.db.getFirstAsync<{next:number}>('SELECT COALESCE(MAX(version),0)+1 next FROM load_versions WHERE load_id=?',row.id);
+    const version=next?.next??1;
+    await this.db.runAsync('INSERT INTO load_versions (id,load_id,version,snapshot_json,reason,changes_json,corrected_at) VALUES (?,?,?,?,?,?,?)',makeId('loadver'),row.id,version,JSON.stringify(row),reason,JSON.stringify(changes),correctedAt);
+    await this.enqueue('loadVersion',row.id+':'+version,{loadId:row.id,version,correctedAt});
+  }
+
+  async getCorrectionContext(loadId:string):Promise<LoadCorrectionContext>{
+    const row=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!row)throw new Error('Load was not found.');
+    const options=await this.getSetupOptions();
+    const customers=[...options.customers];
+    if(!customers.some(value=>value.id===row.customer_id)){const found=(await this.profiles.listCustomers()).find(value=>value.id===row.customer_id);if(found)customers.push(found);}
+    const projects=[...options.projects];
+    if(row.project_id&&!projects.some(value=>value.id===row.project_id)){const found=await this.db.getFirstAsync<ProjectRow>('SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.id = ?',row.project_id);if(found)projects.push(projectFromRow(found));}
+    const items=[...options.items];
+    if(!items.some(value=>value.id===row.item_id)){const found=await this.db.getFirstAsync<ItemRow>('SELECT i.id, i.name, i.internal_code, i.default_unit_id, c.name category_name, i.default_receipt_price_usd_cents FROM catalog_items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?',row.item_id);if(found)items.push({id:found.id,name:found.name,internalCode:found.internal_code,categoryName:found.category_name,defaultPriceUsd:found.default_receipt_price_usd_cents==null?null:found.default_receipt_price_usd_cents/100,defaultUnitId:found.default_unit_id});}
+    const conversions=[...options.conversions];
+    if(row.conversion_id&&!conversions.some(value=>value.id===row.conversion_id)){const found=(await this.listConversionOptions()).find(value=>value.id===row.conversion_id);if(found)conversions.push(found);}
+    const units=[...options.units];
+    if(row.direct_unit_id&&!units.some(value=>value.id===row.direct_unit_id)){const found=(await this.listMeasurementUnits()).find(value=>value.id===row.direct_unit_id);if(found)units.push(found);}
+    const drivers=[...options.drivers];
+    if(row.driver_profile_id&&!drivers.some(value=>value.id===row.driver_profile_id)){const found=await this.db.getFirstAsync<PersonRow>('SELECT * FROM driver_profiles WHERE id=?',row.driver_profile_id);if(found)drivers.push(crewFromRow(found));}
+    const trucks=[...options.trucks];
+    if(row.truck_profile_id&&!trucks.some(value=>value.id===row.truck_profile_id)){const found=await this.db.getFirstAsync<TruckRow>('SELECT * FROM truck_profiles WHERE id=?',row.truck_profile_id);if(found)trucks.push({id:found.id,plate:found.plate,makeModel:found.make_model,capacityKg:found.capacity_kg,ownerName:found.owner_name,notes:found.notes,isActive:found.is_active===1});}
+    const paid=await this.db.getFirstAsync<{count:number;total:number}>("SELECT COUNT(*) count, COALESCE(SUM(amount_usd_cents),0) total FROM payment_entries WHERE load_id=? AND status='Active'",loadId);
+    const versions=await this.db.getAllAsync<{version:number;corrected_at:string;reason:string}>('SELECT version, corrected_at, reason FROM load_versions WHERE load_id=? ORDER BY version',loadId);
+    const issued=await this.db.getFirstAsync<{count:number}>("SELECT COUNT(*) count FROM business_document_records WHERE load_id=? AND document_status='Issued'",loadId);
+    const target=row.contract_item_id?await this.db.getFirstAsync<{name:string;tracking_mode:ContractTrackingMode|null}>('SELECT name,tracking_mode FROM contract_items WHERE id=?',row.contract_item_id):null;
+    return {options:{...options,customers,projects,items,conversions,units,drivers,trucks},activePaymentCount:paid?.count??0,activePaymentCents:paid?.total??0,versions:versions.map(value=>({version:value.version,correctedAt:value.corrected_at,reason:value.reason})),issuedDocumentCount:issued?.count??0,contractTargetName:target?.name??null,...(target?{contractTargetMode:target.tracking_mode??'automatic'}:{})};
+  }
+
+  /** Phase 4. The full correction: every field of a confirmed load can change, the original is saved first, and the load number never changes. */
+  private async correctLoadFull(row:LoadRow,draft:LoadCorrectionDraft,reason:string):Promise<ConfirmedLoad>{
+    const loadId=row.id;
+    const selected=loadFromRow(row);
+    const context=await this.getCorrectionContext(loadId);
+    const options=context.options;
+    const issues=validateLoadCorrection(selected,draft,options,context.activePaymentCents);
+    if(issues.length)throw new Error(issues.join('\n'));
+    const supplier=draft.supplierSignature?await deliverySignatureFor(this.db,draft.supplierSignature):null;
+    const supplierLabel=supplier?`${supplier.name}${supplier.display==='name_only'?' (name only)':''}`:'None';
+    const effective=correctionToLoadDraft(selected,draft);
+    // DEC-536. The target the corrected load counts toward: the one named in the correction, or the existing one while it still fits.
+    const plan=await planCompanyContractLink(this.db,loadId,draft.contractItemId,effective.projectId||null,effective.itemId,options.items.find(value=>value.id===effective.itemId)?.name??selected.itemName);
+    if(plan.problem)throw new Error(plan.problem);
+    const changes=correctionChanges(selected,draft,options,()=>supplierLabel,plan.final!==plan.previousId?{was:plan.previousName,now:plan.finalName,wasMode:plan.previousMode,nowMode:plan.finalMode}:undefined);
+    if(!changes.length)throw new Error('No information was changed.');
+    const isDirect=selected.quantityMethod==='direct';
+    const conversion=options.conversions.find(value=>value.id===effective.conversionId);
+    const directUnit=options.units.find(value=>value.id===effective.directUnitId);
+    const vatRate=correctionVatRate(selected,draft,options.companySettings.vatRatePercent);
+    const calculation=calculateLoad(effective,conversion,vatRate);
+    if(calculation.convertedQuantity==null||calculation.billedQuantity==null||(!isDirect&&calculation.netWeightKg==null))throw new Error('Load calculations are incomplete.');
+    const cents=(value:number|null)=>value==null?null:Math.round(value*100);
+    const priceText=effective.unitPriceUsd.trim().replace(',','.');const price=priceText?Number(priceText):null;
+    const subtotal=cents(calculation.subtotalUsd),vat=cents(calculation.vatAmountUsd),total=cents(calculation.finalTotalUsd);
+    if(total==null&&context.activePaymentCents>0)throw new Error('A load with active payments cannot be corrected to Unpriced.');
+    const paymentStatusValue=total==null?'Unpriced':paymentStatus(total,context.activePaymentCents);
+    const customer=options.customers.find(value=>value.id===effective.customerId)!;
+    const project=effective.projectId?options.projects.find(value=>value.id===effective.projectId):undefined;
+    const item=options.items.find(value=>value.id===effective.itemId)!;
+    const crew=effective.driverId?options.drivers.find(value=>value.id===effective.driverId):undefined;
+    const driverName=crew?.name??clean(effective.driverName)??'';
+    const now=new Date().toISOString();
+    let confirmedAt=row.confirmed_at;
+    if(effective.recordDate!==loadLocalDate(row.confirmed_at)){const old=new Date(row.confirmed_at),[year=0,month=0,day=0]=effective.recordDate.split('-').map(Number);confirmedAt=new Date(year,month-1,day,old.getHours(),old.getMinutes(),old.getSeconds(),old.getMilliseconds()).toISOString();}
+    let conversionId=row.conversion_id,conversionName=row.conversion_name,conversionRule=row.conversion_rule,outputSymbol=row.output_unit_symbol;
+    if(conversion){conversionId=conversion.id;conversionName=conversion.name;conversionRule=`${conversion.inputQuantity} ${conversion.inputUnitSymbol} = ${conversion.outputQuantity} ${conversion.outputUnitSymbol}`;outputSymbol=conversion.outputUnitSymbol;}
+    else if(isDirect){
+      const retained=await this.db.getFirstAsync<{id:string}>('SELECT id FROM conversion_options WHERE id=?','conversion_kg_ton');
+      conversionId=retained?.id??row.conversion_id;conversionName='Direct quantity';conversionRule=ENTERED_DIRECTLY;outputSymbol=directUnit!.symbol;
+    }
+    const entered=isDirect?Number(effective.directQuantity.trim().replace(',','.')):null;
+    const history=[...safeCorrectionHistory(row.correction_history_json),{correctedAt:now,correctedBy:'Admin',reason,changes}];
+    const signaturePaths=effective.driverSignaturePaths;
+    await this.db.withTransactionAsync(async()=>{
+      await this.saveVersion(row,reason,changes,now);
+      await this.db.runAsync(`UPDATE loads SET confirmed_at=?,customer_id=?,customer_name=?,project_id=?,project_name=?,project_location=?,destination_address=?,item_id=?,item_name=?,item_code=?,category_name=?,
+        driver_name=?,driver_profile_id=?,driver_role=?,truck_plate=?,truck_profile_id=?,requested_quantity_kg=?,empty_weight_kg=?,full_weight_kg=?,net_weight_kg=?,
+        conversion_id=?,conversion_name=?,conversion_rule=?,output_unit_symbol=?,converted_quantity=?,billed_quantity=?,direct_quantity=?,direct_unit_id=?,direct_unit_name=?,direct_unit_symbol=?,
+        unit_price_usd_cents=?,subtotal_usd_cents=?,vat_rate_basis_points=?,vat_amount_usd_cents=?,final_total_usd_cents=?,payment_status=?,notes=?,signature_json=?,signature_status=?,correction_history_json=?,updated_at=? WHERE id=?`,
+        confirmedAt,customer.id,customer.name,project?.id??null,project?.name??null,project?.location??null,clean(effective.destinationAddress),item.id,item.name,item.internalCode,item.categoryName,
+        driverName,crew?.id??null,crew?.role??null,effective.truckPlate.trim().toUpperCase(),effective.truckId||null,
+        !isDirect&&effective.requestedQuantityKg.trim()?Number(effective.requestedQuantityKg):null,isDirect?0:Number(effective.emptyWeightKg),isDirect?1:Number(effective.fullWeightKg),isDirect?1:calculation.netWeightKg,
+        conversionId,conversionName,conversionRule,outputSymbol,calculation.convertedQuantity,calculation.billedQuantity,
+        isDirect?entered:null,isDirect?directUnit!.id:null,isDirect?directUnit!.name:null,isDirect?directUnit!.symbol:null,
+        price==null?null:Math.round(price*100),subtotal,price==null?null:Math.round(vatRate*100),vat,total,paymentStatusValue,clean(effective.notes),signaturePaths.length?JSON.stringify(signaturePaths):null,signaturePaths.length?'Signed':'Unsigned',JSON.stringify(history),now,loadId);
+      await applyCompanyContractLink(this.db,loadId,plan,now,selected.loadNumber??selected.transactionNumber);
+      if(draft.supplierSignature!==undefined){
+        await this.db.runAsync('UPDATE loads SET supplier_signature_json=? WHERE id=?',supplier?JSON.stringify(supplier):null,loadId);
+        if(supplier)await recordSignerEvent(this.db,supplier.signerId,'used',now,null,`Delivery Authorization ${row.transaction_number}`);
+      }
       await this.enqueue('load',loadId,{id:loadId,correctedAt:now,reason,changes,paymentStatus:paymentStatusValue,updatedAt:now});
     });
     const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);

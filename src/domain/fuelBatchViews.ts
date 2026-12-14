@@ -121,6 +121,31 @@ export function batchDestinationTotals(rows:DayFillRow[]):DestinationTotal[]{
   return [...totals.values()].sort((a,b)=>ORDER[a.type]-ORDER[b.type]||a.name.localeCompare(b.name));
 }
 
+export type MachineTotal={key:string;name:string;type:'Machine'|'Truck';fills:number;litres:number};
+
+/** "Totals by machines": every machine, truck or other equipment filled, largest first. Cancelled fills never count. */
+export function machineTotals(rows:DayFillRow[]):MachineTotal[]{
+  const totals=new Map<string,MachineTotal>();
+  for(const row of rows){
+    if(row.cancelled)continue;
+    const key=`${row.equipmentType}:${row.equipmentName}`;
+    const total=totals.get(key)??{key,name:row.equipmentName,type:row.equipmentType,fills:0,litres:0};
+    total.fills+=1;total.litres=round(total.litres+row.litres);totals.set(key,total);
+  }
+  return [...totals.values()].sort((a,b)=>b.litres-a.litres||a.name.localeCompare(b.name));
+}
+
+/**
+ * The History records that belong to one diesel batch: its delivery, the fills that drew from it and the
+ * dip readings that adjusted it. A fill that drew from two batches belongs to both.
+ */
+export function filterMovementsByBatch(movements:FuelMovement[],overview:DieselBatchOverview,batchId:string):FuelMovement[]{
+  const batch=overview.batches.find(value=>value.id===batchId);
+  if(!batch)return [];
+  const dips=new Set(overview.adjustments.filter(adjustment=>adjustment.batchId===batchId).map(adjustment=>adjustment.gaugeId));
+  return movements.filter(movement=>movement.type==='delivery'?movement.id===batch.deliveryMovementId:movement.type==='fill'?Boolean(overview.fills[movement.id]?.portions.some(portion=>portion.batchId===batchId)):dips.has(movement.id));
+}
+
 const statusWord:Record<BatchDetail['status'],string>={in_use:'In use',waiting:'Waiting',closed:'Closed',cancelled:'Cancelled'};
 
 /** Screen A, the navy tank card: one row per open batch. */
@@ -136,7 +161,7 @@ export function fuelHomeBadge(overview:DieselBatchOverview):string|null{
   return `${formatLitres(overview.tankLitres)} in tank · ${tail}`;
 }
 
-export type BatchListFilter={status?:'open'|'closed'|'cancelled';projectId?:string;companySiteId?:string;fromDate?:string;toDate?:string;search?:string};
+export type BatchListFilter={status?:'open'|'closed'|'cancelled';supplierId?:string;projectId?:string;companySiteId?:string;fromDate?:string;toDate?:string;search?:string};
 
 /** Filters the batch list. A project or site keeps the batches that supplied it; dates are the arrival date. */
 export function filterBatchList(batches:BatchDetail[],rows:DayFillRow[],filter:BatchListFilter):BatchDetail[]{
@@ -146,12 +171,13 @@ export function filterBatchList(batches:BatchDetail[],rows:DayFillRow[],filter:B
     if(filter.status==='open'&&batch.status!=='in_use'&&batch.status!=='waiting')return false;
     if(filter.status==='closed'&&batch.status!=='closed')return false;
     if(filter.status==='cancelled'&&batch.status!=='cancelled')return false;
+    if(filter.supplierId&&batch.supplierId!==filter.supplierId)return false;
     const arrived=localDateKey(batch.arrivedAt);
     if(filter.fromDate&&arrived<filter.fromDate)return false;
     if(filter.toDate&&arrived>filter.toDate)return false;
     if(filter.projectId&&!supplied(batch.id,'project',filter.projectId))return false;
     if(filter.companySiteId&&!supplied(batch.id,'company_site',filter.companySiteId))return false;
-    if(query&&!`${batch.batchNumber} ${batch.invoiceNumber??''}`.toLocaleLowerCase('en-US').includes(query))return false;
+    if(query&&!`${batch.batchNumber} ${batch.invoiceNumber??''} ${batch.supplierName??''}`.toLocaleLowerCase('en-US').includes(query))return false;
     return true;
   });
 }

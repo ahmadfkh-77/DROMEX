@@ -26,6 +26,8 @@ export type PersonProfile = {
   notes: string | null;
   isActive: boolean;
   roleHistory: PersonRoleChange[];
+  /** DEC-563. The directory group this person is in (a group of their role), or null. Repositories always set it. */
+  groupId?: string | null;
   createdAt: string;
   updatedAt: string;
 };

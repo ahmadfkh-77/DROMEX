@@ -42,7 +42,8 @@ function matchUnit(key:string,idExpression:string,symbolExpression:string):[stri
   return [`${idExpression} = ?`,[key]];
 }
 
-const LOAD_UNIT="CASE WHEN l.quantity_method = 'direct' THEN l.direct_unit_id ELSE c.output_unit_id END";
+// Phase 2. A direct load that used a conversion is counted in the conversion's output unit, like a weighbridge load.
+const LOAD_UNIT="CASE WHEN l.quantity_method = 'direct' AND COALESCE(l.conversion_rule,'Entered directly') = 'Entered directly' THEN l.direct_unit_id ELSE c.output_unit_id END";
 const MATERIALS="json_each(CASE WHEN json_valid(r.materials_json) AND json_type(r.materials_json) = 'array' THEN r.materials_json ELSE '[]' END)";
 const MATERIAL_OK="json_extract(m.value,'$.movement') IN ('used','transported') AND json_type(m.value,'$.quantity') IN ('integer','real')";
 
@@ -66,13 +67,14 @@ export class SqliteProjectTotalsRepository implements ProjectTotalsRepository{
     const [loadDates,loadParams]=within("date(l.confirmed_at,'localtime')",range);
     const companyRows=await this.db.getAllAsync<Row>(`SELECT ${keyOf('l.item_id','l.item_name')} item_key, COALESCE(MAX(ci.name), MAX(l.item_name)) item_name,
         COALESCE(${LOAD_UNIT}, 'symbol:' || l.output_unit_symbol) unit_key, MAX(l.output_unit_symbol) unit_symbol,
+        COALESCE((SELECT NULLIF(trim(cs.company_name),'') FROM company_settings cs WHERE cs.id = 'company'), NULLIF(trim(MAX(l.company_name)),'')) supplier_name,
         SUM(l.billed_quantity) quantity, COUNT(*) record_count
       FROM loads l LEFT JOIN conversion_options c ON c.id = l.conversion_id LEFT JOIN catalog_items ci ON ci.id = l.item_id
       WHERE l.project_id = ? AND l.status = 'Active' AND l.is_archived = 0 AND ${loadDates}
       GROUP BY item_key, unit_key`,projectId,...loadParams);
     return [
       ...supplierRows.map((row):DeliveryTotal=>({source:'supplier_delivery',itemKey:text(row.item_key),itemName:text(row.item_name),supplierKey:text(row.supplier_key),supplierName:text(row.supplier_name),unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),quantity:number(row.quantity),recordCount:Number(row.record_count)})),
-      ...companyRows.map((row):DeliveryTotal=>({source:'company_delivery',itemKey:text(row.item_key),itemName:text(row.item_name),supplierKey:'company',supplierName:'Company deliveries',unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),quantity:number(row.quantity),recordCount:Number(row.record_count)})),
+      ...companyRows.map((row):DeliveryTotal=>({source:'company_delivery',itemKey:text(row.item_key),itemName:text(row.item_name),supplierKey:'company',supplierName:text(row.supplier_name)||'Company deliveries',unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),quantity:number(row.quantity),recordCount:Number(row.record_count)})),
     ];
   }
 

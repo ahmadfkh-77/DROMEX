@@ -67,7 +67,7 @@ describe('Screen D · day cards',()=>{
   });
   it('never relies on colour alone: tags and badges carry their words',()=>{
     expect(parts).toContain('{source.text}');
-    expect(parts).toContain('{batchStatusLabels[status]}');
+    expect(parts).toContain('batchStatusLabels[status]');expect(parts).toContain('{label}');
   });
   it('lines numbers up and keeps group headers at least 48 pt tall',()=>{
     expect(parts).toContain("fontVariant:['tabular-nums']");
@@ -102,10 +102,10 @@ describe('Screen F · exporting the Diesel Batch Report',()=>{
   const panel=source('src/ui/components/fuel/DieselBatchesPanel.tsx');
   const exportPanel=source('src/ui/components/fuel/DieselPdfExportPanel.tsx');
   it('can be exported from the batch page, the filter view and the project view',()=>{
-    expect(screen).toContain('exportReport({batchId:openBatch.id},includePrices)');
-    expect(screen).toContain('exportReport({projectId:lockedProjectId},includePrices)');
+    expect(screen).toContain('exportReport({batchId:openBatch.id},includePrices,company)');
+    expect(screen).toContain('exportReport({projectId:lockedProjectId},includePrices,company)');
     expect(screen).toContain('onExport={exportReport}');
-    expect(panel).toContain('onExport({projectId:projectId||undefined,companySiteId:companySiteId||undefined,stationId:stationId||undefined,fromDate:fromDate||undefined,toDate:toDate||undefined},includePrices)');
+    expect(panel).toContain('onExport(filters??{supplierId:supplierId||undefined,projectId:projectId||undefined,companySiteId:companySiteId||undefined,stationId:stationId||undefined,fromDate:fromDate||undefined,toDate:toDate||undefined},includePrices,company)');
   });
   it('defaults to Without prices, as DEC-373 says',()=>{
     expect(exportPanel).toContain("useState<'without'|'with'>('without')");
@@ -114,7 +114,7 @@ describe('Screen F · exporting the Diesel Batch Report',()=>{
   });
   it('builds the report at the moment of export and refuses an empty one with a plain message',()=>{
     expect(screen).toContain('exportedAt:new Date().toISOString()');
-    expect(source('src/services/documentExport.ts')).toContain('No fills match these filters, so there is nothing to export.');
+    expect(source('src/services/documentExport.ts')).toContain('No fills or deliveries match these filters, so there is nothing to export.');
   });
 });
 
@@ -157,7 +157,7 @@ describe('History and Usage tabs in the day-card design (amended 2026-10-03)',()
 
 describe('Diesel Batch Report header',()=>{
   it('prints the company from Company Settings with its logo',()=>{
-    expect(source('src/ui/screens/FuelTrackingScreen.tsx')).toContain('exportAndShareDieselBatchReport(report,await repository.getCompanyIdentity())');
+    expect(source('src/ui/screens/FuelTrackingScreen.tsx')).toContain('exportAndShareDieselBatchReport(report,company??await repository.getCompanyIdentity())');
     expect(source('src/services/documentExport.ts')).toContain('const logo=await imageUriToDataUrl(company.logoUri)');
     expect(source('src/services/dieselBatchTemplate.ts')).not.toContain('Plant Management');
   });

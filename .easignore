@@ -22,3 +22,9 @@ firebase/functions/lib/
 .env
 .env.*
 !.env.example
+
+# The laptop program is not part of the phone build.
+desktop/
+
+# The web workspace is not part of the phone build.
+web/

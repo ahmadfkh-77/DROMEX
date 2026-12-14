@@ -2,13 +2,14 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {FuelRepository} from '../../../data/repositories/FuelRepository';
-import {type FuelFillDraft,type FuelSetup,type FuelSource} from '../../../domain/fuel';
+import {formatFuelPrice,fuelPriceToStored,type FuelFillDraft,type FuelSetup,type FuelSource} from '../../../domain/fuel';
 import type {DieselBatchOverview,TankFillPreviewResult} from '../../../domain/fuelBatches';
 import {fillFormHelper,fillFormKind,fillFormReady,formatLitres,formatMoney,openBatchOptions,overfillMessage,stationFillPreviewLines,tankFillPreviewLines,type PreviewLine} from '../../../domain/fuelFillForm';
 import {colors,radius} from '../../theme';
 import {AppButton,AppField,Feedback} from '../AppPrimitives';
 import {DatePickerField,todayIso} from '../DatePickerField';
 import {FuelDestinationFields} from '../FuelDestinationFields';
+import {RecordSelect} from '../RecordSelect';
 import {SearchableSelect} from '../SearchableSelect';
 import {SegmentedChoice} from '../SegmentedChoice';
 
@@ -57,7 +58,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
     if(next===source)return;
     onChange(next==='station'
       ?{...draft,fuelSource:'station',batchId:'',pricePerLitreUsd:'',priceOverrideReason:''}
-      :{...draft,fuelSource:'tank',stationId:'',receiptNumber:'',pricePerLitreUsd:currentPrice==null?'':currentPrice.toFixed(2),priceOverrideReason:''});
+      :{...draft,fuelSource:'tank',stationId:'',receiptNumber:'',pricePerLitreUsd:currentPrice==null?'':formatFuelPrice(currentPrice),priceOverrideReason:''});
     setAddingStation(false);setStationError(null);
   };
   const saveStation=async()=>{
@@ -69,7 +70,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
 
   const priceNumber=Number(draft.pricePerLitreUsd.trim().replace(',','.'));
   const plainCost=draft.pricePerLitreUsd.trim()&&Number.isFinite(priceNumber)&&Number.isFinite(litresNumber)&&litresNumber>0?Math.round(litresNumber*priceNumber*100)/100:null;
-  const needsOverride=kind==='tank_plain'&&currentPrice!=null&&Number.isFinite(priceNumber)&&draft.pricePerLitreUsd.trim()!==''&&Math.round(priceNumber*100)!==Math.round(currentPrice*100);
+  const needsOverride=kind==='tank_plain'&&currentPrice!=null&&Number.isFinite(priceNumber)&&draft.pricePerLitreUsd.trim()!==''&&fuelPriceToStored(priceNumber)!==fuelPriceToStored(currentPrice);
 
   const stationLines=kind==='station'&&Number.isFinite(litresNumber)&&litresNumber>0&&equipment&&draft.stationId
     ?stationFillPreviewLines({stationName:activeStations.find(station=>station.id===draft.stationId)?.name??'Saved station',litres:litresNumber,tankLitres:batchOverview.tankLitres,equipmentName:equipment.name,destinationType})
@@ -105,7 +106,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
     {kind==='tank_batch'?<Step number={2} title="Batch">
       {options.length?<>
         <SearchableSelect label="Batch *" options={options} selectedId={draft.batchId||oldest} onSelect={id=>onChange({...draft,batchId:id===oldest?'':id})} placeholder="Select batch"/>
-        <Text style={styles.hint}>Pre-selected automatically. You can change it to another open batch.</Text>
+        <Text style={styles.hint}>{batchOverview.usingBatchId?'Using batch. Pick another batch only if this fill should come from it.':'Pre-selected automatically. You can change it to another open batch.'}</Text>
       </>:<View style={styles.empty}>
         <Text style={styles.emptyTitle}>No open batch</Text>
         <Text style={styles.emptyBody}>No diesel batch has diesel left. Record a diesel delivery to start one. This fill is still saved, with an Overfill Alert.</Text>
@@ -122,7 +123,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
 
     <Step number={3} title="Equipment">
       <SegmentedChoice label="Equipment type *" options={[{id:'machine',label:'Machine'},{id:'truck',label:'Truck'}]} selectedId={draft.equipmentType} onSelect={equipmentType=>onChange({...draft,equipmentType,equipmentId:''})}/>
-      <SearchableSelect label={`${draft.equipmentType==='truck'?'Truck':'Machine'} *`} options={equipmentPool.map(value=>({id:value.id,label:value.name,detail:value.detail??`Saved ${draft.equipmentType} profile`}))} selectedId={draft.equipmentId} onSelect={equipmentId=>onChange({...draft,equipmentId})} placeholder={`Select ${draft.equipmentType}`}/>
+      <RecordSelect kind={draft.equipmentType} label={`${draft.equipmentType==='truck'?'Truck':'Machine'} *`} options={equipmentPool.map(value=>({id:value.id,label:value.name,detail:value.detail??`Saved ${draft.equipmentType} profile`}))} selectedId={draft.equipmentId} onSelect={equipmentId=>onChange({...draft,equipmentId})} placeholder={`Select ${draft.equipmentType}`}/>
     </Step>
 
     <Step number={4} title="Destination">
@@ -145,14 +146,14 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
     {overfill?<View style={styles.alert} accessibilityRole="alert"><Text style={styles.alertText}>{overfill}</Text></View>:null}
     {stationLines?<Preview lines={stationLines} tone="neutral"/>:null}
     {kind==='tank_plain'?(plainCost!=null
-      ?<Preview tone="neutral" lines={[{label:'Fill cost',note:`${formatLitres(litresNumber)} × ${priceNumber.toFixed(2)}/L`,value:formatMoney(plainCost),kind:'total'}]}/>
+      ?<Preview tone="neutral" lines={[{label:'Fill cost',note:`${formatLitres(litresNumber)} × ${formatFuelPrice(priceNumber)}/L`,value:formatMoney(plainCost),kind:'total'}]}/>
       :<Feedback kind="warning">No price entered: this fill will be saved as Unpriced and listed separately in reports.</Feedback>):null}
 
     <AppButton label="Save Fill" tone="primary" busy={busy} disabled={!fillFormReady(draft,kind)} onPress={onSave}/>
   </View>;
 }
 
-function Step({number,title,children}:{number:number;title:string;children:ReactNode}){
+export function Step({number,title,children}:{number:number;title:string;children:ReactNode}){
   return <View style={styles.step} accessibilityRole="summary" accessibilityLabel={`Step ${number}, ${title}`}>
     <View style={styles.stepHead}><View style={styles.stepNumber}><Text style={styles.stepNumberText}>{number}</Text></View><Text style={styles.stepTitle}>{title.toUpperCase()}</Text></View>
     {children}
@@ -160,7 +161,7 @@ function Step({number,title,children}:{number:number;title:string;children:React
 }
 
 /** The "Before you save" panel. The tint says nothing by itself: every line is written out in words. */
-function Preview({lines,tone}:{lines:PreviewLine[];tone:'batch'|'neutral'}){
+export function Preview({lines,tone}:{lines:PreviewLine[];tone:'batch'|'neutral'}){
   return <View style={[styles.preview,tone==='neutral'&&styles.previewNeutral]}>
     <Text style={styles.previewTitle}>BEFORE YOU SAVE</Text>
     {lines.map((line,index)=><View key={`${line.label}-${index}`} style={[styles.previewRow,line.kind==='total'&&styles.previewTotal]}>

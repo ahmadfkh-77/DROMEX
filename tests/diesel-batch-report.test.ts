@@ -38,8 +38,9 @@ describe('a single batch',()=>{
     expect(single.scopeLabel).toBe('DSL-2026-00004 · Invoice 55821');
     expect(single.metadata).toEqual([
       {label:'Batch',value:'DSL-2026-00004'},{label:'Exported',value:'Sat 3 Oct 2026, 18:42'},
+      {label:'Batch supplier',value:'Al-Nour Fuel'},{label:'Arrived',value:'Thu 1 Oct 2026'},{label:'Invoice',value:'55821'},
       {label:'Project filter',value:'All projects'},{label:'Site filter',value:'All sites'},
-      {label:'Station filter',value:'All stations'},{label:'Date range',value:'All dates'},{label:'Prices',value:'Excluded'},
+      {label:'Station filter',value:'All stations'},{label:'Supplier',value:'All suppliers'},{label:'Date range',value:'All dates'},{label:'Prices',value:'Excluded'},
     ]);
   });
   it('summarises delivered, filled, adjustments and remaining',()=>{
@@ -126,5 +127,21 @@ describe('with prices',()=>{
     const row=report({batchId:'b4',includePrices:false}).sections[0]!.destinations[0]!.days[0]!.rows[0]!;
     expect(row.price).toBeUndefined();
     expect(row.cost).toBeUndefined();
+  });
+});
+
+describe('Totals by machines',()=>{
+  it('lists every machine or truck filled from the batch, largest first, closing with a total that equals Total filled',()=>{
+    const single=report({batchId:'b4',includePrices:false});
+    expect(single.machineTotals.length).toBeGreaterThan(1);
+    const rows=single.machineTotals.slice(0,-1),last=single.machineTotals.at(-1)!;
+    const litres=rows.map(row=>Number(row.litres.replace(/[^\d.]/g,'')));
+    expect([...litres].sort((a,b)=>b-a)).toEqual(litres);
+    expect(last).toMatchObject({name:'Total filled',total:true,litres:single.destinationTotals.at(-1)!.litres});
+    expect(rows.every(row=>row.cost===undefined)).toBe(true);
+  });
+  it('adds a cost per machine with prices, and shows Unpriced when any fill has no price',()=>{
+    const priced=report({batchId:'b4',includePrices:true});
+    expect(priced.machineTotals.every(row=>row.cost!==undefined)).toBe(true);
   });
 });

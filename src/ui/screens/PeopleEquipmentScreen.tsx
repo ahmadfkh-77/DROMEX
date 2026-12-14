@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import type { DirectoryProfiles, LoadRepository } from '../../data/repositories/LoadRepository';
-import type { PersonDraft, PersonProfile } from '../../domain/people';
+import type { PeopleRoleFilter, PersonDraft, PersonProfile } from '../../domain/people';
+import type { DirectoryGroupRepository } from '../../data/repositories/DirectoryGroupRepository';
+import { NO_GROUP_LABEL, type GroupChoice, type GroupRecordKind } from '../../domain/directoryGroups';
+import { groupFieldState } from '../../domain/directoryManage';
+import { buildGroupIndex, emptyGroupIndex, groupOfRecord, type GroupIndex } from '../../domain/groupedPicker';
+import { BulkMoveView } from '../components/BulkMoveView';
+import { GroupField, LinkButton } from '../components/DirectoryParts';
 import { useReducedMotion } from '../components/ExpandableMenu';
 import { PeopleDirectory } from '../components/PeopleDirectory';
 import { colors } from '../theme';
@@ -24,7 +30,7 @@ const tabConfig: Record<EquipmentTab, { label: string; singular: string; searchP
   machines: { label: 'Machines', singular: 'machine', searchPlaceholder: 'Search name, type, or identifier' },
 };
 
-export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirectories }: { repository: LoadRepository; onBack: () => void; onOpenCustomDirectories: () => void }) {
+export function PeopleEquipmentScreen({ repository, groups, onBack, onOpenCustomDirectories }: { repository: LoadRepository; groups: DirectoryGroupRepository; onBack: () => void; onOpenCustomDirectories: () => void }) {
   const reducedMotion = useReducedMotion();
   const [options, setOptions] = useState<DirectoryProfiles | null>(null); const [tab, setTab] = useState<TabName>('people');
   const [search, setSearch] = useState(''); const [inactiveOpen, setInactiveOpen] = useState(false);
@@ -32,11 +38,18 @@ export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirector
   const [machineName,setMachineName]=useState(''); const [machineType,setMachineType]=useState(''); const [identifier,setIdentifier]=useState(''); const [machineNotes,setMachineNotes]=useState('');
   const[editingTruckId,setEditingTruckId]=useState<string|null>(null);const[editingMachineId,setEditingMachineId]=useState<string|null>(null);
   const [error,setError]=useState<string|null>(null); const [message,setMessage]=useState<string|null>(null); const [busy,setBusy]=useState(false);
-  const refresh=useCallback(async()=>setOptions(await repository.getDirectoryProfiles()),[repository]); useEffect(()=>{void refresh();},[refresh]);
+  // DEC-563. The active groups of each list, and which Group field choice is pending in the equipment forms.
+  const [groupIndex,setGroupIndex]=useState<GroupIndex>(emptyGroupIndex);
+  const [truckGroup,setTruckGroup]=useState<string|null|undefined>(undefined); const [machineGroup,setMachineGroup]=useState<string|null|undefined>(undefined);
+  const [selecting,setSelecting]=useState<{kind:GroupRecordKind;filter:PeopleRoleFilter;query:string}|null>(null);
+  const refresh=useCallback(async()=>{
+    const [profiles,grouped]=await Promise.all([repository.getDirectoryProfiles(),groups.listGroupedRecords({includeInactive:true})]);
+    setOptions(profiles);setGroupIndex(buildGroupIndex(grouped));
+  },[repository,groups]); useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'The lists could not be loaded.'));},[refresh]);
   useEffect(()=>{setSearch('');if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setInactiveOpen(false);},[tab]); // eslint-disable-line react-hooks/exhaustive-deps
   async function execute(action:()=>Promise<void>, success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the record.');}finally{setBusy(false);}}
   /** The person sheet keeps its own error, so this rethrows instead of writing to the page banner. */
-  async function savePerson(draft:PersonDraft,id:string|null){
+  async function savePerson(draft:PersonDraft&GroupChoice,id:string|null){
     setBusy(true);setError(null);setMessage(null);
     try{if(id)await repository.updatePerson(id,draft);else await repository.createPerson(draft);await refresh();setMessage(id?'Person updated. Existing reports and receipts keep what they recorded.':'Person saved and available for selection.');}
     finally{setBusy(false);}
@@ -46,12 +59,14 @@ export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirector
     if(!isActive){Alert.alert('Deactivate this person?',`"${person.name}" will no longer be offered for new records. Existing history is unchanged, and they can be reactivated at any time.`,[{text:'Keep Active',style:'cancel'},{text:'Deactivate',style:'destructive',onPress:run}]);return;}
     run();
   }
-  const clearTruck=()=>{setEditingTruckId(null);setPlate('');setMakeModel('');setCapacity('');setOwner('');setTruckNotes('');};
-  const clearMachine=()=>{setEditingMachineId(null);setMachineName('');setMachineType('');setIdentifier('');setMachineNotes('');};
-  function saveTruck(){return execute(async()=>{const value={plate,makeModel,capacityKg:capacity.trim()?Number(capacity):null,ownerName:owner,notes:truckNotes};if(editingTruckId)await repository.updateTruck(editingTruckId,value);else await repository.createTruck(value);clearTruck();},editingTruckId?'Truck information updated. Historical records keep their original plate snapshot.':'Truck saved and available in loads and Project Reports.');}
-  function saveMachine(){return execute(async()=>{const value={name:machineName,machineType,identifier,notes:machineNotes};if(editingMachineId)await repository.updateMachine(editingMachineId,value);else await repository.createMachine(value);clearMachine();},editingMachineId?'Machine information updated. Historical records keep their original snapshot.':'Machine saved and available in Project Reports.');}
-  function editTruck(id:string){const value=options?.trucks.find(v=>v.id===id);if(!value)return;setEditingTruckId(id);setPlate(value.plate);setMakeModel(value.makeModel??'');setCapacity(value.capacityKg==null?'':String(value.capacityKg));setOwner(value.ownerName??'');setTruckNotes(value.notes??'');setError(null);setMessage(null);}
-  function editMachine(id:string){const value=options?.machines.find(v=>v.id===id);if(!value)return;setEditingMachineId(id);setMachineName(value.name);setMachineType(value.machineType??'');setIdentifier(value.identifier??'');setMachineNotes(value.notes??'');setError(null);setMessage(null);}
+  const clearTruck=()=>{setEditingTruckId(null);setTruckGroup(undefined);setPlate('');setMakeModel('');setCapacity('');setOwner('');setTruckNotes('');};
+  const clearMachine=()=>{setEditingMachineId(null);setMachineGroup(undefined);setMachineName('');setMachineType('');setIdentifier('');setMachineNotes('');};
+  const truckGroupField=groupFieldState({groups:groupIndex.truck.groups,record:{kind:'truck'},currentGroupId:options?.trucks.find(v=>v.id===editingTruckId)?.groupId??null,pick:truckGroup});
+  const machineGroupField=groupFieldState({groups:groupIndex.machine.groups,record:{kind:'machine'},currentGroupId:options?.machines.find(v=>v.id===editingMachineId)?.groupId??null,pick:machineGroup});
+  function saveTruck(){return execute(async()=>{const value={...truckGroupField.save,plate,makeModel,capacityKg:capacity.trim()?Number(capacity):null,ownerName:owner,notes:truckNotes};if(editingTruckId)await repository.updateTruck(editingTruckId,value);else await repository.createTruck(value);clearTruck();},editingTruckId?'Truck information updated. Historical records keep their original plate snapshot.':'Truck saved and available in loads and Project Reports.');}
+  function saveMachine(){return execute(async()=>{const value={...machineGroupField.save,name:machineName,machineType,identifier,notes:machineNotes};if(editingMachineId)await repository.updateMachine(editingMachineId,value);else await repository.createMachine(value);clearMachine();},editingMachineId?'Machine information updated. Historical records keep their original snapshot.':'Machine saved and available in Project Reports.');}
+  function editTruck(id:string){const value=options?.trucks.find(v=>v.id===id);if(!value)return;setEditingTruckId(id);setTruckGroup(undefined);setPlate(value.plate);setMakeModel(value.makeModel??'');setCapacity(value.capacityKg==null?'':String(value.capacityKg));setOwner(value.ownerName??'');setTruckNotes(value.notes??'');setError(null);setMessage(null);}
+  function editMachine(id:string){const value=options?.machines.find(v=>v.id===id);if(!value)return;setEditingMachineId(id);setMachineGroup(undefined);setMachineName(value.name);setMachineType(value.machineType??'');setIdentifier(value.identifier??'');setMachineNotes(value.notes??'');setError(null);setMessage(null);}
   function toggle(kind:EquipmentTab,id:string,isActive:boolean){const action=kind==='trucks'?repository.setTruckActive(id,isActive):repository.setMachineActive(id,isActive);return execute(()=>action,isActive?'Profile reactivated.':'Profile deactivated and removed from new-entry selections.');}
   function requestToggle(kind:EquipmentTab,id:string,name:string,isActive:boolean){
     if(isActive){
@@ -67,11 +82,13 @@ export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirector
   function toggleInactiveSection(){if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setInactiveOpen(v=>!v);}
 
   const equipmentTab:EquipmentTab=tab==='machines'?'machines':'trucks';
+  /** The group (or No group) in front of a row's detail, once the list has any group. */
+  const groupLabel=(kind:GroupRecordKind,id:string)=>groupIndex[kind].groups.length?groupOfRecord(groupIndex,kind,id)?.name??NO_GROUP_LABEL:null;
   const records=useMemo<DirectoryRecord[]>(()=>{
     if(!options||tab==='people')return [];
-    if(tab==='trucks')return options.trucks.map(v=>({id:v.id,title:v.plate,detail:[v.makeModel,v.capacityKg?`${v.capacityKg} kg capacity`:null,v.ownerName].filter(Boolean).join(' · '),notes:v.notes,isActive:v.isActive}));
-    return options.machines.map(v=>({id:v.id,title:v.name,detail:[v.machineType,v.identifier].filter(Boolean).join(' · '),notes:v.notes,isActive:v.isActive}));
-  },[options,tab]);
+    if(tab==='trucks')return options.trucks.map(v=>({id:v.id,title:v.plate,detail:[groupLabel('truck',v.id),v.makeModel,v.capacityKg?`${v.capacityKg} kg capacity`:null,v.ownerName].filter(Boolean).join(' · '),notes:v.notes,isActive:v.isActive}));
+    return options.machines.map(v=>({id:v.id,title:v.name,detail:[groupLabel('machine',v.id),v.machineType,v.identifier].filter(Boolean).join(' · '),notes:v.notes,isActive:v.isActive}));
+  },[options,tab,groupIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const byTitle=(a:DirectoryRecord,b:DirectoryRecord)=>a.title.localeCompare(b.title);
   const activeAll=useMemo(()=>records.filter(r=>r.isActive).sort(byTitle),[records]);
   const inactiveAll=useMemo(()=>records.filter(r=>!r.isActive).sort(byTitle),[records]);
@@ -83,6 +100,17 @@ export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirector
 
 
   function onRecordPress(kind:EquipmentTab,id:string){(kind==='trucks'?editTruck:editMachine)(id);}
+
+  if(selecting&&options){
+    const items=selecting.kind==='person'
+      ?options.people.filter(person=>person.isActive).map(person=>({id:person.id,name:person.name,groupId:person.groupId??null,shape:{kind:'person' as const,role:person.role},search:[person.name,person.jobTitle,person.phone,person.licenseNumber].filter(Boolean).join(' '),detail:''}))
+      :selecting.kind==='truck'
+        ?options.trucks.filter(truck=>truck.isActive).map(truck=>({id:truck.id,name:truck.plate,groupId:truck.groupId??null,shape:{kind:'truck' as const},search:[truck.plate,truck.makeModel,truck.ownerName].filter(Boolean).join(' '),detail:truck.makeModel??''}))
+        :options.machines.filter(machine=>machine.isActive).map(machine=>({id:machine.id,name:machine.name,groupId:machine.groupId??null,shape:{kind:'machine' as const},search:[machine.name,machine.machineType,machine.identifier].filter(Boolean).join(' '),detail:machine.machineType??''}));
+    const kind=selecting.kind;
+    return <BulkMoveView items={items} groups={groupIndex[kind].groups} initialFilter={selecting.filter} initialQuery={selecting.query} onDone={()=>setSelecting(null)}
+      onMove={async(ids,groupId,success)=>{await groups.moveRecordsToGroup(kind,ids,groupId);setSelecting(null);await refresh();setError(null);setMessage(success);}}/>;
+  }
 
   return <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <View style={styles.hero}>
@@ -114,9 +142,9 @@ export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirector
       <Text style={styles.customLinkAction}>Open</Text>
     </TouchableOpacity>
 
-    {tab==='people'?<PeopleDirectory people={options?.people??null} busy={busy} onSave={savePerson} onSetActive={setPersonActive}/>:null}
-    {tab==='trucks'?<Card title={editingTruckId?'Edit truck':'Add truck'}><Field label="Number plate *" value={plate} onChangeText={setPlate} autoCapitalize="characters"/><Field label="Make / model" value={makeModel} onChangeText={setMakeModel}/><Field label="Capacity kg" value={capacity} onChangeText={setCapacity} keyboardType="number-pad"/><Field label="Owner / company" value={owner} onChangeText={setOwner}/><Field label="Notes" value={truckNotes} onChangeText={setTruckNotes} multiline/><Save label={editingTruckId?'Save truck changes':'Save truck'} busy={busy} onPress={()=>void saveTruck()}/>{editingTruckId?<TouchableOpacity style={styles.cancelEditWrap} onPress={clearTruck} accessibilityRole="button" accessibilityLabel="Cancel editing truck"><Text style={styles.cancelEdit}>Cancel editing</Text></TouchableOpacity>:null}</Card>:null}
-    {tab==='machines'?<Card title={editingMachineId?'Edit machine':'Add machine'}><Field label="Machine name *" value={machineName} onChangeText={setMachineName}/><Field label="Type / make / model" value={machineType} onChangeText={setMachineType}/><Field label="Identifier / serial / plate" value={identifier} onChangeText={setIdentifier}/><Field label="Notes" value={machineNotes} onChangeText={setMachineNotes} multiline/><Save label={editingMachineId?'Save machine changes':'Save machine'} busy={busy} onPress={()=>void saveMachine()}/>{editingMachineId?<TouchableOpacity style={styles.cancelEditWrap} onPress={clearMachine} accessibilityRole="button" accessibilityLabel="Cancel editing machine"><Text style={styles.cancelEdit}>Cancel editing</Text></TouchableOpacity>:null}</Card>:null}
+    {tab==='people'?<PeopleDirectory people={options?.people??null} busy={busy} onSave={savePerson} onSetActive={setPersonActive} groups={groupIndex.person.groups} onSelectMode={(filter,query)=>{setMessage(null);setSelecting({kind:'person',filter,query});}}/>:null}
+    {tab==='trucks'?<Card title={editingTruckId?'Edit truck':'Add truck'}><Field label="Number plate *" value={plate} onChangeText={setPlate} autoCapitalize="characters"/><Field label="Make / model" value={makeModel} onChangeText={setMakeModel}/><Field label="Capacity kg" value={capacity} onChangeText={setCapacity} keyboardType="number-pad"/><Field label="Owner / company" value={owner} onChangeText={setOwner}/><GroupField groups={truckGroupField.options} selectedId={truckGroupField.shownId} onSelect={setTruckGroup}/><Field label="Notes" value={truckNotes} onChangeText={setTruckNotes} multiline/><Save label={editingTruckId?'Save truck changes':'Save truck'} busy={busy} onPress={()=>void saveTruck()}/>{editingTruckId?<TouchableOpacity style={styles.cancelEditWrap} onPress={clearTruck} accessibilityRole="button" accessibilityLabel="Cancel editing truck"><Text style={styles.cancelEdit}>Cancel editing</Text></TouchableOpacity>:null}</Card>:null}
+    {tab==='machines'?<Card title={editingMachineId?'Edit machine':'Add machine'}><Field label="Machine name *" value={machineName} onChangeText={setMachineName}/><Field label="Type / make / model" value={machineType} onChangeText={setMachineType}/><Field label="Identifier / serial / plate" value={identifier} onChangeText={setIdentifier}/><GroupField groups={machineGroupField.options} selectedId={machineGroupField.shownId} onSelect={setMachineGroup}/><Field label="Notes" value={machineNotes} onChangeText={setMachineNotes} multiline/><Save label={editingMachineId?'Save machine changes':'Save machine'} busy={busy} onPress={()=>void saveMachine()}/>{editingMachineId?<TouchableOpacity style={styles.cancelEditWrap} onPress={clearMachine} accessibilityRole="button" accessibilityLabel="Cancel editing machine"><Text style={styles.cancelEdit}>Cancel editing</Text></TouchableOpacity>:null}</Card>:null}
 
     {tab!=='people'?(!options?<View style={styles.loading}><ActivityIndicator size="large" color={colors.brand}/><Text style={styles.helper}>Loading {tabConfig[equipmentTab].label.toLocaleLowerCase('en-US')}…</Text></View>:<>
       {records.length?<View style={styles.searchBar}>
@@ -125,7 +153,7 @@ export function PeopleEquipmentScreen({ repository, onBack, onOpenCustomDirector
         {search.length?<TouchableOpacity style={styles.searchClear} onPress={()=>setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search"><Text style={styles.searchClearText}>×</Text></TouchableOpacity>:null}
       </View>:null}
 
-      <View style={styles.sectionHeadingRow}><Text style={styles.sectionTitle}>Active {tabConfig[equipmentTab].label}</Text><Text style={styles.sectionCount}>{activeAll.length}</Text></View>
+      <View style={styles.sectionHeadingRow}><Text style={styles.sectionTitle}>Active {tabConfig[equipmentTab].label}</Text><Text style={styles.sectionCount}>{activeAll.length}</Text><View style={styles.flex}/>{groupIndex[equipmentTab==='trucks'?'truck':'machine'].groups.length&&activeAll.length?<LinkButton label="Select" onPress={()=>{setMessage(null);setSelecting({kind:equipmentTab==='trucks'?'truck':'machine',filter:'all',query:search});}} accessibilityLabel={`Select ${tabConfig[equipmentTab].label.toLocaleLowerCase('en-US')} to move`}/>:null}</View>
       {activeVisible.length?activeVisible.map(record=><Record key={record.id} record={record} busy={busy} onEdit={()=>onRecordPress(equipmentTab,record.id)} onToggle={()=>requestToggle(equipmentTab,record.id,record.title,record.isActive)}/>):<Empty title={hasQuery?'No matches':`No active ${tabConfig[equipmentTab].label.toLocaleLowerCase('en-US')} yet`} body={hasQuery?`No active ${tabConfig[equipmentTab].label.toLocaleLowerCase('en-US')} match "${search.trim()}".`:'Add one above to get started.'} onClearSearch={hasQuery?()=>setSearch(''):undefined}/>}
 
       <TouchableOpacity activeOpacity={.75} style={styles.inactiveBand} onPress={toggleInactiveSection} accessibilityRole="button" accessibilityState={{expanded:inactiveOpen}} accessibilityLabel={`Inactive ${tabConfig[equipmentTab].label}, ${inactiveAll.length} record${inactiveAll.length===1?'':'s'}`}>
@@ -204,7 +232,7 @@ const styles=StyleSheet.create({
   editChip:{minHeight:44,justifyContent:'center',borderWidth:1,borderColor:colors.brand,borderRadius:9,paddingHorizontal:12},editChipText:{color:colors.brandDark,fontSize:12,fontWeight:'900'},
   toggleChip:{minHeight:44,justifyContent:'center',borderWidth:1,borderColor:colors.navy,borderRadius:9,paddingHorizontal:12},toggleChipText:{color:colors.navy,fontSize:12,fontWeight:'900'},
   notes:{color:colors.muted,fontSize:12,fontStyle:'italic'},
-  customLink:{minHeight:64,flexDirection:'row',alignItems:'center',gap:12,backgroundColor:colors.surface,borderRadius:14,borderWidth:1,borderColor:colors.line,borderLeftWidth:3,borderLeftColor:colors.navy,paddingHorizontal:16,paddingVertical:12},
+  customLink:{minHeight:64,flexDirection:'row',alignItems:'center',gap:12,backgroundColor:colors.surface,borderRadius:14,borderWidth:1,borderColor:colors.line,paddingHorizontal:16,paddingVertical:12},
   customLinkTitle:{color:colors.ink,fontSize:15,fontWeight:'900'},customLinkAction:{color:colors.brandDark,fontSize:13,fontWeight:'900'},
   inactiveBand:{minHeight:56,backgroundColor:colors.creamSoft,borderRadius:14,borderWidth:1,borderColor:colors.line,paddingHorizontal:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},
   inactiveBandTitle:{color:colors.ink,fontSize:15,fontWeight:'800'},inactiveBandHint:{color:colors.muted,fontSize:11,marginTop:2},

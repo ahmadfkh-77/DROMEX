@@ -1,0 +1,1 @@
+{"magic":"DROMEX-ENCRYPTED-BACKUP","formatVersion":1,"kdf":"PBKDF2-HMAC-SHA256","iterations":310000,"salt":"EC9ObYyryukIJ0ZlhKPC4Q==","cipher":"AES-256-GCM","nonce":"DCtKaYinxuUEI0Jh","payload":"z8ydimrKLLKONzs3mZUwA4Z+d5CKZRqF+JUAtrHUMKe3Y4W8T8waI2cVrEq4y5CYwb8LcPojhJswJAs="}

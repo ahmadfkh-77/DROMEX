@@ -4,14 +4,21 @@ import {ActivityIndicator,LayoutAnimation,Pressable,StyleSheet,Text,View} from '
 import type {BusinessDocumentRepository} from '../../../data/repositories/BusinessDocumentRepository';
 import type {CompanyTotalsRecord,CompanyTotalsRepository,UsageRecord} from '../../../data/repositories/CompanyTotalsRepository';
 import type {LoadNumberSeriesRepository} from '../../../data/repositories/LoadNumberSeriesRepository';
+import type {CompanyHeaderRepository} from '../../../data/repositories/CompanyHeaderRepository';
 import type {ProfileRepository} from '../../../data/repositories/ProfileRepository';
+import {customizedListHeader,defaultHeaderCustomization,type HeaderCompanyKind,type HeaderCustomization} from '../../../domain/companyHeaders';
+import {HeaderCustomizer} from '../HeaderCustomizer';
+import {HeaderCompanyPicker} from '../HeaderCompanyPicker';
 import {exportAndShareTotals} from '../../../services/documentExport';
 import {inclusionFilterLabels,type InclusionFilter,type RecordSnapshot} from '../../../domain/businessDocuments';
 import {
-  buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
-  type CompanyTotalsData,type CompanyTotalsFilters,type MaterialNode,type ProjectNode,type SupplierNode,type TotalsView,type UnitMeasures,
+  buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
+  type CompanyTotalsData,type CompanyTotalsFilters,type CustomerChoice,type MaterialNode,type ProjectNode,type SupplierNode,type TotalsView,type UnitMeasures,
 } from '../../../domain/companyTotals';
+import {contractTotalsHelp,type ContractTotalsTarget} from '../../../domain/contractQuantities';
 import {describeTotalsRange,formatTotalQuantity,validateTotalsFilters,type ProjectFuelFill} from '../../../domain/projectTotals';
+import {companyContactLine,customerBox} from '../../../domain/projectTotalsPdf';
+import {driverChoices,driverNamesLabel,type DriverChoice} from '../../../domain/totalsDrivers';
 import type {DocumentStart} from '../../documentFlow';
 import {colors} from '../../theme';
 import {formatDay} from '../../totalsPresentation';
@@ -21,10 +28,13 @@ import {useReducedMotion} from '../ExpandableMenu';
 import {FocusedSheet,SheetActions} from '../FocusedSheet';
 import {SearchableSelect} from '../SearchableSelect';
 import {SegmentedChoice} from '../SegmentedChoice';
+import {CustomerFilter} from './CustomerFilter';
+import {DriverPicker,type DriverTotalChoice} from './DriverPicker';
 import {DocumentStartSheet,type StartQuery} from './DocumentStartSheet';
 import {Ledger,LedgerRow,MeasureRow,QuietButton,RecordRow,SummaryBand,styles as parts} from './TotalsParts';
 
-export type ExplorerScope={kind:'company'}|{kind:'project';projectId:string;projectName:string};
+/** A project also carries what its Totals PDF header shows: its customer, location and status (read from the project, never recalculated). */
+export type ExplorerScope={kind:'company'}|{kind:'project';projectId:string;projectName:string;customerId?:string;customerName?:string;location?:string|null;status?:string};
 type Node={key:string;name:string};
 /** Where the explorer is: nothing chosen is the top level; a supplier (or "all records") is the records level. */
 export type ExplorerLevel={material?:Node;project?:Node;supplier?:Node};
@@ -41,12 +51,16 @@ const unique=(values:Choice[])=>[...new Map(values.map(value=>[value.id,value]))
  * one summary band and one ruled list; every figure comes from buildMaterialTree. The parent owns the
  * level so its Back button can step up one level at a time.
  */
-export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelFills,level,onLevel,onOpenRecord,onOpenReport,onCreateDocument,onFilters,refreshToken=0}:{
+export function TotalsExplorer({scope,totals,documents,series,profiles,headers,onOpenCompanySetups,loadFuelFills,loadContractTargets,level,onLevel,onOpenRecord,onOpenReport,onCreateDocument,onFilters,refreshToken=0}:{
   scope:ExplorerScope;totals:CompanyTotalsRepository;documents:BusinessDocumentRepository;series:LoadNumberSeriesRepository;
   /** Company name and logo for the Totals PDF; without it the Export PDF action is not offered. */
   profiles?:ProfileRepository;
+  /** Phase 1. Offers the Header company picker in the Export PDF sheet; without it the Plant Company header is used, as before. */
+  headers?:CompanyHeaderRepository;onOpenCompanySetups?:()=>void;
   /** Project Totals only: the project's fuel fills for a date range, offered as an optional PDF section. */
   loadFuelFills?:(range:{fromDate:string;toDate:string})=>Promise<ProjectFuelFill[]>;
+  /** Project Totals only (DEC-539): the project's targets as of a date (the To date) or now, offered as an optional PDF addition. */
+  loadContractTargets?:(asOfDate:string|null)=>Promise<ContractTotalsTarget[]>;
   level:ExplorerLevel;onLevel:(level:ExplorerLevel)=>void;onOpenRecord:(record:RecordSnapshot)=>void;onOpenReport:(usage:UsageRecord)=>void;onCreateDocument:(start:DocumentStart)=>void;
   /** Reports the filters, so a parent can show other sections for the same dates and view. */
   onFilters?:(filters:CompanyTotalsFilters)=>void;refreshToken?:number;
@@ -58,6 +72,7 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
   const[data,setData]=useState<CompanyTotalsData|null>(null);
   const[choiceData,setChoiceData]=useState<CompanyTotalsData|null>(null);
   const[seriesChoices,setSeriesChoices]=useState<Choice[]>([]);
+  const[customerChoices,setCustomerChoices]=useState<CustomerChoice[]>([]);
   const[status,setStatus]=useState<'loading'|'error'|'ready'>('loading');
   const[error,setError]=useState<string|null>(null);
   const[attempt,setAttempt]=useState(0);
@@ -68,11 +83,27 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
   const[start,setStart]=useState<StartQuery|null>(null);
   const[exporting,setExporting]=useState(false);
   const[exportOpen,setExportOpen]=useState(false);
+  const[headerKind,setHeaderKind]=useState<HeaderCompanyKind>('plant');
+  const[headerCustom,setHeaderCustom]=useState<HeaderCustomization>(defaultHeaderCustomization);
+  const[rememberHeader,setRememberHeader]=useState(false);
   const[exportPrices,setExportPrices]=useState<'without'|'with'>('without');
   const[exportProject,setExportProject]=useState<'show'|'hide'>('show');
   const[exportFuel,setExportFuel]=useState<'leave'|'include'>('leave');
+  const[exportTargets,setExportTargets]=useState<'leave'|'show'>('leave');
+  const[exportDrivers,setExportDrivers]=useState<string[]>([]);
+  const[exportDriverTotal,setExportDriverTotal]=useState<DriverTotalChoice>('all');
+  const[driverOptions,setDriverOptions]=useState<DriverChoice[]>([]);
   /** Fuel belongs to the whole project, so it is offered on the project's top level only. */
   const fuelChoiceShown=Boolean(loadFuelFills)&&scope.kind==='project'&&!level.material;
+  /** DEC-539. Quantity Targets belong to a project, so the choice is offered on Project Totals only, never on a records level. */
+  const targetsChoiceShown=Boolean(loadContractTargets)&&scope.kind==='project'&&!(level.supplier);
+  /** Whether the export help must say a Linked manual target shows hand entries, not loads. Read only while the sheet is open. */
+  const[handTargets,setHandTargets]=useState(false);
+  useEffect(()=>{
+    let active=true;setHandTargets(false);
+    if(exportOpen&&targetsChoiceShown)loadContractTargets!(filters.toDate||null).then(values=>{if(active)setHandTargets(values.some(value=>value.tracking==='linked_manual'));}).catch(()=>{});
+    return()=>{active=false;};
+  },[exportOpen,targetsChoiceShown,filters.toDate]); // eslint-disable-line react-hooks/exhaustive-deps
   const[exportMessage,setExportMessage]=useState<{kind:'success'|'error';text:string}|null>(null);
 
   const issues=validateTotalsFilters({fromDate:filters.fromDate,toDate:filters.toDate,itemKey:'',supplierKey:'',unitKey:'',view:'all'});
@@ -93,6 +124,7 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
   useEffect(()=>{
     let active=true;
     totals.getCompanyTotals({...emptyCompanyTotalsFilters(),fromDate:filters.fromDate,toDate:filters.toDate,projectKey:fixedProject}).then(next=>{if(active)setChoiceData(next);}).catch(()=>{});
+    totals.listCustomerChoices({fromDate:filters.fromDate,toDate:filters.toDate,projectKey:fixedProject}).then(list=>{if(active)setCustomerChoices(list);}).catch(()=>{});
     series.listSeries().then(list=>{if(active)setSeriesChoices([...list.map(value=>({id:value.id,label:`${value.prefix} · ${value.displayName}${value.isActive?'':' (inactive)'}`})),{id:LEGACY_SERIES_KEY,label:LEGACY_SERIES_LABEL}]);}).catch(()=>{});
     return()=>{active=false;};
   },[totals,series,filters.fromDate,filters.toDate,fixedProject,refreshToken]);
@@ -141,6 +173,7 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
       </View>
       <SearchableSelect label="Material / item" options={choices.items} selectedId={filters.itemKey} onSelect={itemKey=>set({itemKey})} placeholder="All items" allowClear/>
       {scope.kind==='company'?<SearchableSelect label="Project" options={choices.projects} selectedId={filters.projectKey} onSelect={projectKey=>set({projectKey})} placeholder="All projects" allowClear/>:null}
+      {customerFilterWorthShowing(scope.kind,customerChoices.filter(choice=>choice.loadCount>0).length)?<CustomerFilter choices={customerChoices} selected={filters.customerKeys} onChange={customerKeys=>set({customerKeys})} note="Supplier deliveries are hidden while a customer is chosen: they are not delivered to a customer."/>:null}
       <SearchableSelect label="Supplier" options={choices.suppliers} selectedId={filters.supplierKey} onSelect={supplierKey=>set({supplierKey})} placeholder="All suppliers and company loads" allowClear/>
       <SearchableSelect label="Unit" options={choices.units} selectedId={filters.unitKey} onSelect={unitKey=>set({unitKey})} placeholder="All units" allowClear/>
       <SearchableSelect label="Company-load number series" options={seriesChoices} selectedId={filters.seriesId} onSelect={seriesId=>set({seriesId})} placeholder="Any series" allowClear/>
@@ -155,13 +188,31 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
   if(status==='loading'||!data)return <>{filterBlock}<View style={styles.center}><ActivityIndicator color={colors.brand}/><Text style={styles.helper}>Calculating totals…</Text></View></>;
 
   /** DEC-500. The PDF covers exactly what is on screen: the filters and the level drilled into. */
-  const exportPdf=async(includePrices:boolean,showProject:boolean,includeFuel:boolean)=>{
+  const exportPdf=async(includePrices:boolean,showProject:boolean,includeFuel:boolean,includeTargets:boolean)=>{
     if(!profiles)return;
     setExporting(true);setExportMessage(null);
     try{
       // On the records level the PDF is a Loads History: every load behind these totals, listed.
       const fuel=includeFuel&&fuelChoiceShown?await loadFuelFills!({fromDate:filters.fromDate,toDate:filters.toDate}):undefined;
-      const [current,company,history]=await Promise.all([totals.getCompanyTotals(nodeFilters),profiles.getCompanySettings(),atRecords?totals.listRecords(nodeFilters,5000):Promise.resolve(undefined)]);
+      // DEC-539. Targets as of the To date (or now), each with its own figures; none when the option is off.
+      const targets=includeTargets&&targetsChoiceShown?await loadContractTargets!(filters.toDate||null):undefined;
+      // Project Totals (not on a records level): the customer and supplier boxes and every Active load behind the totals.
+      const projectScope=scope.kind==='project'&&!atRecords;
+      // Company Totals (not on a records level): every Active load behind the totals is listed after the materials.
+      const summaryScope=scope.kind==='company'&&!atRecords;
+      const onlyCustomer=summaryScope&&filters.customerKeys.length===1?customerChoices.find(choice=>choice.key===filters.customerKeys[0])?.name??null:null;
+      // Driver filter: the Total counts every truck, or only the ticked drivers when the Owner chose that. Only the listed loads change otherwise.
+      const driverKeys=atRecords?[]:exportDrivers;
+      const driverNames=driverNamesLabel(driverOptions,driverKeys);
+      const totalFilters=driverKeys.length&&exportDriverTotal==='selected'?{...nodeFilters,driverKeys}:nodeFilters;
+      const [current,company,history,projectLoads,customers]=await Promise.all([totals.getCompanyTotals(totalFilters),profiles.getCompanySettings(),atRecords?totals.listRecords(nodeFilters,5000):Promise.resolve(undefined),projectScope||summaryScope?totals.listRecords(nodeFilters,5000):Promise.resolve([] as CompanyTotalsRecord[]),projectScope?profiles.listCustomers():Promise.resolve([])]);
+      // Phase 1. The chosen Header company changes only the name, logo and contact line; every figure stays as calculated.
+      const header=headers?await headers.resolveHeader(headerKind):null;
+      const printed=header?customizedListHeader(header,headerCustom):null;
+      const contactLine=printed?printed.contactLine:companyContactLine(company);
+      if(headers&&rememberHeader&&scope.kind==='project'&&!atRecords)await headers.setProjectHeaderDefault(scope.projectId,header?.kind??'plant');
+      const found=scope.kind==='project'&&scope.customerId?customers.find(value=>value.id===scope.customerId):undefined;
+      const project=scope.kind==='project'&&projectScope?{name:scope.projectName,location:scope.location??null,status:scope.status??'Active',customer:customerBox(found?{name:found.name,isOwnCompany:found.isOwnCompany}:scope.customerName?{name:scope.customerName,isOwnCompany:false}:null),loads:projectLoads}:undefined;
       const label=(list:Choice[],id:string)=>list.find(value=>value.id===id)?.label??id;
       const labels=[rangeLabel,...trail.slice(1),
         ...(filters.itemKey&&!level.material?[`Item: ${label(choices.items,filters.itemKey)}`]:[]),
@@ -169,22 +220,27 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
         ...(filters.supplierKey&&!level.supplier?[`Supplier: ${label(choices.suppliers,filters.supplierKey)}`]:[]),
         ...(filters.unitKey?[`Unit: ${label(choices.units,filters.unitKey)}`]:[]),
         ...(filters.seriesId?[`Series: ${label(seriesChoices,filters.seriesId)}`]:[]),
+        ...(!onlyCustomer&&customerFilterLabel(filters.customerKeys,customerChoices)?[customerFilterLabel(filters.customerKeys,customerChoices)!]:[]),
+        ...(driverKeys.length?[`Drivers: ${driverNames}`]:[]),
         ...(filters.view!=='all'?[filters.view==='delivered'?'Delivered only':'Used only']:[]),
         ...(filters.inclusion!=='all'?[`Document status: ${inclusionFilterLabels[filters.inclusion]}`]:[])];
-      const title=atRecords?'Loads History':scope.kind==='project'?'Project Totals':'Company Totals';
-      const parts=[level.material?.name,scope.kind==='project'?scope.projectName:level.project?.name,level.supplier?.key?level.supplier.name:undefined];
-      await exportAndShareTotals({companyName:company.companyName,logoUri:company.logoUri,title,scope:scope.kind,filters:labels,generatedAt:new Date().toISOString(),includePrices,showProject,fuel,data:current,records:history,issuedTo:issuedTo(level.supplier,history),
+      const title=atRecords?'Loads History':scope.kind==='project'?'Project Totals':onlyCustomer?'Totals':'Company Totals';
+      const parts=[onlyCustomer,level.material?.name,scope.kind==='project'?scope.projectName:level.project?.name,level.supplier?.key?level.supplier.name:undefined];
+      await exportAndShareTotals({companyName:printed?.companyName||company.companyName,logoUri:printed?printed.logoUri:company.logoUri,title,scope:scope.kind,filters:labels,generatedAt:new Date().toISOString(),includePrices,showProject,fuel,targets,data:current,records:history,loads:summaryScope?projectLoads:undefined,customerName:onlyCustomer,issuedTo:issuedTo(level.supplier,history),contactLine,project,drivers:driverKeys.length?{keys:driverKeys,names:driverNames}:undefined,
         fileName:{scopeName:parts.filter(Boolean).join(' ')||null,fromDate:filters.fromDate,toDate:filters.toDate}});
       setExportMessage({kind:'success',text:`${title} PDF ready to share, ${includePrices?'with recorded prices':'without prices'}.`});
     }catch(cause){setExportMessage({kind:'error',text:cause instanceof Error?cause.message:'The PDF could not be created.'});}
     finally{setExporting(false);}
   };
-  const askExport=()=>{setExportPrices('without');setExportProject('show');setExportFuel('leave');setExportOpen(true);};
+  const askExport=()=>{setExportDrivers([]);setExportDriverTotal('all');setDriverOptions([]);
+    if(!atRecords)totals.listRecords(nodeFilters,5000).then(found=>setDriverOptions(driverChoices(found))).catch(()=>setDriverOptions([]));
+    setExportPrices('without');setExportProject('show');setExportFuel('leave');setExportTargets('leave');setRememberHeader(false);setExportOpen(true);
+    if(headers&&scope.kind==='project')headers.getProjectHeaderDefault(scope.projectId).then(setHeaderKind).catch(()=>setHeaderKind('plant'));else setHeaderKind('plant');};
   const createButton=<>
     <QuietButton label="Create document" onPress={()=>openStart()} hint="Choose records, who the document is for, and its type"/>
     {profiles?<QuietButton label={exporting?'Preparing PDF…':'Export PDF'} onPress={askExport} disabled={exporting} hint="Without prices or with recorded prices"/>:null}
   </>;
-  const usageNotice=data.usageHiddenReason?<Text style={styles.notice}>{data.usageHiddenReason}</Text>:null;
+  const usageNotice=data.usageHiddenReason||filters.customerKeys.length?<Text style={styles.notice}>{[filters.customerKeys.length?'Supplier deliveries are hidden while a customer is chosen: they are not delivered to a customer.':null,data.usageHiddenReason].filter(Boolean).join(' ')}</Text>:null;
   const usageLedger=(units:UnitMeasures[],base:CompanyTotalsFilters)=>{
     const lines=units.flatMap(unit=>[unit.used?{movement:'used' as const,unit,measure:unit.used}:null,unit.transported?{movement:'transported' as const,unit,measure:unit.transported}:null]).filter((value):value is NonNullable<typeof value>=>value!=null);
     if(!lines.length||filters.view==='delivered'||usageHidden)return null;
@@ -258,11 +314,16 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,loadFuelF
     {body}
     <UsageSheet query={usage} totals={totals} onClose={()=>setUsage(null)} onOpen={report=>{setUsage(null);onOpenReport(report);}}/>
     <FocusedSheet visible={exportOpen} eyebrow="EXPORT PDF" title={atRecords?'Loads History':scope.kind==='project'?'Project Totals':'Company Totals'} onClose={()=>setExportOpen(false)}
-      footer={<SheetActions primaryLabel="Export PDF" onCancel={()=>setExportOpen(false)} onPrimary={()=>{setExportOpen(false);void exportPdf(exportPrices==='with',exportProject==='show',exportFuel==='include');}}/>}>
+      footer={<SheetActions primaryLabel="Export PDF" onCancel={()=>setExportOpen(false)} onPrimary={()=>{setExportOpen(false);void exportPdf(exportPrices==='with',exportProject==='show',exportFuel==='include',exportTargets==='show');}}/>}>
       <Text style={styles.helper}>{atRecords?'Every load listed here, with its totals. It is not an invoice or bill.':'Covers the filters and the level you are looking at.'}</Text>
       <SegmentedChoice label="Prices" options={[{id:'without',label:'Without prices'},{id:'with',label:'With prices'}]} selectedId={exportPrices} onSelect={setExportPrices}/>
       {fuelChoiceShown?<SegmentedChoice label="Fuel" options={[{id:'leave',label:'Leave out'},{id:'include',label:'Include fuel list'}]} selectedId={exportFuel} onSelect={setExportFuel}/>:null}
       {fuelChoiceShown&&exportFuel==='include'?<Text style={styles.helper}>Adds fuel per type and equipment and every fill in the Covering dates. Prices and cost appear only with prices.</Text>:null}
+      {targetsChoiceShown?<SegmentedChoice label="Quantity Targets" options={[{id:'leave',label:'Leave out'},{id:'show',label:'Show target and % complete'}]} selectedId={exportTargets} onSelect={setExportTargets}/>:null}
+      {targetsChoiceShown&&exportTargets==='show'?<Text style={styles.helper}>{contractTotalsHelp(handTargets)}</Text>:null}
+      {headers?<HeaderCompanyPicker headers={headers} value={headerKind} onChange={setHeaderKind} remember={scope.kind==='project'&&!atRecords?{checked:rememberHeader,onChange:setRememberHeader}:undefined} onOpenSetups={onOpenCompanySetups?()=>{setExportOpen(false);onOpenCompanySetups();}:undefined}/>:null}
+      {headers?<HeaderCustomizer value={headerCustom} onChange={setHeaderCustom}/>:null}
+      {!atRecords&&driverOptions.length?<DriverPicker choices={driverOptions} selected={exportDrivers} onChange={setExportDrivers} total={exportDriverTotal} onTotal={setExportDriverTotal}/>:null}
       {atRecords?<SegmentedChoice label="Project column" options={[{id:'show',label:'Show project'},{id:'hide',label:'Hide project'}]} selectedId={exportProject} onSelect={setExportProject}/>:null}
     </FocusedSheet>
     <DocumentStartSheet visible={!!start} documents={documents} query={start} onClose={()=>setStart(null)} onStart={value=>{setStart(null);setSelecting(false);setSelected(new Set());onCreateDocument(value);}}/>

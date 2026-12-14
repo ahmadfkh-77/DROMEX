@@ -6,6 +6,7 @@ import {buildCompanyLoadTree,type CompanyLoadTotalRow} from '../src/domain/compa
 import {buildCompanyLoadTotalsHtml} from '../src/services/companyLoadTotalsTemplate';
 
 /** DEC-500 (6). The Company Load Totals PDF: filters, load counts, per-unit totals, project grouping, repeated headings. */
+const noWbr=(html:string)=>html.replace(/<wbr>/g,'');
 const rows:CompanyLoadTotalRow[]=[
   {seriesKey:'s_asp',seriesLabel:'ASP · Asphalt',itemKey:'id:a',itemName:'Asphalt',projectKey:'road',projectName:'Mountain Road',unitKey:'unit_ton',unitSymbol:'t',status:'Active',quantity:38.5,loadCount:2},
   {seriesKey:'s_asp',seriesLabel:'ASP · Asphalt',itemKey:'id:a',itemName:'Asphalt',projectKey:'road',projectName:'Mountain Road',unitKey:'unit_ton',unitSymbol:'t',status:'Cancelled',quantity:50,loadCount:1},
@@ -17,7 +18,7 @@ const record=(snapshot:RecordSnapshot,status:'Active'|'Cancelled'='Active',serie
 const loads=[record(snap('1','ASP-2026-001',20)),record(snap('2','ASP-2026-002',18.5)),record(snap('3','ASP-2026-003',50),'Cancelled'),record(snap('4','ASP-2026-004',6,'m³')),record(snap('5',null,7),'Active',null)];
 
 describe('Company Load Totals PDF',()=>{
-  const html=buildCompanyLoadTotalsHtml({companyName:'DROMEX Plant',logo:null,generatedAt:'2026-09-02T08:00:00',filters:['1 Aug 2026 – 31 Aug 2026','Grouped by number series'],groupBy:'series',groups:buildCompanyLoadTree(rows,'series'),loads});
+  const html=noWbr(buildCompanyLoadTotalsHtml({companyName:'DROMEX Plant',logo:null,generatedAt:'2026-09-02T08:00:00',filters:['1 Aug 2026 – 31 Aug 2026','Grouped by number series'],groupBy:'series',groups:buildCompanyLoadTree(rows,'series'),loads}));
   it('prints the filters and the generated time',()=>{
     expect(html).toContain('Company Load Totals');
     expect(html).toContain('1 Aug 2026 – 31 Aug 2026');
@@ -31,10 +32,17 @@ describe('Company Load Totals PDF',()=>{
     expect(html).not.toContain('44.5');
     expect(html).toMatch(/3 loads/);
   });
-  it('lists cancelled loads apart and never adds them in',()=>{
-    expect(html).toContain('Cancelled — not counted');
-    expect(html).toContain('Duplicate ticket');
-    expect(html).not.toContain('88.5');
+  it('leaves cancelled loads out altogether: no row, section, column, tile or count (Phase 5)',()=>{
+    for(const text of ['ASP-2026-003','Duplicate ticket','Cancelled — not counted','Cancelled, not counted','>Cancelled<','88.5'])expect(html).not.toContain(text);
+    expect(html).toContain('Cancelled loads are never included.');
+  });
+  it('gives Project and Customer their own columns, with widths that add up to 100%',()=>{
+    expect(html).toContain('<th>Item</th><th>Project</th><th>Customer</th><th class="num">Quantity</th>');
+    expect(html).not.toContain('Project and customer');
+    const widths=(table:string)=>[...table.matchAll(/<col style="width:(\d+)%"\/>/g)].map(match=>Number(match[1]));
+    const groups=html.match(/<colgroup>.*?<\/colgroup>/g)??[];
+    expect(groups.length).toBeGreaterThan(0);
+    for(const group of groups)expect(widths(group).reduce((sum,value)=>sum+value,0)).toBe(100);
   });
   it('lists each load with its number and the legacy wording, escaped',()=>{
     expect(html).toContain('ASP-2026-001');
@@ -46,5 +54,14 @@ describe('Company Load Totals PDF',()=>{
     expect(html).toContain('display:table-header-group');
     expect(html).toMatch(/<thead>[\s\S]*Load number[\s\S]*<\/thead>/);
     expect(html).toContain('break-after:avoid');
+  });
+});
+
+describe('Company Settings header on the Company Load Totals PDF',()=>{
+  const input={companyName:'DROMEX Plant',logo:null,generatedAt:'2026-09-02T08:00:00',filters:['1 Aug 2026 – 31 Aug 2026'],groupBy:'series' as const,groups:[],loads:[]};
+  it('prints the contact line under the company name when one is saved, and nothing when not',()=>{
+    const withContact=noWbr(buildCompanyLoadTotalsHtml({...input,contactLine:'Beirut · +961 1 234 567 · Tax/VAT: 1234567-001'}));
+    expect(withContact).toContain('<div class="contact"><span dir="auto">Beirut · +961 1 234 567 · Tax/VAT: 1234567-001</span></div>');
+    expect(noWbr(buildCompanyLoadTotalsHtml(input))).not.toContain('<div class="contact">');
   });
 });
