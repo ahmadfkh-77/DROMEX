@@ -5,6 +5,7 @@ import {colors,radius} from '../theme';
 import {AppButton} from './AppPrimitives';
 import {ChoiceField} from './ChoiceField';
 import {SearchableSelect} from './SearchableSelect';
+import {ProjectPicker} from './ProjectPicker';
 
 export type FuelDestinationValue={destinationType:FuelDestinationType;projectId:string;companySiteId:string};
 
@@ -20,7 +21,7 @@ const hints:Record<FuelDestinationType,string>={
  */
 /** Supplier Loads reuse this control with their own wording: `label`, `hints` and `siteHelp` replace the fuel text. */
 export type DestinationWording={label?:string;hints?:Partial<Record<FuelDestinationType,string>>;siteHelp?:string};
-export function FuelDestinationFields({value,onChange,projects,companySites,currentCompanySiteId,onManageSites,wording,variant}:{wording?:DestinationWording;value:FuelDestinationValue;onChange:(next:FuelDestinationValue)=>void;projects:FuelOption[];companySites:CompanySite[];currentCompanySiteId?:string|null;onManageSites?:()=>void;/** `open` shows the destination as one three-way switch and underlined selectors (Supplier Loads). */variant?:'open'}){
+export function FuelDestinationFields({value,onChange,projects,companySites,currentCompanySiteId,onManageSites,wording,variant,previousProjectId}:{/** DEC-585. The project the record is already saved on; a General record may keep it. */previousProjectId?:string|null;wording?:DestinationWording;value:FuelDestinationValue;onChange:(next:FuelDestinationValue)=>void;projects:FuelOption[];companySites:CompanySite[];currentCompanySiteId?:string|null;onManageSites?:()=>void;/** `open` shows the destination as one three-way switch and underlined selectors (Supplier Loads). */variant?:'open'}){
   const siteOptions=companySiteChoices(companySites,currentCompanySiteId??null);
   const choose=(destinationType:FuelDestinationType)=>onChange({destinationType,projectId:destinationType==='project'?value.projectId:'',companySiteId:destinationType==='company_site'?value.companySiteId:''});
   const openForm=variant==='open';
@@ -30,7 +31,7 @@ export function FuelDestinationFields({value,onChange,projects,companySites,curr
       <View style={styles.switchTrack} accessibilityRole="radiogroup" accessibilityLabel={(wording?.label??'Destination').replace(/\s*\*$/,'')}>{fuelDestinationOptions.map(option=>{const checked=option.id===value.destinationType;return <TouchableOpacity key={option.id} style={[styles.switchOption,checked&&styles.switchOptionOn]} onPress={()=>choose(option.id)} activeOpacity={.75} accessibilityRole="radio" accessibilityState={{checked}} accessibilityLabel={option.label} accessibilityHint={wording?.hints?.[option.id]??hints[option.id]}><Text style={[styles.switchText,checked&&styles.switchTextOn]} numberOfLines={1}>{option.label}</Text></TouchableOpacity>;})}</View>
       <Text style={styles.switchHint}>{wording?.hints?.[value.destinationType]??hints[value.destinationType]}</Text>
     </View>:<ChoiceField label={wording?.label??"Fuel destination *"} options={fuelDestinationOptions.map(option=>({...option,hint:wording?.hints?.[option.id]??hints[option.id]}))} selectedId={value.destinationType} onSelect={choose}/>}
-    {value.destinationType==='project'?<SearchableSelect variant={variant} label="Select project *" options={projects.map(project=>({id:project.id,label:project.name,detail:project.detail}))} selectedId={value.projectId} onSelect={projectId=>onChange({...value,projectId,companySiteId:''})} placeholder="Select project"/>:null}
+    {value.destinationType==='project'?<ProjectPicker previousId={previousProjectId} variant={variant} label="Select project *" options={projects.map(project=>({id:project.id,label:project.name,detail:project.detail}))} selectedId={value.projectId} onSelect={projectId=>onChange({...value,projectId,companySiteId:''})} placeholder="Select project"/>:null}
     {value.destinationType==='company_site'?(siteOptions.length?<SearchableSelect variant={variant} label="Select company site *" options={siteOptions} selectedId={value.companySiteId} onSelect={companySiteId=>onChange({...value,companySiteId,projectId:''})} placeholder="Select company site"/>:<View style={styles.noSites}>
       <Text style={styles.noSitesTitle}>Select company site *</Text>
       <Text style={styles.noSitesBody}>{wording?.siteHelp??'No active company sites are saved yet. Add the plant, yard, workshop, or warehouse that receives fuel, then choose it here.'}</Text>

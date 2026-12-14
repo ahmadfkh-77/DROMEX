@@ -23,6 +23,8 @@ import {LoadDocuments,type DocumentViewData} from './LoadDocuments';
 import {OpenSwitch} from './OpenSwitch';
 import {RecordSelect} from './RecordSelect';
 import {SearchableSelect} from './SearchableSelect';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from './ProjectPicker';
+import {printedProject} from '../../domain/projectPlace';
 import {SegmentedChoice} from './SegmentedChoice';
 import {SignaturePad} from './SignaturePad';
 import {draftDocument} from '../screens/MakeReceiptScreen';
@@ -43,6 +45,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
   const[form,setForm]=useState<LoadCorrectionDraft>(()=>({...correctionBaseline(selected)}));
   const[driverMode,setDriverMode]=useState<'saved'|'typed'>(selected.driverId?'saved':'typed');
   const[truckMode,setTruckMode]=useState<'saved'|'typed'>(selected.truckId?'saved':'typed');
+  const tree=useProjectTree();
   const[destMode,setDestMode]=useState<'project'|'address'>(selected.projectId?'project':'address');
   const[typedDriver,setTypedDriver]=useState(selected.driverId?'':selected.driverName);
   const[typedPlate,setTypedPlate]=useState(selected.truckId?'':selected.truckPlate);
@@ -71,10 +74,10 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
   // DEC-536. Counts toward target: the targets this corrected load may count toward, read again when the project or the item changes.
   useEffect(()=>{
     let active=true;
-    if(!contracts||!effective.itemId){setCandidates([]);return;}
+    if(!contracts||!effective.itemId||tree.needsSubProject(effective.projectId,selected.projectId)){setCandidates([]);return;}
     contracts.candidatesFor(effective.projectId||null,effective.itemId).then(value=>{if(active)setCandidates(value.candidates);}).catch(()=>{if(active)setCandidates([]);});
     return()=>{active=false;};
-  },[contracts,effective.projectId,effective.itemId]);
+  },[contracts,effective.projectId,effective.itemId,tree.needsSubProject(effective.projectId,selected.projectId)]);
   const targetId=form.contractItemId!==undefined?(form.contractItemId||null):(selected.contractItemId&&correctedTargetKept(selected,form)?selected.contractItemId:null);
   const targetRow=targetId?candidates.find(value=>value.id===targetId):undefined;
   const targetName=targetId?(targetRow?.name??(targetId===selected.contractItemId?context?.contractTargetName:null)??'Chosen target'):null;
@@ -90,7 +93,8 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
   const targetChange=(targetId??null)!==(selected.contractItemId??null)?{was:selected.contractItemId?context?.contractTargetName??null:null,now:targetName,wasMode:savedMode,nowMode:chosenMode}:undefined;
 
   const changes=useMemo(()=>options?correctionChanges(selected,form,options,signerLabel,targetChange):[],[selected,form,options,signerLabel,targetChange?.was,targetChange?.now,targetChange?.wasMode,targetChange?.nowMode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const issues=useMemo(()=>options?validateLoadCorrection(selected,form,options,payments):[],[selected,form,options,payments]);
+  const subIssue=tree.needsSubProject(effective.projectId,selected.projectId);
+  const issues=useMemo(()=>options?[...validateLoadCorrection(selected,form,options,payments),...(subIssue?[SUB_PROJECT_ISSUE]:[])]:[],[selected,form,options,payments,subIssue]);
   const lines=useMemo(()=>options?loadCorrectionLines(selected,form,options,target,payments):[],[selected,form,options,target?.label,target?.signature,target?.title,payments]); // eslint-disable-line react-hooks/exhaustive-deps
   const baseLines=useMemo(()=>options?loadCorrectionLines(selected,correctionBaseline(selected),options,baseTarget,payments):[],[selected,options,baseTarget?.label,baseTarget?.signature,payments]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed=useMemo(()=>changedLoadCorrectionLines(baseLines,lines),[baseLines,lines]);
@@ -153,7 +157,8 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
     const base=draftDocument(options!,eff,calc,selected.loadNumber??null);
     const pick=form.supplierSignature;
     const signer=pick===undefined?selected.supplierSignature??null:pick===null?null:(()=>{const found=signerList.find(value=>value.id===pick.signerId);return found?{signerId:found.id,name:found.name,jobTitle:found.jobTitle,department:found.department,display:pick.display,signature:pick.display==='name_only'?[]:found.signature}:null;})();
-    return{...base,transactionNumber:selected.transactionNumber,dateTime:eff.recordDate===loadLocalDate(selected.confirmedAt)?selected.confirmedAt:base.dateTime,vatRatePercent:eff.unitPriceUsd.trim()?vatRate:null,supplierSignature:signer};
+    const printed=printedProject({projectName:base.projectName,subProjectName:tree.subNameOf(eff.projectId)});
+    return{...base,projectName:printed.project,locationName:printed.location,transactionNumber:selected.transactionNumber,dateTime:eff.recordDate===loadLocalDate(selected.confirmedAt)?selected.confirmedAt:base.dateTime,vatRatePercent:eff.unitPriceUsd.trim()?vatRate:null,supplierSignature:signer};
   }
 
   function renderSheet(sheet:CorrectionSheetKey):ReactNode{
@@ -170,7 +175,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
         <OpenSwitch label="Delivered to *" options={[{id:'project' as const,label:'Project'},{id:'address' as const,label:'Other address'}]} selectedId={destMode} onSelect={chooseDestMode}/>
         {destMode==='project'?<>
           {help("The load goes to a saved project and appears in that project's daily report.")}
-          <SearchableSelect variant="open" label="Select project *" options={options!.projects.map(value=>({id:value.id,label:value.name,detail:`${value.customerName} · ${value.location}`}))} selectedId={form.projectId??''} onSelect={selectProject} placeholder="Choose the project"/>
+          <ProjectPicker previousId={selected.projectId} variant="open" label="Select project *" options={options!.projects.map(value=>({id:value.id,label:value.name,detail:`${value.customerName} · ${value.location}`}))} selectedId={form.projectId??''} onSelect={selectProject} placeholder="Choose the project"/>
         </>:<>
           {help('For an outside customer without a saved project. Own company always needs a saved project.')}
           <AppField variant="open" label="Destination address *" value={form.destinationAddress} onChangeText={value=>set('destinationAddress',value)} multiline/>

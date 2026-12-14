@@ -9,6 +9,7 @@ import {localDateKey} from '../../domain/fuel';
 import {AppButton,AppCard,AppField,Feedback} from './AppPrimitives';
 import {DatePickerField} from './DatePickerField';
 import {FuelDestinationFields} from './FuelDestinationFields';
+import {SUB_PROJECT_ISSUE,useProjectTree} from './ProjectPicker';
 import {Preview,Step} from './fuel/FuelFillForm';
 import {RecordSelect} from './RecordSelect';
 import {SearchableSelect} from './SearchableSelect';
@@ -105,6 +106,7 @@ export function RecordFillView({repository,overview,setup,startBatchId,busy,erro
   const project=setup.projects.find(value=>value.id===draft.projectId&&draft.destinationType==='project');
   const sites=useMemo(()=>setup.companySites.map(site=>({id:site.id,name:site.name,isActive:true,createdAt:'',updatedAt:''})),[setup.companySites]);
   const set=(patch:Partial<BitumenFillDraft>)=>setDraft(current=>({...current,...patch}));
+  const tree=useProjectTree(),needsSub=draft.destinationType==='project'&&tree.needsSubProject(draft.projectId);
 
   useEffect(()=>{
     if(!draft.kg.trim()){setPlan(null);setNote(null);return;}
@@ -116,7 +118,7 @@ export function RecordFillView({repository,overview,setup,startBatchId,busy,erro
   const over=plan?.issue==='over_limit'?plan:null;
   const lines=plan?fillPreviewLines(plan):[];
   const destinationReady=draft.destinationType==='unassigned'||(draft.destinationType==='project'&&Boolean(draft.projectId))||(draft.destinationType==='company_site'&&Boolean(draft.companySiteId));
-  const ready=Boolean(draft.truckId)&&Boolean(draft.kg.trim())&&destinationReady&&plan!=null&&plan.issue==null;
+  const ready=Boolean(draft.truckId)&&Boolean(draft.kg.trim())&&destinationReady&&!needsSub&&plan!=null&&plan.issue==null;
   const holds=over?Math.round((over.totalKg-over.overByKg)*1000)/1000:0;
   return <View style={styles.form}>
     <Text style={styles.helper}>Bitumen put into a truck from a batch. It is taken from the oldest batch first.</Text>
@@ -148,6 +150,7 @@ export function RecordFillView({repository,overview,setup,startBatchId,busy,erro
     {lines.length?<Preview lines={lines} tone={over?'neutral':'batch'}/>:null}
     {!lines.length&&plan?.issue&&plan.issue!=='over_limit'?<Feedback kind="warning">{issueText(plan)}</Feedback>:null}
     {!plan&&note?<Text style={styles.hint}>{note}</Text>:null}
+    {needsSub?<Text style={styles.hint}>{SUB_PROJECT_ISSUE}</Text>:null}
     <AppButton label="Save Fill" busy={busy} disabled={!ready} onPress={()=>onSave(draft)}/>
     {over||!options.length?<AppButton label="Record bitumen delivery" tone="secondary" onPress={onRecordDelivery}/>:null}
   </View>;

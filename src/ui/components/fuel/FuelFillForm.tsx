@@ -11,6 +11,7 @@ import {DatePickerField,todayIso} from '../DatePickerField';
 import {FuelDestinationFields} from '../FuelDestinationFields';
 import {RecordSelect} from '../RecordSelect';
 import {SearchableSelect} from '../SearchableSelect';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../ProjectPicker';
 import {SegmentedChoice} from '../SegmentedChoice';
 
 /**
@@ -42,7 +43,10 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
   const equipmentPool=draft.equipmentType==='truck'?setup.trucks:setup.machines,equipment=equipmentPool.find(value=>value.id===draft.equipmentId);
   const activeStations=setup.fuelStations.filter(station=>station.isActive);
   const destinationType=draft.destinationType??'unassigned';
-  const dateProject=setup.projects.find(project=>project.id===(lockedProjectId??(destinationType==='project'?draft.projectId:'')));
+  // DEC-585. A screen locked to a main project with sub-projects still has to ask which one.
+  const tree=useProjectTree(),lockedFamily=Boolean(lockedProjectId)&&tree.hasSubProjects(lockedProjectId!);
+  const needsSub=destinationType==='project'&&tree.needsSubProject(draft.projectId);
+  const dateProject=setup.projects.find(project=>project.id===((lockedFamily?draft.projectId:lockedProjectId??(destinationType==='project'?draft.projectId:''))));
   const litresNumber=Number(draft.litres.trim().replace(',','.'));
 
   useEffect(()=>{
@@ -127,7 +131,9 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
     </Step>
 
     <Step number={4} title="Destination">
-      {lockedProjectId
+      {lockedFamily
+        ?<ProjectPicker label="Select project *" options={setup.projects.filter(project=>tree.mainIdOf(project.id)===lockedProjectId).map(project=>({id:project.id,label:project.name,detail:project.detail}))} selectedId={draft.projectId} onSelect={projectId=>onChange({...draft,destinationType:'project',projectId,companySiteId:''})}/>
+        :lockedProjectId
         ?<View style={styles.locked}><Text style={styles.lockedLabel}>Fuel destination (locked)</Text><Text style={styles.lockedValue}>Project: {projectName}</Text></View>
         :<FuelDestinationFields value={{destinationType,projectId:draft.projectId,companySiteId:draft.companySiteId??''}} onChange={next=>onChange({...draft,...next})} projects={setup.projects} companySites={setup.companySites} onManageSites={onManageSites}/>}
     </Step>
@@ -149,7 +155,8 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
       ?<Preview tone="neutral" lines={[{label:'Fill cost',note:`${formatLitres(litresNumber)} × ${formatFuelPrice(priceNumber)}/L`,value:formatMoney(plainCost),kind:'total'}]}/>
       :<Feedback kind="warning">No price entered: this fill will be saved as Unpriced and listed separately in reports.</Feedback>):null}
 
-    <AppButton label="Save Fill" tone="primary" busy={busy} disabled={!fillFormReady(draft,kind)} onPress={onSave}/>
+    {needsSub?<Text style={styles.hint}>{SUB_PROJECT_ISSUE}</Text>:null}
+    <AppButton label="Save Fill" tone="primary" busy={busy} disabled={!fillFormReady(draft,kind)||needsSub} onPress={onSave}/>
   </View>;
 }
 

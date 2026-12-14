@@ -35,6 +35,8 @@ export function SupplierLoadCorrectionPage(props: {
   selected: QuarryPurchase; correction: QuarryCorrectionDraft; setCorrection: (next: QuarryCorrectionDraft) => void; setup: QuarrySetup; itemGroups: Group[];
   groupMates: QuarryPurchase[]; isSteel: boolean; steelDensity: number; busy: boolean; error: string | null; message: string | null;
   documentsPanel: ReactNode; priceControls: ReactNode; destinationFields: ReactNode;
+  /** DEC-585. Set while the chosen project has sub-projects and none is chosen yet. */
+  subProjectIssues?: string[];
   onBack: () => void; onSave: () => Promise<boolean>; onReactivate: () => Promise<boolean>; onCancel: (reason: string) => void;
 }) {
   const { selected, correction, setCorrection, setup, itemGroups, groupMates, isSteel, steelDensity, busy, error, message, documentsPanel, priceControls, destinationFields, onBack, onSave, onReactivate, onCancel } = props;
@@ -53,7 +55,7 @@ export function SupplierLoadCorrectionPage(props: {
   const changes = changedCorrectionLines(base, correction, setup);
   const totals = correctionTotals(correction, setup), baseTotals = correctionTotals(base, setup);
   const locked = supplierLocked(selected);
-  const issues = validateQuarryPurchase({ ...correction, photos: [] }, setup);
+  const issues = [...validateQuarryPurchase({ ...correction, photos: [] }, setup), ...(props.subProjectIssues ?? [])];
   const project = setup.projects.find((value) => value.id === correction.projectId);
   const changeCount = changes.length;
   const barLabel = changeCount ? `${changeCount} CHANGE${changeCount === 1 ? '' : 'S'}` : 'TOTAL';

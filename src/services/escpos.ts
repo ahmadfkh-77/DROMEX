@@ -1,3 +1,4 @@
+import {printedProject} from '../domain/projectPlace';
 import {Buffer} from 'buffer';
 import {truckCrewRoleLabel} from '../domain/people';
 
@@ -102,7 +103,9 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
   labelled(doc,'Transaction',record.transactionNumber);
   labelled(doc,'Date',printedDateTime(record.confirmedAt));
   labelled(doc,'Customer',record.customerName);
-  if(record.projectName)labelled(doc,'Project',record.projectName);
+  const place=printedProject(record);
+  if(place.project)labelled(doc,'Project',place.project);
+  if(place.location)labelled(doc,'Location',place.location);
   labelled(doc,'Item',record.itemName);
   if(kind==='receipt'){
     doc.line('').line(divider(columns));

@@ -7,16 +7,19 @@ import {ContractPill} from '../components/contracts/ContractParts';
 import type {LoadRepository} from '../../data/repositories/LoadRepository';
 import type {WorkspaceRepository} from '../../data/repositories/WorkspaceRepository';
 import type {Project} from '../../domain/loads';
+import {placeName} from '../../domain/projectPlace';
+import {ProjectPicker,SUB_PROJECT_ISSUE} from '../components/ProjectPicker';
 import {emptyWorkspaceIssue,groupWorkspaceActivities,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft} from '../../domain/workspace';
 import {capturePersistentImage,pickPersistentImage} from '../../services/media';
 import {AppButton,AppCard,AppField,AppPage,EmptyState,Feedback,MetricCard,PageHeader} from '../components/AppPrimitives';
 import {DatePickerField,todayIso} from '../components/DatePickerField';
 import {ExpandableMenuSection,MenuAction} from '../components/ExpandableMenu';
+import {ManageSubProjectSheet,NewSubProjectScreen,SubProjectList} from '../components/SubProjects';
 import {EditProjectInformationScreen} from './EditProjectInformationScreen';
 import {ProjectFinancialReview} from './FinancialsScreen';
 import {colors} from '../theme';
 
-type Routes={onSchedule:()=>void;onPavement:()=>void;onWalls:()=>void;onDailyReport:()=>void;onReceipt:()=>void;onWaste:()=>void;onFuel:()=>void;onQuarry:()=>void;onQuickText:()=>void;onLoads:()=>void;onReports:()=>void;onManageProject:()=>void;onTotals:()=>void;onContracts?:()=>void};
+type Routes={onSchedule:()=>void;onPavement:()=>void;onWalls:()=>void;onDailyReport:()=>void;onReceipt:()=>void;onWaste:()=>void;onFuel:()=>void;onQuarry:()=>void;onQuickText:()=>void;onLoads:()=>void;onReports:()=>void;onManageProject:()=>void;onTotals:()=>void;onContracts?:()=>void;onOpenSubProject:(project:Project)=>void};
 type ScreenStatus='loading'|'error'|'ready';
 const PHOTO_PAGE=8;
 const priorityColor:Record<WorkspaceIssue['priority'],string>={Urgent:colors.danger,High:colors.warning,Normal:colors.navy,Low:colors.muted};
@@ -45,18 +48,32 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
   const[editingInformation,setEditingInformation]=useState(false);
   const[contractView,setContractView]=useState<{rows:ContractRowView[];summary:ContractProjectSummary}|null>(null);
   useEffect(()=>{let active=true;if(!contracts)return;contracts.listProject(project.id).then(view=>{if(active)setContractView(view);}).catch(()=>{if(active)setContractView(null);});return()=>{active=false;};},[contracts,project.id,reloadToken]);
+  // DEC-585. The sub-projects of a main project, or the main project of a sub-project.
+  const[subProjects,setSubProjects]=useState<Project[]>([]);
+  const[parentProject,setParentProject]=useState<Project|null>(null);
+  const[addingSubProject,setAddingSubProject]=useState(false);
+  const[managingSubProject,setManagingSubProject]=useState(false);
+  const isSubProject=Boolean(project.parentProjectId);
+  // DEC-585. Issues and photos on a main project with sub-projects name one of them.
+  const[entryProjectId,setEntryProjectId]=useState(project.id);
+  const hasSubs=subProjects.length>0,needsSub=hasSubs&&entryProjectId===project.id;
+  const entryName=subProjects.find(value=>value.id===entryProjectId)?.name;
+  const addedTo=(what:string)=>entryName?`${what} added to ${placeName(project.name,entryName)}. Open that sub-project to see it.`:`${what} added to the project.`;
+  const subPicker=hasSubs?<><ProjectPicker label="Select project *" options={[project,...subProjects.filter(value=>value.status==='active')].map(value=>({id:value.id,label:value.name,detail:value.location}))} selectedId={entryProjectId} onSelect={setEntryProjectId}/>{needsSub?<Text style={styles.recordMeta}>{SUB_PROJECT_ISSUE}</Text>:null}</>:null;
+  useEffect(()=>{let active=true;loadRepository.listProjects().then(all=>{if(!active)return;setSubProjects(all.filter(value=>value.parentProjectId===project.id));setParentProject(all.find(value=>value.id===project.parentProjectId)??null);}).catch(()=>{if(active)setError('Could not load the sub-projects.');});return()=>{active=false;};},[loadRepository,project.id,project.parentProjectId,reloadToken]);
   const refresh=useCallback(async()=>{const value=await repository.getProjectWorkspace(project.id);setSnapshot(value);},[project.id,repository]);
   useEffect(()=>{let active=true;setStatus('loading');setLoadError(null);void refresh().then(()=>{if(active)setStatus('ready');}).catch(cause=>{if(active){setLoadError(cause instanceof Error?cause.message:'Could not load the project command center.');setStatus('error');}});return()=>{active=false;};},[refresh,reloadToken]);
   const toggle=(key:string)=>setOpen(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;});
   async function run(action:()=>Promise<void>,success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'The project action could not be completed.');}finally{setBusy(false);}}
-  function addIssue(){void run(async()=>{await repository.createIssue(project.id,issueDraft);setIssueDraft(emptyWorkspaceIssue);setShowIssueForm(false);},'Project issue added.');}
+  function addIssue(){void run(async()=>{await repository.createIssue(entryProjectId,issueDraft);setIssueDraft(emptyWorkspaceIssue);setShowIssueForm(false);},entryName?addedTo('Issue'):'Project issue added.');}
   function resolveIssue(id:string,resolved:boolean){void run(()=>repository.setIssueResolved(id,resolved),resolved?'Issue resolved.':'Issue reopened.');}
-  async function addPhoto(source:'camera'|'library'){setBusy(true);setError(null);try{const uri=source==='camera'?await capturePersistentImage('project-workspace'):await pickPersistentImage('project-workspace');if(!uri)return;await repository.addProjectPhoto(project.id,uri,photoCaption);setPhotoCaption('');await refresh();setMessage('Site photo added to the project.');}catch(cause){setError(cause instanceof Error?cause.message:'Could not add the project photo.');}finally{setBusy(false);}}
+  async function addPhoto(source:'camera'|'library'){setBusy(true);setError(null);try{const uri=source==='camera'?await capturePersistentImage('project-workspace'):await pickPersistentImage('project-workspace');if(!uri)return;await repository.addProjectPhoto(entryProjectId,uri,photoCaption);setPhotoCaption('');await refresh();setMessage(addedTo('Site photo'));}catch(cause){setError(cause instanceof Error?cause.message:'Could not add the project photo.');}finally{setBusy(false);}}
   async function filterTimeline(){setTimelineBusy(true);setError(null);try{setTimelineActivities(await repository.listProjectActivities(project.id,timelineFrom,timelineTo));}catch(cause){setError(cause instanceof Error?cause.message:'Could not filter project activity.');}finally{setTimelineBusy(false);}}
   function clearTimeline(){setTimelineFrom('');setTimelineTo('');setTimelineActivities(null);setError(null);}
 
   if(editingInformation)return <EditProjectInformationScreen repository={loadRepository} project={project} onBack={()=>setEditingInformation(false)} onSaved={updated=>{setEditingInformation(false);onProjectUpdated?.(updated);}}/>;
-  if(showFinancialReview)return <ProjectFinancialReview repository={financialRepository} projectId={project.id} projectName={project.name} customerName={project.customerName} projectStatus={project.status} onBack={()=>setShowFinancialReview(false)}/>;
+  if(showFinancialReview)return <ProjectFinancialReview repository={financialRepository} projectId={project.id} projectName={parentProject?placeName(parentProject.name,project.name):project.name} customerName={project.customerName} projectStatus={project.status} onBack={()=>setShowFinancialReview(false)}/>;
+  if(addingSubProject)return <NewSubProjectScreen repository={loadRepository} parent={project} onBack={()=>setAddingSubProject(false)} onCreated={created=>{setAddingSubProject(false);setSubProjects(current=>[...current,created]);setMessage('Sub-project added.');onProjectUpdated?.(project);}}/>;
   if(status==='loading')return <AppPage><PageHeader eyebrow="PROJECT COMMAND CENTER" title={project.name} onBack={onBack}/><View style={styles.centerState}><ActivityIndicator color={colors.brand}/><Text style={styles.centerStateText}>Loading {project.name}…</Text></View></AppPage>;
   if(status==='error')return <AppPage><PageHeader eyebrow="PROJECT COMMAND CENTER" title={project.name} onBack={onBack}/><View style={styles.centerState}><Text style={styles.centerStateTitle}>Could not open this project</Text><Text style={styles.centerStateText}>{loadError}</Text><AppButton label="Retry" onPress={()=>setReloadToken(value=>value+1)}/></View></AppPage>;
   if(!snapshot)return null;
@@ -65,11 +82,11 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
   const visiblePhotos=snapshot.photos.slice(0,photoLimit),morePhotos=snapshot.photos.length-visiblePhotos.length;
 
   return <AppPage keyboard>
-    <PageHeader eyebrow="PROJECT COMMAND CENTER" title={project.name} onBack={onBack}/>
-    <AppCard tone="navy" title={project.name} hint={`${project.customerName} · ${project.location}`}>
+    <PageHeader eyebrow={isSubProject?`SUB-PROJECT${parentProject?` · ${parentProject.name.toLocaleUpperCase('en-US')}`:''}`:'PROJECT COMMAND CENTER'} title={project.name} onBack={onBack}/>
+    <AppCard tone="navy" title={project.name} hint={`${parentProject?`${parentProject.name} · `:''}${project.customerName} · ${project.location}`}>
       <View style={styles.heroRow}>
         <View style={[styles.status,project.status==='completed'&&styles.completed]}><Text style={styles.statusText}>{project.status.toUpperCase()}</Text></View>
-        <AppButton label="Manage Project" tone="secondary" onPress={routes.onManageProject}/>
+        <AppButton label={isSubProject?'Manage sub-project':'Manage Project'} tone="secondary" onPress={isSubProject?()=>setManagingSubProject(true):routes.onManageProject}/>
       </View>
       <Text style={styles.projectDates}>Project period · {projectStart||'Start not recorded'} → {snapshot.project.status==='completed'?projectEnd:'Active / today'}</Text>
       {project.notes?<Text style={styles.heroNotes}>{project.notes}</Text>:null}
@@ -95,6 +112,9 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
       <MetricCard label="Walls" value={String(m.walls)}/>
     </MetricGroup>
 
+    {isSubProject?<ManageSubProjectSheet visible={managingSubProject} project={project} mainStartDate={parentProject?.startDate??undefined} repository={loadRepository} onClose={()=>setManagingSubProject(false)} onChanged={updated=>{onProjectUpdated?.(updated);setReloadToken(value=>value+1);}}/>
+      :<SubProjectList subProjects={subProjects} canAdd={project.status==='active'} open={open.has('subprojects')} onToggle={()=>toggle('subprojects')} onOpen={routes.onOpenSubProject} onAdd={()=>{setMessage(null);setAddingSubProject(true);}}/>}
+
     <ExpandableMenuSection title="Planning and Today" hint="Open the project plan, calculate construction quantities, or record today's work." marker="01" refined polished open={open.has('planning')} onToggle={()=>toggle('planning')}>
       <Text style={styles.groupLabel}>PLAN &amp; CALCULATE</Text>
       <MenuAction refined polished number="01" title="Project Schedule" body="All tasks stay locked under this project." onPress={routes.onSchedule}/>
@@ -115,18 +135,19 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
     <ExpandableMenuSection title="Issues" hint={`${m.openIssues} open · record blockers, delays, and follow-up work.`} marker="03" refined polished open={open.has('issues')} onToggle={()=>toggle('issues')}>
       {project.status==='active'?<AppButton label={showIssueForm?'Close Issue Form':'+ Add Project Issue'} onPress={()=>setShowIssueForm(value=>!value)}/>:null}
       {showIssueForm?<AppCard title="New project issue" hint="Use a short title and only the detail needed for follow-up.">
+        {subPicker}
         <AppField label="Issue title *" value={issueDraft.title} onChangeText={value=>setIssueDraft({...issueDraft,title:value})}/>
         <AppField label="Description" value={issueDraft.description} onChangeText={value=>setIssueDraft({...issueDraft,description:value})} multiline/>
         <Text style={styles.label}>Priority</Text>
         <View style={styles.priorityRow}>{(['Low','Normal','High','Urgent'] as const).map(priority=><TouchableOpacity key={priority} style={[styles.priority,issueDraft.priority===priority&&styles.priorityOn]} onPress={()=>setIssueDraft({...issueDraft,priority})} accessibilityRole="button" accessibilityState={{selected:issueDraft.priority===priority}}><Text style={[styles.priorityText,issueDraft.priority===priority&&styles.priorityTextOn]}>{priority}</Text></TouchableOpacity>)}</View>
         <DatePickerField label="Due date" value={issueDraft.dueDate} onChange={value=>setIssueDraft({...issueDraft,dueDate:value})} allowClear/>
-        <AppButton label="Save Issue" busy={busy} onPress={addIssue}/>
+        <AppButton label="Save Issue" busy={busy} disabled={needsSub} onPress={addIssue}/>
       </AppCard>:null}
       {snapshot.issues.length?snapshot.issues.map(item=><IssueRow key={item.id} issue={item} busy={busy} canAct={project.status==='active'} onToggleResolved={()=>resolveIssue(item.id,item.status==='Open')}/>):<EmptyState title="No project issues" body="Open issues and resolved follow-ups will be kept here."/>}
     </ExpandableMenuSection>
 
     <ExpandableMenuSection title="Photos" hint={`${snapshot.photos.length} site photo${snapshot.photos.length===1?'':'s'} saved directly under this project.`} marker="04" refined polished open={open.has('photos')} onToggle={()=>toggle('photos')}>
-      {project.status==='active'?<><AppField label="Photo caption" value={photoCaption} onChangeText={setPhotoCaption} placeholder="Area, activity, or reason for the photo"/><View style={styles.photoActions}><AppButton label="Take Site Photo" tone="navy" busy={busy} onPress={()=>void addPhoto('camera')}/><AppButton label="Choose Photo" tone="secondary" disabled={busy} onPress={()=>void addPhoto('library')}/></View></>:null}
+      {project.status==='active'?<>{subPicker}<AppField label="Photo caption" value={photoCaption} onChangeText={setPhotoCaption} placeholder="Area, activity, or reason for the photo"/><View style={styles.photoActions}><AppButton label="Take Site Photo" tone="navy" busy={busy} disabled={needsSub} onPress={()=>void addPhoto('camera')}/><AppButton label="Choose Photo" tone="secondary" disabled={busy||needsSub} onPress={()=>void addPhoto('library')}/></View></>:null}
       {snapshot.photos.length?<>
         <View style={styles.photoGrid}>{visiblePhotos.map(value=><View key={value.id} style={styles.photoCard}><Image source={{uri:value.uri}} style={styles.photo}/><Text style={styles.photoCaption}>{value.caption??'Site photo'}</Text><Text style={styles.photoDate}>{new Date(value.createdAt).toLocaleString()}</Text></View>)}</View>
         {morePhotos>0?<AppButton label={`Show More Photos (${morePhotos} more)`} tone="secondary" onPress={()=>setPhotoLimit(value=>value+PHOTO_PAGE)}/>:null}

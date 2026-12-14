@@ -2,6 +2,7 @@ import type {SQLiteDatabase} from 'expo-sqlite';
 
 import {validateAttendancePlaces,type AttendanceEntry,type AttendancePlace,type AttendanceSubject,type AttendanceSubjectType} from '../../domain/attendance';
 import type {AttendanceChoice,AttendanceRepository,AttendanceSetup} from './AttendanceRepository';
+import {projectNameSql,resolveRecordProject} from './projectPlace';
 
 type EntryRow={id:string;work_date:string;subject_type:AttendanceSubjectType;subject_id:string;subject_name:string;subject_detail:string|null};
 type PlaceRow={attendance_id:string;place_type:AttendancePlace['type'];place_id:string|null;place_name:string};
@@ -27,7 +28,7 @@ export class SqliteAttendanceRepository implements AttendanceRepository{
       this.db.getAllAsync<{id:string;name:string;person_role:string;job_title:string|null}>('SELECT id,name,person_role,job_title FROM driver_profiles WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
       this.db.getAllAsync<{id:string;plate:string;make_model:string|null}>('SELECT id,plate,make_model FROM truck_profiles WHERE is_active=1 ORDER BY plate COLLATE NOCASE'),
       this.db.getAllAsync<{id:string;name:string;machine_type:string|null}>('SELECT id,name,machine_type FROM machine_profiles WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
-      this.db.getAllAsync<{id:string;name:string}>("SELECT id,name FROM projects WHERE status='active' AND is_archived=0 ORDER BY name COLLATE NOCASE"),
+      this.db.getAllAsync<{id:string;name:string}>(`SELECT p.id,${projectNameSql('p')} name FROM projects p WHERE p.status='active' AND p.is_archived=0 ORDER BY ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<{id:string;name:string}>('SELECT id,name FROM company_sites WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
       this.listDay(workDate),
     ]);
@@ -54,8 +55,10 @@ export class SqliteAttendanceRepository implements AttendanceRepository{
     if(!found)throw new Error('That person, truck or machine was not found.');
     // Projects and company sites are taken from the records, so the name printed is the real one at the time; a typed place stays as typed.
     const resolved:AttendancePlace[]=[];
+    // DEC-585. A project already on this entry may be kept when it is edited (General); a newly added one is checked.
+    const kept=new Set((await this.db.getAllAsync<{place_id:string|null}>("SELECT p.place_id FROM daily_attendance a JOIN daily_attendance_places p ON p.attendance_id=a.id WHERE a.work_date=? AND a.subject_type=? AND a.subject_id=? AND p.place_type='project'",workDate,subject.type,subject.id)).map(row=>row.place_id));
     for(const place of valid){
-      if(place.type==='project'){const row=await this.db.getFirstAsync<{name:string}>('SELECT name FROM projects WHERE id=?',place.id);if(!row)throw new Error('The chosen project was not found.');resolved.push({type:'project',id:place.id,name:row.name});}
+      if(place.type==='project'){if(!await this.db.getFirstAsync('SELECT 1 one FROM projects WHERE id=?',place.id))throw new Error('The chosen project was not found.');const target=await resolveRecordProject(this.db,place.id!,kept.has(place.id)?place.id:null);resolved.push({type:'project',id:place.id,name:target.projectName});}
       else if(place.type==='company_site'){const row=await this.db.getFirstAsync<{name:string}>('SELECT name FROM company_sites WHERE id=?',place.id);if(!row)throw new Error('The chosen company site was not found.');resolved.push({type:'company_site',id:place.id,name:row.name});}
       else resolved.push(place);
     }

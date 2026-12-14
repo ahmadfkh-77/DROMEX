@@ -13,6 +13,7 @@ import {
 import {batchPricePerKg,fillCost,fillIssueMessages,planFill,validateFillCancellation,type BitumenFill,type BitumenFillDraft,type BitumenFillSetup,type FillBatch,type FillPlan} from '../../domain/bitumenFills';
 import {AUTO_PLACE_TODAY_KEY,type BitumenPreferenceStore,type BitumenRepository} from './BitumenRepository';
 import {insertClosure,loadClosures,reopenClosure} from './batchClosures';
+import {projectNameSql,resolveRecordProject} from './projectPlace';
 
 type UseDbRow={id:string;load_id:string;batch_id:string|null;kind:BitumenUseRow['kind'];kg:number;mix_kg:number;rule_aggregate_kg:number;rule_bitumen_kg:number;load_number:string|null;load_confirmed_at:string|null;item_name:string;note:string|null;created_at:string};
 const useFromRow=(row:UseDbRow):BitumenUseRow=>({id:row.id,loadId:row.load_id,batchId:row.batch_id,kind:row.kind,kg:row.kg,mixKg:row.mix_kg,ruleAggregateKg:row.rule_aggregate_kg,ruleBitumenKg:row.rule_bitumen_kg,loadNumber:row.load_number,loadConfirmedAt:row.load_confirmed_at??row.created_at,itemName:row.item_name,note:row.note,createdAt:row.created_at});
@@ -385,7 +386,7 @@ export class SqliteBitumenRepository implements BitumenRepository{
   async getFillSetup():Promise<BitumenFillSetup>{
     const [trucks,projects,sites]=await Promise.all([
       this.db.getAllAsync<{id:string;plate:string;make_model:string|null;owner_name:string|null}>('SELECT id,plate,make_model,owner_name FROM truck_profiles WHERE is_active=1 ORDER BY plate COLLATE NOCASE'),
-      this.db.getAllAsync<{id:string;name:string;location:string|null;start_date:string|null;end_date:string|null}>("SELECT id,name,location,start_date,end_date FROM projects WHERE status='active' AND is_archived=0 ORDER BY name COLLATE NOCASE"),
+      this.db.getAllAsync<{id:string;name:string;location:string|null;start_date:string|null;end_date:string|null}>(`SELECT p.id,${projectNameSql('p')} name,p.location,p.start_date,p.end_date FROM projects p WHERE p.status='active' AND p.is_archived=0 ORDER BY ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<{id:string;name:string}>('SELECT id,name FROM company_sites WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
     ]);
     return {
@@ -420,6 +421,7 @@ export class SqliteBitumenRepository implements BitumenRepository{
     const project=type==='project'?setup.projects.find(value=>value.id===draft.projectId)??null:null;
     if(type==='project'){
       if(!project)throw new Error('Select an active project for this fill.');
+      await resolveRecordProject(this.db,project.id);
       if(draft.recordDate<(project.startDate??'')||(project.endDate&&draft.recordDate>project.endDate))throw new Error('The fill date must be within the selected project dates.');
     }
     const site=type==='company_site'?setup.companySites.find(value=>value.id===draft.companySiteId)??null:null;

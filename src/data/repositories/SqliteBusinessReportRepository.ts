@@ -8,6 +8,7 @@ import {supplierDieselDeliveries} from '../../domain/supplierDiesel';
 import type{BusinessReportData,WorkbookRow}from'../../domain/businessReports';
 import type{BusinessReportRepository}from'./BusinessReportRepository';
 import {truckCrewRoleLabel} from '../../domain/people';
+import {projectNameSql} from './projectPlace';
 
 type DbRow=Record<string,string|number|null>;
 const money=(value:unknown)=>value==null?null:Number(value)/100;
@@ -28,8 +29,8 @@ export class SqliteBusinessReportRepository implements BusinessReportRepository{
       this.db.getAllAsync<DbRow>(`SELECT q.*,(SELECT name FROM company_sites cs WHERE cs.id=q.company_site_id) company_site_name,COALESCE((SELECT SUM(amount_usd_cents) FROM payment_entries p WHERE p.quarry_purchase_id=q.id AND p.status='Active'),0) paid_cents FROM quarry_purchases q ORDER BY confirmed_at`),
       this.db.getAllAsync<DbRow>('SELECT * FROM suppliers ORDER BY name COLLATE NOCASE'),
       this.db.getAllAsync<DbRow>(`SELECT f.*,COALESCE((SELECT SUM(amount_usd_cents) FROM payment_entries p WHERE p.fuel_movement_id=f.id AND p.status='Active'),0) paid_cents FROM fuel_movements f ORDER BY confirmed_at`),
-      this.db.getAllAsync<DbRow>(`SELECT p.*,c.name customer_name FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.is_archived=0 ORDER BY p.name COLLATE NOCASE`),
-      this.db.getAllAsync<DbRow>(`SELECT r.*,p.name project_name FROM daily_project_reports r JOIN projects p ON p.id=r.project_id WHERE p.is_archived=0 ORDER BY r.work_date`),
+      this.db.getAllAsync<DbRow>(`SELECT p.*,${projectNameSql('p')} name,c.name customer_name FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.is_archived=0 ORDER BY ${projectNameSql('p')} COLLATE NOCASE`),
+      this.db.getAllAsync<DbRow>(`SELECT r.*,${projectNameSql('p')} project_name FROM daily_project_reports r JOIN projects p ON p.id=r.project_id WHERE p.is_archived=0 ORDER BY r.work_date`),
       // DEC-482. The part of each account payment not applied to any record, as its own payment row so
       // customer and supplier paid totals include it. A fully allocated payment adds no row.
       this.db.getAllAsync<DbRow>(`SELECT * FROM (SELECT a.id,'unallocated' target_type,NULL target_record_id,NULL target_reference,a.party_name,a.customer_id,a.supplier_id,NULL project_id,NULL item_name,NULL target_payment_status,a.amount_usd_cents-COALESCE((SELECT SUM(p.amount_usd_cents) FROM payment_entries p WHERE p.account_payment_id=a.id AND p.status='Active'),0) amount_usd_cents,a.payment_date,a.status,a.cancellation_reason,a.cancelled_at,a.created_at,a.id account_payment_id FROM account_payments a) WHERE amount_usd_cents>0 ORDER BY payment_date,created_at`),

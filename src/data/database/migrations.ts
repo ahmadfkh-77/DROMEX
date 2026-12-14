@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_VERSION = 71;
+export const DATABASE_VERSION = 73;
 
 type TableColumn = { name: string };
 
@@ -2629,6 +2629,22 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_machine_profiles_group ON machine_profiles(group_id);
     `);
     currentVersion = 71;
+  }
+
+  if (currentVersion === 71) {
+    // Sub-projects (DEC-585). A sub-project is a location inside a project: an ordinary projects row that names its main
+    // project, so every record already keyed on project_id works for it. Purely additive: every existing project stays a
+    // main project (NULL) and nothing already stored changes.
+    await addColumnIfMissing(db, 'projects', 'parent_project_id', 'TEXT REFERENCES projects(id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_projects_parent ON projects(parent_project_id)');
+    currentVersion = 72;
+  }
+
+  if (currentVersion === 72) {
+    // DEC-585 step B. A company load keeps the location name apart so its receipt prints Project and Location as two
+    // lines. Additive: loads confirmed earlier stay NULL and print exactly as before.
+    await addColumnIfMissing(db, 'loads', 'sub_project_name', 'TEXT');
+    currentVersion = 73;
   }
 
   await db.execAsync(`PRAGMA user_version = ${currentVersion}`);

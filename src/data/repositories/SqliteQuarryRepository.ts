@@ -18,6 +18,7 @@ import {paymentStatus} from '../../domain/financials';
 import {DEFAULT_STEEL_DIAMETERS,defaultSteelSettings,validateSteelSettings,type SteelSettings} from '../../domain/rebar';
 import type { QuarryRepository } from './QuarryRepository';
 import {linkAtConfirmation,reconcileContractLink} from './contractLinks';
+import {projectNameSql,resolveRecordProject} from './projectPlace';
 
 type PurchaseRow = {
   id:string;purchase_number:string;confirmed_at:string;supplier_id:string;supplier_name:string;
@@ -80,7 +81,7 @@ export class SqliteQuarryRepository implements QuarryRepository {
   async getSetup():Promise<QuarrySetup>{
     const [suppliers,projects,items,units,drivers,trucks,tax,siteRows]=await Promise.all([
       this.db.getAllAsync<{id:string;name:string;phone:string|null;email:string|null;address:string|null;tax_vat_number:string|null;notes:string|null;is_active:number;vat_mode:string|null;vat_rate_basis_points:number|null}>('SELECT * FROM suppliers WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
-      this.db.getAllAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:'active'|'completed';notes:string|null;start_date:string|null;end_date:string|null}>("SELECT p.*,c.name customer_name FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.status='active' AND p.is_archived=0 ORDER BY p.name COLLATE NOCASE"),
+      this.db.getAllAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:'active'|'completed';notes:string|null;start_date:string|null;end_date:string|null}>(`SELECT p.*,${projectNameSql('p')} name,c.name customer_name FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.status='active' AND p.is_archived=0 ORDER BY ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<{id:string;name:string;internal_code:string|null;category_name:string;default_unit_id:string|null}>('SELECT i.id,i.name,i.internal_code,i.default_unit_id,c.name category_name FROM catalog_items i JOIN categories c ON c.id=i.category_id WHERE i.is_active=1 AND i.quarry_enabled=1 AND c.is_active=1 ORDER BY c.name COLLATE NOCASE,i.name COLLATE NOCASE'),
       this.db.getAllAsync<{id:string;name:string;symbol:string}>('SELECT id,name,symbol FROM measurement_units WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
       this.db.getAllAsync<{id:string;name:string;phone:string|null;license_number:string|null;notes:string|null;is_active:number}>("SELECT * FROM driver_profiles WHERE is_active=1 AND person_role='driver' ORDER BY name COLLATE NOCASE"),
@@ -140,6 +141,7 @@ export class SqliteQuarryRepository implements QuarryRepository {
     const calculation=calculateQuarryPurchase(draft,setup.vatRatePercent),price=draft.unitPriceUsd.trim()?Number(draft.unitPriceUsd.replace(',','.')):null;
     const enteredAt=new Date().toISOString(),confirmedAt=timestampForDate(draft.recordDate),id=makeId('supplier_load');let purchaseNumber='';
     {
+      if(project)await resolveRecordProject(this.db,project.id);
       purchaseNumber=await this.nextPurchaseNumber(confirmedAt);
       const status:QuarryPurchase['paymentStatus']=price==null?'Unpriced':calculation.finalTotalUsd===0?'No Payment Due':'Unpaid';
       await this.db.runAsync(
@@ -167,6 +169,8 @@ export class SqliteQuarryRepository implements QuarryRepository {
     },source.vatRatePercent??0);
     const id=makeId('supplier_load');let purchaseNumber='';
     await this.db.withTransactionAsync(async()=>{
+      // DEC-585. A +1 Trip is a new record: a General trip cannot be repeated once the project has sub-projects.
+      if(source.projectId)await resolveRecordProject(this.db,source.projectId);
       purchaseNumber=await this.nextPurchaseNumber(confirmedAt);
       const status:QuarryPurchase['paymentStatus']=price===null?'Unpriced':calculation.finalTotalUsd===0?'No Payment Due':'Unpaid';
       await this.db.runAsync(
@@ -217,6 +221,7 @@ export class SqliteQuarryRepository implements QuarryRepository {
     const destination=resolveDestination(draft,setup);
     const project=destination.projectId?setup.projects.find(v=>v.id===destination.projectId)??null:null;
     const site=destination.companySiteId?(setup.companySites??[]).find(v=>v.id===destination.companySiteId)??null:null;
+    if(project)await resolveRecordProject(this.db,project.id,existing.projectId);
     const item=setup.items.find(v=>v.id===draft.itemId)!;
     const unit=setup.units.find(v=>v.id===draft.unitId)!;
     const company=draft.deliveryMethod==='company',driver=company?setup.drivers.find(v=>v.id===draft.driverId)!:null,truck=company?setup.trucks.find(v=>v.id===draft.truckId)!:null;

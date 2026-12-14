@@ -378,7 +378,7 @@ export class SqliteProfileRepository implements ProfileRepository {
 
   async setDemoRecordsArchived(archived: boolean): Promise<DemoArchiveStatus> {
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(`UPDATE projects SET is_archived = ?, status = CASE WHEN ? = 1 THEN 'completed' ELSE status END, updated_at = ? WHERE ${demoProjectWhere}`, archived ? 1 : 0, archived ? 1 : 0, new Date().toISOString());
+      await this.db.runAsync(`UPDATE projects SET is_archived = ?, status = CASE WHEN ? = 1 THEN 'completed' ELSE status END, updated_at = ? WHERE ${demoProjectWhere} OR parent_project_id IN (SELECT id FROM projects WHERE ${demoProjectWhere})`, archived ? 1 : 0, archived ? 1 : 0, new Date().toISOString());
       await this.db.runAsync(`UPDATE loads SET is_archived = ? WHERE ${demoLoadWhere}`, archived ? 1 : 0);
     });
     return this.getDemoArchiveStatus();

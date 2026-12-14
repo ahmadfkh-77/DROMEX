@@ -134,7 +134,7 @@ export class SqliteCompanyHeaderRepository implements CompanyHeaderRepository {
   }
 
   async getProjectHeaderDefault(projectId: string): Promise<HeaderCompanyKind> {
-    const row = await this.db.getFirstAsync<{ header_company: string | null; customer_id: string | null }>('SELECT header_company, customer_id FROM projects WHERE id = ?', projectId);
+    const row = await this.db.getFirstAsync<{ header_company: string | null; customer_id: string | null }>('SELECT COALESCE(p.header_company, m.header_company) header_company, p.customer_id FROM projects p LEFT JOIN projects m ON m.id = p.parent_project_id WHERE p.id = ?', projectId);
     if (row?.header_company) return headerKindOrDefault(row.header_company);
     // DEC-507. No remembered choice: a project of the customer that is the Project Company starts on the Project Company header.
     const company = row?.customer_id ? await this.getProjectCompany() : null;

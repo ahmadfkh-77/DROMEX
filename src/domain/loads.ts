@@ -39,7 +39,30 @@ export type Project = {
   // consulting agency." Read live -- unlike a report's snapshot, this is current organisational
   // assignment, not history, so it is corrected in place when it changes.
   consultingAgencyId?: string | null;
+  /** DEC-585. The main project of a sub-project (a location inside it); null or absent for a main project. */
+  parentProjectId?: string | null;
 };
+
+/** DEC-585. The customer is not asked: a sub-project always belongs to its main project's customer. */
+export type SubProjectDraft = { name: string; location: string; startDate: string; notes?: string };
+
+export function isSubProjectNameTaken(name: string, siblingNames: string[]): boolean {
+  const key = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
+  return siblingNames.some((value) => key(value) === key(name));
+}
+
+export function validateSubProjectDraft(draft: SubProjectDraft, parent: Pick<Project, 'status' | 'startDate' | 'parentProjectId'>, siblingNames: string[]): string[] {
+  if (parent.parentProjectId) return ['A sub-project cannot have its own sub-projects.'];
+  if (parent.status !== 'active') return ['Reactivate the main project before adding a sub-project.'];
+  const issues: string[] = [];
+  const name = draft.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
+  if (!name) issues.push('Sub-project name is required.');
+  else if (isSubProjectNameTaken(name, siblingNames)) issues.push('This project already has a sub-project with that name.');
+  if (!draft.location.trim()) issues.push('Location is required.');
+  issues.push(...validateProjectStartDate(draft.startDate, { endDate: null }));
+  if (parent.startDate && draft.startDate < parent.startDate) issues.push(`Start date cannot be before the main project's start date (${parent.startDate}).`);
+  return issues;
+}
 
 export type LoadItemOption = {
   id: string;
@@ -296,6 +319,8 @@ export type ConfirmedLoad = Omit<LoadCalculation, 'netWeightKg' | 'convertedQuan
   confirmedAt: string;
   customerName: string;
   projectName: string | null;
+  /** DEC-585. The location printed on its own line; set only for a record of a sub-project. */
+  subProjectName?: string | null;
   projectLocation: string | null;
   destinationAddress: string | null;
   itemName: string;

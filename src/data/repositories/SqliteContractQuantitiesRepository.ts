@@ -10,6 +10,7 @@ import type {
   ContractFormSetup,ContractHistoryLine,ContractItemDetail,ContractLoadDetail,ContractLoadRef,ContractMaterial,ContractQuantitiesRepository,ContractRowView,
 } from './ContractQuantitiesRepository';
 import {contractLoadTable,insertContractHistory} from './contractLinks';
+import {resolveRecordProject} from './projectPlace';
 
 type ItemRow={tracking_mode:ContractItem['trackingMode'];entries_segment:number;id:string;project_id:string;name:string;unit_id:string;unit_symbol:string;quantity:number;unit_price_usd_cents:number|null;status:'in_progress'|'complete';completed_on:string|null;cancelled_at:string|null};
 type LoadRow={id:string;source:'company'|'supplier';reference:string;confirmed_at:string;item_id:string;item_name:string;unit_id:string|null;unit_symbol:string|null;quantity:number|null;status:string|null;contract_item_id:string|null;truck_plate:string|null;driver_name:string|null;party_name:string|null;ticket:string|null};
@@ -259,6 +260,7 @@ export class SqliteContractQuantitiesRepository implements ContractQuantitiesRep
 
   async createItem(projectId:string,draft:ContractItemDraft):Promise<ContractItem>{
     if(!await this.db.getFirstAsync('SELECT 1 one FROM projects WHERE id=?',projectId))throw new Error('Select a project that exists.');
+    await resolveRecordProject(this.db,projectId);
     const values=await this.checkedValues(draft);
     const id=makeId('contract_item'),now=new Date().toISOString();
     await this.db.withTransactionAsync(async()=>{

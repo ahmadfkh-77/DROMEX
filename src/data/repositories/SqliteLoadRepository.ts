@@ -24,7 +24,7 @@ import {
   type TruckProfile,
   type UnitDraft,
   validateLoadDraft,
-  validateProjectStartDate, validateProjectInformation,
+  validateProjectStartDate, isSubProjectNameTaken, validateSubProjectDraft, type SubProjectDraft, validateProjectInformation,
 } from '../../domain/loads';
 import type { DirectoryProfiles, LoadRepository } from './LoadRepository';
 import { resolveDraftGroupId } from './directoryGroupChecks';
@@ -44,6 +44,7 @@ import { correctionChanges, correctionToLoadDraft, correctionVatRate, isFullCorr
 import type { SignerDisplay, SignerSnapshot } from '../../domain/documentSigners';
 import { parseStoredSignature } from '../../domain/supervisors';
 import { applyCompanyContractLink, linkAtConfirmation, planCompanyContractLink } from './contractLinks';
+import { projectNameSql, resolveRecordProject } from './projectPlace';
 
 type UnitRow = { id: string; name: string; symbol: string; is_active: number };
 type ConversionRow = {
@@ -56,6 +57,7 @@ type ProjectRow = {
   id: string; customer_id: string; customer_name: string; name: string; location: string;
   status: 'active' | 'completed'; notes: string | null;start_date:string|null;end_date:string|null;created_at:string;updated_at:string;
   consulting_agency_id: string | null;
+  parent_project_id?: string | null;
 };
 type ItemRow = {
   id: string; name: string; internal_code: string | null; category_name: string;
@@ -79,7 +81,7 @@ const truckFromRow = (row: TruckRow): TruckProfile => ({ id: row.id, plate: row.
 const machineFromRow = (row: MachineRow): MachineProfile => ({ id: row.id, name: row.name, machineType: row.machine_type, identifier: row.identifier, notes: row.notes, isActive: row.is_active === 1, groupId: row.group_id ?? null });
 type LoadRow = {
   id: string; transaction_number: string; confirmed_at: string; customer_id: string; project_id: string | null; item_id: string; truck_profile_id: string | null; customer_name: string;
-  project_name: string | null; project_location: string | null; destination_address: string | null;
+  project_name: string | null; sub_project_name?: string | null; project_location: string | null; destination_address: string | null;
   item_name: string; item_code: string | null; category_name: string; driver_name: string;
   truck_plate: string; requested_quantity_kg: number | null; empty_weight_kg: number;
   full_weight_kg: number; net_weight_kg: number; conversion_name: string;
@@ -152,7 +154,7 @@ function parseSupplierSignature(json: string | null | undefined): SignerSnapshot
   } catch { return null; }
 }
 function projectFromRow(row: ProjectRow): Project {
-  return { id: row.id, customerId: row.customer_id, customerName: row.customer_name, name: row.name, location: row.location, status: row.status, notes: row.notes,startDate:row.start_date??row.created_at.slice(0,10),endDate:row.end_date??(row.status==='completed'?row.updated_at.slice(0,10):null),consultingAgencyId:row.consulting_agency_id };
+  return { id: row.id, customerId: row.customer_id, customerName: row.customer_name, name: row.name, location: row.location, status: row.status, notes: row.notes,startDate:row.start_date??row.created_at.slice(0,10),endDate:row.end_date??(row.status==='completed'?row.updated_at.slice(0,10):null),consultingAgencyId:row.consulting_agency_id,parentProjectId:row.parent_project_id??null };
 }
 function loadFromRow(row: LoadRow): ConfirmedLoad {
   const quantityMethod = row.quantity_method ?? 'weighbridge';
@@ -161,7 +163,7 @@ function loadFromRow(row: LoadRow): ConfirmedLoad {
     quantityMethod,
     customerId: row.customer_id, projectId: row.project_id, itemId: row.item_id, truckId: row.truck_profile_id, conversionId: row.conversion_id, directUnitId: row.direct_unit_id,
     id: row.id, transactionNumber: row.transaction_number, confirmedAt: row.confirmed_at,
-    customerName: row.customer_name, projectName: row.project_name, projectLocation: row.project_location,
+    customerName: row.customer_name, projectName: row.project_name, subProjectName: row.sub_project_name ?? null, projectLocation: row.project_location,
     destinationAddress: row.destination_address, itemName: row.item_name, itemCode: row.item_code,
     categoryName: row.category_name, driverName: row.driver_name, driverRole: row.driver_role ?? null, driverId: row.driver_profile_id, truckPlate: row.truck_plate,
     requestedQuantityKg: quantityMethod === 'weighbridge' ? row.requested_quantity_kg : null,
@@ -203,8 +205,8 @@ export class SqliteLoadRepository implements LoadRepository {
         ou.name output_unit_name, ou.symbol output_unit_symbol FROM conversion_options c
         JOIN measurement_units iu ON iu.id = c.input_unit_id JOIN measurement_units ou ON ou.id = c.output_unit_id
         WHERE c.is_active = 1 AND iu.is_active=1 AND ou.is_active=1 ORDER BY c.name COLLATE NOCASE`),
-      this.db.getAllAsync<ProjectRow>(`SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id
-        WHERE p.status = 'active' AND p.is_archived = 0 ORDER BY p.name COLLATE NOCASE`),
+      this.db.getAllAsync<ProjectRow>(`SELECT p.*, ${projectNameSql('p')} name, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id
+        WHERE p.status = 'active' AND p.is_archived = 0 ORDER BY ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<ItemRow>(`SELECT i.id, i.name, i.internal_code, i.default_unit_id, c.name category_name,
         i.default_receipt_price_usd_cents FROM catalog_items i JOIN categories c ON c.id = i.category_id
         WHERE i.is_active = 1 AND i.loads_enabled = 1 ORDER BY i.name COLLATE NOCASE`),
@@ -273,6 +275,24 @@ export class SqliteLoadRepository implements LoadRepository {
     return { id, customerId: customer.id, customerName: customer.name, name: draft.name.trim(), location: draft.location.trim(), status: 'active', notes: clean(draft.notes ?? ''),startDate:localToday(),endDate:null };
   }
 
+  async createSubProject(parentProjectId: string, draft: SubProjectDraft): Promise<Project> {
+    const parentRow = await this.db.getFirstAsync<ProjectRow>(`SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.id = ? AND p.is_archived = 0`, parentProjectId);
+    if (!parentRow) throw new Error('Main project was not found.');
+    const parent = projectFromRow(parentRow);
+    const siblings = await this.db.getAllAsync<{ name: string }>('SELECT name FROM projects WHERE parent_project_id = ? AND is_archived = 0', parentProjectId);
+    const issues = validateSubProjectDraft(draft, parent, siblings.map((value) => value.name));
+    if (issues.length) throw new Error(issues.join('\n'));
+    const name = draft.name.trim().replace(/\s+/g, ' '); const location = draft.location.trim().replace(/\s+/g, ' '); const notes = clean(draft.notes ?? '');
+    const now = new Date().toISOString(); const id = makeId('project');
+    const project: Project = { id, customerId: parent.customerId, customerName: parent.customerName, name, location, status: 'active', notes, startDate: draft.startDate, endDate: null, consultingAgencyId: parent.consultingAgencyId ?? null, parentProjectId };
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(`INSERT INTO projects (id, customer_id, name, location, notes, start_date, consulting_agency_id, parent_project_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, project.customerId, name, location, notes, draft.startDate, project.consultingAgencyId ?? null, parentProjectId, now, now);
+      await this.enqueue('project', id, project);
+    });
+    return project;
+  }
+
   async listProjects(): Promise<Project[]> {
     const rows = await this.db.getAllAsync<ProjectRow>(`SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.is_archived = 0 ORDER BY CASE p.status WHEN 'active' THEN 0 ELSE 1 END, p.name COLLATE NOCASE`);
     return rows.map(projectFromRow);
@@ -282,6 +302,13 @@ export class SqliteLoadRepository implements LoadRepository {
     if (status !== 'active' && status !== 'completed') throw new Error('Select a valid project status.');
     const project = await this.db.getFirstAsync<ProjectRow>(`SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.id = ?`, projectId);
     if (!project) throw new Error('Project was not found.');
+    if (status === 'completed') {
+      const open = await this.db.getFirstAsync<{ name: string }>("SELECT name FROM projects WHERE parent_project_id = ? AND status = 'active' AND is_archived = 0 ORDER BY name COLLATE NOCASE", projectId);
+      if (open) throw new Error(`Mark the sub-project "${open.name}" completed first.`);
+    } else if (project.parent_project_id) {
+      const parent = await this.db.getFirstAsync<{ status: string }>('SELECT status FROM projects WHERE id = ?', project.parent_project_id);
+      if (parent?.status === 'completed') throw new Error('Reactivate the main project first.');
+    }
     const now = new Date().toISOString();
     await this.db.withTransactionAsync(async () => {
       await this.db.runAsync('UPDATE projects SET status = ?, start_date=COALESCE(start_date,substr(created_at,1,10)), end_date=?, updated_at = ? WHERE id = ?', status,status==='completed'?localToday():null,now, projectId);
@@ -295,6 +322,13 @@ export class SqliteLoadRepository implements LoadRepository {
     const project = projectFromRow(row);
     const issues = validateProjectStartDate(startDate, project);
     if (issues.length) throw new Error(issues.join('\n'));
+    if (project.parentProjectId) {
+      const parent = await this.db.getFirstAsync<{ start_date: string | null }>('SELECT start_date FROM projects WHERE id = ?', project.parentProjectId);
+      if (parent?.start_date && startDate < parent.start_date) throw new Error(`Start date cannot be before the main project's start date (${parent.start_date}).`);
+    } else {
+      const early = await this.db.getFirstAsync<{ name: string; start_date: string }>('SELECT name, start_date FROM projects WHERE parent_project_id = ? AND is_archived = 0 AND start_date < ? ORDER BY start_date LIMIT 1', projectId, startDate);
+      if (early) throw new Error(`Cannot move the start date to ${startDate}: the sub-project "${early.name}" starts on ${early.start_date}.`);
+    }
     if (project.startDate && startDate > project.startDate) {
       const conflict = await this.earliestLinkedRecordBefore(projectId, startDate);
       if (conflict) throw new Error(`Cannot move the start date to ${startDate} — ${conflict.label} is recorded on ${conflict.date}, before that date. Correct or cancel that record first, or choose an earlier start date.`);
@@ -324,6 +358,10 @@ export class SqliteLoadRepository implements LoadRepository {
     const name = draft.name.trim().replace(/\s+/g, ' ');
     const location = draft.location.trim().replace(/\s+/g, ' ');
     const notes = clean(draft.notes ?? '');
+    if (row.parent_project_id) {
+      const siblings = await this.db.getAllAsync<{ name: string }>('SELECT name FROM projects WHERE parent_project_id = ? AND id <> ? AND is_archived = 0', row.parent_project_id, projectId);
+      if (isSubProjectNameTaken(name, siblings.map((value) => value.name))) throw new Error('This project already has a sub-project with that name.');
+    }
     // Absent from the draft leaves the current assignment untouched; an explicit null clears it to
     // "No consulting agency." Either way this is a live, corrected-in-place assignment (DEC-417),
     // never a historical snapshot -- unlike a report's captured agency name.
@@ -508,6 +546,8 @@ export class SqliteLoadRepository implements LoadRepository {
     const enteredAt=new Date().toISOString();const now=new Date(),[year=0,month=0,day=0]=draft.recordDate.split('-').map(Number);const confirmedAt=new Date(year,month-1,day,now.getHours(),now.getMinutes(),now.getSeconds(),now.getMilliseconds()).toISOString(); const id = makeId('load');
     let transactionNumber = '';
     await this.db.withTransactionAsync(async () => {
+      // DEC-585. A project with sub-projects takes no new load itself; a sub-project's load also keeps its location name.
+      const place = project ? await resolveRecordProject(this.db, project.id) : null;
       const state = await this.db.getFirstAsync<{ device_code: string; next_load_sequence: number }>('SELECT device_code, next_load_sequence FROM device_state WHERE id = ?', 'local');
       if (!state) throw new Error('Device numbering is not configured.');
       const date = new Date(confirmedAt); const localDate = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
@@ -523,14 +563,14 @@ export class SqliteLoadRepository implements LoadRepository {
       const retainedConversion:ConversionOption|undefined=conversion??(retainedRow?conversionFromRow(retainedRow):undefined);
       if (!retainedConversion) throw new Error('The built-in receipt compatibility conversion is unavailable.');
       await this.db.runAsync(`INSERT INTO loads (id, transaction_number, confirmed_at, customer_id, customer_name,
-        project_id, project_name, project_location, destination_address, item_id, item_name, item_code, category_name,
+        project_id, project_name, sub_project_name, project_location, destination_address, item_id, item_name, item_code, category_name,
         driver_name, truck_plate, driver_profile_id, truck_profile_id, requested_quantity_kg, empty_weight_kg, full_weight_kg, net_weight_kg, conversion_id,
         conversion_name, conversion_rule, output_unit_symbol, converted_quantity, billed_quantity, unit_price_usd_cents,
         subtotal_usd_cents, vat_rate_basis_points, vat_amount_usd_cents, final_total_usd_cents, payment_status, notes,
         company_name, company_address, company_phone, company_email, company_tax_vat_number, company_receipt_footer, company_logo_uri,
         quantity_method, direct_quantity, direct_unit_id, direct_unit_name, direct_unit_symbol,entered_at,driver_role)
-        VALUES (${Array.from({length:48},()=>'?').join(', ')})`,
-        id, transactionNumber, confirmedAt, customer.id, customer.name, project?.id ?? null, project?.name ?? null,
+        VALUES (${Array.from({length:49},()=>'?').join(', ')})`,
+        id, transactionNumber, confirmedAt, customer.id, customer.name, project?.id ?? null, place?.projectName ?? null, place?.subProjectName ?? null,
         project?.location ?? null, clean(draft.destinationAddress), item.id, item.name, item.internalCode, item.categoryName,
         driverName, draft.truckPlate.trim().toUpperCase(), crew?.id ?? null, draft.truckId || null, !isDirect && draft.requestedQuantityKg.trim() ? Number(draft.requestedQuantityKg) : null,
         isDirect ? 0 : Number(draft.emptyWeightKg), isDirect ? 1 : Number(draft.fullWeightKg), isDirect ? 1 : calculation.netWeightKg,
@@ -669,7 +709,7 @@ export class SqliteLoadRepository implements LoadRepository {
     const customers=[...options.customers];
     if(!customers.some(value=>value.id===row.customer_id)){const found=(await this.profiles.listCustomers()).find(value=>value.id===row.customer_id);if(found)customers.push(found);}
     const projects=[...options.projects];
-    if(row.project_id&&!projects.some(value=>value.id===row.project_id)){const found=await this.db.getFirstAsync<ProjectRow>('SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.id = ?',row.project_id);if(found)projects.push(projectFromRow(found));}
+    if(row.project_id&&!projects.some(value=>value.id===row.project_id)){const found=await this.db.getFirstAsync<ProjectRow>(`SELECT p.*, ${projectNameSql('p')} name, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.id = ?`,row.project_id);if(found)projects.push(projectFromRow(found));}
     const items=[...options.items];
     if(!items.some(value=>value.id===row.item_id)){const found=await this.db.getFirstAsync<ItemRow>('SELECT i.id, i.name, i.internal_code, i.default_unit_id, c.name category_name, i.default_receipt_price_usd_cents FROM catalog_items i JOIN categories c ON c.id = i.category_id WHERE i.id = ?',row.item_id);if(found)items.push({id:found.id,name:found.name,internalCode:found.internal_code,categoryName:found.category_name,defaultPriceUsd:found.default_receipt_price_usd_cents==null?null:found.default_receipt_price_usd_cents/100,defaultUnitId:found.default_unit_id});}
     const conversions=[...options.conversions];
@@ -730,14 +770,15 @@ export class SqliteLoadRepository implements LoadRepository {
     }
     const entered=isDirect?Number(effective.directQuantity.trim().replace(',','.')):null;
     const history=[...safeCorrectionHistory(row.correction_history_json),{correctedAt:now,correctedBy:'Admin',reason,changes}];
+    const place=project?await resolveRecordProject(this.db,project.id,row.project_id):null;
     const signaturePaths=effective.driverSignaturePaths;
     await this.db.withTransactionAsync(async()=>{
       await this.saveVersion(row,reason,changes,now);
-      await this.db.runAsync(`UPDATE loads SET confirmed_at=?,customer_id=?,customer_name=?,project_id=?,project_name=?,project_location=?,destination_address=?,item_id=?,item_name=?,item_code=?,category_name=?,
+      await this.db.runAsync(`UPDATE loads SET confirmed_at=?,customer_id=?,customer_name=?,project_id=?,project_name=?,sub_project_name=?,project_location=?,destination_address=?,item_id=?,item_name=?,item_code=?,category_name=?,
         driver_name=?,driver_profile_id=?,driver_role=?,truck_plate=?,truck_profile_id=?,requested_quantity_kg=?,empty_weight_kg=?,full_weight_kg=?,net_weight_kg=?,
         conversion_id=?,conversion_name=?,conversion_rule=?,output_unit_symbol=?,converted_quantity=?,billed_quantity=?,direct_quantity=?,direct_unit_id=?,direct_unit_name=?,direct_unit_symbol=?,
         unit_price_usd_cents=?,subtotal_usd_cents=?,vat_rate_basis_points=?,vat_amount_usd_cents=?,final_total_usd_cents=?,payment_status=?,notes=?,signature_json=?,signature_status=?,correction_history_json=?,updated_at=? WHERE id=?`,
-        confirmedAt,customer.id,customer.name,project?.id??null,project?.name??null,project?.location??null,clean(effective.destinationAddress),item.id,item.name,item.internalCode,item.categoryName,
+        confirmedAt,customer.id,customer.name,project?.id??null,place?.projectName??null,place?.subProjectName??null,project?.location??null,clean(effective.destinationAddress),item.id,item.name,item.internalCode,item.categoryName,
         driverName,crew?.id??null,crew?.role??null,effective.truckPlate.trim().toUpperCase(),effective.truckId||null,
         !isDirect&&effective.requestedQuantityKg.trim()?Number(effective.requestedQuantityKg):null,isDirect?0:Number(effective.emptyWeightKg),isDirect?1:Number(effective.fullWeightKg),isDirect?1:calculation.netWeightKg,
         conversionId,conversionName,conversionRule,outputSymbol,calculation.convertedQuantity,calculation.billedQuantity,

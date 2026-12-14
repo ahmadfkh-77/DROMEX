@@ -24,8 +24,8 @@ function downgradeTo70(db:SqliteTestDatabase){
 describe('migration 71',()=>{
   it('brings a fresh database to version 71 with the group columns',async()=>{
     const db=await migratedDatabaseWithProject(databases);
-    expect(DATABASE_VERSION).toBe(71);
-    expect(version(db)).toBe(71);
+    expect(DATABASE_VERSION).toBeGreaterThanOrEqual(71);
+    expect(version(db)).toBeGreaterThanOrEqual(71);
     expect(columns(db,'custom_directories')).toEqual(expect.arrayContaining(['belongs_to','title']));
     for(const table of ['driver_profiles','truck_profiles','machine_profiles'])expect(columns(db,table)).toContain('group_id');
   });

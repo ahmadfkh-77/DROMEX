@@ -1,7 +1,7 @@
 import type { LoadCorrectionContext } from '../../domain/loadCorrection';
 import type {
   ConfirmedLoad, ConversionDraft, ConversionOption, LoadCorrectionDraft, LoadDraft, LoadSetupOptions,
-  MachineDraft, MachineProfile, MeasurementUnit, Project, ProjectDraft, ProjectInformationDraft, TruckDraft, TruckProfile, UnitDraft,
+  MachineDraft, MachineProfile, MeasurementUnit, Project, ProjectDraft, SubProjectDraft, ProjectInformationDraft, TruckDraft, TruckProfile, UnitDraft,
 } from '../../domain/loads';
 import type { PersonDraft, PersonProfile } from '../../domain/people';
 import type { GroupChoice } from '../../domain/directoryGroups';
@@ -27,6 +27,8 @@ export interface LoadRepository {
   removeConversion(id:string):Promise<'deleted'|'deactivated'>;
   setConversionActive(id:string,isActive:boolean):Promise<void>;
   createProject(draft: ProjectDraft): Promise<Project>;
+  /** DEC-585. Adds a location inside a main project. It appears in listProjects with parentProjectId set. */
+  createSubProject(parentProjectId: string, draft: SubProjectDraft): Promise<Project>;
   listProjects(): Promise<Project[]>;
   updateProjectStatus(projectId: string, status: Project['status']): Promise<void>;
   updateProjectStartDate(projectId: string, startDate: string): Promise<Project>;

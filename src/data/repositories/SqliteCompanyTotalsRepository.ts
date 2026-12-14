@@ -8,6 +8,7 @@ import {
 import type {CompanyTotalsRecord,CompanyTotalsRepository,UsageRecord} from './CompanyTotalsRepository';
 import {COMPANY_LOAD_RECORDS,customerMatchSql,SUPPLIER_LOAD_RECORDS,snapshotFromRow,type RecordRow} from './recordSnapshotSql';
 import {readDocumentLinks} from './SqliteBusinessDocumentRepository';
+import {projectNameSql} from './projectPlace';
 
 type Row=Record<string,unknown>;
 const text=(value:unknown)=>typeof value==='string'?value:value==null?'':String(value);
@@ -98,7 +99,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     const [where,params]=recordConditions(filters);
     const rows=await this.db.getAllAsync<Row>(`${RECORDS}
       SELECT recs.record_type, recs.item_key, COALESCE(MAX(ci.name), MAX(recs.item_name)) item_name,
-        ${PROJECT_KEY} project_key, COALESCE(MAX(p.name), MAX(recs.project_name)) project_name,
+        ${PROJECT_KEY} project_key, COALESCE(MAX(${projectNameSql('p')}), MAX(recs.project_name)) project_name,
         ${SUPPLIER_KEY} supplier_key, COALESCE(MAX(s.name), MAX(CASE WHEN recs.record_type = 'supplier_load' THEN recs.party_name ELSE recs.supplier_name END)) supplier_name,
         recs.unit_key, MAX(recs.unit_symbol) unit_symbol, SUM(recs.quantity) quantity, COUNT(*) record_count,
         SUM(recs.total_cents) value_cents, COUNT(recs.unit_price_cents) priced_count,
@@ -128,7 +129,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     if(filters.itemKey){where.push(`${itemKey} = ?`);params.push(filters.itemKey);}
     if(filters.unitKey){where.push(`${unitKey} = ?`);params.push(filters.unitKey);}
     const rows=await this.db.getAllAsync<Row>(`SELECT json_extract(m.value,'$.movement') movement, ${itemKey} item_key,
-        COALESCE(MAX(ci.name), MAX(json_extract(m.value,'$.itemName'))) item_name, r.project_id project_key, MAX(p.name) project_name,
+        COALESCE(MAX(ci.name), MAX(json_extract(m.value,'$.itemName'))) item_name, r.project_id project_key, MAX(${projectNameSql('p')}) project_name,
         ${unitKey} unit_key, MAX(json_extract(m.value,'$.unitSymbol')) unit_symbol, SUM(json_extract(m.value,'$.quantity')) quantity, COUNT(*) record_count
       FROM daily_project_reports r JOIN json_each(CASE WHEN json_valid(r.materials_json) AND json_type(r.materials_json) = 'array' THEN r.materials_json ELSE '[]' END) m
         LEFT JOIN catalog_items ci ON ci.id = json_extract(m.value,'$.itemId') LEFT JOIN projects p ON p.id = r.project_id
@@ -174,7 +175,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     if(filters.projectKey){where.push('r.project_id = ?');params.push(filters.projectKey);}
     if(filters.itemKey){where.push("CASE WHEN json_extract(m.value,'$.itemId') IS NOT NULL THEN 'id:' || json_extract(m.value,'$.itemId') ELSE 'name:' || lower(trim(json_extract(m.value,'$.itemName'))) END = ?");params.push(filters.itemKey);}
     if(filters.unitKey){where.push("COALESCE(json_extract(m.value,'$.unitId'), 'symbol:' || json_extract(m.value,'$.unitSymbol')) = ?");params.push(filters.unitKey);}
-    const rows=await this.db.getAllAsync<Row>(`SELECT r.id, r.project_id, p.name project_name, r.work_date, SUM(json_extract(m.value,'$.quantity')) quantity, MAX(json_extract(m.value,'$.unitSymbol')) unit_symbol
+    const rows=await this.db.getAllAsync<Row>(`SELECT r.id, r.project_id, ${projectNameSql('p')} project_name, r.work_date, SUM(json_extract(m.value,'$.quantity')) quantity, MAX(json_extract(m.value,'$.unitSymbol')) unit_symbol
       FROM daily_project_reports r JOIN json_each(CASE WHEN json_valid(r.materials_json) AND json_type(r.materials_json) = 'array' THEN r.materials_json ELSE '[]' END) m
         LEFT JOIN projects p ON p.id = r.project_id
       WHERE ${where.join(' AND ')} GROUP BY r.id ORDER BY r.work_date DESC, r.id LIMIT ?`,...params as never[],limit);
@@ -189,7 +190,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     const rows=await this.db.getAllAsync<Row>(`${RECORDS}
       SELECT CASE WHEN recs.load_number IS NULL THEN '${LEGACY_SERIES_KEY}' ELSE COALESCE(recs.series_id,'${LEGACY_SERIES_KEY}') END series_key,
         MAX(ls.prefix) series_prefix, COALESCE(MAX(ls.display_name), MAX(recs.load_number_series_name)) series_name,
-        recs.item_key, COALESCE(MAX(ci.name), MAX(recs.item_name)) item_name, ${PROJECT_KEY} project_key, COALESCE(MAX(p.name), MAX(recs.project_name)) project_name,
+        recs.item_key, COALESCE(MAX(ci.name), MAX(recs.item_name)) item_name, ${PROJECT_KEY} project_key, COALESCE(MAX(${projectNameSql('p')}), MAX(recs.project_name)) project_name,
         recs.unit_key, MAX(recs.unit_symbol) unit_symbol, recs.record_status, SUM(recs.quantity) quantity, COUNT(*) load_count
       FROM recs LEFT JOIN load_number_series ls ON ls.id = recs.series_id LEFT JOIN catalog_items ci ON recs.item_key = 'id:' || ci.id LEFT JOIN projects p ON p.id = recs.project_id
       WHERE ${where.join(' AND ')}

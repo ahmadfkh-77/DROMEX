@@ -13,7 +13,7 @@ export type DocumentViewData = {
   companyEmail: string | null; companyTaxVatNumber: string | null; companyReceiptFooter: string | null;
   /** DEC-504. The company load number; null or absent for a legacy load. On a draft it is the number the load will receive when confirmed. */
   loadNumber?: string | null;
-  transactionNumber: string; dateTime: string; customerName: string; projectName: string | null;
+  transactionNumber: string; dateTime: string; customerName: string; projectName: string | null; locationName?: string | null;
   destinationAddress: string | null; itemName: string; driverName: string;
   /** DEC-477. Role served on this load; absent or null on a pre-DEC-477 load, which reads Driver. */
   driverRole?: TruckCrewRole | null; truckPlate: string;
@@ -64,7 +64,7 @@ export function LoadDocuments({ data, isDraft, kind, paper: controlledPaper, inc
         <Line label="Transaction" value={missing(data.transactionNumber)} />
         <Line label="Date" value={data.dateTime ? new Date(data.dateTime).toLocaleString() : '—'} />
         <Line label="Customer" value={missing(data.customerName)} />
-        {data.projectName ? <Line label="Project" value={data.projectName} /> : null}
+        {data.projectName ? <Line label="Project" value={data.projectName} /> : null}{data.locationName ? <Line label="Location" value={data.locationName} /> : null}
         <Line label="Item" value={missing(data.itemName)} />
         {tab === 'receipt' ? (
           <>

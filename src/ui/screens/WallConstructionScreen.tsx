@@ -16,6 +16,7 @@ import {WallDiagramView} from '../components/WallDiagramView';
 import {layerRowsFromDrafts,WallLayersEditor,type LayerRowForm} from '../components/WallLayersEditor';
 import {FoundationConstructionNavigator} from './FoundationConstructionNavigator';
 import {colors, radius} from '../theme';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
 
 const f=(value:number,digits=2)=>value.toLocaleString(undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits});
 const pair=(first:number,firstUnit:string,second:number,secondUnit:string)=>[first?`${f(first)} ${firstUnit}`:null,second?`${f(second)} ${secondUnit}`:null].filter(Boolean).join(' · ');
@@ -29,6 +30,7 @@ const pair=(first:number,firstUnit:string,second:number,secondUnit:string)=>[fir
  */
 export function WallConstructionScreen({repository,liftRepository,onBack,initialProjectId}:{repository:WallRepository;liftRepository:ConstructionLiftRepository;onBack:()=>void;initialProjectId?:string|null}){
   const locked=!!initialProjectId;
+  const tree=useProjectTree(),lockedFamily=locked&&tree.hasSubProjects(initialProjectId!);
   const[projects,setProjects]=useState<{id:string;name:string;customerName:string;location:string;status:string}[]>([]);
   const[projectId,setProjectId]=useState<string|null>(initialProjectId??null);
   const[sections,setSections]=useState<ConstructionSection[]>([]);
@@ -63,6 +65,9 @@ export function WallConstructionScreen({repository,liftRepository,onBack,initial
 
   const toggleSection=(id:string)=>setOpenSections(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next;});
 
+  // DEC-585. Old General sections stay visible under the main project; new work names a sub-project.
+  const needsSub=tree.needsSubProject(projectId??'');
+
   async function createFoundation(){
     if(!projectId||!creatingFoundationSection)return;
     setBusy(true);setError(null);setMessage(null);
@@ -85,11 +90,12 @@ export function WallConstructionScreen({repository,liftRepository,onBack,initial
     {error?<Feedback kind="error">{error}</Feedback>:null}
     {message?<Feedback kind="success">{message}</Feedback>:null}
 
-    {!locked?<AppCard title="Project"><SearchableSelect label="Project *" options={projects.map(value=>({id:value.id,label:value.name,detail:`${value.customerName} · ${value.location}`}))} selectedId={projectId??''} onSelect={setProjectId} placeholder="Choose an active project"/></AppCard>:null}
+    {!locked||lockedFamily?<AppCard title="Project"><ProjectPicker label="Project *" options={projects.filter(value=>!lockedFamily||tree.mainIdOf(value.id)===initialProjectId).map(value=>({id:value.id,label:value.name,detail:`${value.customerName} · ${value.location}`}))} selectedId={projectId??''} onSelect={setProjectId} placeholder="Choose an active project"/></AppCard>:null}
+    {needsSub?<Feedback kind="warning">{SUB_PROJECT_ISSUE}</Feedback>:null}
 
     {!projectId?<EmptyState title="Choose a project" body="Select a project above to see its Construction Sections and Foundations."/>:loading?<Text style={styles.detail} accessibilityLiveRegion="polite">Loading…</Text>:<>
       <AppCard title="Construction Sections" hint="Each section can hold several independent foundations.">
-        {!creatingSection?<AppButton label="+ New Construction Section" tone="secondary" onPress={()=>setCreatingSection(true)}/>:<View style={styles.createForm}>
+        {needsSub?null:!creatingSection?<AppButton label="+ New Construction Section" tone="secondary" onPress={()=>setCreatingSection(true)}/>:<View style={styles.createForm}>
           <AppField label="Section name *" value={sectionName} onChangeText={setSectionName} placeholder="Example: Section A, North Retaining Wall"/>
           <AppField label="Location (optional)" value={sectionLocation} onChangeText={setSectionLocation} placeholder="Example: Km 3+000"/>
           <AppField label="Description (optional)" value={sectionDescription} onChangeText={setSectionDescription} multiline/>
@@ -120,7 +126,7 @@ export function WallConstructionScreen({repository,liftRepository,onBack,initial
                 <FoundationGeometryForm form={foundationForm} onChange={patch=>setFoundationForm({...foundationForm,...patch})} busy={busy} error={null} saveLabel="Save Foundation"
                   onSave={()=>void createFoundation()}/>
                 <AppButton label="Cancel" tone="secondary" onPress={()=>setCreatingFoundationSection(null)}/>
-              </View>:<AppButton label="+ New Foundation In This Section" tone="secondary" onPress={()=>{setFoundationForm(emptyFoundationForm());setCreatingFoundationSection(section.id);}}/>}
+              </View>:tree.needsSubProject(projectId??'',section.projectId)?null:<AppButton label="+ New Foundation In This Section" tone="secondary" onPress={()=>{setFoundationForm(emptyFoundationForm());setCreatingFoundationSection(section.id);}}/>}
             </AppCard>
           </ExpandableMenuSection>;
         })}

@@ -4,6 +4,7 @@ import Svg,{Circle,Path} from 'react-native-svg';
 import type {Project} from '../../domain/loads';
 import {createGroups,type CreateAction,type CreateTone} from '../../domain/createActions';
 import {colors} from '../theme';
+import {useProjectTree} from './ProjectPicker';
 
 export type {CreateAction};
 type Tone=CreateTone;
@@ -30,9 +31,10 @@ function ActionIcon({id,color}:{id:CreateAction;color:string}){
 
 export function CreateActionSheet({visible,activeProject,onClose,onSelect,onSelectProject,onOpenProjects,loadProjects}:{visible:boolean;activeProject:Project|null;onClose:()=>void;onSelect:(action:CreateAction)=>void;onSelectProject:(project:Project|null)=>void;onOpenProjects:()=>void;loadProjects:()=>Promise<Project[]>}){
   const[picking,setPicking]=useState(false),[projects,setProjects]=useState<Project[]|null>(null),[search,setSearch]=useState('');
+  const{nameOf}=useProjectTree();
   useEffect(()=>{if(!visible){setPicking(false);setSearch('');}},[visible]);
   useEffect(()=>{if(!picking)return;let mounted=true;setProjects(null);void loadProjects().then(list=>{if(mounted)setProjects(list.filter(project=>project.status==='active'));}).catch(()=>{if(mounted)setProjects([]);});return()=>{mounted=false;};},[picking,loadProjects]);
-  const shown=useMemo(()=>{const query=search.trim().toLocaleLowerCase('en-US');if(!projects||!query)return projects??[];return projects.filter(project=>`${project.name} ${project.customerName} ${project.location}`.toLocaleLowerCase('en-US').includes(query));},[projects,search]);
+  const shown=useMemo(()=>{const query=search.trim().toLocaleLowerCase('en-US');if(!projects||!query)return projects??[];return projects.filter(project=>`${nameOf(project.id,project.name)} ${project.customerName} ${project.location}`.toLocaleLowerCase('en-US').includes(query));},[projects,search,nameOf]);
   const choose=(project:Project|null)=>{onSelectProject(project);setPicking(false);setSearch('');};
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={picking?()=>setPicking(false):onClose}><KeyboardAvoidingView style={styles.flex} behavior={Platform.OS==='ios'?'padding':undefined}><View style={styles.overlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close"/>
     <View style={styles.sheet}><View style={styles.handle}/>
@@ -42,12 +44,12 @@ export function CreateActionSheet({visible,activeProject,onClose,onSelect,onSele
         {projects&&projects.length===0?<View style={styles.empty}><Text style={styles.emptyTitle}>No active projects</Text><Text style={styles.emptyBody}>Create a project, or reactivate a completed one, then come back.</Text><TouchableOpacity style={styles.emptyButton} onPress={onOpenProjects} accessibilityRole="button"><Text style={styles.emptyButtonText}>Open Projects</Text></TouchableOpacity></View>:<>
           <TextInput style={styles.search} value={search} onChangeText={setSearch} placeholder="Search name, customer, location" placeholderTextColor={colors.muted} autoCorrect={false} accessibilityLabel="Search projects"/>
           <ScrollView contentContainerStyle={styles.options} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {projects===null?<Text style={styles.emptyBody}>Loading projects…</Text>:shown.length===0?<Text style={styles.emptyBody}>No project matches your search.</Text>:shown.map(project=>{const selected=project.id===activeProject?.id;return <TouchableOpacity key={project.id} style={[styles.option,selected&&styles.optionSelected]} onPress={()=>choose(project)} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={`${project.name}, ${project.customerName}, ${project.location}`}><View style={styles.flex}><Text style={styles.optionTitle} numberOfLines={1}>{project.name}</Text><Text style={styles.tileHint} numberOfLines={1}>{`${project.customerName} · ${project.location}`}</Text></View>{selected?<Text style={styles.arrow}>✓</Text>:null}</TouchableOpacity>;})}
+            {projects===null?<Text style={styles.emptyBody}>Loading projects…</Text>:shown.length===0?<Text style={styles.emptyBody}>No project matches your search.</Text>:shown.map(project=>{const selected=project.id===activeProject?.id;return <TouchableOpacity key={project.id} style={[styles.option,selected&&styles.optionSelected]} onPress={()=>choose(project)} accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={`${nameOf(project.id,project.name)}, ${project.customerName}, ${project.location}`}><View style={styles.flex}><Text style={styles.optionTitle} numberOfLines={1}>{nameOf(project.id,project.name)}</Text><Text style={styles.tileHint} numberOfLines={1}>{`${project.customerName} · ${project.location}`}</Text></View>{selected?<Text style={styles.arrow}>✓</Text>:null}</TouchableOpacity>;})}
             {projects&&activeProject?<TouchableOpacity style={[styles.option,styles.optionClear]} onPress={()=>choose(null)} accessibilityRole="button" accessibilityLabel="No project. Clear the chosen project"><View style={styles.flex}><Text style={[styles.optionTitle,styles.projectNone]}>No project</Text><Text style={styles.tileHint}>Clear the chosen project</Text></View></TouchableOpacity>:null}
           </ScrollView></>}
       </>:<>
-      <TouchableOpacity style={styles.projectBar} onPress={()=>setPicking(true)} accessibilityRole="button" accessibilityLabel={activeProject?`Project ${activeProject.name}. Change`:'No project chosen. Choose one'}>
-        <View style={styles.flex}><Text style={styles.projectLabel}>PROJECT</Text><Text style={[styles.projectName,!activeProject&&styles.projectNone]} numberOfLines={1}>{activeProject?.name??'None chosen'}</Text></View>
+      <TouchableOpacity style={styles.projectBar} onPress={()=>setPicking(true)} accessibilityRole="button" accessibilityLabel={activeProject?`Project ${nameOf(activeProject.id,activeProject.name)}. Change`:'No project chosen. Choose one'}>
+        <View style={styles.flex}><Text style={styles.projectLabel}>PROJECT</Text><Text style={[styles.projectName,!activeProject&&styles.projectNone]} numberOfLines={1}>{activeProject?nameOf(activeProject.id,activeProject.name):'None chosen'}</Text></View>
         <Text style={styles.change}>{activeProject?'Change':'Choose'}</Text>
       </TouchableOpacity>
       <ScrollView contentContainerStyle={styles.groups} showsVerticalScrollIndicator={false}>

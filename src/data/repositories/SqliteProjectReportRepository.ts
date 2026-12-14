@@ -16,6 +16,7 @@ import { buildLiftReportGroup, liftHasActivityOn } from '../../domain/constructi
 import { SqliteConstructionLiftRepository } from './SqliteConstructionLiftRepository';
 import { SqliteWallRepository, wallConsumptionFromRow, type WallConsumptionRow } from './SqliteWallRepository';
 import type { ProjectReportRepository } from './ProjectReportRepository';
+import { projectNameSql, resolveRecordProject } from './projectPlace';
 
 type ReportRow = {
   id: string; project_id: string; work_date: string; work_description: string; workers_json: string;
@@ -109,7 +110,7 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     const [projects, items, units, company, people, trucks, machines, priorReports, agencies, customDirectories, supervisors] = await Promise.all([
       // LEFT JOIN, not filtered to active agencies: a project's own current assignment must stay
       // resolvable and visible even after that agency is later deactivated (DEC-417).
-      this.db.getAllAsync<{ id: string; name: string; customer_name: string; location: string; status: 'active' | 'completed';start_date:string|null;end_date:string|null;consulting_agency_id:string|null;agency_name_en:string|null;agency_name_ar:string|null;agency_is_active:number|null }>(`SELECT p.id, p.name, c.name customer_name, p.location, p.status,p.start_date,p.end_date, p.consulting_agency_id, ca.name_en agency_name_en, ca.name_ar agency_name_ar, ca.is_active agency_is_active FROM projects p JOIN customers c ON c.id = p.customer_id LEFT JOIN consulting_agencies ca ON ca.id = p.consulting_agency_id WHERE p.is_archived=0 ORDER BY p.status, p.name COLLATE NOCASE`),
+      this.db.getAllAsync<{ id: string; name: string; customer_name: string; location: string; status: 'active' | 'completed';start_date:string|null;end_date:string|null;consulting_agency_id:string|null;agency_name_en:string|null;agency_name_ar:string|null;agency_is_active:number|null }>(`SELECT p.id, ${projectNameSql('p')} name, c.name customer_name, p.location, p.status,p.start_date,p.end_date, p.consulting_agency_id, ca.name_en agency_name_en, ca.name_ar agency_name_ar, ca.is_active agency_is_active FROM projects p JOIN customers c ON c.id = p.customer_id LEFT JOIN consulting_agencies ca ON ca.id = p.consulting_agency_id WHERE p.is_archived=0 ORDER BY p.status, ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<{ id: string; name: string; category_name: string }>(`SELECT i.id, i.name, c.name category_name FROM catalog_items i JOIN categories c ON c.id = i.category_id WHERE i.is_active = 1 AND i.daily_reports_enabled = 1 ORDER BY i.name COLLATE NOCASE`),
       this.db.getAllAsync<{ id: string; name: string; symbol: string }>('SELECT id, name, symbol FROM measurement_units WHERE is_active = 1 ORDER BY name COLLATE NOCASE'),
       this.db.getFirstAsync<{ company_name:string;logo_uri:string|null;address:string|null;phone:string|null;email:string|null;tax_vat_number:string|null;ministry_name:string|null;ministry_name_ar:string|null;ministry_logo_uri:string|null;consulting_agency_name:string|null;consulting_agency_name_ar:string|null;custom_header_en:string|null;custom_header_ar:string|null }>("SELECT company_name,logo_uri,address,phone,email,tax_vat_number,ministry_name,ministry_name_ar,ministry_logo_uri,consulting_agency_name,consulting_agency_name_ar,custom_header_en,custom_header_ar FROM company_settings WHERE id='company'"),
@@ -300,6 +301,8 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     const existing = await this.getReportForDate(draft.projectId, draft.workDate);
     if(draft.id&&existing&&existing.id!==draft.id)throw new Error('A daily report already exists for this project and work date. Open that report instead.');
     const id = draft.id ?? existing?.id ?? makeId('daily_report'); const now = new Date().toISOString();
+    // DEC-585. Only a new report is checked: an existing one keeps its project (the update never moves it).
+    if (!await this.db.getFirstAsync('SELECT 1 one FROM daily_project_reports WHERE id = ?', id)) await resolveRecordProject(this.db, draft.projectId);
     await this.db.withTransactionAsync(async () => {
       const safety:WorkerSafetyEntry[]=[
         ...draft.workers.map(worker=>(draft.workerSafety??[]).find(value=>value.workerName===worker&&(value.participantType??'worker')==='worker')??{workerName:worker,participantType:'worker' as const,status:'not_checked' as const,missingItems:[],notes:''}),

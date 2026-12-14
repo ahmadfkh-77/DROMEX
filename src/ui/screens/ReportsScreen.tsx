@@ -1,6 +1,7 @@
 import {formatFuelPriceUsd} from "../../domain/fuel";
 import {useExportHeader} from '../components/useExportHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
 import type {BusinessDocumentRepository} from '../../data/repositories/BusinessDocumentRepository';
 import {deriveInclusion,inclusionLabel,type DocumentLink} from '../../domain/businessDocuments';
 import {loadNumberLabel} from '../../domain/loadNumberSeries';
@@ -102,6 +103,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     }
   }, [repository]);
   useEffect(() => { void refreshSetup(); }, [refreshSetup]);
+  const tree=useProjectTree();
   useEffect(()=>{if(!setup||!initialProjectId||initializedProject.current===initialProjectId)return;const selected=setup.projects.find(value=>value.id===initialProjectId);if(!selected)return;initializedProject.current=initialProjectId;setSelectedProjectId(selected.id);setProject(selected);if(startNewReport&&selected.status==='active')void openNewReport(selected);},[initialProjectId,setup,startNewReport]);
   useEffect(() => {
     void businessReportRepository.getReportData().then(data => {
@@ -146,6 +148,8 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
 
   async function openNewReport(selectedProject: ReportProject) {
     setError(null); setMessage(null);
+    // DEC-585. A main project with sub-projects opens its history only; each location has its own report.
+    if(tree.needsSubProject(selectedProject.id))return;
     // DEC-417: a new report inherits the project's current agency as a snapshot, taken once, right
     // now. Not gated on showConsultingAgency -- the switch itself still defaults to Off; inheriting
     // a name never turns the header on by itself.
@@ -217,6 +221,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
   if (!setup) return <ScrollView contentContainerStyle={styles.content}><Header eyebrow="OPERATIONS" title="Reports" onBack={onBack}/><View style={styles.centerState}><ActivityIndicator size="large" color={colors.brand}/><Text style={styles.helper}>Loading reports…</Text></View></ScrollView>;
   if (draft && project) return <DailyReportEditor setup={setup} project={project} draft={draft} onOpenPdfSettings={onOpenPdfSettings} reports={reports} loadLinks={loadLinks} linkedLoads={linkedLoads} linkedQuarryLoads={linkedQuarryLoads} linkedFuelFills={linkedFuelFills} linkedWasteDumps={linkedWasteDumps} linkedWallWork={linkedWallWork} linkedFoundationActivity={linkedFoundationActivity} includeFoundationSection={includeFoundationSection} onToggleFoundationSection={value=>{setIncludeFoundationSection(value);void Storage.setItem(FOUNDATION_SECTION_PREFERENCE_KEY,serializeFoundationSectionPreference(value));}} contractProgress={contractProgress} includeWallSection={includeWallSection} includeContractSection={includeContractSection} includeContractWholeProject={includeContractWholeProject} onToggleSectionPreference={toggleSectionPreference} busy={busy} error={error} reducedMotion={reducedMotion} onChange={setDraft} onSave={() => void save()} onBack={() => setDraft(null)} onOpenReport={editReport}/>;
   if (project) {
+    const familyId=tree.mainIdOf(project.id),inFamily=tree.hasSubProjects(familyId),needsSub=tree.needsSubProject(project.id);
     const visibleReports=reports.slice(0,historyVisible);
     const remaining=reports.length-visibleReports.length;
     return (
@@ -224,8 +229,10 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
       <Header eyebrow="PROJECT REPORTS" title={project.name} onBack={() => { setProject(null); setReports([]); setMessage(null); }} />
       <IdentityCard project={project} subtitle={`${reports.length} report${reports.length===1?'':'s'} on file`}/>
       <WorkbookLanguagePicker locale={workbookLocale} onChange={setWorkbookLocale}/>
+      {inFamily?<ProjectPicker previousId={familyId} label="Project" options={setup.projects.filter(value=>tree.mainIdOf(value.id)===familyId).map(value=>({id:value.id,label:value.name,detail:`${value.customerName} · ${value.status}`}))} selectedId={project.id} onSelect={id=>{const next=setup.projects.find(value=>value.id===id);if(next&&next.id!==project.id){setReports([]);setMessage(null);setError(null);setProject(next);}}}/>:null}
       {error ? <Text style={styles.error}>{error}</Text> : null}{message ? <Text style={styles.success}>{message}</Text> : null}
-      {project.status === 'active' ? <TouchableOpacity style={styles.primary} onPress={() => void openNewReport(project)} accessibilityRole="button"><Text style={styles.primaryText}>Make Daily Report</Text><Text style={styles.primaryHint}>The project is selected automatically · draft autosaves locally</Text></TouchableOpacity> : <><Text style={styles.notice}>This project is completed. Its reports remain available, but a new report cannot be created until the project is reactivated.</Text>{exportHeader.picker}<SectionSwitch value={includeContractSection} onChange={value=>toggleSectionPreference('contract',value)} label="Include Quantity Targets" hint={describeContractSectionPreference(includeContractSection)}/><SectionSwitch value={includeContractWholeProject} disabled={!includeContractSection} onChange={value=>toggleSectionPreference('contractWhole',value)} label="Include whole-project completion" hint={describeContractWholeProjectPreference(includeContractWholeProject)}/><TouchableOpacity style={styles.completionExport} disabled={busy} onPress={()=>void shareCompletion()} accessibilityRole="button"><Text style={styles.completionExportTitle}>{busy?'Creating final PDF…':'Create Full Project PDF'}</Text><Text style={styles.completionExportHint}>Start-to-finish summary, daily timeline, loads, waste, working time, issues, people, equipment, and photos</Text></TouchableOpacity></>}
+      {needsSub&&project.status === 'active'?<Text style={styles.helper}>{SUB_PROJECT_ISSUE}</Text>:null}
+      {project.status === 'active' ? needsSub ? null : <TouchableOpacity style={styles.primary} onPress={() => void openNewReport(project)} accessibilityRole="button"><Text style={styles.primaryText}>Make Daily Report</Text><Text style={styles.primaryHint}>The project is selected automatically · draft autosaves locally</Text></TouchableOpacity> : <><Text style={styles.notice}>This project is completed. Its reports remain available, but a new report cannot be created until the project is reactivated.</Text>{exportHeader.picker}<SectionSwitch value={includeContractSection} onChange={value=>toggleSectionPreference('contract',value)} label="Include Quantity Targets" hint={describeContractSectionPreference(includeContractSection)}/><SectionSwitch value={includeContractWholeProject} disabled={!includeContractSection} onChange={value=>toggleSectionPreference('contractWhole',value)} label="Include whole-project completion" hint={describeContractWholeProjectPreference(includeContractWholeProject)}/><TouchableOpacity style={styles.completionExport} disabled={busy} onPress={()=>void shareCompletion()} accessibilityRole="button"><Text style={styles.completionExportTitle}>{busy?'Creating final PDF…':'Create Full Project PDF'}</Text><Text style={styles.completionExportHint}>Start-to-finish summary, daily timeline, loads, waste, working time, issues, people, equipment, and photos</Text></TouchableOpacity></>}
       <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Report history</Text><Text style={styles.historyCount}>{reports.length}</Text></View>
       {visibleReports.length ? <>{visibleReports.map((report) => {
         const exportingThis=dailyExportingId===report.id;
@@ -266,7 +273,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
       <View style={styles.projectSelector}>
         <View style={styles.projectSelectorHeader}><View style={styles.projectSelectorCopy}><Text style={styles.projectSelectorEyebrow}>PROJECT ACCESS</Text><Text style={styles.projectSelectorTitle}>Select a project</Text><Text style={styles.projectSelectorHint}>Search once, then open its complete daily-report history.</Text></View><DoubleDiagonalMark contrast /></View>
         <View style={styles.projectSelectorBody}>
-        <SearchableSelect
+        <ProjectPicker
           label="Project *"
           options={setup.projects.map((value) => ({ id: value.id, label: value.name, detail: `${value.customerName} · ${value.status}` }))}
           selectedId={selectedProjectId}

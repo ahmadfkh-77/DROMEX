@@ -1,3 +1,4 @@
+import {printedProject} from '../domain/projectPlace';
 import {Buffer} from 'buffer';
 
 import {directConversionLines,type ConfirmedLoad} from '../domain/loads';
@@ -73,7 +74,9 @@ export function buildReceiptSlip(record:ConfirmedLoad,kind:LoadDocumentKind,pape
   row('Transaction',record.transactionNumber,{oneLine:true});
   row('Date',printedDateTime(record.confirmedAt),{oneLine:true});
   row('Customer',record.customerName);
-  if(record.projectName)row('Project',record.projectName);
+  const place=printedProject(record);
+  if(place.project)row('Project',place.project);
+  if(place.location)row('Location',place.location);
   row('Item',record.itemName);
   divider();
   const conversion=includeConversion?directConversionLines(record):null;

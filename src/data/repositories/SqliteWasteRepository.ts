@@ -3,18 +3,19 @@ import type {DriverProfile,Project,TruckProfile} from '../../domain/loads';
 import {asWasteLocation,normalizeWasteLabel,type WasteCounterDraft,type WasteCounterPreset,type WasteDump,type WasteDumpDraft,type WasteLocation,type WasteProjectSummary,type WasteSetup,type WasteSiteSummary} from '../../domain/waste';
 import type {WasteHistoryRow} from '../../domain/wasteHistory';
 import type {WasteRepository} from './WasteRepository';
+import {projectNameSql,resolveRecordProject} from './projectPlace';
 type Row={id:string;project_id:string|null;project_name:string|null;company_site_id:string|null;company_site_name:string|null;site_current_name:string|null;work_date:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_profile_id:string|null;truck_plate:string|null;driver_profile_id:string|null;driver_name:string|null;notes:string|null;status:'Active'|'Cancelled';cancellation_reason:string|null;cancelled_at:string|null;created_at:string;updated_at:string};
 type CounterRow={id:string;project_id:string|null;company_site_id:string|null;driver_profile_id:string;driver_name:string;truck_profile_id:string;truck_plate:string;material_type:string|null;dump_location:string|null;notes:string|null;created_at:string;updated_at:string};
 const makeId=()=>`waste_dump_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`;const clean=(v:string)=>v.trim().replace(/\s+/g,' ')||null;const date=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function recordTime(workDate:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(workDate)||workDate>date())throw new Error('Record date must be today or a valid past date.');const now=new Date(),[year=0,month=0,day=0]=workDate.split('-').map(Number),value=new Date(year,month-1,day,now.getHours(),now.getMinutes(),now.getSeconds(),now.getMilliseconds());if(date(value)!==workDate)throw new Error('Select a valid record date.');return value.toISOString();}
 function fromRow(r:Row):WasteDump{return{id:r.id,projectId:r.project_id,projectName:r.project_name,companySiteId:r.company_site_id,companySiteName:r.company_site_id?(r.company_site_name??r.site_current_name):null,workDate:r.work_date,dumpedAt:r.dumped_at,materialType:r.material_type,dumpLocation:r.dump_location,truckProfileId:r.truck_profile_id,truckPlate:r.truck_plate,driverProfileId:r.driver_profile_id,driverName:r.driver_name,notes:r.notes,status:r.status,cancellationReason:r.cancellation_reason,cancelledAt:r.cancelled_at,createdAt:r.created_at,updatedAt:r.updated_at};}
-const select=`SELECT w.*,p.name project_name,s.name site_current_name FROM waste_dumps w LEFT JOIN projects p ON p.id=w.project_id LEFT JOIN company_sites s ON s.id=w.company_site_id`;
+const select=`SELECT w.*,${projectNameSql('p')} project_name,s.name site_current_name FROM waste_dumps w LEFT JOIN projects p ON p.id=w.project_id LEFT JOIN company_sites s ON s.id=w.company_site_id`;
 const counterSelect=`SELECT x.*,d.name driver_name,t.plate truck_plate FROM waste_counter_presets x JOIN driver_profiles d ON d.id=x.driver_profile_id JOIN truck_profiles t ON t.id=x.truck_profile_id`;
 const counterFromRow=(r:CounterRow):WasteCounterPreset=>({id:r.id,projectId:r.project_id,companySiteId:r.company_site_id,driverProfileId:r.driver_profile_id,driverName:r.driver_name,truckProfileId:r.truck_profile_id,truckPlate:r.truck_plate,materialType:r.material_type,dumpLocation:r.dump_location,notes:r.notes,createdAt:r.created_at,updatedAt:r.updated_at});
 export class SqliteWasteRepository implements WasteRepository{constructor(private readonly db:SQLiteDatabase){}
   async getSetup():Promise<WasteSetup>{
     const [projects,drivers,trucks,sites]=await Promise.all([
-      this.db.getAllAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:'active'|'completed';notes:string|null;start_date:string|null;end_date:string|null}>(`SELECT p.*,c.name customer_name FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.status='active' AND p.is_archived=0 ORDER BY p.name COLLATE NOCASE`),
+      this.db.getAllAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:'active'|'completed';notes:string|null;start_date:string|null;end_date:string|null}>(`SELECT p.*,${projectNameSql('p')} name,c.name customer_name FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.status='active' AND p.is_archived=0 ORDER BY ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<{id:string;name:string;phone:string|null;license_number:string|null;notes:string|null;is_active:number}>("SELECT * FROM driver_profiles WHERE is_active=1 AND person_role='driver' ORDER BY name COLLATE NOCASE"),
       this.db.getAllAsync<{id:string;plate:string;make_model:string|null;capacity_kg:number|null;owner_name:string|null;notes:string|null;is_active:number}>('SELECT * FROM truck_profiles WHERE is_active=1 ORDER BY plate COLLATE NOCASE'),
       this.db.getAllAsync<{id:string;name:string}>('SELECT id,name FROM company_sites WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
@@ -22,7 +23,7 @@ export class SqliteWasteRepository implements WasteRepository{constructor(privat
     return{companySites:sites.map(site=>({id:site.id,name:site.name})),projects:projects.map((p):Project=>({id:p.id,customerId:p.customer_id,customerName:p.customer_name,name:p.name,location:p.location,status:p.status,notes:p.notes,startDate:p.start_date,endDate:p.end_date})),drivers:drivers.map((r):DriverProfile=>({id:r.id,name:r.name,phone:r.phone,licenseNumber:r.license_number,notes:r.notes,isActive:r.is_active===1,role:'driver'})),trucks:trucks.map((r):TruckProfile=>({id:r.id,plate:r.plate,makeModel:r.make_model,capacityKg:r.capacity_kg,ownerName:r.owner_name,notes:r.notes,isActive:r.is_active===1}))};
   }
   /** Checks a Location: an active project (and the date inside its dates) or an active company site. A bare project id means that project. */
-  private async resolveLocation(input:WasteLocation|string,workDate?:string):Promise<{projectId:string|null;siteId:string|null;siteName:string|null}>{
+  private async resolveLocation(input:WasteLocation|string,workDate?:string,previousProjectId?:string|null):Promise<{projectId:string|null;siteId:string|null;siteName:string|null}>{
     const location=asWasteLocation(input);
     if(location.type==='company_site'){
       const site=await this.db.getFirstAsync<{id:string;name:string}>('SELECT id,name FROM company_sites WHERE id=? AND is_active=1',location.id);
@@ -31,6 +32,7 @@ export class SqliteWasteRepository implements WasteRepository{constructor(privat
     }
     const project=(await this.getSetup()).projects.find(value=>value.id===location.id&&value.status==='active');
     if(!project)throw new Error('Select an active project.');
+    await resolveRecordProject(this.db,project.id,previousProjectId);
     if(workDate&&((project.startDate&&workDate<project.startDate)||(project.endDate&&workDate>project.endDate)))throw new Error('The record date must be within the selected project dates.');
     return{projectId:project.id,siteId:null,siteName:null};
   }
@@ -48,7 +50,7 @@ export class SqliteWasteRepository implements WasteRepository{constructor(privat
     if(!counter)throw new Error('This counter needs an active project, driver, and truck.');
     let where:{projectId:string|null;siteId:string|null;siteName:string|null};
     try{where=await this.resolveLocation(counter.project_id?{type:'project',id:counter.project_id}:{type:'company_site',id:counter.company_site_id??''},workDate);}
-    catch(cause){if(cause instanceof Error&&cause.message.startsWith('The record date'))throw cause;throw new Error(counter.project_id?'This counter needs an active project, driver, and truck.':'This counter needs an active company site, driver, and truck.');}
+    catch(cause){if(cause instanceof Error&&(cause.message.startsWith('The record date')||cause.message.startsWith('Choose the sub-project')))throw cause;throw new Error(counter.project_id?'This counter needs an active project, driver, and truck.':'This counter needs an active company site, driver, and truck.');}
     const id=makeId(),createdAt=new Date().toISOString(),dumpedAt=recordTime(workDate);
     await this.db.withTransactionAsync(async()=>{
       await this.db.runAsync('INSERT INTO waste_dumps (id,project_id,company_site_id,company_site_name,work_date,dumped_at,material_type,dump_location,truck_profile_id,truck_plate,driver_profile_id,driver_name,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,where.projectId,where.siteId,where.siteName,workDate,dumpedAt,counter.material_type,counter.dump_location,counter.truck_profile_id,counter.truck_plate,counter.driver_profile_id,counter.driver_name,counter.notes,createdAt,createdAt);
@@ -61,7 +63,7 @@ export class SqliteWasteRepository implements WasteRepository{constructor(privat
     return(await this.db.getAllAsync<Row>(`${select} WHERE ${location.type==='project'?'w.project_id':'w.company_site_id'}=? ORDER BY w.dumped_at DESC`,location.id)).map(fromRow);
   }
   async listWasteHistory(fromDate:string,toDate:string):Promise<WasteHistoryRow[]>{
-    return(await this.db.getAllAsync<Row&{project_location:string|null}>(`SELECT w.*,p.name project_name,p.location project_location,s.name site_current_name FROM waste_dumps w LEFT JOIN projects p ON p.id=w.project_id LEFT JOIN company_sites s ON s.id=w.company_site_id WHERE w.work_date>=? AND w.work_date<=? ORDER BY w.work_date DESC,w.dumped_at DESC`,fromDate,toDate)).map((r):WasteHistoryRow=>({...fromRow(r),projectLocation:r.project_location}));
+    return(await this.db.getAllAsync<Row&{project_location:string|null}>(`SELECT w.*,${projectNameSql('p')} project_name,p.location project_location,s.name site_current_name FROM waste_dumps w LEFT JOIN projects p ON p.id=w.project_id LEFT JOIN company_sites s ON s.id=w.company_site_id WHERE w.work_date>=? AND w.work_date<=? ORDER BY w.work_date DESC,w.dumped_at DESC`,fromDate,toDate)).map((r):WasteHistoryRow=>({...fromRow(r),projectLocation:r.project_location}));
   }
   async getCompanyIdentity():Promise<{name:string;logoUri:string|null;contactLine:string|null}>{const row=await this.db.getFirstAsync<{company_name:string|null;logo_uri:string|null;address:string|null;phone:string|null;email:string|null}>("SELECT company_name,logo_uri,address,phone,email FROM company_settings WHERE id='company'");const contact=[row?.address,row?.phone,row?.email].map(value=>value?.trim()).filter(Boolean).join(' · ');return{name:row?.company_name?.trim()||'DROMEX',logoUri:row?.logo_uri?.trim()||null,contactLine:contact||null};}
   async listWasteCounters(input:WasteLocation|string):Promise<WasteCounterPreset[]>{
@@ -70,7 +72,8 @@ export class SqliteWasteRepository implements WasteRepository{constructor(privat
   }
   async saveWasteCounter(input:WasteLocation|string,draft:WasteCounterDraft,id?:string):Promise<WasteCounterPreset>{
     const location=asWasteLocation(input),isProject=location.type==='project';
-    const where=await this.resolveLocation(location);
+    const stored=id?await this.db.getFirstAsync<{project_id:string|null}>('SELECT project_id FROM waste_counter_presets WHERE id=?',id):null;
+    const where=await this.resolveLocation(location,undefined,stored?.project_id);
     const setup=await this.getSetup(),driver=setup.drivers.find(value=>value.id===draft.driverProfileId),truck=setup.trucks.find(value=>value.id===draft.truckProfileId);
     if(!driver)throw new Error('Select an active driver.');
     if(!truck)throw new Error('Select an active truck.');

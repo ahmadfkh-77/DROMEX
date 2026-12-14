@@ -7,6 +7,7 @@ import {addTypedPlace,countWorked,diffEditor,editorFromEntries,editorKey,missing
 import {AppButton,AppPage,EmptyState,Feedback,PageHeader} from '../components/AppPrimitives';
 import {DatePickerField} from '../components/DatePickerField';
 import {useGroupIndex} from '../components/DirectoryGroupsContext';
+import {useProjectTree} from '../components/ProjectPicker';
 import {sectionRecords} from '../../domain/groupedPicker';
 import type {GroupRecordKind} from '../../domain/directoryGroups';
 import {colors} from '../theme';
@@ -120,7 +121,9 @@ function PlaceSheet({name,setup,chosen,onTogglePlace,onTyped,onDone}:{name:strin
       <Text style={styles.added}>{on?'Added ✓':''}</Text>
     </Pressable>;
   };
-  const projects=setup.projects.filter(p=>matches(p.name)),sites=setup.sites.filter(p=>matches(p.name));
+  // DEC-585. A main project with sub-projects is not a place itself; an already chosen one stays so it can be removed.
+  const tree=useProjectTree();
+  const projects=setup.projects.filter(p=>!tree.hasSubProjects(p.id)||added('project',p.id)).map(p=>({...p,name:tree.nameOf(p.id,p.name)})).filter(p=>matches(p.name)),sites=setup.sites.filter(p=>matches(p.name));
   return <Modal visible transparent animationType="slide" onRequestClose={onDone}>
     <View style={styles.shade}>
       <Pressable style={styles.shadeTap} onPress={onDone} accessibilityLabel="Close"/>

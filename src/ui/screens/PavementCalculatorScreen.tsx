@@ -12,6 +12,7 @@ import {PavementTools,usePavementTools} from '../components/PavementTools';
 import {PavementPageFrame} from '../components/PavementPageFrame';
 import {PavementSectionsEditor} from '../components/PavementSectionsEditor';
 import {SearchableSelect} from '../components/SearchableSelect';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
 import {exportPavementExcel,exportPavementPdf} from '../../services/pavementExport';
 import {colors,radius} from '../theme';
 
@@ -27,9 +28,12 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   const[page,setPage]=useState<Page>('area');const[showErrors,setShowErrors]=useState(false);const[payload,setPayload]=useState(String(defaultTruckPayloadTonnes));
   const[busy,setBusy]=useState(false);const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);
   const locked=!!initialProjectId;
+  // DEC-585. A main project with sub-projects asks which one; its old General calculations stay under the main project.
+  const tree=useProjectTree(),lockedFamily=locked&&tree.hasSubProjects(initialProjectId!);
+  const needsSub=tree.needsSubProject(form.projectId,editingId?records.find(value=>value.id===editingId)?.projectId:null);
   // The typed values of the seven tools live here, so they survive going to another page and coming back.
   const tools=usePavementTools();
-  const refresh=useCallback(async()=>{const next=await repository.getSetup();setSetup(next);setRecords(await repository.listCalculations(initialProjectId??null));},[initialProjectId,repository]);
+  const refresh=useCallback(async()=>{const next=await repository.getSetup();setSetup(next);setRecords(await repository.listCalculations(lockedFamily?null:initialProjectId??null));},[initialProjectId,lockedFamily,repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load pavement calculations.'));},[refresh]);
 
   const area=useMemo(()=>areaOfPavementForm(form),[form]);
@@ -42,7 +46,7 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   const set=(changes:Partial<PavementForm>)=>setForm(current=>({...current,...changes}));
   const go=(next:Page)=>{setError(null);setMessage(null);setPage(next);};
 
-  const visible=initialProjectId?records:form.projectId?records.filter(value=>value.projectId===form.projectId):records;
+  const visible=form.projectId?records.filter(value=>value.projectId===form.projectId):records;
   const totalArea=visible.reduce((sum,value)=>sum+value.areaM2,0),totalPlanned=visible.reduce((sum,value)=>sum+value.plannedKg,0)/1000;
   const exportProject=form.projectId?projectName:initialProjectId?projectName:'All Projects';
   const trucks=result?trucksForPlanned(result.plannedTonnes,formNumber(payload)):null;
@@ -50,16 +54,16 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
 
   function nextFromArea(){const issue=areaPageIssue(form,area);setShowErrors(true);if(issue){setError(issue);return;}go('rate');}
   function nextFromRate(){const issue=ratePageIssue(form);if(issue){setError(issue);return;}go('result');}
-  async function save(){setBusy(true);setError(null);setMessage(null);try{await repository.saveCalculation(draftFromPavementForm(form),editingId??undefined);const updated=!!editingId;setEditingId(null);setForm(emptyPavementForm(initialProjectId??form.projectId));setShowErrors(false);await refresh();setPage('saved');setMessage(updated?'Pavement calculation updated.':'Pavement calculation saved under the project.');}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the pavement calculation.');}finally{setBusy(false);}}
+  async function save(){setBusy(true);setError(null);setMessage(null);try{await repository.saveCalculation(draftFromPavementForm(form),editingId??undefined);const updated=!!editingId;setEditingId(null);setForm(emptyPavementForm(form.projectId||initialProjectId||''));setShowErrors(false);await refresh();setPage('saved');setMessage(updated?'Pavement calculation updated.':'Pavement calculation saved under the project.');}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the pavement calculation.');}finally{setBusy(false);}}
   function edit(record:PavementCalculation){setEditingId(record.id);setForm(pavementFormFromRecord(record));setShowErrors(false);setError(null);setMessage(null);setPage('area');}
-  function cancelEditing(){setEditingId(null);setForm(emptyPavementForm(initialProjectId??form.projectId));setShowErrors(false);setError(null);setMessage(null);setPage('area');}
+  function cancelEditing(){setEditingId(null);setForm(emptyPavementForm(form.projectId||initialProjectId||''));setShowErrors(false);setError(null);setMessage(null);setPage('area');}
   async function runExport(kind:'pdf'|'excel'){setBusy(true);setError(null);setMessage(null);try{if(kind==='pdf')await exportPavementPdf(visible,exportProject);else await exportPavementExcel(visible,exportProject);setMessage(`${kind==='pdf'?'PDF':'Excel workbook'} created and ready to share.`);}catch(cause){setError(cause instanceof Error?cause.message:'Could not export pavement calculations.');}finally{setBusy(false);}}
 
   if(page==='area')return <PavementPageFrame dots={{total:3,current:1}} band={{mark:'1',title:'Area',hint:'How big is the paved area?',tone:'navy'}} onBack={onBack} error={error} message={message}
     bar={{label:area.areaM2>0&&form.areaMode==='sections'?`TOTAL AREA · ${form.sections.length} SECTION${form.sections.length===1?'':'S'}`:'NET AREA',value:area.areaM2>0?`${format(area.areaM2)} m²`:'—',muted:showErrors&&!!area.sections?.errors.length,secondary:{label:editingId?'Cancel editing':'Cancel',onPress:editingId?cancelEditing:onBack},primary:{label:'Next',onPress:nextFromArea}}}>
     <View style={styles.group}>
       {editingId?<Text style={styles.help}>Editing a saved calculation. Save at the end to update it.</Text>:null}
-      {locked?<View style={styles.locked}><Text style={styles.lockedLabel}>PROJECT LOCKED</Text><Text style={styles.lockedValue}>{projectName}</Text></View>:<SearchableSelect variant="open" label="Project *" options={activeProjects.map(project=>({id:project.id,label:project.name,detail:`${project.customerName} · ${project.location}`}))} selectedId={form.projectId} onSelect={projectId=>set({projectId})} placeholder="Choose an active project"/>}
+      {locked&&!lockedFamily?<View style={styles.locked}><Text style={styles.lockedLabel}>PROJECT LOCKED</Text><Text style={styles.lockedValue}>{projectName}</Text></View>:<ProjectPicker previousId={editingId?records.find(value=>value.id===editingId)?.projectId:null} variant="open" label="Project *" options={activeProjects.filter(project=>!lockedFamily||tree.mainIdOf(project.id)===initialProjectId).map(project=>({id:project.id,label:project.name,detail:`${project.customerName} · ${project.location}`}))} selectedId={form.projectId} onSelect={projectId=>set({projectId})} placeholder="Choose an active project"/>}
       <AppField variant="open" label="Section or layer name *" value={form.name} onChangeText={name=>set({name})} placeholder="Example: Wearing course · Station 0+000–0+500"/>
     </View>
     <View style={styles.group}>
@@ -114,7 +118,8 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   </PavementPageFrame>;
 
   return <PavementPageFrame dots={{total:3,current:3}} band={{mark:'3',title:'Result',hint:'What to order, and save it under the project.',tone:'teal'}} onBack={()=>go('rate')} error={error} message={message}
-    bar={{label:editingId?'UPDATE UNDER':'SAVE UNDER',value:form.projectId?projectName:'Choose a project',secondary:{label:'Back',onPress:()=>go('rate')},primary:{label:editingId?'Update':'Save',onPress:()=>void save(),busy,disabled:!result||!form.projectId||!form.name.trim()||busy}}}>
+    bar={{label:editingId?'UPDATE UNDER':'SAVE UNDER',value:form.projectId?projectName:'Choose a project',secondary:{label:'Back',onPress:()=>go('rate')},primary:{label:editingId?'Update':'Save',onPress:()=>void save(),busy,disabled:!result||!form.projectId||needsSub||!form.name.trim()||busy}}}>
+    {needsSub?<Text style={styles.note}>{SUB_PROJECT_ISSUE}</Text>:null}
     <View style={styles.group}>
       <View style={styles.hero}><Text style={styles.heroLabel}>PLANNED ASPHALT</Text><Text style={styles.heroValue}>{result?`${format(result.plannedTonnes,3)} t`:'—'}</Text>
         <View style={styles.heroRow}><View><Text style={styles.heroLabel}>AREA</Text><Text style={styles.heroSmall}>{format(area.areaM2)} m²</Text></View><View><Text style={styles.heroLabel}>FINISHED</Text><Text style={styles.heroSmall}>{result?`${format(result.thicknessMm)} mm`:'—'}</Text></View></View></View>
