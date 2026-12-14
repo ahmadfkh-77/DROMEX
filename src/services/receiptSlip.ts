@@ -24,7 +24,9 @@ export type SlipBlock=
   |{type:'gap'};
 export type SlipSegment={type:'text';blocks:SlipBlock[]}|({type:'bitmap'}&Raster);
 
-export const SLIP_FONT={body:22,strong:25,labelMaxShare:.48,rowGap:12,smallest:14} as const;
+/** DEC-587. Text sizes and blank space: the Owner asked for a longer receipt that is easier to read. */
+export const SLIP_FONT={body:25,strong:28,company:36,title:27,boxLabel:22,box:58,labelMaxShare:.48,rowGap:12,smallest:14} as const;
+export const SLIP_SPACE={row:11,divider:22,gap:24,endLines:7} as const;
 export const paperDots=(paper:PaperWidth)=>paper==='58'?384:576;
 
 /** A cautious estimate of a string's width in multiples of the font size. */

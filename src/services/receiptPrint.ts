@@ -4,7 +4,7 @@ import type {ConfirmedLoad} from '../domain/loads';
 import type {LoadDocumentKind,PaperWidth} from './documentTemplates';
 import {buildLoadEscPos} from './escpos';
 import {rasterCommands,rawCaptureToRaster} from './receiptRaster';
-import {buildReceiptSlip,paperDots,type SlipBlock} from './receiptSlip';
+import {buildReceiptSlip,paperDots,SLIP_SPACE,type SlipBlock} from './receiptSlip';
 
 /**
  * DEC-562. Turns a confirmed load into the bytes to print. The capture host (a React component) registers itself
@@ -52,7 +52,7 @@ async function picturePayload(record:ConfirmedLoad,kind:LoadDocumentKind,paper:P
     if(raster.pixels.every(byte=>byte===0))throw new Error('The receipt picture is blank.');
     parts.push(rasterCommands(raster));
   }
-  parts.push(Buffer.from([0x1b,0x64,4]));
+  parts.push(Buffer.from([0x1b,0x64,SLIP_SPACE.endLines]));
   return Buffer.concat(parts);
 }
 

@@ -4,7 +4,7 @@ import type {ConfirmedLoad} from '../src/domain/loads';
 import {printedDateTime} from '../src/domain/recordFormat';
 import {buildLoadEscPos,signatureRaster} from '../src/services/escpos';
 import {receiptQrRaster} from '../src/services/receiptQrCode';
-import {buildReceiptSlip,oneLineFontSize,type SlipBlock,type SlipSegment} from '../src/services/receiptSlip';
+import {buildReceiptSlip,oneLineFontSize,SLIP_FONT,SLIP_SPACE,type SlipBlock,type SlipSegment} from '../src/services/receiptSlip';
 import {printLoad} from './support/printLoad';
 
 const priced=printLoad;
@@ -24,6 +24,13 @@ describe('printed date',()=>{
   it('is dd/mm/yyyy HH:mm in local time, 24 hour, without seconds',()=>{
     expect(printedDateTime(new Date(2026,0,5,7,3,45).toISOString())).toBe('05/01/2026 07:03');
     expect(printedDateTime(new Date(2026,9,21,23,57,59).toISOString())).toBe('21/10/2026 23:57');
+  });
+});
+
+describe('receipt slip sizes',()=>{
+  it('uses the larger text and wider spacing the Owner approved (DEC-587)',()=>{
+    expect(SLIP_FONT).toMatchObject({body:25,strong:28,company:36,title:27,boxLabel:22,box:58});
+    expect(SLIP_SPACE).toEqual({row:11,divider:22,gap:24,endLines:7});
   });
 });
 

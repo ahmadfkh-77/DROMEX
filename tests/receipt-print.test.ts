@@ -21,7 +21,8 @@ describe('picture receipt payload',()=>{
     expect(cancel).toHaveBeenCalledTimes(3);
     expect([...payload.subarray(0,2)]).toEqual([0x1b,0x40]);
     expect([...payload.subarray(2,6)]).toEqual([0x1d,0x76,0x30,0x00]);
-    expect([...payload.subarray(-3)]).toEqual([0x1b,0x64,4]);
+    // DEC-587. Seven lines of blank paper after the picture, about 2.6 cm.
+    expect([...payload.subarray(-3)]).toEqual([0x1b,0x64,7]);
     expect(payload.toString('latin1')).not.toContain('DROMEX Asphalt');
   });
 
