@@ -7,9 +7,10 @@
 <style>
   :root {
     --navy:#173f67; --navy-deep:#082d61; --orange:#c84b31; --orange-deep:#8e2e1b;
-    --cream:#f5f2ec; --paper:#fffcf6; --surface:#ffffff; --ink:#17212b; --muted:#56626d;
-    --line:#ddd7cc; --line-strong:#c9c1b3; --danger:#b3261e; --danger-deep:#8c1d17;
-    --radius-control:13px; --radius-panel:16px;
+    --cream:#f5f2ec; --paper:#fcfbf8; --surface:#ffffff; --ink:#17212b; --muted:#65717d;
+    --line:#ddd7cc; --danger:#b3261e; --success:#287a55; --success-tint:#e5f3ec;
+    --warn-text:#7a500e; --warn-tint:#fff3d8; --danger-tint:#fce8e6; --navy-tint:#eaf1f6;
+    --radius-small:10px; --radius-control:13px; --radius-panel:16px;
   }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
@@ -25,22 +26,25 @@
   .mockbar button[aria-pressed="true"] { background:#fff; color:#17212b; border-color:#fff; font-weight:800; }
   .note { margin:0; padding:0.625rem 1rem; background:#c9c5bd; color:#2f343a; font-size:0.875rem; text-align:center; }
 
-  .frame { container-type:inline-size; background:var(--cream); margin:1rem auto; max-width:72rem; min-height:36rem; }
+  .frame { container-type:inline-size; background:var(--cream); margin:1rem auto; max-width:72rem; min-height:36rem; font-size:14px; line-height:20px; }
   .frame.phone { width:375px; max-width:100%; outline:8px solid #24262a; border-radius:12px; margin-bottom:2rem; }
-  .accounts { max-width:72rem; margin:0 auto; padding:1.5rem 1rem 4rem; }
+  .accounts { max-width:72rem; margin:0 auto; padding:16px 20px 42px; }
   .narrow { max-width:30rem; margin:0 auto; }
   .medium { max-width:44rem; }
-  .brand { margin:0; color:var(--orange-deep); font-weight:900; font-size:0.75rem; letter-spacing:0.12em; }
-  h1 { font-size:1.875rem; line-height:1.15; font-weight:850; letter-spacing:-0.01em; color:var(--navy); margin:0.5rem 0 0.35rem; overflow-wrap:anywhere; text-wrap:balance; }
-  h2 { font-size:1.1875rem; line-height:1.25; font-weight:850; color:var(--navy); margin:0 0 0.5rem; }
-  h3 { font-size:1rem; font-weight:850; color:var(--navy); margin:1.5rem 0 0.5rem; }
+  .eyebrow { margin:0; color:var(--orange); font-weight:900; font-size:11px; line-height:16px; letter-spacing:1.4px; text-transform:uppercase; }
+  h1 { font-size:28px; line-height:1.15; font-weight:900; color:var(--navy); margin:4px 0 6px; overflow-wrap:anywhere; text-wrap:balance; }
+  h2 { font-size:19px; line-height:1.25; font-weight:900; color:var(--navy); margin:0 0 8px; }
+  h3 { font-size:16px; font-weight:900; color:var(--navy); margin:16px 0 8px; }
   .lede { margin:0 0 1.25rem; max-width:40rem; }
-  .muted { color:var(--muted); font-size:0.9375rem; }
+  .muted { color:var(--muted); font-size:13px; line-height:19px; }
+  /* Muted text is 4.46:1 on the page background, so text sitting there is Ink. */
+  .on-page { margin:0; color:var(--ink); font-size:13px; line-height:19px; }
   .stack { display:grid; gap:1rem; min-width:0; }
 
-  .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-panel); padding:1.25rem; min-width:0; overflow-wrap:anywhere; }
-  .dialog { background:var(--surface); border:1px solid var(--line-strong); border-radius:19px; padding:1.5rem; box-shadow:0 18px 48px rgba(23,33,43,0.2); display:grid; gap:1rem; align-content:start; overflow-wrap:anywhere; }
-  .dialog h2 { font-size:1.25rem; margin:0; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-panel); padding:17px; min-width:0; overflow-wrap:anywhere; }
+  .panel.stack { gap:12px; }
+  .dialog { background:var(--surface); border:1px solid var(--line); border-radius:19px; padding:1.5rem; box-shadow:0 18px 48px rgba(23,33,43,0.2); display:grid; gap:1rem; align-content:start; overflow-wrap:anywhere; }
+  .dialog h2 { margin:0; }
   .dialog p, .dialog ul { margin:0; }
   .consequences { padding-inline-start:1.25rem; display:grid; gap:0.35rem; }
   .dialog-actions { display:flex; flex-wrap:wrap-reverse; justify-content:flex-end; gap:0.75rem; }
@@ -48,49 +52,52 @@
   .dialogs { display:grid; gap:1.25rem; align-items:start; }
   @container (min-width:48rem) { .dialogs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
-  .button { font:inherit; font-weight:800; font-size:0.9375rem; min-height:3rem; padding:0.625rem 1rem; border-radius:var(--radius-control); border:1px solid transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
-  .button-small { min-height:2.75rem; padding:0.5rem 0.875rem; font-size:0.875rem; }
+  .button { font:inherit; font-weight:800; font-size:15px; min-height:48px; padding:13px 16px; line-height:20px; border-radius:var(--radius-control); border:1px solid transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
+  .button:disabled { opacity:0.4; cursor:not-allowed; }
+  .button-small { padding:12px 14px; font-size:14px; }
   .button-primary { background:var(--orange); color:#fff; } .button-primary:hover { background:var(--orange-deep); }
   .button-navy { background:var(--navy); color:#fff; } .button-navy:hover { background:var(--navy-deep); }
-  .button-quiet { background:var(--surface); color:var(--navy); border-color:var(--line-strong); } .button-quiet:hover { background:#f4f1eb; border-color:var(--navy); }
-  .button-danger { background:var(--danger); color:#fff; } .button-danger:hover { background:var(--danger-deep); }
-  .button-danger-outline { background:var(--surface); color:var(--danger); border:1.5px solid var(--danger); } .button-danger-outline:hover { background:#fcefed; }
+  .button-quiet { background:var(--surface); color:var(--navy); border-color:var(--navy); } .button-quiet:hover { background:var(--cream); }
+  .button-danger-outline { background:var(--surface); color:var(--danger); border-color:var(--danger); } .button-danger-outline:hover { background:var(--danger-tint); }
 
-  .badge { display:inline-flex; align-items:center; gap:0.35rem; padding:0.2rem 0.65rem 0.2rem 0.5rem; border-radius:999px; font-size:0.8125rem; font-weight:750; line-height:1.4; white-space:nowrap; border:1px solid transparent; }
-  .badge svg { flex:none; }
-  .badge-active { color:#1d5a3f; background:#e7f3ec; border-color:#b9d6c7; }
-  .badge-setup { color:var(--navy); background:#e6edf5; border-color:#bfd0e2; }
-  .badge-off { color:#3b4651; background:#ece8e1; border-color:#cfc8bc; }
-  .badge-open { color:#6e4a0c; background:#fbf1dc; border-color:#e6cf9f; }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:999px; font-size:13px; font-weight:600; line-height:18px; white-space:nowrap; border:1px solid transparent; }
+  .badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
+  .badge-active { color:var(--success); background:var(--success-tint); }
+  .badge-setup { color:var(--warn-text); background:var(--warn-tint); }
+  .badge-off { color:var(--muted); background:var(--surface); border-color:var(--line); }
+  .badge-open { color:var(--navy); background:var(--navy-tint); }
 
   .field { display:grid; gap:0.35rem; }
-  .field > label, .legend { font-weight:750; font-size:0.9375rem; }
-  input[type=text], input[type=password], input[type=email], textarea, select { font:inherit; width:100%; min-height:3rem; padding:0.625rem 0.8rem; border:1px solid var(--line-strong); border-radius:11px; background:#fcfbf8; color:var(--ink); }
+  .field > label, .legend { font-weight:700; font-size:14px; }
+  input[type=text], input[type=password], input[type=email], textarea, select { font:inherit; width:100%; min-height:46px; padding:11px 13px; font-size:16px; border:1px solid var(--line); border-radius:11px; background:var(--paper); color:var(--ink); }
   textarea { min-height:5.5rem; resize:vertical; }
   input[type=checkbox], input[type=radio] { width:1.25rem; height:1.25rem; flex:none; accent-color:var(--navy); margin:0; }
-  .hint { margin:0; font-size:0.8125rem; color:var(--muted); }
+  .hint { margin:0; font-size:13px; line-height:19px; color:var(--muted); }
   fieldset { border:0; margin:0; padding:0; min-width:0; }
-  .choice { display:flex; gap:0.6rem; align-items:flex-start; padding:0.7rem 0.875rem; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); margin-top:0.5rem; cursor:pointer; }
+  .choice { display:flex; gap:0.6rem; align-items:flex-start; padding:0.7rem 0.875rem; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); margin-top:0.5rem; min-height:48px; cursor:pointer; }
+  .choice:has(input:checked) { border-color:var(--navy); box-shadow:inset 0 0 0 0.5px var(--navy); }
   .choice span { display:grid; min-width:0; }
-  .choice small { color:var(--muted); font-size:0.8125rem; }
+  .choice small { color:var(--muted); font-size:13px; }
   .code-input { letter-spacing:0.35em; font-variant-numeric:tabular-nums; max-width:14rem; }
 
-  .notice { margin:0; padding:0.875rem 1rem; border:1px solid var(--line-strong); border-radius:var(--radius-control); background:var(--surface); }
+  .notice { margin:0; padding:12px; border:1px solid var(--line); border-radius:var(--radius-small); background:var(--surface); }
   .notice p { margin:0; }
-  .notice-error { border-color:var(--danger); background:#fdf3f2; }
-  .notice-warn { border-color:#e6cf9f; background:#fbf1dc; color:#5a3c08; }
-  .live { margin:0; padding:0.75rem 1rem; border:1px solid #b9d6c7; border-radius:var(--radius-control); background:#eef6f1; color:#1d5a3f; font-weight:650; }
+  .notice-error { border-color:transparent; background:var(--danger-tint); color:var(--danger); font-weight:700; }
+  .notice-error .hint { color:var(--ink); font-weight:400; }
+  .notice-warn { border-color:transparent; background:var(--warn-tint); color:var(--warn-text); font-weight:700; }
+  .live { margin:0; padding:12px; border-radius:var(--radius-small); background:var(--success-tint); color:var(--success); font-weight:700; }
+  .live.error { background:var(--danger-tint); color:var(--danger); }
   .live:empty { display:none; }
-  .text-link { color:var(--navy); font-weight:750; text-underline-offset:0.22em; background:none; border:0; padding:0; font-size:1rem; font-family:inherit; text-decoration:underline; cursor:pointer; min-height:2.75rem; justify-self:start; }
+  .text-link { color:var(--navy); font-weight:750; text-underline-offset:0.22em; background:none; border:0; padding:0; font-size:1rem; font-family:inherit; text-decoration:underline; cursor:pointer; min-height:48px; justify-self:start; }
 
   .ledger { list-style:none; margin:0; padding:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-panel); overflow:hidden; }
   .ledger li + li { border-top:1px solid var(--line); }
   .row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0.75rem 1rem; align-items:center; padding:1rem 1.125rem; min-height:4.5rem; width:100%; font:inherit; color:inherit; text-align:left; background:none; border:0; cursor:pointer; }
-  .row:hover { background:#fbf8f2; }
+  .row:hover { background:var(--paper); }
   .row:focus-visible { outline-offset:-3px; }
   .row-main { display:grid; min-width:0; overflow-wrap:anywhere; }
   .row-name { font-weight:800; }
-  .row-meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:0.5rem 0.75rem; align-items:center; color:var(--muted); font-size:0.875rem; }
+  .row-meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:0.5rem 0.75rem; align-items:center; color:var(--muted); font-size:13px; }
   .chev { grid-column:2; grid-row:1; color:var(--muted); }
   @container (min-width:48rem) {
     .row { grid-template-columns:minmax(0,1fr) minmax(12rem,26rem) auto; }
@@ -99,6 +106,7 @@
   }
   .head-line { display:flex; flex-wrap:wrap; gap:0.75rem; justify-content:space-between; align-items:end; margin-bottom:1.25rem; }
   .head-line .lede { margin:0; }
+  .back { border-radius:var(--radius-small); margin-bottom:12px; }
 
   .layout { display:grid; gap:1.25rem; margin-top:1.25rem; }
   @container (min-width:60rem) { .layout { grid-template-columns:minmax(0,1fr) 19rem; align-items:start; } }
@@ -113,14 +121,14 @@
   .separated { margin-top:0.5rem; padding-top:1.25rem; border-top:1px solid var(--line); display:grid; gap:0.5rem; }
 
   .steps { margin:0; padding-inline-start:1.25rem; display:grid; gap:0.35rem; }
-  .qr { width:11rem; height:11rem; border:2px dashed var(--line-strong); border-radius:var(--radius-control); display:grid; place-content:center; text-align:center; color:var(--muted); font-weight:800; padding:0.75rem; background:var(--paper); }
-  .key, .secret { font-family:ui-monospace,Consolas,monospace; background:var(--paper); border:1px solid var(--line-strong); border-radius:var(--radius-control); padding:0.75rem; overflow-wrap:anywhere; font-weight:700; }
+  .qr { width:11rem; height:11rem; border:1px dashed var(--line); border-radius:var(--radius-control); display:grid; place-content:center; text-align:center; color:var(--muted); font-weight:800; padding:0.75rem; background:var(--paper); }
+  .key, .secret { font-family:ui-monospace,Consolas,monospace; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-control); padding:0.75rem; overflow-wrap:anywhere; font-weight:700; }
   .secret { font-size:1.5rem; text-align:center; padding:1.25rem 0.75rem; user-select:all; }
   .switch { display:flex; flex-wrap:wrap; gap:0.375rem; align-items:center; padding:0.625rem; margin-bottom:0.75rem; border:2px dashed #6b6f76; border-radius:10px; background:#e4e1da; font-size:0.8125rem; }
   .switch button { font:inherit; min-height:2.25rem; padding:0.3rem 0.6rem; border-radius:8px; border:1px solid #6b6f76; background:#fff; cursor:pointer; }
   .switch button[aria-pressed="true"] { background:#24262a; color:#fff; }
   .row-note { grid-column:1 / -1; margin:0; }
-  .check { display:flex; gap:0.6rem; align-items:center; min-height:2.75rem; font-weight:700; }
+  .check { display:flex; gap:0.6rem; align-items:center; min-height:48px; font-weight:600; }
 
   /* Permission grid: one card per area on a phone, columns on a computer. */
   .group { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-panel); padding:0.25rem 0.875rem 0.875rem; margin-top:0.75rem; }
@@ -128,7 +136,7 @@
   .perm { border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); padding:0.75rem; margin-top:0.5rem; }
   .perm-name { font-weight:800; margin:0 0 0.35rem; }
   .cells { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0.25rem; }
-  .cell { display:flex; align-items:center; gap:0.4rem; min-height:2.75rem; font-size:0.875rem; }
+  .cell { display:flex; align-items:center; gap:0.4rem; min-height:48px; font-size:14px; }
   label.cell { cursor:pointer; }
   .dash { width:1.25rem; text-align:center; color:var(--muted); flex:none; }
   @container (min-width:46rem) {
@@ -142,13 +150,13 @@
     .cell .cell-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   }
   .presets { display:flex; flex-wrap:wrap; gap:0.5rem; }
-  .presets .button:disabled { cursor:not-allowed; opacity:0.55; }
   .choice.off { cursor:not-allowed; opacity:0.6; }
-  .presets .button[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
-  .locked { border:2px dashed var(--line-strong); background:#ece8e1; border-radius:var(--radius-panel); padding:1rem 1.25rem; }
+  .presets .button[aria-pressed="true"] { background:var(--navy-tint); border:2px solid var(--navy); }
+  .presets .button[aria-pressed="true"]::before { content:"\2713\00a0"; }
+  .locked { border:1px solid var(--line); background:var(--surface); border-radius:var(--radius-panel); padding:17px; }
   .locked h2 { display:flex; gap:0.5rem; align-items:center; }
   .locked ul { margin:0; padding-inline-start:1.25rem; }
-  .tag { display:inline-block; font-size:0.75rem; font-weight:800; border:1px solid #e6cf9f; background:#fbf1dc; color:#6e4a0c; border-radius:999px; padding:0 0.5rem; }
+  .tag { display:inline-block; font-size:0.75rem; font-weight:800; border:1px solid transparent; background:var(--warn-tint); color:var(--warn-text); border-radius:999px; padding:0 0.5rem; }
 
   .terminal { background:#111316; color:#e6e6e6; border-radius:var(--radius-control); padding:1rem; font-family:ui-monospace,Consolas,monospace; font-size:0.8125rem; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; margin:0; }
 </style>
@@ -172,30 +180,30 @@
 <!-- 1 -->
 <section class="screen" data-title="1. Sign in" data-note="Everyone starts here. Step 1 is the name and password. Step 2 is the authenticator code.">
   <div class="narrow stack">
-    <div><p class="brand">DROMEX</p><h1>Sign in</h1></div>
+    <div><p class="eyebrow">DROMEX</p><h1>Sign in</h1></div>
     <form class="panel stack" onsubmit="return false">
       <div class="field">
-        <label for="s-name">Sign-in name</label>
+        <label for="s-name">Sign-in name *</label>
         <input id="s-name" type="email" value="recorder@example.test" autocomplete="off">
         <p class="hint">It looks like an email address. DROMEX never sends email.</p>
       </div>
       <div class="field">
-        <label for="s-pass">Password</label>
+        <label for="s-pass">Password *</label>
         <input id="s-pass" type="password" value="not-a-real-password" autocomplete="off">
       </div>
       <button type="button" class="button button-primary" data-go="0" data-focus="s-code">Continue</button>
       <p class="muted" style="margin:0">Forgot your password? Ask the Owner.</p>
     </form>
-    <p class="muted" style="margin:0.5rem 0 0">Example of the message after a wrong try:</p>
+    <p class="on-page">Example of the message after a wrong try:</p>
     <div class="notice notice-error"><p><strong>The name or password is not correct.</strong></p></div>
     <form class="panel stack" onsubmit="return false">
       <h2 style="margin:0">Enter your authenticator code</h2>
       <p class="hint">Step 2, after a correct name and password.</p>
-      <div class="field"><label for="s-code">6-digit code</label><input id="s-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+      <div class="field"><label for="s-code">6-digit code *</label><input id="s-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
       <button type="button" class="button button-primary" data-say="Signed in (mockup only).">Sign in</button>
       <button type="button" class="text-link" style="text-align:left" data-say="The Owner resets your authenticator. The Owner uses a recovery code instead.">Lost your authenticator? Ask the Owner (Owner: use a recovery code)</button>
     </form>
-    <p class="muted" style="margin:0">Other messages:</p>
+    <p class="on-page">Other messages:</p>
     <div class="notice notice-error"><p><strong>Too many tries. Wait before trying again.</strong></p></div>
     <div class="notice notice-error"><p><strong>This password has expired. Ask the Owner.</strong> <span class="tag">proposed</span></p><p class="hint">Shown only after a correct password.</p></div>
   </div>
@@ -204,7 +212,7 @@
 <!-- 2 -->
 <section class="screen" data-title="2. Set up authenticator" data-note="Shown at first sign-in, and again after the Owner resets the authenticator. It cannot be skipped.">
   <div class="narrow stack">
-    <div><p class="brand">DROMEX</p><h1>Set up your authenticator</h1></div>
+    <div><p class="eyebrow">DROMEX</p><h1>Set up your authenticator</h1></div>
     <div class="notice notice-warn"><p><strong>You cannot use DROMEX until this is finished.</strong></p></div>
     <div class="notice"><p>If you never set this up and DROMEX asks you for a code, tell the Owner now.</p></div>
     <div class="panel stack">
@@ -219,7 +227,7 @@
         <div class="key">FAKE KEY AAAA BBBB CCCC DDDD</div>
       </div>
       <div class="field">
-        <label for="a-code">6-digit code</label>
+        <label for="a-code">6-digit code *</label>
         <input id="a-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000">
       </div>
       <button type="button" class="button button-primary" data-go="2">Continue</button>
@@ -230,7 +238,7 @@
 <!-- 3 -->
 <section class="screen" data-title="3. Setup finished" data-note="The last setup step.">
   <div class="narrow stack">
-    <div><p class="brand">DROMEX</p><h1>Setup finished</h1></div>
+    <div><p class="eyebrow">DROMEX</p><h1>Setup finished</h1></div>
     <div class="panel stack">
       <p style="margin:0">You can now use DROMEX.</p>
       <p style="margin:0"><strong>Lost your phone? Ask the Owner to reset your authenticator.</strong></p>
@@ -243,7 +251,7 @@
 <!-- 4 -->
 <section class="screen" data-title="4. Accounts" data-note="Only the Owner sees this. Tap a person to open their account.">
   <div class="head-line">
-    <div><h1>Accounts</h1><p class="lede">People who can sign in to DROMEX.</p></div>
+    <div><p class="eyebrow">Owner</p><h1>Accounts</h1><p class="lede">People who can sign in to DROMEX.</p></div>
     <button type="button" class="button button-primary" data-go="4">Add account</button>
   </div>
   <ul class="ledger" id="ledger"></ul>
@@ -252,11 +260,11 @@
 <!-- 5 -->
 <section class="screen" data-title="5. Add account" data-note="The Owner creates the account. Nothing is emailed to anyone.">
   <form class="medium stack" onsubmit="return false">
-    <div><h1>Add account</h1></div>
+    <div><p class="eyebrow">Accounts</p><h1>Add account</h1></div>
     <div class="panel stack">
-      <div class="field"><label for="n-name">Name</label><input id="n-name" type="text" value="Example Recorder" autocomplete="off"></div>
+      <div class="field"><label for="n-name">Name *</label><input id="n-name" type="text" value="Example Recorder" autocomplete="off"></div>
       <div class="field">
-        <label for="n-sign">Sign-in name</label>
+        <label for="n-sign">Sign-in name *</label>
         <input id="n-sign" type="email" value="recorder@example.test" autocomplete="off">
         <p class="hint">Looks like an email address. DROMEX never sends email.</p>
       </div>
@@ -265,7 +273,7 @@
         <label class="choice"><input type="radio" name="pw" value="gen" checked><span><strong>Generate a strong password</strong><small>DROMEX makes one and shows it to you once.</small></span></label>
         <label class="choice"><input type="radio" name="pw" value="own"><span><strong>I will type one</strong><small>15 characters or more.</small></span></label>
         <div class="field" id="own-pw" hidden style="margin-top:0.75rem">
-          <label for="n-pass">Password (15 characters or more)</label>
+          <label for="n-pass">Password (15 characters or more) *</label>
           <input id="n-pass" type="password" minlength="15" autocomplete="off">
         </div>
         <p class="hint" style="margin-top:0.75rem">Examples of what you see if a typed password is refused:</p>
@@ -286,20 +294,21 @@
 </section>
 
 <!-- 6 -->
-<section class="screen" data-title="6. Password once" data-note="Right after adding an account or resetting a password. Give the password to the person yourself.">
+<section class="screen" data-title="6. Password once" data-note="Right after adding or reactivating an account, or resetting a password or authenticator. Give the password to the person yourself.">
   <div class="narrow stack">
-    <h1>Password for Example Recorder</h1>
+    <div><p class="eyebrow">Accounts</p><h1 id="pw-title">Password for Example Recorder</h1></div>
     <div class="panel stack">
-      <p style="margin:0">Sign-in name: <strong>recorder@example.test</strong></p>
+      <p style="margin:0" id="pw-lead">Account added.</p>
+      <p style="margin:0">Sign-in name: <strong id="pw-sign">recorder@example.test</strong></p>
       <div class="secret">FAKE-Example-Only-7Qm2</div>
       <button type="button" class="button button-navy" data-say="Password copied (mockup only, nothing was copied).">Copy password</button>
       <div class="notice notice-warn">
         <p><strong>You will not see it again.</strong></p>
         <p>Expires in 72 hours if unused <span class="tag">proposed</span></p>
-        <p>The person is not asked to change it at first sign-in.</p>
+        <p>The person is not asked to change it when they sign in.</p>
       </div>
       <div class="notice"><p>Connection lost before the password was shown? Reset the password again.</p></div>
-      <button type="button" class="button button-primary" data-go="3">I have passed it on</button>
+      <button type="button" class="button button-primary" id="pw-done" data-go="3">I have passed it on</button>
     </div>
   </div>
 </section>
@@ -312,12 +321,13 @@
     <button type="button" data-view="setup">Setup not finished</button>
     <button type="button" data-view="off">Deactivated</button>
   </div>
-  <button type="button" class="text-link" data-go="3">&lsaquo; All accounts</button>
+  <div><button type="button" class="button button-quiet back" data-go="3">&lsaquo; All accounts</button></div>
+  <p class="eyebrow">Accounts</p>
   <h1 id="acc-name"></h1>
-  <p class="muted" style="margin:0 0 0.5rem" id="acc-sign"></p>
-  <span class="badge badge-active" data-badge="active" data-for="active">Active</span>
-  <span class="badge badge-setup" data-badge="setup" data-for="setup">Setup not finished</span>
-  <span class="badge badge-off" data-badge="off" data-for="off">Deactivated</span>
+  <p class="on-page" style="margin:0 0 0.5rem" id="acc-sign"></p>
+  <span class="badge badge-active" data-for="active back">Active</span>
+  <span class="badge badge-setup" data-for="setup">Setup not finished</span>
+  <span class="badge badge-off" data-for="off">Deactivated</span>
   <div class="layout">
     <div class="stack">
       <div class="panel">
@@ -327,6 +337,12 @@
           <div><dt>Started from</dt><dd>Recorder</dd></div>
           <div><dt>Setup completed</dt><dd>2 Dec 2026, 09:14, Chrome on a Windows computer</dd></div>
           <div><dt>Last password reset</dt><dd>8 Dec 2026, 16:40, by the Owner</dd></div>
+        </dl>
+        <dl class="facts" data-for="back">
+          <div><dt>State</dt><dd><strong>Active.</strong> Can sign in with the new password.</dd></div>
+          <div><dt>Started from</dt><dd>Recorder</dd></div>
+          <div><dt>Setup completed</dt><dd>3 Nov 2026, 10:20, Chrome on an Android phone</dd></div>
+          <div><dt>Last password reset</dt><dd>Just now, by the Owner</dd></div>
         </dl>
         <dl class="facts" data-for="setup">
           <div><dt>State</dt><dd><strong>Setup not finished.</strong> Has not set up an authenticator, so cannot use DROMEX yet.</dd></div>
@@ -350,16 +366,16 @@
           <button type="button" class="button button-quiet" style="margin-top:0.75rem" data-say="All sessions ended (mockup only).">End all sessions</button>
         </div>
         <p class="muted" style="margin:0" data-for="setup">Not signed in anywhere.</p>
-        <p class="muted" style="margin:0" data-for="off">Not signed in anywhere.</p>
+        <p class="muted" style="margin:0" data-for="off back">Not signed in anywhere.</p>
       </div>
-      <button type="button" class="button button-quiet" data-go="10" data-for="active">See in plain words what this person can do</button>
+      <button type="button" class="button button-quiet" data-go="10" data-for="active back">See in plain words what this person can do</button>
     </div>
     <div class="panel actions">
       <h2>Actions</h2>
-      <button type="button" class="button button-navy" data-confirm="9" data-for="active setup">Change permissions</button>
-      <button type="button" class="button button-quiet" data-go="7" data-focus="d2" data-for="active setup">Reset password</button>
-      <button type="button" class="button button-quiet" data-go="7" data-focus="d3" data-for="active">Reset authenticator</button>
-      <div class="separated" data-for="active setup"><button type="button" class="button button-danger-outline" data-go="7" data-focus="d1">Deactivate account</button></div>
+      <button type="button" class="button button-navy" data-confirm="9" data-for="active setup back">Change permissions</button>
+      <button type="button" class="button button-quiet" data-go="7" data-focus="d2" data-for="active setup back">Reset password</button>
+      <button type="button" class="button button-quiet" data-go="7" data-focus="d3" data-for="active back">Reset authenticator</button>
+      <div class="separated" data-for="active setup back"><button type="button" class="button button-danger-outline" data-go="7" data-focus="d1">Deactivate account</button></div>
       <button type="button" class="button button-navy" data-go="7" data-focus="d4" data-for="off">Reactivate account</button>
     </div>
   </div>
@@ -367,20 +383,20 @@
 
 <!-- 8 -->
 <section class="screen" data-title="8. Confirm dialogs" data-note="Each of these opens on its own, on top of the account page. They are shown together here.">
-  <h1>Confirm dialogs</h1>
+  <p class="eyebrow">Accounts</p><h1>Confirm dialogs</h1>
   <div class="dialogs">
     <div class="dialog" id="d1" tabindex="-1" role="group" aria-labelledby="t1">
       <h2 id="t1">Deactivate Example Recorder?</h2>
       <ul class="consequences">
         <li>Signed out everywhere at once.</li>
-        <li>The password stops working.</li>
+        <li>The password stops working. Reactivating later makes a new one. <span class="tag">proposed</span></li>
         <li>Their history is kept.</li>
         <li>Nothing is deleted.</li>
       </ul>
-      <div class="field"><label for="r1">Reason (required)</label><textarea id="r1"></textarea></div>
+      <div class="field"><label for="r1">Reason *</label><textarea id="r1" required></textarea></div>
       <div class="dialog-actions">
         <button type="button" class="button button-quiet" data-go="6">Keep active</button>
-        <button type="button" class="button button-danger" data-need="r1" data-say="Account deactivated (mockup only).">Deactivate account</button>
+        <button type="button" class="button button-danger-outline" data-need="r1" data-say="Account deactivated (mockup only).">Deactivate account</button>
       </div>
     </div>
     <div class="dialog" id="d2" tabindex="-1" role="group" aria-labelledby="t2">
@@ -393,7 +409,7 @@
       </ul>
       <div class="dialog-actions">
         <button type="button" class="button button-quiet" data-go="6">Keep the password</button>
-        <button type="button" class="button button-danger" data-confirm="5">Reset password</button>
+        <button type="button" class="button button-navy" data-confirm="5" data-pw="reset">Reset password</button>
       </div>
     </div>
     <div class="dialog" id="d3" tabindex="-1" role="group" aria-labelledby="t3">
@@ -404,23 +420,24 @@
         <li>The person sets up the authenticator again at their next sign-in.</li>
         <li>Allowed once every 24 hours.</li>
       </ul>
-      <div class="field"><label for="r3">Reason (required)</label><textarea id="r3"></textarea></div>
+      <div class="field"><label for="r3">Reason *</label><textarea id="r3" required></textarea></div>
       <div class="dialog-actions">
         <button type="button" class="button button-quiet" data-go="6">Keep it</button>
-        <button type="button" class="button button-danger" data-need="r3" data-confirm="5">Reset authenticator</button>
+        <button type="button" class="button button-navy" data-need="r3" data-confirm="5" data-pw="auth">Reset authenticator</button>
       </div>
     </div>
     <div class="dialog" id="d4" tabindex="-1" role="group" aria-labelledby="t4">
       <h2 id="t4">Reactivate Example Former Recorder?</h2>
       <ul class="consequences">
-        <li>They can sign in again. <span class="tag">proposed</span></li>
+        <li>They can sign in again, with a new password only. <span class="tag">proposed</span></li>
+        <li>You get the new password, shown once. <span class="tag">proposed</span></li>
+        <li>Their authenticator stays the same. <span class="tag">proposed</span></li>
         <li>Their history is still there.</li>
-        <li>If they need a new password, reset it afterwards. <span class="tag">proposed</span></li>
       </ul>
-      <div class="field"><label for="r4">Reason (required)</label><textarea id="r4"></textarea></div>
+      <div class="field"><label for="r4">Reason *</label><textarea id="r4" required></textarea></div>
       <div class="dialog-actions">
         <button type="button" class="button button-quiet" data-go="6">Leave deactivated</button>
-        <button type="button" class="button button-navy" data-need="r4" data-confirm="6" data-account="active" data-say="Account reactivated (mockup only).">Reactivate account</button>
+        <button type="button" class="button button-navy" data-need="r4" data-confirm="5" data-pw="reactivate" data-account="back" data-say="Account reactivated (mockup only).">Reactivate account</button>
       </div>
     </div>
   </div>
@@ -431,8 +448,8 @@
   <div class="narrow stack">
     <form class="dialog" onsubmit="return false" aria-labelledby="c-title">
       <h2 id="c-title">Confirm it is you</h2>
-      <div class="field"><label for="c-pass">Your password (Owner)</label><input id="c-pass" type="password" autocomplete="off"></div>
-      <div class="field"><label for="c-code">Code from your authenticator</label><input id="c-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+      <div class="field"><label for="c-pass">Your password (Owner) *</label><input id="c-pass" type="password" autocomplete="off"></div>
+      <div class="field"><label for="c-code">Code from your authenticator *</label><input id="c-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
       <p class="hint">This stays valid for 10 minutes. A recovery code is not accepted here. After several wrong tries you are signed out.</p>
       <div class="dialog-actions">
         <button type="button" class="button button-quiet" id="confirm-back">Go back</button>
@@ -456,7 +473,7 @@
 <!-- 10 -->
 <section class="screen" data-title="10. Permissions" data-note="Tick what this person may do. A preset only fills in the boxes; you can change any of them.">
   <div class="stack">
-    <div><h1>Permissions for Example Recorder</h1><p class="lede" style="margin:0">A dash means that action does not exist there.</p></div>
+    <div><p class="eyebrow">Accounts</p><h1>Permissions for Example Recorder</h1><p class="lede" style="margin:0">A dash means that action does not exist there.</p></div>
     <div class="panel stack">
       <span class="legend" id="preset-label">Start from:</span>
       <div class="presets" role="group" aria-labelledby="preset-label" id="presets"></div>
@@ -503,7 +520,7 @@
 <!-- 11 -->
 <section class="screen" data-title="11. Plain summary" data-note="The same ticks in ordinary words, to check before you rely on them. It follows the boxes on screen 10.">
   <div class="medium stack">
-    <h1>What Example Recorder can do</h1>
+    <p class="eyebrow">Permissions</p><h1>What Example Recorder can do</h1>
     <p style="margin:0" id="sum-projects"></p>
     <div class="panel"><h2>Example Recorder can:</h2><ul class="consequences" id="can"></ul></div>
     <div class="panel"><h2>Example Recorder cannot:</h2><ul class="consequences" id="cannot"></ul></div>
@@ -514,7 +531,7 @@
 <!-- 12 -->
 <section class="screen" data-title="12. Preset changed" data-note="Changing a preset never changes people by itself. Applying it to them is a separate step.">
   <div class="medium stack">
-    <h1>Recorder preset changed</h1>
+    <p class="eyebrow">Permissions</p><h1>Recorder preset changed</h1>
     <div class="notice"><p><strong>3 people were set up from Recorder. Their access has not changed.</strong></p></div>
     <button type="button" class="button button-quiet" id="apply-open">Apply to everyone using it</button>
     <div class="dialog" id="apply" role="group" aria-labelledby="ap-title">
@@ -536,20 +553,20 @@
 <!-- 13 -->
 <section class="screen" data-title="13. My account" data-note="Every person can change their own password or replace their authenticator while signed in.">
   <div class="narrow stack">
-    <h1>My account</h1>
+    <p class="eyebrow">Signed in</p><h1>My account</h1>
     <form class="panel stack" onsubmit="return false">
       <h2 style="margin:0">Change my password</h2>
-      <div class="field"><label for="m-cur">Current password</label><input id="m-cur" type="password" autocomplete="off"></div>
-      <div class="field"><label for="m-new">New password</label><input id="m-new" type="password" autocomplete="off"><p class="hint">15 characters or more.</p></div>
-      <div class="field"><label for="m-code">Code from your authenticator</label><input id="m-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+      <div class="field"><label for="m-cur">Current password *</label><input id="m-cur" type="password" autocomplete="off"></div>
+      <div class="field"><label for="m-new">New password *</label><input id="m-new" type="password" autocomplete="off"><p class="hint">15 characters or more.</p></div>
+      <div class="field"><label for="m-code">Code from your authenticator *</label><input id="m-code" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
       <div class="notice"><p>This signs out your other sessions. You stay signed in here.</p></div>
       <button type="button" class="button button-primary" data-say="Password changed. Other sessions signed out (mockup only).">Change password</button>
     </form>
     <form class="panel stack" onsubmit="return false">
       <h2 style="margin:0">Replace my authenticator</h2>
       <p class="hint">For a new phone, while you still have the old one.</p>
-      <div class="field"><label for="m-cur2">Current password</label><input id="m-cur2" type="password" autocomplete="off"></div>
-      <div class="field"><label for="m-code2">Code from your current authenticator</label><input id="m-code2" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+      <div class="field"><label for="m-cur2">Current password *</label><input id="m-cur2" type="password" autocomplete="off"></div>
+      <div class="field"><label for="m-code2">Code from your current authenticator *</label><input id="m-code2" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"></div>
       <button type="button" class="button button-quiet" data-go="1">Continue and set up the new one</button>
     </form>
     <div class="notice notice-warn"><p><strong>For the Owner:</strong> Keep two phones and two paper copies of your recovery codes.</p></div>
@@ -560,25 +577,27 @@
 <section class="screen" data-title="14. Session ended" data-note="What a person sees when they were signed out. A deactivated person just sees the normal wrong name or password message.">
   <div class="narrow stack">
     <div class="panel stack">
-      <p class="brand">DROMEX</p>
+      <p class="eyebrow">DROMEX</p>
       <h2 style="margin:0">Your session has ended</h2>
       <p style="margin:0">Sign in again to continue.</p>
       <button type="button" class="button button-primary" data-go="0">Sign in</button>
     </div>
-    <p class="muted" style="margin:0">Locking a phone or laptop comes in a later phase. <span class="tag">proposed</span></p>
+    <p class="on-page">Locking a phone or laptop comes in a later phase. <span class="tag">proposed</span></p>
   </div>
 </section>
 
 <!-- 15 -->
 <section class="screen" data-title="15. Owner recovery" data-note="Only for an Owner who forgot their password. It is not a web page: someone with access to the server runs it there.">
   <div class="medium stack">
-    <h1>Owner password recovery</h1>
+    <p class="eyebrow">Server</p><h1>Owner password recovery</h1>
     <p style="margin:0"><span class="badge badge-open">typed on the server</span></p>
-    <p class="muted" style="margin:0">Using a recovery code here <span class="tag">proposed</span></p>
+    <p class="on-page">Using a recovery code here <span class="tag">proposed</span></p>
     <pre class="terminal" tabindex="0" aria-label="Example server transcript">DROMEX Owner recovery
 
 Owner sign-in name: admin@example.test
 Authenticator code or recovery code: ******
+Incident reference: INC-20261214-01
+Type RESET OWNER PASSWORD to confirm: RESET OWNER PASSWORD
 New password: (hidden)
 New password again: (hidden)
 
@@ -592,12 +611,12 @@ Sign in on the web with the new password.</pre>
 <!-- 16 -->
 <section class="screen" data-title="16. Other states" data-note="Three small messages people may meet.">
   <div class="narrow stack">
-    <h1>Other states</h1>
-    <p class="muted" style="margin:0">Someone who is not the Owner opens an Owner-only page:</p>
+    <p class="eyebrow">DROMEX</p><h1>Other states</h1>
+    <p class="on-page">Someone who is not the Owner opens an Owner-only page:</p>
     <div class="panel"><h2 style="margin:0">Only the Owner can open this</h2></div>
-    <p class="muted" style="margin:0">Home page for a person with no permissions:</p>
-    <div class="panel stack"><p class="brand">DROMEX</p><h2 style="margin:0">Home</h2><p style="margin:0">You have no access yet. Ask the Owner.</p><button type="button" class="button button-quiet" data-say="My account opens here (mockup only).">My account</button></div>
-    <p class="muted" style="margin:0">A save that failed:</p>
+    <p class="on-page">Home page for a person with no permissions:</p>
+    <div class="panel stack"><p class="eyebrow">DROMEX</p><h2 style="margin:0">Home</h2><p style="margin:0">You have no access yet. Ask the Owner.</p><button type="button" class="button button-quiet" data-say="My account opens here (mockup only).">My account</button></div>
+    <p class="on-page">A save that failed:</p>
     <div class="notice notice-error"><p><strong>Could not save. Nothing was changed.</strong></p></div>
   </div>
 </section>
@@ -617,17 +636,37 @@ Sign in on the web with the new password.</pre>
   var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
   var navButtons = [];
 
-  function say(text) { $('live').textContent = text; }
+  function say(text, isError) { $('live').textContent = text; $('live').classList.toggle('error', !!isError); }
 
   var current = 0;
   var pending = null;
+  var opened = 'active';
   var PEOPLE = {
     active: ['Example Recorder', 'recorder@example.test'],
     setup: ['Example Accountant', 'accounts@example.test'],
-    off: ['Example Former Recorder', 'former@example.test']
+    off: ['Example Former Recorder', 'former@example.test'],
+    back: ['Example Former Recorder', 'former@example.test']
   };
 
+  /* Which action led to the password-once screen: [heading, outcome, person, where "passed on" goes]. */
+  var PASSWORD = {
+    add: ['Password for ', 'Account added.', 'active', 3],
+    reset: ['New password for ', 'Password reset. The old password no longer works.', 'opened', 3],
+    auth: ['New password for ', 'Authenticator reset. They set it up again at their next sign-in.', 'opened', 3],
+    reactivate: ['New password for ', 'Account reactivated. Their authenticator stays the same.', 'off', 6]
+  };
+  function passwordScreen(kind) {
+    var c = PASSWORD[kind];
+    var who = PEOPLE[c[2] === 'opened' ? opened : c[2]];
+    if (c[2] === 'opened') c = [c[0], c[1], c[2], opened === 'active' ? c[3] : 6];
+    $('pw-title').textContent = c[0] + who[0];
+    $('pw-lead').textContent = c[1];
+    $('pw-sign').textContent = who[1];
+    $('pw-done').setAttribute('data-go', String(c[3]));
+  }
+
   function account(view) {
+    opened = view;
     Array.prototype.forEach.call(document.querySelectorAll('[data-for]'), function (n) {
       n.hidden = n.getAttribute('data-for').split(' ').indexOf(view) < 0;
     });
@@ -652,13 +691,13 @@ Sign in on the web with the new password.</pre>
   screens.forEach(function (s, i) {
     var b = el('button', '', s.getAttribute('data-title'));
     b.type = 'button';
-    b.addEventListener('click', function () { pending = null; show(i); });
+    b.addEventListener('click', function () { pending = null; if (i === 5) passwordScreen('add'); show(i); });
     $('nav').appendChild(b);
     navButtons.push(b);
   });
 
-  function announce(text) {
-    say(text);
+  function announce(text, isError) {
+    say(text, isError);
     $('live').scrollIntoView({ block: 'nearest' });
   }
 
@@ -672,9 +711,8 @@ Sign in on the web with the new password.</pre>
       if (t.id === 'confirm-back') { show(p.from); window.scrollTo(0, 0); return; }
       if (p.view) {
         account(p.view);
-        $('acc-name').textContent = PEOPLE.off[0];
-        $('acc-sign').textContent = PEOPLE.off[1];
       }
+      if (p.pw) passwordScreen(p.pw);
       show(p.to);
       window.scrollTo(0, 0);
       if (p.message) say(p.message);
@@ -682,12 +720,12 @@ Sign in on the web with the new password.</pre>
     }
     var need = t.getAttribute('data-need');
     if (need && !$(need).value.trim()) {
-      announce('Write a reason first.');
+      announce('Write a reason first.', true);
       $(need).focus();
       return;
     }
     if (t.hasAttribute('data-confirm')) {
-      pending = { to: Number(t.getAttribute('data-confirm')), from: current, message: t.getAttribute('data-say') || '', view: t.getAttribute('data-account') };
+      pending = { to: Number(t.getAttribute('data-confirm')), from: current, message: t.getAttribute('data-say') || '', view: t.getAttribute('data-account'), pw: t.getAttribute('data-pw') || (t.getAttribute('data-confirm') === '5' ? 'add' : null) };
       show(8);
       window.scrollTo(0, 0);
       return;
@@ -711,23 +749,6 @@ Sign in on the web with the new password.</pre>
   $('w-phone').addEventListener('click', function () { width(true); });
   $('w-computer').addEventListener('click', function () { width(false); });
 
-  /* Badges: a drawn shape plus words. */
-  var ICONS = {
-    active: 'M10 17.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM6.75 10.25l2.25 2.25 4.25-4.75',
-    off: 'M10 17.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM4.75 15.25l10.5-10.5',
-    setup: 'M10 2.5a7.5 7.5 0 1 1-7.5 7.5M10 6v4l2.75 1.75'
-  };
-  function addIcon(badge, kind) {
-    var ns = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(ns, 'svg');
-    [['viewBox', '0 0 20 20'], ['width', '16'], ['height', '16'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.75'], ['stroke-linecap', 'round'], ['aria-hidden', 'true']].forEach(function (a) { svg.setAttribute(a[0], a[1]); });
-    var path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', ICONS[kind]);
-    svg.appendChild(path);
-    badge.insertBefore(svg, badge.firstChild);
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-badge]'), function (b) { addIcon(b, b.getAttribute('data-badge')); });
-
   [
     ['Example Admin', 'admin.two@example.test', 'active', 'Active', 'Admin', '1 session'],
     ['Example Recorder', 'recorder@example.test', 'active', 'Active', 'Recorder', '2 sessions'],
@@ -744,7 +765,6 @@ Sign in on the web with the new password.</pre>
     main.appendChild(el('span', 'muted', a[1]));
     var meta = el('span', 'row-meta');
     var badge = el('span', 'badge badge-' + a[2], a[3]);
-    addIcon(badge, a[2]);
     meta.appendChild(badge);
     meta.appendChild(el('span', '', 'Started from: ' + a[4]));
     meta.appendChild(el('span', '', a[5]));
