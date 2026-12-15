@@ -68,3 +68,36 @@ describe('sub-projects',()=>{
     expect((await loads.updateProjectInformation(second.id,{name:'location b',location:'North side'})).name).toBe('location b');
   });
 });
+
+describe('sub-project consulting agency follows its main project (DEC-585 amendment, 2026-12-15)',()=>{
+  it('a later change to the main project agency moves every sub-project to the same agency',async()=>{
+    const {db,loads,add}=await setup();
+    db.raw.exec(`INSERT INTO consulting_agencies (id,name_en,name_ar,name_en_key,is_active,created_at,updated_at) VALUES
+      ('agency_cedar','Cedar Engineering',NULL,'cedar engineering',1,'2026-12-14','2026-12-14'),
+      ('agency_oak','Oakridge Partners',NULL,'oakridge partners',1,'2026-12-14','2026-12-14');`);
+    await loads.updateProjectInformation('road',{name:'Road',location:'Beirut',consultingAgencyId:'agency_cedar'});
+    const a=await add('Location A');
+    const b=await add('Location B');
+    expect((await loads.listProjects()).find(p=>p.id===a.id)?.consultingAgencyId).toBe('agency_cedar');
+    await loads.updateProjectInformation('road',{name:'Road',location:'Beirut',consultingAgencyId:'agency_oak'});
+    const after=await loads.listProjects();
+    expect(after.find(p=>p.id===a.id)?.consultingAgencyId).toBe('agency_oak');
+    expect(after.find(p=>p.id===b.id)?.consultingAgencyId).toBe('agency_oak');
+    expect(after.find(p=>p.id==='road')?.consultingAgencyId).toBe('agency_oak');
+  });
+
+  it('a sub-project agency change does not change the main project or its other sub-projects',async()=>{
+    const {db,loads,add}=await setup();
+    db.raw.exec(`INSERT INTO consulting_agencies (id,name_en,name_ar,name_en_key,is_active,created_at,updated_at) VALUES
+      ('agency_cedar','Cedar Engineering',NULL,'cedar engineering',1,'2026-12-14','2026-12-14'),
+      ('agency_oak','Oakridge Partners',NULL,'oakridge partners',1,'2026-12-14','2026-12-14');`);
+    await loads.updateProjectInformation('road',{name:'Road',location:'Beirut',consultingAgencyId:'agency_cedar'});
+    const a=await add('Location A');
+    const b=await add('Location B');
+    await loads.updateProjectInformation(a.id,{name:'Location A',location:'North side',consultingAgencyId:'agency_oak'});
+    const after=await loads.listProjects();
+    expect(after.find(p=>p.id===a.id)?.consultingAgencyId).toBe('agency_oak');
+    expect(after.find(p=>p.id===b.id)?.consultingAgencyId).toBe('agency_cedar');
+    expect(after.find(p=>p.id==='road')?.consultingAgencyId).toBe('agency_cedar');
+  });
+});

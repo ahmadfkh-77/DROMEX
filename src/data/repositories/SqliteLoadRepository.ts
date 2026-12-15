@@ -371,6 +371,15 @@ export class SqliteLoadRepository implements LoadRepository {
     await this.db.withTransactionAsync(async () => {
       await this.db.runAsync('UPDATE projects SET name = ?, location = ?, notes = ?, consulting_agency_id = ?, updated_at = ? WHERE id = ?', name, location, notes, consultingAgencyId, now, projectId);
       await this.enqueue('project', projectId, { ...projectFromRow(row), name, location, notes, consultingAgencyId, updatedAt: now });
+      // A sub-project follows its main project's consulting agency (DEC-585 amendment): when the main
+      // project's agency changes, every sub-project under it takes the same value, in this transaction.
+      if (!row.parent_project_id && consultingAgencyId !== (row.consulting_agency_id ?? null)) {
+        const subs = await this.db.getAllAsync<ProjectRow>('SELECT p.* , c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.parent_project_id = ?', projectId);
+        for (const sub of subs) {
+          await this.db.runAsync('UPDATE projects SET consulting_agency_id = ?, updated_at = ? WHERE id = ?', consultingAgencyId, now, sub.id);
+          await this.enqueue('project', sub.id, { ...projectFromRow(sub), consultingAgencyId, updatedAt: now });
+        }
+      }
     });
     const updated = await this.db.getFirstAsync<ProjectRow>(`SELECT p.*, c.name customer_name FROM projects p JOIN customers c ON c.id = p.customer_id WHERE p.id = ?`, projectId);
     if (!updated) throw new Error('Project was not found after saving.');
