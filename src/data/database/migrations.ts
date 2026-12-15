@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_VERSION = 73;
+export const DATABASE_VERSION = 75;
 
 type TableColumn = { name: string };
 
@@ -2645,6 +2645,87 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     // lines. Additive: loads confirmed earlier stay NULL and print exactly as before.
     await addColumnIfMissing(db, 'loads', 'sub_project_name', 'TEXT');
     currentVersion = 73;
+  }
+
+  if (currentVersion === 73) {
+    // DEC-586 (step C). Whole-project Quantity Targets. Purely additive: two new tables and three empty columns on contract_items.
+    // whole_target_id groups a target under a whole-project target. A General target linked to a sub-project is counted there without
+    // rewriting any load: general_project_id marks a target that became the sub-project's own (its earlier loads stay on the main
+    // project it names), and merged_into_id marks one whose used quantity is counted inside a sub-project's existing target.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS contract_whole_targets (
+        id TEXT PRIMARY KEY NOT NULL,
+        project_id TEXT NOT NULL REFERENCES projects(id),
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        unit_id TEXT NOT NULL REFERENCES measurement_units(id),
+        unit_symbol TEXT NOT NULL,
+        total_mode TEXT NOT NULL CHECK (total_mode IN ('sum','set')),
+        set_quantity REAL CHECK (set_quantity IS NULL OR set_quantity > 0),
+        status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','complete')),
+        completed_on TEXT,
+        cancelled_at TEXT,
+        cancellation_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((total_mode = 'set') = (set_quantity IS NOT NULL)),
+        CHECK ((status = 'complete') = (completed_on IS NOT NULL))
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_whole_targets_project ON contract_whole_targets(project_id, created_at);
+      CREATE TABLE IF NOT EXISTS contract_whole_target_history (
+        id TEXT PRIMARY KEY NOT NULL,
+        whole_target_id TEXT NOT NULL REFERENCES contract_whole_targets(id),
+        kind TEXT NOT NULL,
+        reason TEXT,
+        details_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_whole_target_history ON contract_whole_target_history(whole_target_id, created_at);
+      CREATE TRIGGER IF NOT EXISTS trg_contract_whole_target_history_no_update BEFORE UPDATE ON contract_whole_target_history
+        BEGIN SELECT RAISE(ABORT, 'Whole-project target history cannot change.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_contract_whole_target_history_no_delete BEFORE DELETE ON contract_whole_target_history
+        BEGIN SELECT RAISE(ABORT, 'Whole-project target history cannot be deleted.'); END;
+    `);
+    await addColumnIfMissing(db, 'contract_items', 'whole_target_id', 'TEXT REFERENCES contract_whole_targets(id)');
+    await addColumnIfMissing(db, 'contract_items', 'general_project_id', 'TEXT REFERENCES projects(id)');
+    await addColumnIfMissing(db, 'contract_items', 'merged_into_id', 'TEXT REFERENCES contract_items(id)');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_contract_items_whole ON contract_items(whole_target_id) WHERE whole_target_id IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_contract_items_merged ON contract_items(merged_into_id) WHERE merged_into_id IS NOT NULL;
+    `);
+    currentVersion = 74;
+  }
+
+  if (currentVersion === 74) {
+    // DEC-588. A part of a General target's used amount moved to a sub-project's target. Purely additive: one new table, nothing
+    // existing changes and no load is rewritten. A move is never edited or deleted; an undo only fills undone_at and undo_reason once.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS contract_general_moves (
+        id TEXT PRIMARY KEY NOT NULL,
+        general_item_id TEXT NOT NULL REFERENCES contract_items(id),
+        target_item_id TEXT NOT NULL REFERENCES contract_items(id),
+        sub_project_id TEXT NOT NULL REFERENCES projects(id),
+        amount REAL NOT NULL CHECK (amount > 0),
+        mode TEXT NOT NULL CHECK (mode IN ('included','extra')),
+        moved_on TEXT NOT NULL,
+        created_target INTEGER NOT NULL DEFAULT 0 CHECK (created_target IN (0,1)),
+        joined_whole_id TEXT REFERENCES contract_whole_targets(id),
+        loads_at_move_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        undone_at TEXT,
+        undo_reason TEXT,
+        CHECK ((undone_at IS NULL) = (undo_reason IS NULL))
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_general_moves_general ON contract_general_moves(general_item_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_contract_general_moves_target ON contract_general_moves(target_item_id, created_at);
+      CREATE TRIGGER IF NOT EXISTS trg_contract_general_moves_no_delete BEFORE DELETE ON contract_general_moves
+        BEGIN SELECT RAISE(ABORT, 'A move cannot be deleted; undo it with a reason instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_contract_general_moves_no_rewrite BEFORE UPDATE ON contract_general_moves
+        WHEN OLD.undone_at IS NOT NULL OR NEW.amount <> OLD.amount OR NEW.mode <> OLD.mode OR NEW.general_item_id <> OLD.general_item_id
+          OR NEW.target_item_id <> OLD.target_item_id OR NEW.sub_project_id <> OLD.sub_project_id OR NEW.moved_on <> OLD.moved_on
+          OR NEW.created_at <> OLD.created_at OR NEW.loads_at_move_json <> OLD.loads_at_move_json
+        BEGIN SELECT RAISE(ABORT, 'A move cannot change; undo it with a reason instead.'); END;
+    `);
+    currentVersion = 75;
   }
 
   await db.execAsync(`PRAGMA user_version = ${currentVersion}`);

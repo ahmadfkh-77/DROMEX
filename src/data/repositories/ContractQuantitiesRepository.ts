@@ -53,5 +53,6 @@ export interface ContractQuantitiesRepository{
   unlinkLoad(load:ContractLoadRef,reason:string):Promise<void>;
   /** Active loads of the item's project and materials that count toward no item yet. */
   linkableLoads(contractItemId:string):Promise<ContractLoadDetail[]>;
-  candidatesFor(projectId:string|null,materialId:string):Promise<{candidates:ContractItem[];preselectedId:string|null}>;
+  /** `usedOnly`: what each General target after the split used, by id (DEC-588 rule 5); such a target is shown with used only, no limit. Absent when none. */
+  candidatesFor(projectId:string|null,materialId:string):Promise<{candidates:ContractItem[];preselectedId:string|null;usedOnly?:Record<string,number>;allowed?:Record<string,number>}>;
 }

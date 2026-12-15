@@ -2,11 +2,14 @@ import {useCallback,useEffect,useState} from 'react';
 import {ActivityIndicator,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractQuantitiesRepository,ContractRowView} from '../../data/repositories/ContractQuantitiesRepository';
+import type {WholeTargetRepository,WholeView} from '../../data/repositories/WholeTargetRepository';
 import {contractDeliveredLines,contractTrackingLine,contractTrackingMode,type ContractProjectSummary} from '../../domain/contractQuantities';
 import type {Project} from '../../domain/loads';
 import {AppButton,AppCard,AppPage,EmptyState,Feedback,PageHeader} from '../components/AppPrimitives';
 import {ContractExportSheet} from '../components/contracts/ContractExportSheet';
 import {ContractItemCard,contractUsd} from '../components/contracts/ContractParts';
+import {WholeTargetsView} from '../components/contracts/WholeTargetsView';
+import {useProjectTree} from '../components/ProjectPicker';
 import {colors} from '../theme';
 
 const plural=(count:number,word:string)=>`${count} ${word}${count===1?'':'s'}`;
@@ -16,20 +19,24 @@ export const contractMaterialLine=(row:ContractRowView)=>`${contractTrackingLine
  * DEC-522 Phase D1 (mockup tab 1). A project's targets: the whole-project summary, then one card per item with its bar and
  * Allowed / Used / Remaining. Every figure comes from the repository and the domain; this screen does no arithmetic.
  */
-export function ContractQuantitiesScreen({project,contracts,onBack,onAdd,onOpenItem}:{
+export function ContractQuantitiesScreen({project,contracts,onBack,onAdd,onOpenItem,wholeTargets,onNewWhole,onOpenWhole,onOpenSubTargets}:{
+  wholeTargets:WholeTargetRepository;onNewWhole:()=>void;onOpenWhole:(wholeTargetId:string)=>void;onOpenSubTargets:(projectId:string)=>void;
   project:Project;contracts:ContractQuantitiesRepository;onBack:()=>void;onAdd:()=>void;onOpenItem:(contractItemId:string)=>void;
 }){
-  const[state,setState]=useState<{status:'loading'}|{status:'error';message:string}|{status:'ready';rows:ContractRowView[];summary:ContractProjectSummary}>({status:'loading'});
+  const[state,setState]=useState<{status:'loading'}|{status:'error';message:string}|{status:'ready';rows:ContractRowView[];summary:ContractProjectSummary;whole:WholeView|null}>({status:'loading'});
+  // DEC-586. Only a main project with sub-projects has the whole-project layout.
+  const grouped=useProjectTree().hasSubProjects(project.id);
   const[showCancelled,setShowCancelled]=useState(false);
   const[exporting,setExporting]=useState(false);
-  const load=useCallback(()=>{setState({status:'loading'});contracts.listProject(project.id).then(view=>setState({status:'ready',...view})).catch(cause=>setState({status:'error',message:cause instanceof Error?cause.message:'Could not open the targets.'}));},[contracts,project.id]);
+  const load=useCallback(()=>{setState({status:'loading'});Promise.all([contracts.listProject(project.id),grouped?wholeTargets.getWholeView(project.id):Promise.resolve(null)]).then(([view,whole])=>setState({status:'ready',...view,whole})).catch(cause=>setState({status:'error',message:cause instanceof Error?cause.message:'Could not open the targets.'}));},[contracts,project.id,grouped,wholeTargets]);
   useEffect(load,[load]);
 
   return <AppPage>
     <PageHeader eyebrow={project.name} title="Quantity Targets" onBack={onBack}/>
     {state.status==='loading'?<View style={styles.center}><ActivityIndicator size="large" color={colors.brand}/><Text style={styles.helper}>Opening targets…</Text></View>:null}
     {state.status==='error'?<><Feedback kind="error">{state.message}</Feedback><AppButton label="Try again" tone="secondary" onPress={load}/></>:null}
-    {state.status==='ready'?<Ready rows={state.rows} summary={state.summary} showCancelled={showCancelled} onToggleCancelled={()=>setShowCancelled(value=>!value)} onAdd={onAdd} onOpenItem={onOpenItem}/>:null}
+    {state.status==='ready'&&state.whole?<WholeTargetsView view={state.whole} onNew={onNewWhole} onOpenWhole={onOpenWhole} onOpenItem={onOpenItem} onOpenSubTargets={onOpenSubTargets}/>:null}
+    {state.status==='ready'&&!state.whole?<Ready rows={state.rows} summary={state.summary} showCancelled={showCancelled} onToggleCancelled={()=>setShowCancelled(value=>!value)} onAdd={onAdd} onOpenItem={onOpenItem}/>:null}
     {state.status==='ready'&&state.summary.itemCount?<>
       <AppButton label="Export report (PDF / Excel)" tone="secondary" onPress={()=>setExporting(true)}/>
       <ContractExportSheet project={project} contracts={contracts} rows={state.rows} summary={state.summary} visible={exporting} onClose={()=>setExporting(false)}/>

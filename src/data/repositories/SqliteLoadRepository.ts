@@ -44,6 +44,7 @@ import { correctionChanges, correctionToLoadDraft, correctionVatRate, isFullCorr
 import type { SignerDisplay, SignerSnapshot } from '../../domain/documentSigners';
 import { parseStoredSignature } from '../../domain/supervisors';
 import { applyCompanyContractLink, linkAtConfirmation, planCompanyContractLink } from './contractLinks';
+import { assertGeneralMovesCovered } from './SqliteContractQuantitiesRepository';
 import { projectNameSql, resolveRecordProject } from './projectPlace';
 
 type UnitRow = { id: string; name: string; symbol: string; is_active: number };
@@ -692,6 +693,8 @@ export class SqliteLoadRepository implements LoadRepository {
       await this.db.runAsync('UPDATE loads SET requested_quantity_kg=?,empty_weight_kg=?,full_weight_kg=?,net_weight_kg=?,direct_quantity=?,converted_quantity=?,billed_quantity=?,unit_price_usd_cents=?,subtotal_usd_cents=?,vat_amount_usd_cents=?,final_total_usd_cents=?,payment_status=?,destination_address=?,notes=?,correction_history_json=?,updated_at=? WHERE id=?',requested,empty,full,net,isDirect?direct:null,converted,billed,price==null?null:Math.round(price*100),subtotal,vat,total,paymentStatusValue,clean(draft.destinationAddress),clean(draft.notes),JSON.stringify(history),now,loadId);
       if(crewChanged)await this.db.runAsync('UPDATE loads SET driver_profile_id=?,driver_name=?,driver_role=? WHERE id=?',crew.id,crew.name,crew.role,loadId);
       await this.enqueue('load',loadId,{id:loadId,correctedAt:now,reason,changes,paymentStatus:paymentStatusValue,updatedAt:now});
+      // DEC-588 R1. A smaller quantity must not leave General's unmoved amount below zero, on the load's day or after.
+      await assertGeneralMovesCovered(this.db,[row.contract_item_id],loadLocalDate(row.confirmed_at));
     });
     const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
   }
@@ -790,6 +793,9 @@ export class SqliteLoadRepository implements LoadRepository {
         if(supplier)await recordSignerEvent(this.db,supplier.signerId,'used',now,null,`Delivery Authorization ${row.transaction_number}`);
       }
       await this.enqueue('load',loadId,{id:loadId,correctedAt:now,reason,changes,paymentStatus:paymentStatusValue,updatedAt:now});
+      // DEC-588 R1. A reassigned, unlinked or smaller load must not leave General's unmoved amount below zero.
+      // Rule 1 (2026-12-15): every day from the older of the old and new load dates, so a re-date is checked too.
+      await assertGeneralMovesCovered(this.db,[row.contract_item_id],[loadLocalDate(row.confirmed_at),loadLocalDate(confirmedAt)].sort()[0]);
     });
     const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
   }
@@ -803,6 +809,8 @@ export class SqliteLoadRepository implements LoadRepository {
     await this.db.withTransactionAsync(async()=>{
       await this.db.runAsync("UPDATE loads SET status='Cancelled',cancellation_reason=?,cancelled_at=?,updated_at=? WHERE id=?",value,now,now,loadId);
       await this.enqueue('load',loadId,{id:loadId,status:'Cancelled',cancellationReason:value,cancelledAt:now,updatedAt:now});
+      // DEC-588 R1. Cancelling a load that a General move stands on is refused; the move is named, never undone here.
+      await assertGeneralMovesCovered(this.db,[row.contract_item_id],loadLocalDate(row.confirmed_at));
     });
     const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Cancelled load was not found.');return loadFromRow(updated);
   }

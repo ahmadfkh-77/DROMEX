@@ -51,6 +51,9 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
   const[typedPlate,setTypedPlate]=useState(selected.truckId?'':selected.truckPlate);
   const[crewFilter,setCrewFilter]=useState<'all'|'driver'|'operator'>('all');
   const[candidates,setCandidates]=useState<ContractItem[]>([]);
+  const[usedOnly,setUsedOnly]=useState<Record<string,number>>({});
+  // The limit of each offered target with its Extra work (DEC-588 amendment 2026-12-15).
+  const[allowed,setAllowed]=useState<Record<string,number>>({});
   const[busy,setBusy]=useState(false);
   const[error,setError]=useState<string|null>(null);
   const[signing,setSigning]=useState(false);
@@ -75,7 +78,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
   useEffect(()=>{
     let active=true;
     if(!contracts||!effective.itemId||tree.needsSubProject(effective.projectId,selected.projectId)){setCandidates([]);return;}
-    contracts.candidatesFor(effective.projectId||null,effective.itemId).then(value=>{if(active)setCandidates(value.candidates);}).catch(()=>{if(active)setCandidates([]);});
+    contracts.candidatesFor(effective.projectId||null,effective.itemId).then(value=>{if(active){setCandidates(value.candidates);setUsedOnly(value.usedOnly??{});setAllowed(value.allowed??{});}}).catch(()=>{if(active){setCandidates([]);setUsedOnly({});setAllowed({});}});
     return()=>{active=false;};
   },[contracts,effective.projectId,effective.itemId,tree.needsSubProject(effective.projectId,selected.projectId)]);
   const targetId=form.contractItemId!==undefined?(form.contractItemId||null):(selected.contractItemId&&correctedTargetKept(selected,form)?selected.contractItemId:null);
@@ -188,7 +191,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
         {selected.contractItemId?<Text style={styles.info}>{contractLinkRemovedInfo({trackingMode:savedMode})}</Text>:null}
       </>;
       case 'target':return <>
-        <SearchableSelect variant="open" label={targetTitle} options={candidates.map(value=>({id:value.id,label:value.name,detail:contractLinkOptionDetail(value)}))} selectedId={targetId??''} onSelect={id=>set('contractItemId',id)} allowClear placeholder="Not linked to a target"/>
+        <SearchableSelect variant="open" label={targetTitle} options={[...(targetId&&!targetRow?[{id:targetId,label:targetName!,detail:'The target saved on this load'}]:[]),...candidates.map(value=>({id:value.id,label:value.name,detail:contractLinkOptionDetail(value,usedOnly[value.id],allowed[value.id])}))]} selectedId={targetId??''} onSelect={id=>set('contractItemId',id)} allowClear placeholder="Not linked to a target"/>
         {help(contractLinkHelp(chosenTarget,candidates))}
         <Text style={styles.info}>Changing the project or the item removes this link automatically, and a line is added to the correction history.</Text>
       </>;

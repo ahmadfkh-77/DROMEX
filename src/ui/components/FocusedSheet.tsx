@@ -32,9 +32,9 @@ export function FocusedSheet({visible,eyebrow,title,onClose,footer,children,scro
 }
 
 /** Footer buttons for a FocusedSheet: a quiet Cancel and the sheet's single Signal Orange action. */
-export function SheetActions({primaryLabel,onPrimary,onCancel,busy=false,disabled=false}:{primaryLabel:string;onPrimary:()=>void;onCancel:()=>void;busy?:boolean;disabled?:boolean}){
+export function SheetActions({primaryLabel,onPrimary,onCancel,busy=false,disabled=false,cancelLabel='Cancel'}:{primaryLabel:string;onPrimary:()=>void;onCancel:()=>void;busy?:boolean;disabled?:boolean;cancelLabel?:string}){
   return <>
-    <TouchableOpacity style={styles.cancel} onPress={onCancel} disabled={busy} accessibilityRole="button" accessibilityLabel="Cancel"><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+    <TouchableOpacity style={styles.cancel} onPress={onCancel} disabled={busy} accessibilityRole="button" accessibilityLabel={cancelLabel}><Text style={styles.cancelText}>{cancelLabel}</Text></TouchableOpacity>
     <TouchableOpacity style={[styles.primary,(busy||disabled)&&styles.disabled]} onPress={onPrimary} disabled={busy||disabled} accessibilityRole="button" accessibilityLabel={primaryLabel} accessibilityState={{disabled:busy||disabled,busy}}><Text style={styles.primaryText}>{busy?'Saving…':primaryLabel}</Text></TouchableOpacity>
   </>;
 }

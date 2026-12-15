@@ -9,9 +9,9 @@ import {DatePickerField,todayIso} from './DatePickerField';
 import {ExpandableMenuSection} from './ExpandableMenu';
 import {FocusedSheet} from './FocusedSheet';
 
-/** DEC-585. The locations of a main project, in a foldable card on its Command Center, closed by default. */
+/** DEC-585. The sub-projects of a main project, in a foldable card on its Command Center, closed by default. */
 export function SubProjectList({subProjects,canAdd,open,onToggle,onOpen,onAdd}:{subProjects:Project[];canAdd:boolean;open:boolean;onToggle:()=>void;onOpen:(project:Project)=>void;onAdd:()=>void}){
-  return <ExpandableMenuSection title="Sub-projects" hint={subProjects.length?`${subProjects.length} location${subProjects.length===1?'':'s'} in this project.`:'Add one for each location of this project.'} refined polished open={open} onToggle={onToggle}>
+  return <ExpandableMenuSection title="Sub-projects" hint={subProjects.length?`${subProjects.length} sub-project${subProjects.length===1?'':'s'} in this project.`:'Add the sub-projects of this project.'} refined polished open={open} onToggle={onToggle}>
     {subProjects.length?subProjects.map(project=><Pressable key={project.id} style={({pressed})=>[styles.row,pressed&&styles.pressed]} onPress={()=>onOpen(project)} accessibilityRole="button" accessibilityLabel={`Open sub-project ${project.name}`}>
       <View style={styles.flex}>
         <Text style={styles.name}>{project.name}</Text>
@@ -19,7 +19,7 @@ export function SubProjectList({subProjects,canAdd,open,onToggle,onOpen,onAdd}:{
         <Text style={styles.meta}>{`${project.startDate??'Start not recorded'} → ${project.status==='completed'?project.endDate??'Completed':'Active'}`}</Text>
       </View>
       <Text style={styles.chevron}>›</Text>
-    </Pressable>):<EmptyState title="No sub-projects" body="Add one for each location of this project. A project without sub-projects works as before."/>}
+    </Pressable>):<EmptyState title="No sub-projects" body="Add the sub-projects of this project. A project without sub-projects works as before."/>}
     {canAdd?<AppButton label="Add sub-project" onPress={onAdd}/>:null}
   </ExpandableMenuSection>;
 }

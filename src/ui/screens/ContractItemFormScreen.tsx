@@ -2,19 +2,20 @@ import {useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,Alert,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractFormSetup,ContractItemDetail,ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
-import {contractChangeLines,contractHistoryDetail,contractHistoryLabel,contractModeChangeSummary,contractReasonHelp,contractTrackingMode,validateContractItemDraft,type ContractItemDraft,type ContractModePlan,type ContractTrackingMode} from '../../domain/contractQuantities';
+import {contractChangeLines,contractModeChangeSummary,contractReasonHelp,contractTrackingMode,validateContractItemDraft,type ContractItemDraft,type ContractModePlan,type ContractTrackingMode} from '../../domain/contractQuantities';
 import {localDateKey} from '../../domain/fuel';
 import type {Project} from '../../domain/loads';
 import {AppButton,AppCard,AppField,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
 import {GroupedSearchableSelect} from '../components/GroupedSearchableSelect';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {contractAmount,contractDay} from '../components/contracts/ContractParts';
+import {targetHistoryText} from '../components/contracts/historyText';
 import {colors} from '../theme';
 
 const emptyDraft:ContractItemDraft={name:'',unitId:'',quantity:'',unitPriceUsd:'',materialIds:[],trackingMode:'automatic'};
 
 /** DEC-556 mockup tabs 1 and 2: how "used" is tracked. Chosen when the target is created; changing it later is a later phase. */
-const MODES:{id:ContractTrackingMode;title:string;badge:string;text:string}[]=[
+export const TRACKING_CHOICES:{id:ContractTrackingMode;title:string;badge:string;text:string}[]=[
   {id:'automatic',title:'Calculated from loads',badge:'AUTOMATIC',text:'Used = the loads you link to this target, plus adjustments. Needs at least one material.'},
   {id:'linked_manual',title:'I enter it, material linked',badge:'LINKED MANUAL',text:'The unit you track on site differs from the delivered unit. You log used by hand; the material stays linked for reference.'},
   {id:'manual',title:'I enter it, no material',badge:'MANUAL',text:'Nothing in the Catalog to calculate from (for example Site clearance).'},
@@ -132,7 +133,7 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
     </AppCard>
 
     <AppCard title="How is “used” tracked?" hint={editing?'To change it, pick another way. You see exactly what changes before you confirm, and no site entry is ever deleted.':undefined}>
-      {MODES.map(option=>{
+      {TRACKING_CHOICES.map(option=>{
         const current=editing&&option.id===mode;
         const on=editing?option.id===(target??mode):option.id===mode;
         return <TouchableOpacity key={option.id} style={[styles.mode,on&&styles.modeOn]} onPress={()=>editing?setTarget(option.id===mode?null:option.id):chooseMode(option.id)} disabled={cancelled||busy} accessibilityRole="radio" accessibilityState={{checked:on,disabled:cancelled}} accessibilityLabel={`${option.title}, ${option.badge}${current?', current':''}`}>
@@ -187,8 +188,8 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
 
     {detail?<AppCard title="History">
       {detail.history.map(line=><View key={line.id} style={styles.history}>
-        <Text style={styles.historyTitle}>{contractDay(localDateKey(new Date(line.createdAt)))} · {contractHistoryLabel(line.kind)}</Text>
-        {contractHistoryDetail(line.kind,line.details)?<Text style={styles.helper}>{contractHistoryDetail(line.kind,line.details)}</Text>:null}
+        <Text style={styles.historyTitle}>{contractDay(localDateKey(new Date(line.createdAt)))} · {targetHistoryText(line,detail.item.unitSymbol).title}</Text>
+        {targetHistoryText(line,detail.item.unitSymbol).detail?<Text style={styles.helper}>{targetHistoryText(line,detail.item.unitSymbol).detail}</Text>:null}
         {line.reason?<Text style={styles.helper}>{line.reason}</Text>:null}
       </View>)}
     </AppCard>:null}

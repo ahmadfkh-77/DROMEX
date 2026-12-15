@@ -53,7 +53,7 @@ export function ProjectPicker({label,options,selectedId,onSelect,placeholder='Se
   const general:SelectOption[]=allLocationsLabel?[{id:mainId,label:allLocationsLabel}]:keepsGeneral?[{id:mainId,label:'General'}]:[];
   return <View style={{gap:12}}>
     <SearchableSelect variant={variant} label={label} options={[...mains.values()]} selectedId={mainId} onSelect={onSelect} placeholder={placeholder} allowClear={allowClear}/>
-    {showSubs?<SearchableSelect variant={variant} label={allLocationsLabel?'Sub-project':'Select sub-project *'} options={[...general,...subs]} selectedId={allLocationsLabel||keepsGeneral||selectedId!==mainId?selectedId:''} onSelect={onSelect} placeholder="Choose the location"/>:null}
+    {showSubs?<SearchableSelect variant={variant} label={allLocationsLabel?'Sub-project':'Select sub-project *'} options={[...general,...subs]} selectedId={allLocationsLabel||keepsGeneral||selectedId!==mainId?selectedId:''} onSelect={onSelect} placeholder="Choose the sub-project"/>:null}
     {showSubs&&!allLocationsLabel&&!general.length&&!subs.length?<Text style={{...typography.helper,color:colors.muted}}>No active sub-project here. Reactivate one or add a new one on the project page.</Text>:null}
   </View>;
 }
