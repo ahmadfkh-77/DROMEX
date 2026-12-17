@@ -7,6 +7,7 @@ import {breakAfterHyphens,colgroup,columnWidths,type ColumnSpec} from './pdfColu
 import {reportCss} from './pdfTheme';
 import {formatTotalQuantity,summarizeFuelFills,type ProjectFuelFill} from '../domain/projectTotals';
 import {formatCents,formatDay,formatRecordedAt,recordMoneyLine,recordReferences,recordTitle} from '../domain/recordFormat';
+import {groupRecordsByDay,type DayGroup} from '../domain/totalsDays';
 import {groupRecordsByDriver,recordsOfDrivers,type DriverGroup} from '../domain/totalsDrivers';
 import {companyLoadReference,deliveredByLabel,INTERNAL_PROJECT,priceAsRecorded,supplierBox,supplierNameOf,unitTotals,vatAndTotal,type CustomerBox} from '../domain/projectTotalsPdf';
 
@@ -151,8 +152,12 @@ const notRecordedOr=(raw:string|null|undefined)=>raw?t(raw):missing;
  * supplier on an incoming one; Customer on an incoming delivery is the customer of its project. The widths come from the
  * content (see pdfColumns.ts): every column has room for its longest word and a load number breaks after a hyphen, so
  * nothing runs into the next column. Numbers are right-aligned.
+ *
+ * byDay (Project Totals record sections only, Owner-approved mockup output/pdf-day-grouping-mockup.html): a band per day carries
+ * the weekday and date, the number of loads and the day total per unit (units never added together); the first column then
+ * shows only the time, and the rows keep their order. The section total row is unchanged.
  */
-function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:boolean,bar:string|null=null,byDriver=false):string{
+function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:boolean,bar:string|null=null,byDriver=false,byDay=false):string{
   const quantityOf=(s:CompanyTotalsRecord['snapshot'])=>`${formatTotalQuantity(s.quantity,'').trim()} ${s.unitSymbol}`.trim();
   const lines=records.map(record=>{
     const s=record.snapshot,d=record.details,company=s.recordType==='company_load';
@@ -166,7 +171,8 @@ function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:
       :`<span class="ln">${breakAfterHyphens(e(s.reference))}</span>${s.supplierReference?`<div class="muted">Supplier ticket ${e(s.supplierReference)}</div>`:''}`;
     const priceCells=prices?`<td class="num wrap">${s.unitPriceCents==null?'<span class="missing">No price recorded</span>':e(priceAsRecorded(s))}</td><td class="num wrap">${s.totalCents==null?missing:e(vatAndTotal(s))}</td>`:'';
     void record;void number;
-    return `<tr><td>${dateCell(s.recordedAt)}</td><td>${numberCell}</td><td>${t(s.itemName)}</td>
+    const when=byDay&&localTime(s.recordedAt)?e(localTime(s.recordedAt)):dateCell(s.recordedAt);
+    return `<tr><td>${when}</td><td>${numberCell}</td><td>${t(s.itemName)}</td>
       ${byDriver?'':`<td>${notRecordedOr(supplierNameOf({snapshot:s,details:d}))}</td>`}<td>${notRecordedOr(company?s.partyName:d?.customerName)}</td>
       <td>${notRecordedOr(driver)}</td><td>${notRecordedOr(d?.truckPlate)}</td><td class="num">${e(quantity)}</td>
       ${showProject?`<td>${s.projectName?t(s.projectName):missing}</td>`:''}${priceCells}</tr>`;
@@ -174,7 +180,7 @@ function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:
   const NR='Not recorded';
   const supplierSpec:ColumnSpec[]=byDriver?[]:[{header:'Supplier',cells:lines.map(line=>supplierNameOf({snapshot:line.s,details:line.d})??NR)}];
   const specs:ColumnSpec[]=[
-    {header:'Date, time',cells:lines.map(line=>formatDay(localDay(line.s.recordedAt)))},
+    byDay?{header:'Time',cells:lines.map(line=>localTime(line.s.recordedAt)||formatDay(localDay(line.s.recordedAt)))}:{header:'Date, time',cells:lines.map(line=>formatDay(localDay(line.s.recordedAt)))},
     {header:'Load No.',kind:'code',cells:lines.flatMap(line=>line.company?[line.s.loadNumber??'Legacy load',companyLoadReference(line.s)]:[line.s.reference,...(line.s.supplierReference?[`Supplier ticket ${line.s.supplierReference}`]:[])])},
     {header:'Item',cells:lines.map(line=>line.s.itemName)},
     ...supplierSpec,
@@ -195,11 +201,15 @@ function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:
     const own=group.records.map(record=>lines.find(line=>line.record===record)!);
     const label=`${group.name}${group.plates.length?` · ${group.plates.join(', ')}`:''}`;
     return `<tr class="group-row"><td colspan="${specs.length}">${t(label)}</td></tr>${own.map(renderRow).join('')}<tr class="sub-row"><td colspan="${before}">${t(group.name)} · ${plural(own.length,'load')}</td><td class="num">${unitTotals(group.records).map(unit=>e(formatTotalQuantity(unit.quantity,unit.unitSymbol))).join('<br/>')}</td>${rest?`<td colspan="${rest}"></td>`:''}</tr>`;
+  }).join(''):byDay?groupRecordsByDay(records).map((group:DayGroup)=>{
+    // By day: a band per day with its load count and its total per unit, then that day's loads in their order.
+    const own=group.records.map(record=>lines.find(line=>line.record===record)!);
+    return `<tr class="day-row"><td colspan="${before}">${e(group.label)} · ${plural(own.length,'load')}</td><td class="num">${group.totals.map(unit=>e(formatTotalQuantity(unit.quantity,unit.unitSymbol))).join('<br/>')}</td>${rest?`<td colspan="${rest}"></td>`:''}</tr>${own.map(renderRow).join('')}`;
   }).join(''):lines.map(renderRow).join('');
   const head=specs.map(spec=>`<th${spec.header==='Quantity'?' class="num"':(prices&&(spec.header==='Price as recorded'||spec.header==='VAT · Total'))?' class="num wrap"':''}>${e(spec.header)}</th>`).join('');
   // The total row sums each unit on its own; units are never added together.
   const totalRow=lines.length?`<tr class="total-row"><td colspan="${before}">Total · ${plural(lines.length,'load')}</td><td class="num">${unitTotals(records).map(unit=>e(formatTotalQuantity(unit.quantity,unit.unitSymbol))).join('<br/>')}</td>${rest?`<td colspan="${rest}"></td>`:''}</tr>`:'';
-  return `<table class="grid history${dense?' dense':''}">${colgroup(widths)}<thead>${bar?`<tr class="bar-row"><th colspan="${specs.length}">${bar}</th></tr>`:''}<tr>${head}</tr></thead><tbody>${bodyRows}${totalRow}</tbody></table>`;
+  return `<table class="grid history${dense?' dense':''}${byDay?' by-day':''}">${colgroup(widths)}<thead>${bar?`<tr class="bar-row"><th colspan="${specs.length}">${bar}</th></tr>`:''}<tr>${head}</tr></thead><tbody>${bodyRows}${totalRow}</tbody></table>`;
 }
 
 /**
@@ -214,7 +224,7 @@ function projectLoadsBlock(kind:'company'|'supplier',records:CompanyTotalsRecord
   const title=byDriver?'Company loads delivered · selected drivers':kind==='company'?'Company loads delivered · own deliveries':'Supplier loads delivered · incoming from suppliers';
   const bar=`<div class="block-bar"><span class="block-index">${index}</span><span class="block-name">${e(title)}</span><span class="block-figures">${pills}<span class="pill">${plural(ordered.length,'load')}</span></span></div>`;
   return `<section class="block table-block" data-kind="project-${kind}-loads">
-    <div class="block-body">${loadListTable(ordered,prices,false,bar,byDriver)}</div>
+    <div class="block-body">${loadListTable(ordered,prices,false,bar,byDriver,!byDriver)}</div>
   </section>`;
 }
 
@@ -284,6 +294,8 @@ export function buildTotalsHtml(input:TotalsPdf):string{
     .proj .figure-label{margin-bottom:.3mm}.proj b{font-size:10.5pt;color:#173F67}
     .two{display:flex;gap:4mm;margin:0 0 3mm;break-inside:avoid}.box{flex:1;border:.35mm solid #9FB0C2;padding:2.5mm 3.5mm;background:#FFFFFF}
     .box-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}.box b{display:block;font-size:11.5pt;color:#173F67;overflow-wrap:anywhere}
+    .history.by-day tbody tr:nth-child(even):not(.day-row):not(.total-row) td{background:#FFFFFF}
+    .history tbody tr.day-row td{background:#EAF0F6;font-weight:700;color:#173F67;font-size:8.2pt;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2;padding-top:1.8mm;padding-bottom:1.8mm;break-after:avoid}
     .ln{font-weight:700;color:#173F67}.legacy{color:#52606D;font-style:italic;font-weight:400}.ok{color:#2F6B3A;font-weight:700;font-size:7.5pt}
   </style></head><body>
     <div class="head"><div>${input.logo?`<img class="logo" src="${input.logo}" alt=""/>`:''}<b>${t(input.companyName)}</b>${input.contactLine?`<div class="contact">${t(input.contactLine)}</div>`:''}</div>
