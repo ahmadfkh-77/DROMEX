@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { placeName } from '../../domain/projectPlace';
+import { placeName, type ProjectFamily } from '../../domain/projectPlace';
 
 /**
  * DEC-585. SQL for the name to show for a row of `projects` aliased `alias`: "Main · Location" for a sub-project,
@@ -23,4 +23,32 @@ export async function resolveRecordProject(db: SQLiteDatabase, projectId: string
   if (!row) throw new Error('Project was not found.');
   if (row.subs && projectId !== previousProjectId) throw new Error(`Choose the sub-project of "${row.name}".`);
   return row.main_name == null ? { projectName: row.name, subProjectName: null } : { projectName: placeName(row.main_name, row.name), subProjectName: row.name };
+}
+
+/** 'own' = the project's own records only (today's behaviour); 'family' = R1, the main project and its locations. */
+export type ProjectScope = 'own' | 'family';
+
+/**
+ * Step D, R1. The condition on `column` (a record's project_id) for a project's records. 'family' keeps the project itself
+ * and its non-archived sub-projects: one IN over `projects`, never a JOIN that can repeat a record and never a name match.
+ * A sub-project has no children, so its family is itself. Bind `params` in place of the condition's placeholders.
+ */
+export function projectScopeSql(column: string, projectId: string, scope: ProjectScope = 'family'): { sql: string; params: string[] } {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/.test(column)) throw new Error('Invalid column name.');
+  return scope === 'own'
+    ? { sql: `${column} = ?`, params: [projectId] }
+    : { sql: `${column} IN (SELECT id FROM projects WHERE id = ? OR (parent_project_id = ? AND is_archived = 0))`, params: [projectId, projectId] };
+}
+
+/**
+ * Step D, R1. The family of `projectId`. Opened on a main project with sub-projects: the main project and its non-archived
+ * locations in project order (name, then creation). Opened on a sub-project or a project without sub-projects: itself only,
+ * named as lists show it ("Main · Sub" for a sub-project).
+ */
+export async function projectFamily(db: SQLiteDatabase, projectId: string): Promise<ProjectFamily> {
+  const row = await db.getFirstAsync<{ id: string; name: string }>(`SELECT p.id, ${projectNameSql('p')} name FROM projects p WHERE p.id = ?`, projectId);
+  if (!row) throw new Error('Project was not found.');
+  const locations = await db.getAllAsync<{ id: string; name: string }>(
+    'SELECT id, name FROM projects WHERE parent_project_id = ? AND is_archived = 0 ORDER BY name COLLATE NOCASE, rowid', projectId);
+  return { main: { id: row.id, name: row.name }, locations: locations.map(location => ({ id: location.id, name: location.name })), isWhole: locations.length > 0 };
 }

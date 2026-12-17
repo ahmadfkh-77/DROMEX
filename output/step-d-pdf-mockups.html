@@ -1,0 +1,170 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Step D - whole-project PDFs with locations - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;color:#1F2933;font-size:9pt;line-height:1.4;background:#E4E1DA;margin:0;padding:8mm}
+.callout{max-width:210mm;margin:0 auto 6mm;background:#FFF3D8;border:.3mm solid #C84B31;padding:3mm 4mm;font-size:9.5pt}
+.callout li{margin:1mm 0}
+.label{max-width:210mm;margin:10mm auto 2mm;font-weight:700;color:#173F67;font-size:11pt}.label span{font-weight:400;color:#5A6570}
+.new{max-width:210mm;margin:0 auto 2mm;font-size:9pt;color:#3E4C59}.new b{color:#C84B31}
+.page{background:#fff;max-width:210mm;margin:0 auto 4mm;padding:14mm 14mm 16mm;box-shadow:0 1px 6px rgba(0,0,0,.25);position:relative;
+--bar:#173F67;--bart:#fff;--barsub:#DCE6F0;--rule:#C84B31;--rulew:.8mm;--ink:#173F67;--head:#173F67;--grp:#EAF0F6;--soft:#F5F7FA;--line:#D5DDE5;--cell:#9FB0C2;--key:#173F67}
+.page.short{padding-bottom:6mm}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm}
+.logo{display:inline-block;width:26mm;height:13mm;background:#173F67;color:#E9803A;font:700 13pt Georgia,serif;text-align:center;line-height:13mm}
+.co{font-weight:700;margin-top:1.5mm;font-size:9.5pt}.contact{font-size:8pt;color:#52606D}
+h1{margin:0;font-size:19pt;color:var(--ink);text-align:right;font-weight:700}
+.sub{text-align:right;color:#52606D;font-size:8.5pt;margin-top:1mm}
+.proj{text-align:right;font-weight:700;color:#1F2933;font-size:10.5pt;margin-top:1.5mm}
+.rule{border:none;border-top:var(--rulew) solid var(--rule);margin:4mm 0 3mm}
+.filters{color:#3E4C59;font-size:8.5pt;margin:0 0 4mm}.filters b{color:#1F2933}
+table{width:100%;border-collapse:collapse}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.muted{color:#6B7681;font-size:7.5pt}
+.box{border:.35mm solid var(--cell);margin:0 0 5mm;background:#fff}
+.fig{display:flex}.fig div{flex:1;padding:2.8mm 3.5mm;border-right:.35mm solid var(--cell)}.fig div:last-child{border-right:none}
+.fig small{display:block;font-size:6.8pt;letter-spacing:.7px;color:#52606D;text-transform:uppercase;font-weight:700}
+.fig b{font-size:14pt;color:var(--key)}
+.boxh{padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:var(--ink);background:var(--grp);border-bottom:.35mm solid var(--cell)}
+.toc td{padding:1.9mm 3.5mm;border-bottom:.2mm solid var(--line);font-size:9pt}.toc tr:last-child td{border-bottom:none}
+.toc .n{width:7mm;font-weight:700;color:var(--ink)}.toc .r{text-align:right;color:#3E4C59;white-space:nowrap}.toc .pg{width:12mm;text-align:right;color:#3E4C59}
+.bar{display:flex;align-items:baseline;gap:3mm;background:var(--bar);color:var(--bart);padding:2.7mm 3.5mm;border-bottom:var(--rulew) solid var(--rule)}
+.bar .n{font-weight:700;font-size:11pt}.bar .t{flex:1;font-weight:700;font-size:11.5pt}.bar .r{font-size:8.5pt;color:var(--barsub)}
+.bar.comb{background:#0F2A44;border-bottom-color:#E9803A}
+.body{padding:3mm 3.5mm 4mm}
+.three{display:flex;border:.35mm solid var(--cell);margin:1mm 0 3mm}
+.three div{flex:1;padding:2mm 3mm;border-right:.35mm solid var(--cell)}.three div:last-child{border-right:none}
+.three small{display:block;font-size:6.8pt;letter-spacing:.7px;color:#52606D;text-transform:uppercase;font-weight:700}
+.three b{font-size:11.5pt;color:var(--key)}
+h3{font-size:8.5pt;color:var(--ink);margin:4mm 0 1mm;text-transform:uppercase;letter-spacing:.5px}
+th{text-align:left;font-size:7.5pt;color:var(--head);font-weight:700;padding:1.5mm;border-bottom:.45mm solid var(--head);vertical-align:bottom}
+td{padding:1.7mm 1.5mm;border-bottom:.2mm solid var(--line);vertical-align:top}
+tr.grp td{font-weight:700;background:var(--grp)}
+td.ind{padding-left:5mm}
+tr.sub td{font-weight:700;background:var(--soft);border-top:.3mm solid var(--cell)}
+tr.tot td{font-weight:700;border-top:.45mm solid var(--head);border-bottom:none;background:var(--soft)}
+tr.comb td{font-weight:700;border-top:.6mm solid #0F2A44;background:#E3ECF5;color:#0F2A44}
+.pfoot{display:flex;justify-content:space-between;color:#6B7681;font-size:7.5pt;border-top:.3mm solid var(--cell);padding-top:2mm;margin-top:5mm}
+.chips{display:flex;flex-wrap:wrap;gap:2mm;margin:0 0 4mm;align-items:center}
+.chip{border:.3mm solid var(--cell);border-radius:3mm;padding:1mm 3mm;font-size:8pt;background:#fff;color:#3E4C59}
+.chip.on{background:#173F67;color:#fff;border-color:#173F67}
+.chip.new{background:#C84B31;color:#fff;border-color:#C84B31;max-width:none;margin:0;font-size:8pt}
+.chips span.k{font-size:7pt;text-transform:uppercase;letter-spacing:.6px;color:#52606D;font-weight:700}
+.tag{display:inline-block;font-size:7pt;font-weight:700;color:#173F67;background:#EAF0F6;border:.2mm solid #9FB0C2;padding:.3mm 1.5mm}
+.tag.m{background:#fff;color:#6B7681;border-style:dashed}
+.neg{color:#9B2C1F}
+.cmp{display:flex;gap:6mm;max-width:210mm;margin:0 auto}.cmp>div{flex:1}
+</style></head><body>
+
+<div class="callout"><b>Step D mockup - whole-project PDFs with locations (nothing is built yet).</b> Made-up data: main project "Sample Towers" with sub-projects Location A and Location B, plus "Main project's own records" (always shown last). Whole-project loads: 128 = Location A 70 + Location B 38 + main own 20. Style follows the accepted Company Totals PDF.
+<ul>
+<li><b>Whole project:</b> one section per location, then Main project's own records, then a dark COMBINED TOTAL. Quantities are never added across different units; totals are per material and per unit.</li>
+<li><b>Sub-project:</b> unchanged ("Sample Towers · Location A", only that location's records).</li>
+<li><b>Financial Review:</b> the per-project screen already exists; the whole-project version (sections per location) is new, and a PDF of it is a new output proposed for approval. Fuel is shown as a cost only, never as supplier debt (DEC-392); money received and money paid are never netted.</li><li><b>Dates:</b> Sample Towers is Active, started 1 Mar 2026, with loads through December; the Completion PDF is drawn as if completed on 17 Dec 2026.</li></ul></div>
+
+<div id="host"></div>
+
+<script>
+const MAIN="Main project's own records";
+const head=(title,proj,sub)=>`<div class="head"><div><span class="logo">DROMEX</span><div class="co">DROMEX S.A.R.L</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div><div><h1>${title}</h1><div class="proj">${proj}</div><div class="sub">${sub||'17 Dec 2026 · 09:15'}</div></div></div><hr class="rule">`;
+const foot=(t,p)=>`<div class="pfoot"><span>DROMEX S.A.R.L · ${t}</span><span>Page ${p}</span></div>`;
+const cap=(label,txt,html)=>`<div class="label">${label}</div><div class="new"><b>New:</b> ${txt}</div>${html}`;
+const WP='Sample Towers · Locations: Location A, Location B';
+const box=(n,t,r,inner,cls)=>`<div class="box"><div class="bar ${cls||''}"><span class="n">${n}</span><span class="t">${t}</span><span class="r">${r}</span></div><div class="body">${inner}</div></div>`;
+const f=n=>n.toLocaleString('en-US');
+
+/* 0 */
+const p0=`<div class="cmp"><div><div class="muted" style="margin-bottom:1mm"><b>Sub-project (unchanged)</b></div><div class="page short" style="padding:8mm 8mm 4mm">${head('Project Completion','Sample Towers · Location A')}<div class="filters"><b>Scope:</b> Location A only &nbsp;·&nbsp; <b>Period:</b> 1 Mar - 17 Dec 2026</div></div></div>
+<div><div class="muted" style="margin-bottom:1mm"><b>Whole project (new)</b></div><div class="page short" style="padding:8mm 8mm 4mm">${head('Project Completion',WP)}<div class="filters"><b>Scope:</b> Whole project, all locations &nbsp;·&nbsp; <b>Period:</b> 1 Mar - 17 Dec 2026</div></div></div></div>`;
+
+/* shared data, order: A, B, Main (always last) */
+const D={A:{loads:[52,18],rep:22,fuel:820,waste:11,mat:{Concrete:['m³',150,141],Sand:['m³',60,55],Rebar:['kg',4200,3900],Diesel:['L',820,820]}},
+B:{loads:[28,10],rep:15,fuel:510,waste:6,mat:{Concrete:['m³',90,85],Sand:['m³',30,28],Rebar:['kg',2600,2400],Diesel:['L',510,510]}},
+M:{loads:[14,6],rep:9,fuel:270,waste:4,mat:{Concrete:['m³',40,36],Sand:['m³',20,18],Rebar:['kg',1200,1100],Diesel:['L',270,270]}}};
+const keys=['A','B','M'],names={A:'Location A',B:'Location B',M:MAIN};
+const lt=k=>D[k].loads[0]+D[k].loads[1];
+
+/* 1 completion */
+const csec=(n,k)=>{const d=D[k];return box(n,names[k],`${lt(k)} loads · ${d.rep} reports`,`<table><thead><tr><th style="width:60%">Record type</th><th class="num">Records / quantity</th></tr></thead><tbody>
+<tr><td>Company loads delivered</td><td class="num">${d.loads[0]}</td></tr><tr><td>Supplier loads received</td><td class="num">${d.loads[1]}</td></tr><tr class="sub"><td>Total loads</td><td class="num">${lt(k)}</td></tr>
+<tr><td>Daily reports</td><td class="num">${d.rep}</td></tr><tr><td>Fuel used on site</td><td class="num">${f(d.fuel)} L</td></tr><tr><td>Waste dumps</td><td class="num">${d.waste}</td></tr></tbody></table>`)};
+const crow=(lbl,g,suffix)=>`<tr><td>${lbl}</td>${keys.map(k=>`<td class="num">${f(g(k))}</td>`).join('')}<td class="num"><b>${f(keys.reduce((s,k)=>s+g(k),0))}</b>${suffix||''}</td></tr>`;
+const p1=`<div class="page">${head('Project Completion',WP)}
+<div class="filters"><b>Scope:</b> Whole project, all locations &nbsp;·&nbsp; <b>Period:</b> 1 Mar - 17 Dec 2026 &nbsp;·&nbsp; <b>Status:</b> Active (drawn as if completed on 17 Dec 2026)</div>
+<div class="box fig"><div><small>Locations</small><b>2 + main</b></div><div><small>Total loads</small><b>128</b></div><div><small>Daily reports</small><b>46</b></div><div><small>Waste dump records</small><b>21</b></div></div>
+<div class="box toc"><div class="boxh">Contents</div><table>
+<tr><td class="n">1</td><td>Location A</td><td class="r">70 loads · 22 reports</td><td class="pg">1</td></tr>
+<tr><td class="n">2</td><td>Location B</td><td class="r">38 loads · 15 reports</td><td class="pg">2</td></tr>
+<tr><td class="n">3</td><td>${MAIN}</td><td class="r">20 loads · 9 reports</td><td class="pg">2</td></tr>
+<tr><td class="n">4</td><td><b>COMBINED TOTAL</b></td><td class="r">128 loads · 46 reports</td><td class="pg">2</td></tr></table></div>
+${csec(1,'A')}${foot('Project Completion',1)}</div>
+<div class="page">${csec(2,'B')}${csec(3,'M')}
+${box(4,'COMBINED TOTAL','Location A + Location B + '+MAIN,`<table><thead><tr><th style="width:28%">Record type</th><th class="num">Location A</th><th class="num">Location B</th><th class="num">${MAIN}</th><th class="num">Combined</th></tr></thead><tbody>
+${crow('Company loads',k=>D[k].loads[0])}${crow('Supplier loads',k=>D[k].loads[1])}${crow('Total loads',lt)}${crow('Daily reports',k=>D[k].rep)}${crow('Fuel used (L)',k=>D[k].fuel)}${crow('Waste dump records',k=>D[k].waste)}</tbody></table>`,'comb')}${foot('Project Completion',2)}</div>`;
+
+/* 2 totals: follows totalsTemplate: Delivered table, Used / Transported / Delivered minus recorded use table, separate fuel block */
+const mats=['Concrete','Sand','Rebar'],units=['m³','kg'];
+const REC={A:{Concrete:30,Sand:12,Rebar:11},B:{Concrete:16,Sand:6,Rebar:6},M:{Concrete:8,Sand:4,Rebar:3}};
+const FUEL={A:[['Excavator 1',480,6],['Truck M358645',340,4]],B:[['Loader 1',300,4],['Truck T221870',210,3]],M:[['Generator',120,3],['Excavator 2',150,2]]};
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+const delT=(rows)=>`<h3>Delivered, by material</h3><table><thead><tr><th style="width:44%">Material</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.m}</td><td>${r.u}</td><td class="num">${f(r.d)} ${r.u}</td><td class="num">${r.n}</td></tr>`).join('')}${units.map(u=>{const x=rows.filter(r=>r.u===u);return x.length?`<tr class="sub"><td>Total</td><td>${u}</td><td class="num">${f(x.reduce((s,r)=>s+r.d,0))} ${u}</td><td class="num">${x.reduce((s,r)=>s+r.n,0)}</td></tr>`:''}).join('')}</tbody></table>`;
+const useT=(rows)=>`<h3>Recorded on site, Daily Reports</h3><table><thead><tr><th style="width:34%">Material</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered minus recorded use</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.m}</td><td>${r.u}</td><td class="num">${f(r.s)} ${r.u}</td><td class="num"></td><td class="num">${f(r.d-r.s)} ${r.u}</td></tr>`).join('')}</tbody></table>`;
+const fuelBox=(n,t,eq)=>{const l=eq.reduce((s,x)=>s+x[1],0),c=eq.reduce((s,x)=>s+x[2],0);return box(n,'Fuel used · '+t,f(l)+' L',`<table><thead><tr><th style="width:60%">Fuel type · equipment</th><th class="num">Litres</th><th class="num">Fills</th></tr></thead><tbody><tr class="grp"><td>Diesel</td><td class="num">${f(l)} L</td><td class="num">${pl(c,'fill')}</td></tr>${eq.map(x=>`<tr><td class="ind">${x[0]}</td><td class="num">${f(x[1])} L</td><td class="num">${pl(x[2],'fill')}</td></tr>`).join('')}</tbody></table>`)};
+const rowsOf=k=>mats.map(m=>({m,u:D[k].mat[m][0],d:D[k].mat[m][1],s:D[k].mat[m][2],n:REC[k][m]}));
+const tsec=(n,k)=>box(n,names[k],'Materials',delT(rowsOf(k))+useT(rowsOf(k)));
+const CR=mats.map(m=>({m,u:D.A.mat[m][0],d:keys.reduce((s,k)=>s+D[k].mat[m][1],0),s:keys.reduce((s,k)=>s+D[k].mat[m][2],0),n:keys.reduce((s,k)=>s+REC[k][m],0)}));
+const CF=['Excavator 1','Truck M358645','Loader 1','Truck T221870','Generator','Excavator 2'].map(nm=>{const x=[].concat(...keys.map(k=>FUEL[k])).find(y=>y[0]===nm);return x});
+const p2=`<div class="page">${head('Project Totals',WP)}
+<div class="filters"><b>Scope:</b> Whole project, all locations &nbsp;·&nbsp; <b>Period:</b> All recorded dates</div>
+<div class="box fig"><div><small>Concrete delivered</small><b>280 m³</b></div><div><small>Sand delivered</small><b>110 m³</b></div><div><small>Rebar delivered</small><b>8,000 kg</b></div><div><small>Fuel used</small><b>1,600 L</b></div></div>
+${tsec(1,'A')}${fuelBox(2,'Location A',FUEL.A)}${foot('Project Totals',1)}</div>
+<div class="page">${tsec(3,'B')}${fuelBox(4,'Location B',FUEL.B)}${foot('Project Totals',2)}</div>
+<div class="page">${tsec(5,'M')}${fuelBox(6,MAIN,FUEL.M)}${foot('Project Totals',3)}</div>
+<div class="page">${box(7,'COMBINED TOTAL','Whole project',delT(CR)+useT(CR)+`<div class="muted" style="margin-top:2mm">Different units (m³, kg) are never added together. Only materials sharing a unit are summed (here Concrete + Sand in m³).</div>`,'comb')}${fuelBox(8,'COMBINED TOTAL',CF).replace('class="bar "','class="bar comb"')}${foot('Project Totals',4)}</div>`;
+
+/* 3 financial: whole-project version is NEW (per-project screen exists) */
+const FIN={A:{dv:52000,rc:44000,sup:34900,fuel:6400,paid:31900},B:{dv:33500,rc:29000,sup:22100,fuel:4000,paid:22100},M:{dv:12400,rc:10600,sup:7700,fuel:2100,paid:6700}};
+const $=n=>'$'+f(n);
+const fin=o=>`<table><thead><tr><th style="width:62%">Line</th><th class="num">Amount (USD)</th></tr></thead><tbody>
+<tr class="grp"><td colspan="2">Customers (money owed to DROMEX)</td></tr>
+<tr><td class="ind">Delivered value (priced company loads)</td><td class="num">${$(o.dv)}</td></tr><tr><td class="ind">Received from customers</td><td class="num">${$(o.rc)}</td></tr><tr class="sub"><td class="ind">Customer balance</td><td class="num">${$(o.dv-o.rc)}</td></tr>
+<tr class="grp"><td colspan="2">Suppliers (money DROMEX owes, supplier loads only)</td></tr>
+<tr><td class="ind">Supplier loads value</td><td class="num">${$(o.sup)}</td></tr><tr><td class="ind">Paid to suppliers</td><td class="num">${$(o.paid)}</td></tr><tr class="sub"><td class="ind">Supplier balance still owed</td><td class="num">${$(o.sup-o.paid)}</td></tr>
+<tr class="grp"><td colspan="2">Fuel (cost only)</td></tr>
+<tr><td class="ind">Fuel cost (consumption, not debt)</td><td class="num">${$(o.fuel)}</td></tr></tbody></table>`;
+const sumF=g=>keys.reduce((s,k)=>s+g(FIN[k]),0);
+const FC={dv:sumF(o=>o.dv),rc:sumF(o=>o.rc),sup:sumF(o=>o.sup),fuel:sumF(o=>o.fuel),paid:sumF(o=>o.paid)};
+const p3=`<div class="page">${head('Project Financial Review',WP)}
+<div class="filters"><b>Whole-project version: NEW, proposed for approval (the PDF is also new).</b> Scope: whole project &nbsp;·&nbsp; Currency: USD &nbsp;·&nbsp; As of 17 Dec 2026</div>
+<div class="box fig"><div><small>Delivered value</small><b>${$(FC.dv)}</b></div><div><small>Received from customers</small><b>${$(FC.rc)}</b></div><div><small>Supplier loads value</small><b>${$(FC.sup)}</b></div><div><small>Paid to suppliers</small><b>${$(FC.paid)}</b></div></div>
+<div class="box fig"><div><small>Customer balance</small><b>${$(FC.dv-FC.rc)}</b></div><div><small>Supplier balance owed</small><b>${$(FC.sup-FC.paid)}</b></div><div><small>Fuel cost (not debt)</small><b>${$(FC.fuel)}</b></div></div>
+${box(1,'Location A','Summary',fin(FIN.A))}${foot('Project Financial Review',1)}</div>
+<div class="page">${box(2,'Location B','Summary',fin(FIN.B))}${box(3,MAIN,'Summary',fin(FIN.M))}${box(4,'COMBINED TOTAL','Whole project',fin(FC),'comb')}<div class="muted">No profit or margin is calculated. Money received and money paid are never netted, and fuel is shown as a cost, never as supplier debt.</div>${foot('Project Financial Review',2)}</div>`;
+
+/* 4 load history: company loads only, active loads only (loadHistoryPdf.ts); real columns + new Location */
+const PLANT='DROMEX S.A.R.L';
+const L=[['02 Dec','09:10','L-0412','A','Concrete C30','Customer X Co.','Mahmoud D.','M358645','Confirmed','','m³',6],['02 Dec','11:25','L-0413','B','Concrete C30','Customer Y Co.','Rami S.','T221870','Confirmed','','m³',6],['03 Dec','08:40','L-0415','A','Rebar 12 mm','Customer X Co.','Ali H.','M319355','Corrected','Truck changed','kg',800],['03 Dec','14:05','L-0416','M','Concrete C25','Customer Z Co.','Rami S.','T221870','Confirmed','','m³',5],['05 Dec','10:30','L-0421','M','Sand','Customer Z Co.','Ali H.','M319355','Confirmed','','m³',12]];
+const lrow=r=>`<tr><td>${r[0]} 2026<div class="muted">${r[1]}</div></td><td>${r[2]}</td><td><span class="tag${r[3]==='M'?' m':''}">${names[r[3]]}</span></td><td>${r[4]}</td><td>${PLANT}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[7]}</td><td class="num">${r[11]} ${r[10]}</td><td><b>${r[8]}</b>${r[9]?`<div class="muted">${r[9]}</div>`:''}</td></tr>`;
+const unitTot=rows=>units.map(u=>{const x=rows.filter(r=>r[10]===u);return x.length?[u,x.reduce((s,r)=>s+r[11],0),x.length]:null}).filter(Boolean);
+const ld=n=>n+(n===1?' load':' loads');
+const ut=(lbl,rows,cls)=>unitTot(rows).map((v,i)=>`<tr class="${cls}"><td>${i===0?lbl:''}</td><td class="num">${f(v[1])} ${v[0]}</td><td class="num">Total · ${ld(v[2])}</td></tr>`).join('');
+const totTable=`<table><thead><tr><th style="width:50%">Location</th><th class="num">Total per unit</th><th class="num">Loads</th></tr></thead><tbody>${keys.map(k=>ut(names[k],L.filter(r=>r[3]===k),'sub')).join('')}${ut('COMBINED TOTAL',L,'comb')}</tbody></table>`;
+const LA=L.filter(r=>r[3]==='A');
+const hdr=`<tr><th style="width:9%">Date, time</th><th style="width:8%">Load No.</th><th style="width:11%">Location</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th class="num">Quantity</th><th>Status</th></tr>`;
+const p4=`<div class="page">${head('Load History',WP)}
+<div class="muted" style="margin-bottom:2mm"><b>Simplified excerpt for illustration.</b> Load History lists company loads only, and only active loads (no supplier loads, no canceled loads). The real columns are kept; only the Location column and the Location filter are new. Filter chips are drawn as static labels.</div>
+<div class="chips"><span class="k">Filters</span><span class="chip">Project: Sample Towers (whole project)</span><span class="chip new">Location: All locations</span><span class="chip">Period: 2 - 5 Dec 2026</span><span class="chip">Status: Active</span><span class="chip">Loads listed: 5</span></div>
+${box(1,'All loads, newest first','5 company loads in the period · all locations',`<table><thead>${hdr}</thead><tbody>${L.map(lrow).join('')}</tbody></table>`)}
+${box(2,'Totals per unit','Per location, then combined',totTable)}
+<div class="muted">The Location column is new for whole-project exports; "${MAIN}" is listed last. The per-unit totals already exist today and are now repeated per location, then combined per unit. Rows shown are an excerpt for 2 - 5 Dec, not all 94 company loads.</div>
+<div class="label" style="margin:6mm 0 2mm;max-width:none">Same page with the location filter set to "Location A" (Location column dropped, totals per unit for that location only)</div>
+<div class="chips"><span class="k">Filters</span><span class="chip">Project: Sample Towers (whole project)</span><span class="chip new">Location: Location A</span><span class="chip">Period: 2 - 5 Dec 2026</span><span class="chip">Loads listed: ${LA.length}</span></div>
+${box(1,'Loads · Location A',ld(LA.length),`<table><thead><tr><th style="width:11%">Date, time</th><th style="width:9%">Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th class="num">Quantity</th><th>Status</th></tr></thead><tbody>${LA.map(r=>`<tr><td>${r[0]} 2026<div class="muted">${r[1]}</div></td><td>${r[2]}</td><td>${r[4]}</td><td>${PLANT}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[7]}</td><td class="num">${r[11]} ${r[10]}</td><td><b>${r[8]}</b>${r[9]?`<div class="muted">${r[9]}</div>`:''}</td></tr>`).join('')}${unitTot(LA).map(v=>`<tr class="sub"><td colspan="7">Total · ${ld(v[2])}</td><td class="num">${f(v[1])} ${v[0]}</td><td></td></tr>`).join('')}</tbody></table>`)}
+${foot('Load History',1)}</div>`;
+
+document.getElementById('host').innerHTML=
+cap('0. Header comparison','Whole-project header lists every location; a sub-project header stays exactly as today.',p0)+
+cap('1. Full Project completion PDF, whole project','One section per location, then '+MAIN+', then a COMBINED TOTAL with one column per section. Loads: 70 + 38 + 20 = 128.',p1)+
+cap('2. Project Totals PDF, whole project','Same section order. Follows the real Totals template: Delivered table, Recorded on site table, and a separate fuel block, per location then combined. Units are never added across materials.',p2)+
+cap('3. Project Financial Review, whole project (whole-project version and its PDF are NEW, proposed for approval)','Customers, suppliers (supplier loads only) and fuel cost (not debt) in separate groups, per location then combined. No margin figure.',p3)+
+cap('4. Load History PDF, whole project','New Location column and Location filter (simplified excerpt, other existing columns kept); company loads only, active loads only; existing per-unit totals shown per location, then combined per unit.',p4);
+</script>
+</body></html>
