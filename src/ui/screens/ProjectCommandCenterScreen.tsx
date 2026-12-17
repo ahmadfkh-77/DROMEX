@@ -9,7 +9,8 @@ import type {WorkspaceRepository} from '../../data/repositories/WorkspaceReposit
 import type {Project} from '../../domain/loads';
 import {placeName} from '../../domain/projectPlace';
 import {ProjectPicker,SUB_PROJECT_ISSUE} from '../components/ProjectPicker';
-import {emptyWorkspaceIssue,groupWorkspaceActivities,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft} from '../../domain/workspace';
+import {emptyWorkspaceIssue,groupWorkspaceActivities,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft,type WorkspaceMetrics} from '../../domain/workspace';
+import {LocationChip} from '../components/LocationChip';
 import {capturePersistentImage,pickPersistentImage} from '../../services/media';
 import {AppButton,AppCard,AppField,AppPage,EmptyState,Feedback,MetricCard,PageHeader} from '../components/AppPrimitives';
 import {DatePickerField,todayIso} from '../components/DatePickerField';
@@ -58,17 +59,20 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
   const[entryProjectId,setEntryProjectId]=useState(project.id);
   const hasSubs=subProjects.length>0,needsSub=hasSubs&&entryProjectId===project.id;
   const entryName=subProjects.find(value=>value.id===entryProjectId)?.name;
-  const addedTo=(what:string)=>entryName?`${what} added to ${placeName(project.name,entryName)}. Open that sub-project to see it.`:`${what} added to the project.`;
+  // Step D (D2). On the whole view the new record is listed here with its location, so the "open it" hint is dropped.
+  const addedTo=(what:string)=>entryName?`${what} added to ${placeName(project.name,entryName)}.${snapshot?.metricsByLocation?'':' Open that sub-project to see it.'}`:`${what} added to the project.`;
   const subPicker=hasSubs?<><ProjectPicker label="Select project *" options={[project,...subProjects.filter(value=>value.status==='active')].map(value=>({id:value.id,label:value.name,detail:value.location}))} selectedId={entryProjectId} onSelect={setEntryProjectId}/>{needsSub?<Text style={styles.recordMeta}>{SUB_PROJECT_ISSUE}</Text>:null}</>:null;
   useEffect(()=>{let active=true;loadRepository.listProjects().then(all=>{if(!active)return;setSubProjects(all.filter(value=>value.parentProjectId===project.id));setParentProject(all.find(value=>value.id===project.parentProjectId)??null);}).catch(()=>{if(active)setError('Could not load the sub-projects.');});return()=>{active=false;};},[loadRepository,project.id,project.parentProjectId,reloadToken]);
-  const refresh=useCallback(async()=>{const value=await repository.getProjectWorkspace(project.id);setSnapshot(value);},[project.id,repository]);
+  // Step D (D2). A main project asks for the whole view (the family); with no sub-projects it is the same as before.
+  const scope=isSubProject?'own':'family';
+  const refresh=useCallback(async()=>{const value=await repository.getProjectWorkspace(project.id,scope);setSnapshot(value);},[project.id,repository,scope]);
   useEffect(()=>{let active=true;setStatus('loading');setLoadError(null);void refresh().then(()=>{if(active)setStatus('ready');}).catch(cause=>{if(active){setLoadError(cause instanceof Error?cause.message:'Could not load the project command center.');setStatus('error');}});return()=>{active=false;};},[refresh,reloadToken]);
   const toggle=(key:string)=>setOpen(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;});
   async function run(action:()=>Promise<void>,success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'The project action could not be completed.');}finally{setBusy(false);}}
   function addIssue(){void run(async()=>{await repository.createIssue(entryProjectId,issueDraft);setIssueDraft(emptyWorkspaceIssue);setShowIssueForm(false);},entryName?addedTo('Issue'):'Project issue added.');}
   function resolveIssue(id:string,resolved:boolean){void run(()=>repository.setIssueResolved(id,resolved),resolved?'Issue resolved.':'Issue reopened.');}
   async function addPhoto(source:'camera'|'library'){setBusy(true);setError(null);try{const uri=source==='camera'?await capturePersistentImage('project-workspace'):await pickPersistentImage('project-workspace');if(!uri)return;await repository.addProjectPhoto(entryProjectId,uri,photoCaption);setPhotoCaption('');await refresh();setMessage(addedTo('Site photo'));}catch(cause){setError(cause instanceof Error?cause.message:'Could not add the project photo.');}finally{setBusy(false);}}
-  async function filterTimeline(){setTimelineBusy(true);setError(null);try{setTimelineActivities(await repository.listProjectActivities(project.id,timelineFrom,timelineTo));}catch(cause){setError(cause instanceof Error?cause.message:'Could not filter project activity.');}finally{setTimelineBusy(false);}}
+  async function filterTimeline(){setTimelineBusy(true);setError(null);try{setTimelineActivities(await repository.listProjectActivities(project.id,timelineFrom,timelineTo,scope));}catch(cause){setError(cause instanceof Error?cause.message:'Could not filter project activity.');}finally{setTimelineBusy(false);}}
   function clearTimeline(){setTimelineFrom('');setTimelineTo('');setTimelineActivities(null);setError(null);}
 
   if(editingInformation)return <EditProjectInformationScreen repository={loadRepository} project={project} onBack={()=>setEditingInformation(false)} onSaved={updated=>{setEditingInformation(false);onProjectUpdated?.(updated);}}/>;
@@ -80,6 +84,10 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
 
   const m=snapshot.metrics,activityGroups=groupWorkspaceActivities(snapshot.activities),visibleTimeline=timelineActivities??snapshot.activities.slice(0,20),projectStart=snapshot.project.startDate??'',projectEnd=snapshot.project.status==='completed'?(snapshot.project.endDate??todayIso()):todayIso();
   const visiblePhotos=snapshot.photos.slice(0,photoLimit),morePhotos=snapshot.photos.length-visiblePhotos.length;
+  // Step D (D2). Whole view only: the split of every metric (locations in project order, own records last) and the chip tints.
+  const split=snapshot.metricsByLocation,locationOrder=(split??[]).filter(entry=>!entry.isMainOwn).map(entry=>entry.projectId);
+  const chipIndex=(projectId:string|undefined)=>projectId===undefined?0:locationOrder.indexOf(projectId);
+  const canActOn=(issue:WorkspaceIssue)=>project.status==='active'&&subProjects.find(value=>value.id===issue.projectId)?.status!=='completed';
 
   return <AppPage keyboard>
     <PageHeader eyebrow={isSubProject?`SUB-PROJECT${parentProject?` · ${parentProject.name.toLocaleUpperCase('en-US')}`:''}`:'PROJECT COMMAND CENTER'} title={project.name} onBack={onBack}/>
@@ -95,22 +103,14 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
     {error?<Feedback kind="error">{error}</Feedback>:null}
     {message?<Feedback kind="success">{message}</Feedback>:null}
 
-    <MetricGroup label="Site Activity">
-      <MetricCard label="Loads" value={String(m.loads)}/>
-      <MetricCard label="Delivered" value={`${m.netTonnes.toFixed(1)} t`}/>
-      <MetricCard label="Supplier Loads" value={String(m.quarryPurchases)}/>
-      <MetricCard label="Waste Dumps" value={String(m.wasteDumps)}/>
-      <MetricCard label="Fuel Used" value={`${m.fuelLitres.toFixed(0)} L`}/>
-    </MetricGroup>
-    <MetricGroup label="Project Control">
-      <MetricCard label="Daily Reports" value={String(m.dailyReports)}/>
-      <MetricCard label="Open Issues" value={String(m.openIssues)} accent={m.openIssues>0}/>
-    </MetricGroup>
-    <MetricGroup label="Planning & Engineering">
-      <MetricCard label="Open Schedule" value={String(m.scheduled)}/>
-      <MetricCard label="Pavement Calculations" value={String(m.pavementCalculations)}/>
-      <MetricCard label="Walls" value={String(m.walls)}/>
-    </MetricGroup>
+    {METRIC_GROUPS.map(group=>{const splitKey=`split-${group.key}`;return <MetricGroup key={group.key} label={group.label} split={split?<ExpandableMenuSection title="Split by location" hint={`${split.length} section${split.length===1?'':'s'} · each record counted once, in its own location`} tone="cream" refined polished open={open.has(splitKey)} onToggle={()=>toggle(splitKey)}>
+      {split.map(entry=><View key={entry.projectId} style={styles.splitCard}>
+        <View style={styles.chipRow}><Text style={styles.splitTitle}>{entry.label}</Text><LocationChip label={entry.label} index={chipIndex(entry.projectId)}/></View>
+        {group.metrics.map(metric=><View key={metric.label} style={styles.splitLine}><Text style={styles.splitLabel}>{metric.label}</Text><Text style={styles.splitValue}>{metric.value(entry.metrics)}</Text></View>)}
+      </View>)}
+    </ExpandableMenuSection>:null}>
+      {group.metrics.map(metric=><MetricCard key={metric.label} label={metric.label} value={metric.value(m)} accent={metric.accent?.(m)}/>)}
+    </MetricGroup>;})}
 
     {isSubProject?<ManageSubProjectSheet visible={managingSubProject} project={project} mainStartDate={parentProject?.startDate??undefined} repository={loadRepository} onClose={()=>setManagingSubProject(false)} onChanged={updated=>{onProjectUpdated?.(updated);setReloadToken(value=>value+1);}}/>
       :<SubProjectList subProjects={subProjects} canAdd={project.status==='active'} open={open.has('subprojects')} onToggle={()=>toggle('subprojects')} onOpen={routes.onOpenSubProject} onAdd={()=>{setMessage(null);setAddingSubProject(true);}}/>}
@@ -143,13 +143,13 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
         <DatePickerField label="Due date" value={issueDraft.dueDate} onChange={value=>setIssueDraft({...issueDraft,dueDate:value})} allowClear/>
         <AppButton label="Save Issue" busy={busy} disabled={needsSub} onPress={addIssue}/>
       </AppCard>:null}
-      {snapshot.issues.length?snapshot.issues.map(item=><IssueRow key={item.id} issue={item} busy={busy} canAct={project.status==='active'} onToggleResolved={()=>resolveIssue(item.id,item.status==='Open')}/>):<EmptyState title="No project issues" body="Open issues and resolved follow-ups will be kept here."/>}
+      {snapshot.issues.length?snapshot.issues.map(item=><IssueRow key={item.id} issue={item} chip={chipIndex(item.projectId)} busy={busy} canAct={canActOn(item)} onToggleResolved={()=>resolveIssue(item.id,item.status==='Open')}/>):<EmptyState title="No project issues" body="Open issues and resolved follow-ups will be kept here."/>}
     </ExpandableMenuSection>
 
-    <ExpandableMenuSection title="Photos" hint={`${snapshot.photos.length} site photo${snapshot.photos.length===1?'':'s'} saved directly under this project.`} marker="04" refined polished open={open.has('photos')} onToggle={()=>toggle('photos')}>
+    <ExpandableMenuSection title="Photos" hint={`${snapshot.photos.length} site photo${snapshot.photos.length===1?'':'s'} ${split?'across this project and its locations':'saved directly under this project'}.`} marker="04" refined polished open={open.has('photos')} onToggle={()=>toggle('photos')}>
       {project.status==='active'?<>{subPicker}<AppField label="Photo caption" value={photoCaption} onChangeText={setPhotoCaption} placeholder="Area, activity, or reason for the photo"/><View style={styles.photoActions}><AppButton label="Take Site Photo" tone="navy" busy={busy} disabled={needsSub} onPress={()=>void addPhoto('camera')}/><AppButton label="Choose Photo" tone="secondary" disabled={busy||needsSub} onPress={()=>void addPhoto('library')}/></View></>:null}
       {snapshot.photos.length?<>
-        <View style={styles.photoGrid}>{visiblePhotos.map(value=><View key={value.id} style={styles.photoCard}><Image source={{uri:value.uri}} style={styles.photo}/><Text style={styles.photoCaption}>{value.caption??'Site photo'}</Text><Text style={styles.photoDate}>{new Date(value.createdAt).toLocaleString()}</Text></View>)}</View>
+        <View style={styles.photoGrid}>{visiblePhotos.map(value=><View key={value.id} style={styles.photoCard}><Image source={{uri:value.uri}} style={styles.photo}/>{value.locationName?<View style={styles.photoChip}><LocationChip label={value.locationName} index={chipIndex(value.projectId)}/></View>:null}<Text style={styles.photoCaption}>{value.caption??'Site photo'}</Text><Text style={styles.photoDate}>{new Date(value.createdAt).toLocaleString()}</Text></View>)}</View>
         {morePhotos>0?<AppButton label={`Show More Photos (${morePhotos} more)`} tone="secondary" onPress={()=>setPhotoLimit(value=>value+PHOTO_PAGE)}/>:null}
       </>:<EmptyState title="No project photos" body="Add site evidence here or keep detailed daily-report photos in Daily Reports."/>}
     </ExpandableMenuSection>
@@ -159,11 +159,11 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
         <View style={styles.timelineDates}><View style={styles.flex}><DatePickerField label="From date" value={timelineFrom} onChange={setTimelineFrom} minDate={projectStart||undefined} maxDate={timelineTo||projectEnd} allowClear/></View><View style={styles.flex}><DatePickerField label="To date" value={timelineTo} onChange={setTimelineTo} minDate={timelineFrom||projectStart||undefined} maxDate={projectEnd} allowClear/></View></View>
         <View style={styles.timelineActions}><View style={styles.flex}><AppButton label="Clear" tone="secondary" disabled={timelineBusy} onPress={clearTimeline}/></View><View style={styles.flex}><AppButton label="Apply Date Filter" tone="navy" busy={timelineBusy} onPress={()=>void filterTimeline()}/></View></View>
       </AppCard>
-      {visibleTimeline.length?visibleTimeline.map((value,index)=><TimelineRow key={`timeline-${value.type}-${value.id}-${value.occurredAt}`} activity={value} isFirst={index===0} isLast={index===visibleTimeline.length-1}/>):<EmptyState title="No activity in this period" body="Change or clear the timeline dates to review another period."/>}
+      {visibleTimeline.length?visibleTimeline.map((value,index)=><TimelineRow key={`timeline-${value.type}-${value.id}-${value.occurredAt}`} activity={value} chip={chipIndex(value.projectId)} isFirst={index===0} isLast={index===visibleTimeline.length-1}/>):<EmptyState title="No activity in this period" body="Change or clear the timeline dates to review another period."/>}
     </ExpandableMenuSection>
 
     <ExpandableMenuSection title="Activity by Record Type" hint={`${snapshot.activities.length} recent project records, grouped under their own labels. Each group shows its latest records independently of the timeline filter above.`} marker="06" refined polished open={open.has('activity')} onToggle={()=>toggle('activity')}>
-      {activityGroups.length?activityGroups.map((group,index)=>{const key=`activity-${group.type}`;return <ExpandableMenuSection key={group.type} title={group.label} hint={`${group.activities.length===50?'Latest ':''}${group.activities.length} record${group.activities.length===1?'':'s'} · independent of the timeline date filter above`} tone="cream" marker={String(index+1).padStart(2,'0')} refined polished open={open.has(key)} onToggle={()=>toggle(key)}>{group.activities.map(value=><ActivityRow key={`${value.type}-${value.id}-${value.occurredAt}`} activity={value}/>)}</ExpandableMenuSection>;}):<EmptyState title="No project activity" body="New project-linked records will appear here automatically under their record-type label."/>}
+      {activityGroups.length?activityGroups.map((group,index)=>{const key=`activity-${group.type}`;return <ExpandableMenuSection key={group.type} title={group.label} hint={`${group.activities.length===50?'Latest ':''}${group.activities.length} record${group.activities.length===1?'':'s'} · independent of the timeline date filter above`} tone="cream" marker={String(index+1).padStart(2,'0')} refined polished open={open.has(key)} onToggle={()=>toggle(key)}>{group.activities.map(value=><ActivityRow key={`${value.type}-${value.id}-${value.occurredAt}`} activity={value} chip={chipIndex(value.projectId)}/>)}</ExpandableMenuSection>;}):<EmptyState title="No project activity" body="New project-linked records will appear here automatically under their record-type label."/>}
     </ExpandableMenuSection>
 
     {contracts&&routes.onContracts?<ExpandableMenuSection title="Quantity Targets" hint={contractCardHint(contractView)} marker="07" refined polished open={open.has('contracts')} onToggle={()=>toggle('contracts')}>
@@ -189,34 +189,62 @@ function contractCardHint(view:{rows:ContractRowView[];summary:ContractProjectSu
   return items+used+over;
 }
 
-function MetricGroup({label,children}:{label:string;children:ReactNode}){
-  return <View style={styles.metricGroup}><Text style={styles.metricGroupLabel}>{label}</Text><View style={styles.metrics}>{children}</View></View>;
+type MetricDef={label:string;value:(metrics:WorkspaceMetrics)=>string;accent?:(metrics:WorkspaceMetrics)=>boolean};
+/** The three groups and their metrics. Step D (D2): the whole view keeps exactly these, counted over the family. */
+const METRIC_GROUPS:ReadonlyArray<{key:string;label:string;metrics:MetricDef[]}>=[
+  {key:'site',label:'Site Activity',metrics:[
+    {label:'Loads',value:value=>String(value.loads)},
+    {label:'Delivered',value:value=>`${value.netTonnes.toFixed(1)} t`},
+    {label:'Supplier Loads',value:value=>String(value.quarryPurchases)},
+    {label:'Waste Dumps',value:value=>String(value.wasteDumps)},
+    {label:'Fuel Used',value:value=>`${value.fuelLitres.toFixed(0)} L`},
+  ]},
+  {key:'control',label:'Project Control',metrics:[
+    {label:'Daily Reports',value:value=>String(value.dailyReports)},
+    {label:'Open Issues',value:value=>String(value.openIssues),accent:value=>value.openIssues>0},
+  ]},
+  {key:'planning',label:'Planning & Engineering',metrics:[
+    {label:'Open Schedule',value:value=>String(value.scheduled)},
+    {label:'Pavement Calculations',value:value=>String(value.pavementCalculations)},
+    {label:'Walls',value:value=>String(value.walls)},
+  ]},
+];
+
+/** `split` (whole view only): the closed-by-default "Split by location" fold under the group's metrics. */
+function MetricGroup({label,children,split}:{label:string;children:ReactNode;split?:ReactNode}){
+  return <View style={styles.metricGroup}><Text style={styles.metricGroupLabel}>{label}</Text><View style={styles.metrics}>{children}</View>{split}</View>;
 }
 
-function IssueRow({issue,busy,canAct,onToggleResolved}:{issue:WorkspaceIssue;busy:boolean;canAct:boolean;onToggleResolved:()=>void}){
+/** Whole view only: the record's title with its location chip beside it, wrapping on narrow screens. */
+function TitleWithLocation({title,location,chip}:{title:string;location?:string;chip:number}){
+  if(!location)return <Text style={styles.recordTitle}>{title}</Text>;
+  return <View style={styles.chipRow}><Text style={[styles.recordTitle,styles.chipRowTitle]}>{title}</Text><LocationChip label={location} index={chip}/></View>;
+}
+
+function IssueRow({issue,chip,busy,canAct,onToggleResolved}:{issue:WorkspaceIssue;chip:number;busy:boolean;canAct:boolean;onToggleResolved:()=>void}){
   const resolved=issue.status==='Resolved';const accent=resolved?colors.success:priorityColor[issue.priority];const tint=resolved?'#E5F3EC':priorityTint[issue.priority];
   return <View style={[styles.recordCard,{borderLeftColor:accent}]}>
     <View style={styles.recordTop}>
       <View style={[styles.badgePill,{backgroundColor:tint}]}><Text style={[styles.badgePillText,{color:accent}]}>{issue.priority.toUpperCase()}</Text></View>
       <Text style={[styles.recordStatus,resolved&&styles.recordStatusResolved]}>{issue.status}</Text>
     </View>
-    <Text style={styles.recordTitle}>{issue.title}</Text>
+    <TitleWithLocation title={issue.title} location={issue.locationName} chip={chip}/>
     {issue.description?<Text style={styles.recordBody}>{issue.description}</Text>:null}
     {issue.dueDate?<Text style={styles.recordMeta}>Due {issue.dueDate}</Text>:null}
     {canAct?<View style={styles.recordActionWrap}><AppButton label={resolved?'Reopen Issue':'Resolve Issue'} tone="secondary" disabled={busy} onPress={onToggleResolved}/></View>:null}
   </View>;
 }
 
-function ActivityRow({activity}:{activity:WorkspaceActivity}){
+function ActivityRow({activity,chip}:{activity:WorkspaceActivity;chip:number}){
   return <View style={styles.recordCard}>
     <Text style={styles.recordType}>{activity.type.toUpperCase()}</Text>
-    <Text style={styles.recordTitle}>{activity.title}</Text>
+    <TitleWithLocation title={activity.title} location={activity.locationName} chip={chip}/>
     {activity.detail?<Text style={styles.recordBody}>{activity.detail}</Text>:null}
     <Text style={styles.recordMeta}>{new Date(activity.occurredAt).toLocaleString()}</Text>
   </View>;
 }
 
-function TimelineRow({activity,isFirst,isLast}:{activity:WorkspaceActivity;isFirst:boolean;isLast:boolean}){
+function TimelineRow({activity,chip,isFirst,isLast}:{activity:WorkspaceActivity;chip:number;isFirst:boolean;isLast:boolean}){
   return <View style={styles.timelineRow}>
     <View style={styles.timelineRail}>
       <View style={isFirst?styles.timelineRailSpacer:styles.timelineRailSegment}/>
@@ -225,7 +253,7 @@ function TimelineRow({activity,isFirst,isLast}:{activity:WorkspaceActivity;isFir
     </View>
     <View style={styles.timelineCard}>
       <Text style={styles.recordType}>{activity.type.toUpperCase()}</Text>
-      <Text style={styles.recordTitle}>{activity.title}</Text>
+      <TitleWithLocation title={activity.title} location={activity.locationName} chip={chip}/>
       {activity.detail?<Text style={styles.recordBody}>{activity.detail}</Text>:null}
       <Text style={styles.recordMeta}>{new Date(activity.occurredAt).toLocaleString()}</Text>
     </View>
@@ -247,6 +275,15 @@ const styles=StyleSheet.create({
   metricGroup:{gap:8},
   metricGroupLabel:{color:colors.navy,fontSize:11,fontWeight:'600',letterSpacing:.6,textTransform:'uppercase'},
   metrics:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  // Step D (D2). Split by location cards and location chips: wrap, never overflow, at phone and wide widths.
+  splitCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:'#E4DED3',borderRadius:16,padding:14,gap:6},
+  splitTitle:{flexShrink:1,minWidth:0,color:colors.ink,fontSize:14,fontWeight:'900'},
+  splitLine:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},
+  splitLabel:{flexShrink:1,color:colors.ink,fontSize:13,fontWeight:'500'},
+  splitValue:{color:colors.ink,fontSize:13,fontWeight:'900',textAlign:'right'},
+  chipRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8},
+  chipRowTitle:{flexShrink:1,minWidth:0},
+  photoChip:{paddingHorizontal:9,marginTop:7},
   label:{color:colors.ink,fontSize:13,fontWeight:'700'},
   groupLabel:{color:colors.navy,fontSize:11,fontWeight:'600',letterSpacing:.6,textTransform:'uppercase',marginTop:4,marginBottom:-2,marginLeft:2},
   priorityRow:{flexDirection:'row',flexWrap:'wrap',gap:7},

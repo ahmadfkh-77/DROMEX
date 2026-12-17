@@ -1,39 +1,52 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {isMeaningfulLoadDraft,type LoadDraft,type Project} from '../../domain/loads';
-import type {AttentionSnapshot,GlobalSearchResult,ProjectWorkspaceSnapshot,WorkspaceActivity,WorkspaceIssue,WorkspaceIssueDraft,WorkspacePhoto} from '../../domain/workspace';
+import {locationLabel,type ProjectFamily} from '../../domain/projectPlace';
+import {emptyWorkspaceMetrics,hasWorkspaceRecords,sumWorkspaceMetrics,type AttentionSnapshot,type GlobalSearchResult,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft,type WorkspaceLocationMetrics,type WorkspaceMetrics,type WorkspacePhoto} from '../../domain/workspace';
 import type {WorkspaceRepository} from './WorkspaceRepository';
-import {projectNameSql,resolveRecordProject} from './projectPlace';
+import {projectFamily,projectNameSql,projectScopeSql,resolveRecordProject,type ProjectScope} from './projectPlace';
 
 type CountRow={count:number;value?:number|null};
 type IssueRow={id:string;project_id:string;title:string;description:string|null;priority:WorkspaceIssue['priority'];status:WorkspaceIssue['status'];due_date:string|null;resolved_at:string|null;created_at:string;updated_at:string};
 type PhotoRow={id:string;project_id:string;uri:string;caption:string|null;created_at:string};
-type ActivityRow={id:string;type:WorkspaceActivity['type'];occurred_at:string;title:string;detail:string|null};
+type ActivityRow={id:string;type:WorkspaceActivity['type'];occurred_at:string;title:string;detail:string|null;project_id?:string};
+type GroupedCountRow={project_id:string;count:number;value?:number|null};
 type SearchRow={id:string;kind:string;title:string;subtitle:string|null;date:string|null;route:GlobalSearchResult['route'];project_id:string|null};
 const id=(prefix:string)=>`${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`;
 const clean=(value:string)=>value.trim().replace(/\s+/g,' ')||null;
 const issue=(row:IssueRow):WorkspaceIssue=>({id:row.id,projectId:row.project_id,title:row.title,description:row.description,priority:row.priority,status:row.status,dueDate:row.due_date,resolvedAt:row.resolved_at,createdAt:row.created_at,updatedAt:row.updated_at});
 const photo=(row:PhotoRow):WorkspacePhoto=>({id:row.id,projectId:row.project_id,uri:row.uri,caption:row.caption,createdAt:row.created_at});
 const activity=(row:ActivityRow):WorkspaceActivity=>({id:row.id,type:row.type,occurredAt:row.occurred_at,title:row.title,detail:row.detail});
-const activityUnionSql=`
-  SELECT id,'Load' type,confirmed_at occurred_at,transaction_number title,item_name||' · '||printf('%.3f',billed_quantity)||' '||output_unit_symbol detail FROM loads WHERE project_id=? AND is_archived=0 AND status='Active'
-  UNION ALL SELECT id,'Daily Report',work_date||'T12:00:00',work_description,'Daily project report' FROM daily_project_reports WHERE project_id=?
-  UNION ALL SELECT id,'Waste Dump',dumped_at,COALESCE(material_type,'Waste dump'),COALESCE(driver_name,'')||CASE WHEN truck_plate IS NULL THEN '' ELSE ' · '||truck_plate END FROM waste_dumps WHERE project_id=? AND status='Active'
-  UNION ALL SELECT id,'Fuel',confirmed_at,COALESCE(equipment_name,'Equipment fill'),printf('%.2f L',litres)||CASE WHEN odometer_reading IS NULL THEN '' ELSE ' · Odometer '||odometer_reading END FROM fuel_movements WHERE project_id=? AND movement_type='fill' AND status='Active'
-  UNION ALL SELECT id,'Quarry',confirmed_at,purchase_number,item_name||' · '||quantity_cubic_metres||' '||COALESCE(unit_symbol,'m³') FROM quarry_purchases WHERE project_id=? AND status='Active'
-  UNION ALL SELECT id,'Schedule',start_date||'T00:00:00',title,status||' · '||priority FROM schedule_tasks WHERE project_id=?
-  UNION ALL SELECT id,'Pavement',updated_at,name,printf('%.0f kg/m² · %.3f t planned',spread_rate_kg_m2,planned_kg/1000.0) FROM pavement_calculations WHERE project_id=?
-  UNION ALL SELECT id,'Wall',updated_at,name,printf('%.2f m³ planned',planned_volume_m3) FROM walls WHERE project_id=?
-  UNION ALL SELECT id,'Issue',created_at,title,status||' · '||priority FROM project_issues WHERE project_id=?
-  UNION ALL SELECT id,'Photo',created_at,COALESCE(caption,'Site photo'),'Project photo' FROM project_media WHERE project_id=?`;
-const activityProjectParams=(projectId:string)=>Array(10).fill(projectId);
+const familyActivity=(row:ActivityRow,whole:ProjectFamily):WorkspaceActivity=>tagged({...activity(row),projectId:row.project_id!},row.project_id!,whole);
+/**
+ * Every project-linked record kind, each with its own `project_id`. `scope` is the condition on `project_id` (R1); it
+ * appears once per kind, so bind `activityProjectParams` (its parameters repeated for the 10 kinds).
+ */
+const activityUnionSql=(scope:string)=>`
+  SELECT id,'Load' type,confirmed_at occurred_at,transaction_number title,item_name||' · '||printf('%.3f',billed_quantity)||' '||output_unit_symbol detail,project_id FROM loads WHERE ${scope} AND is_archived=0 AND status='Active'
+  UNION ALL SELECT id,'Daily Report',work_date||'T12:00:00',work_description,'Daily project report',project_id FROM daily_project_reports WHERE ${scope}
+  UNION ALL SELECT id,'Waste Dump',dumped_at,COALESCE(material_type,'Waste dump'),COALESCE(driver_name,'')||CASE WHEN truck_plate IS NULL THEN '' ELSE ' · '||truck_plate END,project_id FROM waste_dumps WHERE ${scope} AND status='Active'
+  UNION ALL SELECT id,'Fuel',confirmed_at,COALESCE(equipment_name,'Equipment fill'),printf('%.2f L',litres)||CASE WHEN odometer_reading IS NULL THEN '' ELSE ' · Odometer '||odometer_reading END,project_id FROM fuel_movements WHERE ${scope} AND movement_type='fill' AND status='Active'
+  UNION ALL SELECT id,'Quarry',confirmed_at,purchase_number,item_name||' · '||quantity_cubic_metres||' '||COALESCE(unit_symbol,'m³'),project_id FROM quarry_purchases WHERE ${scope} AND status='Active'
+  UNION ALL SELECT id,'Schedule',start_date||'T00:00:00',title,status||' · '||priority,project_id FROM schedule_tasks WHERE ${scope}
+  UNION ALL SELECT id,'Pavement',updated_at,name,printf('%.0f kg/m² · %.3f t planned',spread_rate_kg_m2,planned_kg/1000.0),project_id FROM pavement_calculations WHERE ${scope}
+  UNION ALL SELECT id,'Wall',updated_at,name,printf('%.2f m³ planned',planned_volume_m3),project_id FROM walls WHERE ${scope}
+  UNION ALL SELECT id,'Issue',created_at,title,status||' · '||priority,project_id FROM project_issues WHERE ${scope}
+  UNION ALL SELECT id,'Photo',created_at,COALESCE(caption,'Site photo'),'Project photo',project_id FROM project_media WHERE ${scope}`;
+const activityProjectParams=(params:readonly string[])=>Array.from({length:10},()=>params).flat();
+/** The activity source for a page: today's own records, or (whole view) the family's, each with its project id. */
+function activitySource(projectId:string,whole:ProjectFamily|null){
+  const scoped=projectScopeSql('project_id',projectId,whole?'family':'own');
+  return{sql:activityUnionSql(scoped.sql),params:activityProjectParams(scoped.params),columns:whole?'id,type,occurred_at,title,detail,project_id':'id,type,occurred_at,title,detail'};
+}
+/** On the whole view each record carries its own project id and location label; on every other page nothing is added. */
+const tagged=<T extends object>(value:T,projectId:string,whole:ProjectFamily|null):T=>whole?{...value,locationName:locationLabel(projectId,whole)??undefined}:value;
 
 export class SqliteWorkspaceRepository implements WorkspaceRepository{
   constructor(private readonly db:SQLiteDatabase){}
 
-  async getProjectWorkspace(projectId:string):Promise<ProjectWorkspaceSnapshot>{
-    const row=await this.db.getFirstAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:Project['status'];notes:string|null;start_date:string|null;end_date:string|null;created_at:string;updated_at:string;parent_project_id:string|null}>(`SELECT p.parent_project_id,p.id,p.customer_id,c.name customer_name,p.name,p.location,p.status,p.notes,p.start_date,p.end_date,p.created_at,p.updated_at FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.id=? AND p.is_archived=0`,projectId);
-    if(!row)throw new Error('Project was not found.');
-    const project:Project={id:row.id,customerId:row.customer_id,customerName:row.customer_name,name:row.name,location:row.location,status:row.status,notes:row.notes,startDate:row.start_date??row.created_at.slice(0,10),endDate:row.end_date??(row.status==='completed'?row.updated_at.slice(0,10):null),parentProjectId:row.parent_project_id};
+  async getProjectWorkspace(projectId:string,scope:ProjectScope='own'):Promise<ProjectWorkspaceSnapshot>{
+    const project=await this.loadProject(projectId);
+    if(scope==='family'){const family=await projectFamily(this.db,projectId);if(family.isWhole)return this.getWholeWorkspace(project,family);}
     const[loads,reports,waste,fuel,quarry,scheduled,pavement,walls,openIssues,issues,photos,activities]=await Promise.all([
       this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count,COALESCE(SUM(net_weight_kg),0) value FROM loads WHERE project_id=? AND is_archived=0 AND status='Active'`,projectId),
       this.db.getFirstAsync<CountRow>('SELECT COUNT(*) count FROM daily_project_reports WHERE project_id=?',projectId),
@@ -46,9 +59,60 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
       this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count FROM project_issues WHERE project_id=? AND status='Open'`,projectId),
       this.db.getAllAsync<IssueRow>(`SELECT * FROM project_issues WHERE project_id=? ORDER BY CASE status WHEN 'Open' THEN 0 ELSE 1 END,CASE priority WHEN 'Urgent' THEN 0 WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END,created_at DESC`,projectId),
       this.db.getAllAsync<PhotoRow>('SELECT * FROM project_media WHERE project_id=? ORDER BY created_at DESC',projectId),
-      this.db.getAllAsync<ActivityRow>(`SELECT id,type,occurred_at,title,detail FROM (SELECT activity.*,ROW_NUMBER() OVER (PARTITION BY type ORDER BY occurred_at DESC) activity_rank FROM (${activityUnionSql}) activity) WHERE activity_rank<=50 ORDER BY occurred_at DESC`,...activityProjectParams(projectId)),
+      this.recentActivities(projectId,null),
     ]);
-    return{project,metrics:{loads:loads?.count??0,netTonnes:Number(loads?.value??0)/1000,dailyReports:reports?.count??0,wasteDumps:waste?.count??0,fuelLitres:Number(fuel?.value??0),quarryPurchases:quarry?.count??0,scheduled:scheduled?.count??0,pavementCalculations:pavement?.count??0,walls:walls?.count??0,openIssues:openIssues?.count??0},activities:activities.map(activity),issues:issues.map(issue),photos:photos.map(photo)};
+    return{project,metrics:{loads:loads?.count??0,netTonnes:Number(loads?.value??0)/1000,dailyReports:reports?.count??0,wasteDumps:waste?.count??0,fuelLitres:Number(fuel?.value??0),quarryPurchases:quarry?.count??0,scheduled:scheduled?.count??0,pavementCalculations:pavement?.count??0,walls:walls?.count??0,openIssues:openIssues?.count??0},activities,issues:issues.map(issue),photos:photos.map(photo)};
+  }
+
+  private async loadProject(projectId:string):Promise<Project>{
+    const row=await this.db.getFirstAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:Project['status'];notes:string|null;start_date:string|null;end_date:string|null;created_at:string;updated_at:string;parent_project_id:string|null}>(`SELECT p.parent_project_id,p.id,p.customer_id,c.name customer_name,p.name,p.location,p.status,p.notes,p.start_date,p.end_date,p.created_at,p.updated_at FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.id=? AND p.is_archived=0`,projectId);
+    if(!row)throw new Error('Project was not found.');
+    return{id:row.id,customerId:row.customer_id,customerName:row.customer_name,name:row.name,location:row.location,status:row.status,notes:row.notes,startDate:row.start_date??row.created_at.slice(0,10),endDate:row.end_date??(row.status==='completed'?row.updated_at.slice(0,10):null),parentProjectId:row.parent_project_id};
+  }
+
+  /** The latest 50 records of each kind, newest first. */
+  private async recentActivities(projectId:string,whole:ProjectFamily|null):Promise<WorkspaceActivity[]>{
+    const source=activitySource(projectId,whole);
+    const rows=await this.db.getAllAsync<ActivityRow>(`SELECT ${source.columns} FROM (SELECT activity.*,ROW_NUMBER() OVER (PARTITION BY type ORDER BY occurred_at DESC) activity_rank FROM (${source.sql}) activity) WHERE activity_rank<=50 ORDER BY occurred_at DESC`,...source.params);
+    return rows.map(row=>whole?familyActivity(row,whole):activity(row));
+  }
+
+  /**
+   * Step D (D2), R1-R3. The whole view of a main project: every metric is counted per record's own project over the family
+   * (main + non-archived sub-projects), one entry per location in project order, then the main project's own records LAST
+   * (left out when it has none); the whole-project metrics are the sum of the entries, so each record is counted once.
+   */
+  private async getWholeWorkspace(project:Project,whole:ProjectFamily):Promise<ProjectWorkspaceSnapshot>{
+    const projectId=project.id;
+    const scoped=projectScopeSql('project_id',projectId,'family');
+    const grouped=(sql:string)=>this.db.getAllAsync<GroupedCountRow>(`${sql.replace('{scope}',scoped.sql)} GROUP BY project_id`,...scoped.params);
+    const[loads,reports,waste,fuel,quarry,scheduled,pavement,walls,openIssues,issues,photos,activities]=await Promise.all([
+      grouped(`SELECT project_id,COUNT(*) count,COALESCE(SUM(net_weight_kg),0) value FROM loads WHERE {scope} AND is_archived=0 AND status='Active'`),
+      grouped('SELECT project_id,COUNT(*) count FROM daily_project_reports WHERE {scope}'),
+      grouped(`SELECT project_id,COUNT(*) count FROM waste_dumps WHERE {scope} AND status='Active'`),
+      grouped(`SELECT project_id,COUNT(*) count,COALESCE(SUM(litres),0) value FROM fuel_movements WHERE {scope} AND movement_type='fill' AND status='Active'`),
+      grouped(`SELECT project_id,COUNT(*) count FROM quarry_purchases WHERE {scope} AND status='Active'`),
+      grouped(`SELECT project_id,COUNT(*) count FROM schedule_tasks WHERE {scope} AND status<>'Completed'`),
+      grouped('SELECT project_id,COUNT(*) count FROM pavement_calculations WHERE {scope}'),
+      grouped('SELECT project_id,COUNT(*) count FROM walls WHERE {scope}'),
+      grouped(`SELECT project_id,COUNT(*) count FROM project_issues WHERE {scope} AND status='Open'`),
+      this.db.getAllAsync<IssueRow>(`SELECT * FROM project_issues WHERE ${scoped.sql} ORDER BY CASE status WHEN 'Open' THEN 0 ELSE 1 END,CASE priority WHEN 'Urgent' THEN 0 WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END,created_at DESC`,...scoped.params),
+      this.db.getAllAsync<PhotoRow>(`SELECT * FROM project_media WHERE ${scoped.sql} ORDER BY created_at DESC`,...scoped.params),
+      this.recentActivities(projectId,whole),
+    ]);
+    const of=(rows:GroupedCountRow[],id:string)=>rows.find(row=>row.project_id===id);
+    const metricsOf=(id:string):WorkspaceMetrics=>({...emptyWorkspaceMetrics,
+      loads:of(loads,id)?.count??0,netTonnes:Number(of(loads,id)?.value??0)/1000,dailyReports:of(reports,id)?.count??0,wasteDumps:of(waste,id)?.count??0,
+      fuelLitres:Number(of(fuel,id)?.value??0),quarryPurchases:of(quarry,id)?.count??0,scheduled:of(scheduled,id)?.count??0,
+      pavementCalculations:of(pavement,id)?.count??0,walls:of(walls,id)?.count??0,openIssues:of(openIssues,id)?.count??0});
+    const metricsByLocation:WorkspaceLocationMetrics[]=whole.locations.map(location=>({projectId:location.id,label:locationLabel(location.id,whole)!,isMainOwn:false,metrics:metricsOf(location.id)}));
+    const mainOwn=metricsOf(whole.main.id);
+    // R2. The own-records section is listed whenever the main project has a record of its own, even one no metric counts
+    // (a photo, a resolved issue, a completed task): the same record kinds as the timeline.
+    const ownRecord=hasWorkspaceRecords(mainOwn)||Boolean((await this.db.getFirstAsync<{found:number}>(`SELECT EXISTS(SELECT 1 FROM (${activityUnionSql('project_id=?')})) found`,...activityProjectParams([whole.main.id])))?.found);
+    if(ownRecord)metricsByLocation.push({projectId:whole.main.id,label:locationLabel(whole.main.id,whole)!,isMainOwn:true,metrics:mainOwn});
+    return{project,metrics:sumWorkspaceMetrics(metricsByLocation.map(entry=>entry.metrics)),metricsByLocation,activities,
+      issues:issues.map(row=>tagged(issue(row),row.project_id,whole)),photos:photos.map(row=>tagged(photo(row),row.project_id,whole))};
   }
 
   async getLastRecordedActivityDates():Promise<Record<string,string>>{
@@ -66,12 +130,14 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
     return Object.fromEntries(rows.filter(row=>row.day).map(row=>[row.project_id,row.day as string]));
   }
 
-  async listProjectActivities(projectId:string,fromDate='',toDate=''):Promise<WorkspaceActivity[]>{
+  async listProjectActivities(projectId:string,fromDate='',toDate='',scope:ProjectScope='own'):Promise<WorkspaceActivity[]>{
     if(fromDate&&toDate&&fromDate>toDate)throw new Error('From date cannot be after To date.');
     const project=await this.db.getFirstAsync<{start_date:string|null;end_date:string|null;created_at:string;updated_at:string;status:Project['status']}>(`SELECT start_date,end_date,created_at,updated_at,status FROM projects WHERE id=? AND is_archived=0`,projectId);if(!project)throw new Error('Project was not found.');const projectStart=project.start_date??project.created_at.slice(0,10),projectEnd=project.status==='completed'?(project.end_date??project.updated_at.slice(0,10)):this.today();if(fromDate&&fromDate<projectStart)throw new Error(`From date cannot be before the project start date (${projectStart}).`);if(toDate&&toDate<projectStart)throw new Error(`To date cannot be before the project start date (${projectStart}).`);if(fromDate&&fromDate>projectEnd)throw new Error(`From date cannot be after the project ${project.status==='completed'?'finish date':'current date'} (${projectEnd}).`);if(toDate&&toDate>projectEnd)throw new Error(`To date cannot be after the project ${project.status==='completed'?'finish date':'current date'} (${projectEnd}).`);
-    const conditions:string[]=[];const params:string[]=[...activityProjectParams(projectId)];if(fromDate){conditions.push('substr(occurred_at,1,10)>=?');params.push(fromDate);}if(toDate){conditions.push('substr(occurred_at,1,10)<=?');params.push(toDate);}const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
-    const rows=await this.db.getAllAsync<ActivityRow>(`SELECT id,type,occurred_at,title,detail FROM (${activityUnionSql}) ${where} ORDER BY occurred_at DESC LIMIT 500`,...params);
-    return rows.map(activity);
+    // Step D (D2). The whole view filters the family's records by the same dates (the main project's period bounds them).
+    const family=scope==='family'?await projectFamily(this.db,projectId):null,whole=family?.isWhole?family:null,source=activitySource(projectId,whole);
+    const conditions:string[]=[];const params:string[]=[...source.params];if(fromDate){conditions.push('substr(occurred_at,1,10)>=?');params.push(fromDate);}if(toDate){conditions.push('substr(occurred_at,1,10)<=?');params.push(toDate);}const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
+    const rows=await this.db.getAllAsync<ActivityRow>(`SELECT ${source.columns} FROM (${source.sql}) ${where} ORDER BY occurred_at DESC LIMIT 500`,...params);
+    return rows.map(row=>whole?familyActivity(row,whole):activity(row));
   }
 
   async createIssue(projectId:string,draft:WorkspaceIssueDraft):Promise<WorkspaceIssue>{
