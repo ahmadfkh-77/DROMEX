@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Text,TouchableOpacity,View} from 'react-native';
 
-import type {GeneralCandidate,WholeChangePreview,WholeDetail,WholeFinishPreview,WholeModePreview,WholeTargetRepository} from '../../../data/repositories/WholeTargetRepository';
+import type {WholeDetail,WholeFinishPreview,WholeModePreview,WholeTargetRepository} from '../../../data/repositories/WholeTargetRepository';
 import {AppButton,AppField,Feedback} from '../AppPrimitives';
 import {DatePickerField,todayIso} from '../DatePickerField';
 import {FocusedSheet,SheetActions} from '../FocusedSheet';
@@ -18,38 +18,6 @@ function useSave(visible:boolean,reset:()=>void){
   const run=async(action:()=>Promise<unknown>,after:()=>void)=>{setBusy(true);setError(null);try{await action();after();}catch(cause){setError(errorText(cause,'Could not save the change.'));}finally{setBusy(false);}};
   return{busy,error,setError,run};
 }
-const totals=(label:string,figures:{allowed:number;used:number;percentUsed:number;remaining?:number},unit:string)=>({label,value:`${contractAmount(figures.used)} of ${contractAmount(figures.allowed)} ${unit}`,sub:figures.remaining===undefined?percentText(figures.percentUsed):`${percentText(figures.percentUsed)} · ${contractAmount(figures.remaining)} left`});
-
-/** Mockup screen 4. Never automatic: the total before and after and the double-count warning come first. */
-export function AddGeneralSheet({detail,repository,candidates,visible,onClose,onDone}:SheetProps&{candidates:GeneralCandidate[]}){
-  const[itemId,setItemId]=useState('');const[preview,setPreview]=useState<WholeChangePreview|null>(null);
-  const{busy,error,setError,run}=useSave(visible,()=>setItemId(candidates[0]?.item.id??''));
-  const{whole,figures}=detail,unit=whole.unitSymbol,chosen=candidates.find(value=>value.item.id===itemId);
-  useEffect(()=>{setPreview(null);if(!visible||!itemId)return;let active=true;repository.previewAddGeneral(whole.id,itemId).then(value=>{if(active)setPreview(value);}).catch(cause=>{if(active)setError(errorText(cause,'This target cannot be added.'));});return()=>{active=false;};},[visible,itemId,repository,whole.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const names=figures.members.filter(value=>!value.isGeneral).map(value=>value.label).join(', ');
-  return <FocusedSheet visible={visible} eyebrow={whole.name.toUpperCase()} title="Add the General target?" onClose={onClose} footer={<SheetActions primaryLabel="Add" disabled={!preview} busy={busy} onCancel={onClose} onPrimary={()=>void run(()=>repository.addGeneralTarget(whole.id,itemId),()=>onDone('General target added.'))}/>}>
-    {error?<Feedback kind="error">{error}</Feedback>:null}
-    {candidates.map(value=><TouchableOpacity key={value.item.id} style={[styles.card,value.item.id===itemId&&styles.modeOn]} onPress={()=>setItemId(value.item.id)} accessibilityRole="radio" accessibilityState={{checked:value.item.id===itemId}}>
-      <Row label={`${value.item.name} · General`} value={`${contractAmount(value.used)} ${unit} used`}/>
-    </TouchableOpacity>)}
-    {chosen?<Note tone="red"><Text style={styles.rowStrong}>This could be counted twice.</Text> Check that the {contractAmount(chosen.used)} {unit} used in General are not already in {names||'a sub-project'}.</Note>:null}
-    {preview?<View style={styles.card}><Text style={styles.rowStrong}>Whole project</Text><Figures items={[totals('Before',preview.before,unit),totals('After',preview.after,unit)]}/></View>:null}
-    <Text style={styles.small}>General adds nothing to the total. Only what it used is counted.</Text>
-  </FocusedSheet>;
-}
-
-export function RemoveGeneralSheet({detail,repository,visible,onClose,onDone}:SheetProps){
-  const[reason,setReason]=useState('');
-  const{busy,error,run}=useSave(visible,()=>setReason(''));
-  const member=detail.figures.members.find(value=>value.isGeneral);
-  return <FocusedSheet visible={visible} eyebrow={detail.whole.name.toUpperCase()} title="Remove General target?" onClose={onClose} footer={<SheetActions primaryLabel="Remove" disabled={!reason.trim()} busy={busy} onCancel={onClose} onPrimary={()=>void run(()=>repository.removeGeneralTarget(detail.whole.id,reason),()=>onDone('General target removed from this total.'))}/>}>
-    {error?<Feedback kind="error">{error}</Feedback>:null}
-    <Note tone="quiet">The General target stays and keeps its quantity, loads and history. It is only taken out of this total.</Note>
-    {member?<View style={styles.card}><Row label={`${member.name} · General`} value={memberAmount(member,detail.whole.unitSymbol)}/></View>:null}
-    <AppField label="Reason *" value={reason} onChangeText={setReason}/>
-  </FocusedSheet>;
-}
-
 /** Mockup screen 6. Lists what will be finished now and what is already finished; one date for all. */
 export function FinishWholeSheet({detail,repository,visible,onClose,onDone}:SheetProps){
   const[day,setDay]=useState(todayIso());const[preview,setPreview]=useState<WholeFinishPreview|null>(null);
@@ -62,7 +30,7 @@ export function FinishWholeSheet({detail,repository,visible,onClose,onDone}:Shee
     <DatePickerField label="Finished on *" value={day} onChange={setDay} maxDate={todayIso()}/>
     {preview?<>
       <Text style={styles.groupLabel}>WILL BE FINISHED NOW ({preview.open.length})</Text>
-      {preview.open.map(value=><View key={value.itemId} style={styles.card}><Row label={`${value.label} · ${value.name}`} value={memberAmount(value,unit)}/>{value.usedOnly?null:<Text style={styles.small}>{value.overBy>0?`Over by ${contractAmount(value.overBy)} ${unit}`:`Leftover ${contractAmount(value.remaining)} ${unit}`}</Text>}</View>)}
+      {preview.open.map(value=><View key={value.itemId} style={styles.card}><Row label={`${value.label} · ${value.name}`} value={memberAmount(value,unit)}/><Text style={styles.small}>{value.overBy>0?`Over by ${contractAmount(value.overBy)} ${unit}`:`Leftover ${contractAmount(value.remaining)} ${unit}`}</Text></View>)}
       {preview.finished.length?<Text style={styles.groupLabel}>ALREADY FINISHED ({preview.finished.length})</Text>:null}
       {preview.finished.map(value=><View key={value.itemId} style={styles.card}><Row label={`${value.label} · ${value.name}`} value={memberAmount(value,unit)}/><Text style={styles.small}>{value.completedOn?`Finished on ${contractDay(value.completedOn)}. `:''}Stays as it is.</Text></View>)}
       <View style={styles.card}><Row label="Whole project used" value={`${contractAmount(preview.figures.used)} of ${contractAmount(preview.figures.allowed)} ${unit} · ${percentText(preview.figures.percentUsed)}`}/><Row label={preview.figures.overBy>0?'Over by':'Leftover'} value={`${contractAmount(preview.figures.overBy||preview.figures.remaining)} ${unit}`}/></View>

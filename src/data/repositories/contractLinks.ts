@@ -8,9 +8,6 @@ export const contractLoadTable=(source:ContractLoadSource)=>source==='company'?'
 
 const makeId=(prefix:string)=>`${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`;
 
-/** A target counts loads of its own project, and, once linked from General to a sub-project (DEC-586), of the main project it came from. */
-export const ownsProject=(item:{project_id:string;general_project_id?:string|null},projectId:string|null):boolean=>projectId!==null&&(item.project_id===projectId||item.general_project_id===projectId);
-
 /** Appends one line to a target's history. The table is append-only: a trigger refuses a change or a delete. */
 export async function insertContractHistory(db:SQLiteDatabase,entry:{contractItemId:string;kind:ContractHistoryKind;reason:string|null;details:Record<string,unknown>;createdAt:string}):Promise<void>{
   await db.runAsync('INSERT INTO contract_item_history (id,contract_item_id,kind,reason,details_json,created_at) VALUES (?,?,?,?,?,?)',
@@ -26,9 +23,9 @@ export async function reconcileContractLink(db:SQLiteDatabase,source:ContractLoa
   const table=contractLoadTable(source);
   const row=await db.getFirstAsync<{contract_item_id:string|null;project_id:string|null;item_id:string}>(`SELECT contract_item_id,project_id,item_id FROM ${table} WHERE id=?`,loadId);
   if(!row?.contract_item_id)return;
-  const item=await db.getFirstAsync<{project_id:string;general_project_id:string|null}>('SELECT project_id,general_project_id FROM contract_items WHERE id=?',row.contract_item_id);
+  const item=await db.getFirstAsync<{project_id:string}>('SELECT project_id FROM contract_items WHERE id=?',row.contract_item_id);
   let reason:string|null=null;
-  if(!item||!ownsProject(item,row.project_id))reason='Project changed in correction';
+  if(!item||item.project_id!==row.project_id)reason='Project changed in correction';
   else if(!await db.getFirstAsync('SELECT 1 one FROM contract_item_materials WHERE contract_item_id=? AND item_id=? AND removed_at IS NULL',row.contract_item_id,row.item_id))reason='Material changed in correction';
   if(!reason)return;
   await db.runAsync(`UPDATE ${table} SET contract_item_id=NULL WHERE id=?`,loadId);
@@ -46,12 +43,11 @@ export async function linkAtConfirmation(db:SQLiteDatabase,source:ContractLoadSo
   const table=contractLoadTable(source);
   const load=await db.getFirstAsync<{project_id:string|null;item_id:string;item_name:string;reference:string}>(
     source==='company'?'SELECT project_id,item_id,item_name,COALESCE(load_number,transaction_number) reference FROM loads WHERE id=?':'SELECT project_id,item_id,item_name,purchase_number reference FROM quarry_purchases WHERE id=?',loadId);
-  const item=await db.getFirstAsync<{project_id:string;general_project_id:string|null;cancelled_at:string|null;merged_into_id:string|null}>('SELECT project_id,general_project_id,cancelled_at,merged_into_id FROM contract_items WHERE id=?',contractItemId);
+  const item=await db.getFirstAsync<{project_id:string;cancelled_at:string|null}>('SELECT project_id,cancelled_at FROM contract_items WHERE id=?',contractItemId);
   let problem:string|null=null;
   if(!load||!item)problem='The chosen target was not found.';
   else if(item.cancelled_at)problem='The chosen target is cancelled. Choose another or Not linked.';
-  else if(item.merged_into_id)problem='The chosen target is now counted in a sub-project. Choose another or Not linked.';
-  else if(!ownsProject(item,load.project_id))problem='The chosen target belongs to another project.';
+  else if(item.project_id!==load.project_id)problem='The chosen target belongs to another project.';
   else if(!await db.getFirstAsync('SELECT 1 one FROM contract_item_materials WHERE contract_item_id=? AND item_id=? AND removed_at IS NULL',contractItemId,load.item_id))problem=`${load.item_name} is not one of the materials of the chosen target.`;
   if(problem){if(options.keepLoadIfInvalid)return;throw new Error(problem);}
   await db.runAsync(`UPDATE ${table} SET contract_item_id=? WHERE id=?`,contractItemId,loadId);
@@ -72,10 +68,10 @@ export async function planCompanyContractLink(db:SQLiteDatabase,loadId:string,re
   const names=new Map<string,string>();
   const modes=new Map<string,ContractTrackingMode>();
   for(const id of ids){
-    const item=await db.getFirstAsync<{id:string;project_id:string;general_project_id:string|null;name:string;cancelled_at:string|null;tracking_mode:ContractTrackingMode|null}>('SELECT id,project_id,general_project_id,name,cancelled_at,tracking_mode FROM contract_items WHERE id=?',id);
+    const item=await db.getFirstAsync<{id:string;project_id:string;name:string;cancelled_at:string|null;tracking_mode:ContractTrackingMode|null}>('SELECT id,project_id,name,cancelled_at,tracking_mode FROM contract_items WHERE id=?',id);
     if(!item)continue;
     const materials=await db.getAllAsync<{item_id:string}>('SELECT item_id FROM contract_item_materials WHERE contract_item_id=? AND removed_at IS NULL',id);
-    targets.push({id:item.id,projectId:ownsProject(item,projectId)?projectId!:item.project_id,cancelled:!!item.cancelled_at,materialIds:materials.map(value=>value.item_id)});
+    targets.push({id:item.id,projectId:item.project_id,cancelled:!!item.cancelled_at,materialIds:materials.map(value=>value.item_id)});
     names.set(item.id,item.name);
     modes.set(item.id,item.tracking_mode??'automatic');
   }

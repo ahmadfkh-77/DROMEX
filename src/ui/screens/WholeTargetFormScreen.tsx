@@ -1,13 +1,13 @@
 import {useEffect,useMemo,useState} from 'react';
-import {ActivityIndicator,Text,TouchableOpacity,View} from 'react-native';
+import {ActivityIndicator,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractFormSetup,ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
 import type {WholeDetail,WholeFormLocation,WholePreview,WholeTargetRepository} from '../../data/repositories/WholeTargetRepository';
 import {contractTrackingLabel,type ContractTrackingMode} from '../../domain/contractQuantities';
-import {REOPEN_WHOLE_FIRST,typedQuantity,type WholeTargetDraft,type WholeTotalMode} from '../../domain/wholeTargets';
+import {linkCardTotals,linkOffered,REOPEN_WHOLE_FIRST,typedQuantity,willLinkNote,wholeLocationDraft,type WholeTargetDraft,type WholeTotalMode} from '../../domain/wholeTargets';
 import {AppButton,AppField,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
 import {contractAmount,contractUsd} from '../components/contracts/ContractParts';
-import {CardFold,Note,Row,styles} from '../components/contracts/WholeParts';
+import {CardFold,Figures,Note,Row,styles} from '../components/contracts/WholeParts';
 import {errorText} from '../components/contracts/WholeTargetSheets';
 import {FocusedSheet} from '../components/FocusedSheet';
 import {GroupedSearchableSelect} from '../components/GroupedSearchableSelect';
@@ -40,16 +40,26 @@ export function WholeTargetFormScreen({projectId,projectName,wholeTargetId,repos
   const unit=setup?.units.find(value=>value.id===unitId)?.symbol??'';
   const patch=(id:string,value:Typed)=>{setTyped(current=>({...current,[id]:{...current[id],...value}}));setError(null);};
   const toggle=(id:string)=>setOpen(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next;});
-  const creating=locations.some(value=>!value.match&&typed[value.subProjectId]?.quantity?.trim());
-  const general=detail?.figures.members.find(value=>value.isGeneral);
-  const assigned=locations.reduce((sum,value)=>{const text=typed[value.subProjectId]?.quantity?.trim();return sum+((text?typedQuantity(text):null)??value.match?.quantity??0);},general?.quantity??0);
+  // "Link it when I save": off every time the form opens; holds the ticked same-name targets that are in no total yet.
+  const[linkIds,setLinkIds]=useState<Set<string>>(new Set());
+  const tickLink=(itemId:string)=>{setLinkIds(current=>{const next=new Set(current);if(next.has(itemId))next.delete(itemId);else next.add(itemId);return next;});setError(null);};
+  const finished=detail?.whole.status==='complete';
+  // A same-name target in no total: offered with the box (never on a finished target), linked only when ticked.
+  const pending=linkOffered;
+  const ticked=(value:WholeFormLocation)=>pending(value)&&!finished&&linkIds.has(value.match!.itemId);
+  const counted=(value:WholeFormLocation)=>value.match!==null&&(value.match.linked||ticked(value));
+  // No target is created from this form where the sub-project already has one in the unit: another name, its same-name one in another
+  // total, or its same-name one in no total (that one is linked with the box, or not at all).
+  const blocked=(value:WholeFormLocation)=>pending(value)||(!value.match&&(value.otherTargets>0||value.taken!==null));
+  const creating=locations.some(value=>!value.match&&!blocked(value)&&typed[value.subProjectId]?.quantity?.trim());
+  const assigned=locations.reduce((sum,value)=>{
+    if(blocked(value))return sum+(ticked(value)?value.match!.quantity:0);
+    const text=typed[value.subProjectId]?.quantity?.trim();return sum+((text?typedQuantity(text):null)??value.match?.quantity??0);
+  },0);
+  const usedNow=locations.reduce((sum,value)=>sum+(counted(value)?value.match!.used:0),0);
   const total=typedQuantity(setQuantity);
   const needsReason=detail!==null&&detail.figures.used>0&&(name.trim()!==detail.whole.name||(totalMode==='set'&&total!==detail.whole.setQuantity));
-  // A finished target takes nothing new, and saving would add any matching target that is not in it yet.
-  const finished=detail?.whole.status==='complete';
-  const outside=(match:WholeFormLocation['match'])=>finished&&!detail?.figures.members.some(value=>value.itemId===match?.itemId);
-  const wouldAdd=locations.some(value=>value.match&&outside(value.match));
-  const draft:WholeTargetDraft={name,unitId,totalMode,setQuantity,locations:locations.map(value=>({subProjectId:value.subProjectId,...typed[value.subProjectId]})),
+  const draft:WholeTargetDraft={name,unitId,totalMode,setQuantity,locations:locations.map(value=>wholeLocationDraft(value,typed[value.subProjectId],linkIds,finished)),
     ...(creating?{newTargets:{trackingMode:tracking,materialIds:tracking==='manual'?[]:materialIds}}:{}),reason};
   const groups=useMemo(()=>{
     const byCategory=new Map<string,{id:string;label:string;options:{id:string;label:string;detail?:string}[]}>();
@@ -69,6 +79,8 @@ export function WholeTargetFormScreen({projectId,projectName,wholeTargetId,repos
   return <AppPage keyboard>
     <PageHeader eyebrow={eyebrow} title={projectName} onBack={onBack}/>
     <View style={styles.card}>
+      {/* Owner rule (DEC-590 amendment, review fixes 5): a finished total takes no rename and no quantity or price change until reopened. */}
+      {finished?<Note tone="red">{REOPEN_WHOLE_FIRST}</Note>:null}
       <AppField label="Name *" value={name} onChangeText={setName} placeholder="For example Concrete"/>
       {detail?<Row label="Unit" value={detail.whole.unitSymbol}/>:<SearchableSelect label="Unit *" options={setup.units.map(value=>({id:value.id,label:value.symbol,detail:value.name}))} selectedId={unitId} onSelect={setUnitId} placeholder="Choose"/>}
       {detail?<Row label="Total type" value={totalMode==='set'?'Set and divide':'Add up sub-projects'}/>:<SegmentedChoice label="Total type *" options={[{id:'sum' as const,label:'Add up sub-projects'},{id:'set' as const,label:'Set and divide'}]} selectedId={totalMode} onSelect={setTotalMode}/>}
@@ -83,6 +95,34 @@ export function WholeTargetFormScreen({projectId,projectName,wholeTargetId,repos
       const changed=match!==null&&((next!==null&&next!==match.quantity)||price.trim().replace(',','.')!==savedPrice);
       const hint=!match?'No target yet - type a quantity to create it':open.has(id)?`Existing target “${match.name}” · ${contractAmount(match.used)} ${unit} used`:`Has “${match.name}” · ${contractAmount(match.quantity)} ${unit} · ${contractAmount(match.used)} used`;
       if(!match&&finished)return <View key={id} style={styles.card}><Text style={styles.title}>{location.name}</Text><Text style={styles.small}>No target yet. {REOPEN_WHOLE_FIRST}</Text></View>;
+      // DEC-590 (H). A target in this unit under another name is chosen with Link, never duplicated from here.
+      if(!match&&location.taken){
+        const others=location.otherTargets?` It also has ${location.otherTargets} target${location.otherTargets===1?'':'s'} in ${unit} under another name; ${wholeTargetId?'use':'after saving, use'} Link on the whole-project target page to choose one.`:'';
+        return <View key={id} style={styles.card}><Text style={styles.title}>{location.name}</Text><Text style={styles.small}>Its “{location.taken.name}” target is already in {location.taken.wholeName} total.{others} Nothing is created here.</Text></View>;
+      }
+      if(!match&&location.otherTargets)return <View key={id} style={styles.card}><Text style={styles.title}>{location.name}</Text><Text style={styles.small}>Has {location.otherTargets} target{location.otherTargets===1?'':'s'} in {unit} under another name. {wholeTargetId?'Use Link on the whole-project target page to choose one.':'After saving, use Link on the whole-project target page to choose one.'} Nothing is created here.</Text></View>;
+      // Mockup output/whole-form-same-name-mockup.html: a same-name target in no total, "Link it when I save", off by default.
+      if(match&&!match.linked){
+        if(finished)return <View key={id} style={styles.card}><Text style={styles.title}>{location.name}</Text><Text style={styles.small}>Has {match.name} ({contractAmount(match.quantity)} {unit}), not linked yet.</Text><Note tone="red">{REOPEN_WHOLE_FIRST}</Note></View>;
+        // DEC-590 (amendment, review fixes 1). "Now" is the saved total from the repository, never this form's running total, so another
+        // ticked card is not counted in it; the second figure adds only this card's target.
+        const on=ticked(location),card=linkCardTotals(detail?.figures??null,match,totalMode,total);
+        return <View key={id} style={styles.card}>
+          <View style={styles.head}><View style={styles.flex}><Text style={styles.title}>{location.name}</Text><Text style={styles.small}>Has {match.name} ({contractAmount(match.quantity)} {unit}), not linked yet</Text></View>
+            <Text style={[styles.pill,!on&&styles.pillNear]}>{on?'Will link':'Not linked'}</Text></View>
+          <TouchableOpacity style={styles.tick} onPress={()=>tickLink(match.itemId)} accessibilityRole="checkbox" accessibilityState={{checked:on}}>
+            <View style={[styles.box,on&&styles.boxOn]}>{on?<Text style={styles.boxTick}>✓</Text>:null}</View>
+            <View style={styles.flex}><Text style={styles.rowStrong}>Link it when I save</Text><Text style={styles.small}>{on?`On: its ${contractAmount(match.quantity)} ${unit} and ${contractAmount(match.used)} ${unit} used join this total.`:`Off: ${location.name} stays out of this total.`}</Text></View>
+          </TouchableOpacity>
+          {!on?<Text style={styles.small}>{match.label} · {contractAmount(match.quantity)} {unit} · {contractAmount(match.used)} {unit} used. Nothing is created.</Text>
+            :totalMode==='sum'?<View style={local.linkTotal}>
+              <Text style={styles.rowStrong}>Total, before and after</Text>
+              <Figures items={[{label:'Now',value:`${contractAmount(card.now.allowed)} ${unit}`,sub:`${contractAmount(card.now.used)} used`},{label:`With ${location.name}`,value:`${contractAmount(card.with.allowed)} ${unit}`,sub:`${contractAmount(card.with.used)} used`}]}/>
+              <Text style={styles.small}>Add up the sub-projects: {contractAmount(card.now.allowed)} + {contractAmount(match.quantity)} = {contractAmount(card.with.allowed)} {unit}.</Text>
+            </View>
+            :total!==null?<Note tone="quiet">Set a total and divide it: the total stays {contractAmount(total)} {unit}; unassigned {contractAmount(card.now.unassigned)} → {contractAmount(card.with.unassigned)} {unit} with {location.name}.</Note>:null}
+        </View>;
+      }
       return <CardFold key={id} title={location.name} hint={hint} open={open.has(id)} onToggle={()=>toggle(id)}>
         <View style={styles.row}>
           <View style={styles.flex}><AppField label={`Quantity${unit?`, ${unit}`:''}`} value={quantity} onChangeText={value=>patch(id,{quantity:value})} keyboardType="decimal-pad"/></View>
@@ -104,12 +144,16 @@ export function WholeTargetFormScreen({projectId,projectName,wholeTargetId,repos
         <GroupedSearchableSelect label="Add a material" groups={groups} selectedId="" onSelect={id=>setMaterialIds(current=>[...current,id])} placeholder="Search all Catalog materials"/>
       </>:null}
     </View>:null}
+    {totalMode==='sum'&&locations.some(pending)&&!finished?<View style={styles.card}>
+      <Text style={styles.rowStrong}>Total</Text>
+      <Figures items={[{label:'Allowed',value:`${contractAmount(assigned)} ${unit}`},{label:'Used',value:`${contractAmount(usedNow)} ${unit}`}]}/>
+      {locations.filter(value=>pending(value)&&!ticked(value)).map(value=><Text key={value.subProjectId} style={styles.small}>{value.name} is not counted while the box is off.</Text>)}
+    </View>:null}
     {totalMode==='set'&&total!==null?(assigned>total+1e-9
       ?<Note tone="amber">The sub-projects add up to {contractAmount(assigned-total)} {unit} more than the total. Sub-projects: {contractAmount(assigned)} {unit}. Total: {contractAmount(total)} {unit}. You can still save.</Note>
       :<Note tone="quiet">{assigned>0?`Divided: ${contractAmount(assigned)} of ${contractAmount(total)} ${unit}. `:''}Unassigned: {contractAmount(total-assigned)} {unit}.</Note>):null}
     {error&&!preview?<Feedback kind="error">{error}</Feedback>:null}
-    {wouldAdd?<Note tone="amber">{REOPEN_WHOLE_FIRST}</Note>:null}
-    <AppButton label="Review and save" disabled={wouldAdd} busy={busy&&!preview} onPress={()=>void review()}/>
+    <AppButton label="Review and save" busy={busy&&!preview} onPress={()=>void review()}/>
     <FocusedSheet visible={Boolean(preview)} eyebrow={name.trim().toUpperCase()} title={wholeTargetId?'Check the changes':'These will be created'} onClose={()=>setPreview(null)} footer={<>
       <View style={styles.flex}><AppButton label={wholeTargetId?'Save':'Create'} busy={busy} onPress={()=>void save()}/></View><AppButton label="Back" tone="secondary" disabled={busy} onPress={()=>{setPreview(null);setError(null);}}/></>}>
       {preview?<Check preview={preview} existing={Boolean(wholeTargetId)}/>:null}
@@ -142,5 +186,24 @@ function Check({preview,existing}:{preview:WholePreview;existing:boolean}){
       <Row label="Used so far" value={`${contractAmount(value.used)} ${unit} (no change)`}/>
       {value.reason?<Text style={styles.small}>Reason: {value.reason}</Text>:null}
     </View>)}
+    {preview.links.length?<WillLink preview={preview}/>:null}
   </>;
 }
+
+/** Mockup screen 4: the targets ticked "Link it when I save", with the total before and after. Absent when no box is ticked. */
+function WillLink({preview}:{preview:WholePreview}){
+  // DEC-590 (amendment, review fixes 1). "Now" is the saved total the repository gives (nothing for a new whole-project target).
+  const unit=preview.unitSymbol,before=preview.before?.allowed??(preview.totalMode==='set'?preview.total:0);
+  const unassignedBefore=preview.before?.unassigned??preview.total;
+  return <>
+    <View style={styles.card}><Text style={styles.rowStrong}>Will be linked</Text>
+      {preview.links.map(value=><View key={value.itemId} style={[styles.loc,styles.head]}><View style={styles.flex}><Text style={styles.rowStrong}>{value.subProjectName}</Text>
+        <Text style={styles.small}>{value.label} · {contractAmount(value.quantity)} {unit} · {contractAmount(value.used)} {unit} used</Text></View><Text style={styles.pill}>Link</Text></View>)}
+    </View>
+    {preview.totalMode==='sum'?<View style={styles.card}><Figures items={[{label:'Now',value:`${contractAmount(before)} ${unit}`},{label:'After',value:`${contractAmount(preview.total)} ${unit}`}]}/></View>
+      :<Note tone="quiet">The total stays {contractAmount(preview.total)} {unit}; unassigned {contractAmount(unassignedBefore)} → {contractAmount(preview.unassigned)} {unit}.</Note>}
+    <Text style={styles.small}>{willLinkNote(preview.links.map(value=>value.subProjectName))}</Text>
+  </>;
+}
+
+const local=StyleSheet.create({linkTotal:{backgroundColor:colors.background,borderRadius:12,padding:10,gap:8}});

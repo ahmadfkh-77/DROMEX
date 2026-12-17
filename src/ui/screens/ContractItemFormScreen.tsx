@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,Alert,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ContractFormSetup,ContractItemDetail,ContractQuantitiesRepository} from '../../data/repositories/ContractQuantitiesRepository';
+import type {WholeLinkOption,WholeTargetRepository} from '../../data/repositories/WholeTargetRepository';
 import {contractChangeLines,contractModeChangeSummary,contractReasonHelp,contractTrackingMode,validateContractItemDraft,type ContractItemDraft,type ContractModePlan,type ContractTrackingMode} from '../../domain/contractQuantities';
 import {localDateKey} from '../../domain/fuel';
 import type {Project} from '../../domain/loads';
@@ -9,6 +10,8 @@ import {AppButton,AppCard,AppField,AppPage,Feedback,PageHeader} from '../compone
 import {GroupedSearchableSelect} from '../components/GroupedSearchableSelect';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {contractAmount,contractDay} from '../components/contracts/ContractParts';
+import {WholeOptionList} from '../components/contracts/WholeLinkSheets';
+import {Fold} from '../components/contracts/WholeParts';
 import {targetHistoryText} from '../components/contracts/historyText';
 import {colors} from '../theme';
 
@@ -26,8 +29,10 @@ export const TRACKING_CHOICES:{id:ContractTrackingMode;title:string;badge:string
  * materials whose loads count, each with its usual unit beside the item's unit. Once loads or adjustments count, every edit needs a reason
  * and the old values stay in the history. A mistaken item is cancelled with a reason, never deleted.
  */
-export function ContractItemFormScreen({project,contracts,contractItemId,onBack,onSaved}:{
+export function ContractItemFormScreen({project,contracts,wholeTargets,contractItemId,onBack,onSaved}:{
   project:Project;contracts:ContractQuantitiesRepository;contractItemId:string|null;onBack:()=>void;onSaved:()=>void;
+  /** DEC-590 (D). A new target on a sub-project may be added to a whole-project target in the same save. */
+  wholeTargets?:WholeTargetRepository;
 }){
   const[setup,setSetup]=useState<ContractFormSetup|null>(null);
   const[detail,setDetail]=useState<ContractItemDetail|null>(null);
@@ -39,6 +44,7 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
   const[error,setError]=useState<string|null>(null);
   const[cancelling,setCancelling]=useState(false);
   const[cancelReason,setCancelReason]=useState('');
+  const[openWhole,setOpenWhole]=useState(false);const[wholeOptions,setWholeOptions]=useState<WholeLinkOption[]>([]);const[wholeId,setWholeId]=useState('');
 
   useEffect(()=>{
     let active=true;
@@ -72,6 +78,15 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
   const names=useMemo(()=>Object.fromEntries((setup?.materials??[]).map(material=>[material.id,material.name])),[setup]);
   const changes=detail&&result.ok?contractChangeLines(detail.item,{...result.value,unitSymbol,materialIds:[...result.value.materialIds].sort()},names):[];
   const editing=Boolean(detail);
+  // DEC-590 (D). Only a new target on a sub-project; the list follows the unit and puts the same name first. Nothing is picked for the Owner.
+  const offerWhole=!contractItemId&&Boolean(project.parentProjectId)&&Boolean(wholeTargets);
+  useEffect(()=>{
+    if(!offerWhole||!draft.unitId){setWholeOptions([]);return;}
+    let active=true;
+    wholeTargets!.wholeTargetsForNewTarget(project.id,draft.unitId,draft.name).then(value=>{if(active)setWholeOptions(value);}).catch(()=>{if(active)setWholeOptions([]);});
+    return()=>{active=false;};
+  },[offerWhole,wholeTargets,project.id,draft.unitId,draft.name]);
+  useEffect(()=>{if(wholeId&&!wholeOptions.some(value=>value.wholeTargetId===wholeId&&!value.refusal))setWholeId('');},[wholeOptions,wholeId]);
   const cancelled=Boolean(detail?.item.cancelledAt);
   const needsReason=editing&&Boolean(detail?.editNeedsReason);
   const savedMode=detail?contractTrackingMode(detail.item):'automatic';
@@ -98,7 +113,9 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
   async function save(){
     setBusy(true);setError(null);
     try{
-      if(detail)await contracts.editItem(detail.item.id,draft,reason);else await contracts.createItem(project.id,draft);
+      if(detail)await contracts.editItem(detail.item.id,draft,reason);
+      else if(wholeId&&wholeTargets)await wholeTargets.createTargetAndLink(project.id,draft,wholeId);
+      else await contracts.createItem(project.id,draft);
       onSaved();
     }catch(cause){setError(cause instanceof Error?cause.message:'Could not save the target.');}finally{setBusy(false);}
   }
@@ -179,6 +196,13 @@ export function ContractItemFormScreen({project,contracts,contractItemId,onBack,
       {!cancelled?<GroupedSearchableSelect label="Add a material" groups={groups} selectedId="" onSelect={id=>change({materialIds:[...draft.materialIds,id]})} placeholder="Search all Catalog materials"/>:null}
     </AppCard>:null}
 
+    {offerWhole?<>
+      <Fold title="Add to whole-project target" hint={wholeId?`Optional · ${wholeOptions.find(value=>value.wholeTargetId===wholeId)?.name??''}`:'Optional'} open={openWhole} onToggle={()=>setOpenWhole(value=>!value)}/>
+      {openWhole?<AppCard>
+        {wholeOptions.length?<WholeOptionList options={wholeOptions} selectedId={wholeId} onSelect={id=>setWholeId(current=>current===id?'':id)}/>:null}
+        <Text style={styles.helper}>{!draft.unitId?'Choose the unit first.':wholeOptions.length?`Whole-project targets in ${unitSymbol}. Not linked unless you pick one.`:`No whole-project target in ${unitSymbol} yet.`}</Text>
+      </AppCard>:null}
+    </>:null}
     {editing&&changes.length?<Text style={styles.quiet}>Changed: {changes.join(' · ')}.</Text>:null}
     {needsReason&&changes.length?<AppCard>
       <AppField label="Reason for the change *" value={reason} onChangeText={setReason} placeholder="For example Variation order VO-03 approved"/>

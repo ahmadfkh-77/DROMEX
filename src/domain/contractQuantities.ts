@@ -39,10 +39,6 @@ export type ContractItem={
   cancelledAt:string|null;
   /** DEC-586. The whole-project target this one is part of. Absent when none. */
   wholeTargetId?:string;
-  /** DEC-586. Set on a General target that became this sub-project's target: the main project its earlier loads stay recorded on. */
-  generalProjectId?:string;
-  /** DEC-586. Set on a General target counted inside a sub-project's existing target. It is then locked and listed nowhere by itself. */
-  mergedIntoId?:string;
 };
 
 /** A load as the contract rules see it: a company load or a supplier load, in its own unit. */
@@ -85,15 +81,6 @@ export type ContractUsage={
   deliveredFromLoads:ContractDeliveredRow[];
   adjustments:ContractAdjustment[];
   adjustmentsTotal:number;
-  /** DEC-586. Used carried from General targets linked into this one, and (DEC-588) amounts moved into it from General. Part of used; zero otherwise. */
-  fromGeneral:number;
-  /** DEC-588. On a General target: the part of its used amount moved to sub-projects, taken off used. Zero otherwise. */
-  movedOut:number;
-  /**
-   * DEC-588. Set on a General target of a project with sub-projects, on and after the split day: it has no limit, so allowed, remaining,
-   * percent, warning, leftover and the limit's values are zero or null and only used (and its value) is shown. Absent otherwise.
-   */
-  usedOnly?:true;
   used:number;
   remaining:number;
   /** One decimal, for display. The warning below uses the true ratio, not this rounded number. */
@@ -150,9 +137,7 @@ export function deliveredFromLoads(item:Pick<ContractItem,'id'>,loads:readonly C
  * the site entries, plus adjustments; their linked loads are never counted and are not listed as "not counted", because counting them is not
  * what that mode does. Everything after used (percent, warning, value, leftover) is the same for every mode.
  */
-export function computeContractUsage(item:ContractItem,loads:readonly ContractLoad[],adjustments:readonly ContractAdjustment[],siteEntries:readonly ContractSiteEntry[]=[],fromGeneral=0,movedOut=0,
-  /** DEC-588. `extra`: Extra-work moves that count on the date read, added to the stored limit. `usedOnly`: a General target after the split. */
-  limit:{extra?:number;usedOnly?:boolean}={}):ContractUsage{
+export function computeContractUsage(item:ContractItem,loads:readonly ContractLoad[],adjustments:readonly ContractAdjustment[],siteEntries:readonly ContractSiteEntry[]=[]):ContractUsage{
   const tracking=contractTrackingMode(item);
   const countedLoads:ContractLoad[]=[],notCounted:ContractUsage['notCounted']=[];
   if(tracking==='automatic'){
@@ -167,24 +152,21 @@ export function computeContractUsage(item:ContractItem,loads:readonly ContractLo
   const fromLoads=round6(countedLoads.reduce((sum,load)=>sum+load.quantity!,0));
   const siteEntriesTotal=round6(entries.reduce((sum,value)=>sum+value.amount,0));
   const adjustmentsTotal=round6(own.reduce((sum,value)=>sum+value.amount,0));
-  const used=round6(fromLoads+siteEntriesTotal+adjustmentsTotal+fromGeneral-movedOut);
-  const usedOnly=limit.usedOnly===true;
-  // The limit on the date read: the stored quantity plus the Extra-work moves counted by then (DEC-588 R2). A General target after the split has none.
-  const allowed=usedOnly?0:round6(item.quantity+(limit.extra??0));
-  const ratio=usedOnly?0:used/allowed;
-  const overContract=!usedOnly&&used>allowed+EPSILON;
-  const warning:ContractWarning=usedOnly?'none':overContract?'over':Math.abs(used-allowed)<=EPSILON?'full':ratio>=CONTRACT_NEAR_RATIO-EPSILON?'near':'none';
-  const remaining=usedOnly?0:Math.max(0,round6(allowed-used));
+  const used=round6(fromLoads+siteEntriesTotal+adjustmentsTotal);
+  const ratio=used/item.quantity;
+  const overContract=used>item.quantity+EPSILON;
+  const warning:ContractWarning=overContract?'over':Math.abs(used-item.quantity)<=EPSILON?'full':ratio>=CONTRACT_NEAR_RATIO-EPSILON?'near':'none';
+  const remaining=Math.max(0,round6(item.quantity-used));
   const leftover=remaining;
   const price=item.unitPriceUsd;
   const complete=item.status==='complete';
   return{
     tracking,siteEntries:[...entries],siteEntriesTotal,deliveredFromLoads:tracking==='linked_manual'?deliveredFromLoads(item,loads):[],
-    allowed,fromLoads,adjustments:[...own],adjustmentsTotal,fromGeneral,movedOut,...(usedOnly?{usedOnly:true as const}:{}),used,remaining,percentUsed:round1(ratio),
-    overContract,overBy:overContract?round6(used-allowed):0,warning,
-    valueUsedUsd:price===null?null:roundMoney(used*price),valueRemainingUsd:price===null||usedOnly?null:roundMoney(remaining*price),
-    contractValueUsd:price===null||usedOnly?null:roundMoney(allowed*price),valueOverUsd:price===null||usedOnly?null:roundMoney((overContract?used-allowed:0)*price),
-    countedLoads,notCounted,leftover,savingUsd:price===null||usedOnly?null:roundMoney(leftover*price),savingIsEstimate:!complete,
+    allowed:item.quantity,fromLoads,adjustments:[...own],adjustmentsTotal,used,remaining,percentUsed:round1(ratio),
+    overContract,overBy:overContract?round6(used-item.quantity):0,warning,
+    valueUsedUsd:price===null?null:roundMoney(used*price),valueRemainingUsd:price===null?null:roundMoney(remaining*price),
+    contractValueUsd:price===null?null:roundMoney(item.quantity*price),valueOverUsd:price===null?null:roundMoney((overContract?used-item.quantity:0)*price),
+    countedLoads,notCounted,leftover,savingUsd:price===null?null:roundMoney(leftover*price),savingIsEstimate:!complete,
     lateLoads:complete&&item.completedOn?countedLoads.filter(load=>load.date>item.completedOn!):[],
   };
 }
@@ -427,14 +409,12 @@ export type ContractProjectSummary={
 
 export function summarizeContractProject(rows:readonly ContractRow[]):ContractProjectSummary{
   const live=rows.filter(row=>!row.item.cancelledAt);
-  // DEC-588. A General target with no limit (used only) has no percent, so it is left out of the whole-project percent.
-  const limited=live.filter(row=>!row.usage.usedOnly);
-  const priced=limited.length>0&&limited.every(row=>row.item.unitPriceUsd!==null);
+  const priced=live.length>0&&live.every(row=>row.item.unitPriceUsd!==null);
   let overallPercentUsed:number|null=null;
-  if(limited.length){
+  if(live.length){
     overallPercentUsed=priced
-      ?round1(limited.reduce((sum,row)=>sum+row.usage.used*row.item.unitPriceUsd!,0)/limited.reduce((sum,row)=>sum+row.usage.allowed*row.item.unitPriceUsd!,0))
-      :round1(limited.reduce((sum,row)=>sum+row.usage.used/row.usage.allowed,0)/limited.length);
+      ?round1(live.reduce((sum,row)=>sum+row.usage.used*row.item.unitPriceUsd!,0)/live.reduce((sum,row)=>sum+row.item.quantity*row.item.unitPriceUsd!,0))
+      :round1(live.reduce((sum,row)=>sum+row.usage.used/row.item.quantity,0)/live.length);
   }
   const finished=live.filter(row=>row.item.status==='complete');
   const savings=finished.filter(row=>(row.usage.savingUsd??0)>0)
@@ -461,23 +441,7 @@ const modeAt=(item:ContractItem,changes:readonly ContractModeChange[],asOf:strin
 };
 const segmentAt=(changes:readonly ContractModeChange[],asOf:string|null)=>1+changes.filter(change=>change.from!=='automatic'&&change.to==='automatic'&&(asOf===null||change.day<=asOf)).length;
 
-export type ContractDayEntry={item:ContractItem;loads:readonly ContractLoad[];adjustments:readonly ContractAdjustment[];/** The live site entries of a linked manual or manual target. Absent means none. */siteEntries?:readonly ContractSiteEntry[];/** Every change of tracking mode with the day it was made, oldest first. Absent or empty means the target never switched. */modeChanges?:readonly ContractModeChange[];/** DEC-586. General targets linked into this one; their used is added, each read as of the same day. */carried?:readonly ContractDayEntry[];/** DEC-588. Amounts moved from General: 'in' adds to used, 'out' takes off, from the day of the move until the day it was undone. */moves?:readonly ContractMoveEntry[];/** DEC-588. On a General target of a project with sub-projects: the day the first sub-project was made. From it on, the target has no limit. */splitDay?:string|null;/** DEC-588 (2026-12-15, rule 6). On a General target that later became a sub-project's own target (the older link): the link day, from which it has its limit again. */splitUntil?:string|null};
-/** DEC-588. One move of a General target's used amount, as a dated report reads it. */
-export type ContractMoveEntry={direction:'in'|'out';amount:number;day:string;/** The local day it was undone; null while it stands. */undoneDay:string|null;/** Extra work also raises the destination's limit, from the move day only (R2). Absent means Already included. */mode?:'included'|'extra';/** DEC-588 (2026-12-15, rule 2). An older link (DEC-586) that added Extra work: it raises the limit from the link day only and adds nothing to used. */limitOnly?:true};
-/** DEC-588 (R2). What Extra-work moves into a target add to its limit on `asOf` (or now when null), by the same date rule as movedAsOf. */
-export function extraLimitAsOf(moves:readonly ContractMoveEntry[]|undefined,asOf:string|null):number{
-  return round6((moves??[]).filter(move=>move.mode==='extra'&&standsOn(move,'in',asOf)).reduce((sum,move)=>sum+move.amount,0));
-}
-/**
- * DEC-588. True when a General target has no limit on `asOf`: the split day is known and on or before it (always, when read as of now). A General
- * target that became a sub-project's own target through the older link (`until`, its link day) has its limit again from that day (rule 6).
- */
-export const usedOnlyAsOf=(splitDay:string|null|undefined,asOf:string|null,until?:string|null):boolean=>!!splitDay&&(asOf===null?!until:splitDay<=asOf&&(!until||asOf<until));
-const standsOn=(move:ContractMoveEntry,direction:'in'|'out',asOf:string|null)=>move.direction===direction&&(asOf===null?move.undoneDay===null:move.day<=asOf&&(move.undoneDay===null||move.undoneDay>asOf));
-/** The moved total that counts on `asOf` (or now when null): moves made on or before it and not undone by then. A limit-only entry moves nothing. */
-export function movedAsOf(moves:readonly ContractMoveEntry[]|undefined,direction:'in'|'out',asOf:string|null):number{
-  return round6((moves??[]).filter(move=>!move.limitOnly&&standsOn(move,direction,asOf)).reduce((sum,move)=>sum+move.amount,0));
-}
+export type ContractDayEntry={item:ContractItem;loads:readonly ContractLoad[];adjustments:readonly ContractAdjustment[];/** The live site entries of a linked manual or manual target. Absent means none. */siteEntries?:readonly ContractSiteEntry[];/** Every change of tracking mode with the day it was made, oldest first. Absent or empty means the target never switched. */modeChanges?:readonly ContractModeChange[]};
 /** One target on a Daily Report: `usage` is as of the work date, `usedToday` is what that day added (counted loads plus adjustments dated that day). */
 export type ContractDayProgress={item:ContractItem;usage:ContractUsage;usedToday:number;notCountedToday:number};
 export type ContractDayReport={
@@ -499,16 +463,13 @@ export function contractUsageAsOf(entry:ContractDayEntry,asOf:string|null):{item
   const changes=entry.modeChanges??[];
   const entries=changes.length?(entry.siteEntries??[]).filter(value=>(value.segment??1)===segmentAt(changes,asOf)):(entry.siteEntries??[]);
   const base:ContractItem=changes.length?{...entry.item,trackingMode:modeAt(entry.item,changes,asOf)}:entry.item;
-  const fromGeneral=round6((entry.carried??[]).reduce((sum,value)=>sum+contractUsageAsOf(value,asOf).usage.used,0)+movedAsOf(entry.moves,'in',asOf));
-  const movedOut=movedAsOf(entry.moves,'out',asOf);
-  const limit={extra:extraLimitAsOf(entry.moves,asOf),usedOnly:usedOnlyAsOf(entry.splitDay,asOf,entry.splitUntil)};
   // A site entry counts on its own day (the day the work was done), not the day it was typed.
-  if(asOf===null)return{item:base,adjustments:[...entry.adjustments],siteEntries:[...entries],usage:computeContractUsage(base,entry.loads,entry.adjustments,entries,fromGeneral,movedOut,limit)};
+  if(asOf===null)return{item:base,adjustments:[...entry.adjustments],siteEntries:[...entries],usage:computeContractUsage(base,entry.loads,entry.adjustments,entries)};
   const item:ContractItem=base.status==='complete'&&base.completedOn&&base.completedOn>asOf
     ?{...base,status:'in_progress',completedOn:null}:base;
   const adjustments=entry.adjustments.filter(value=>localDateKey(new Date(value.createdAt))<=asOf);
   const siteEntries=entries.filter(value=>value.entryDate<=asOf);
-  return{item,adjustments,siteEntries,usage:computeContractUsage(item,entry.loads.filter(load=>load.date<=asOf),adjustments,siteEntries,fromGeneral,movedOut,limit)};
+  return{item,adjustments,siteEntries,usage:computeContractUsage(item,entry.loads.filter(load=>load.date<=asOf),adjustments,siteEntries)};
 }
 
 /** What a day added through site entries: the entries dated that day. An opening entry is a carried value, never "used today". */
@@ -521,15 +482,13 @@ export type ContractTotalsTarget={
   tracking?:ContractTrackingMode;
   quantity:number;/** What counts toward the target: loads linked to it plus adjustments, never the material's Delivered figure. */counted:number;
   percentUsed:number;warning:ContractWarning;overBy:number;
-  /** DEC-588. A General target with no limit on that date: quantity, percent and warning are then zero and none. Absent otherwise. */
-  usedOnly?:true;
 };
 
 /** Live targets for the Totals PDF, each with its own figures; cancelled targets are left out. */
 export function contractTotalsTargets(entries:readonly ContractDayEntry[],asOf:string|null):ContractTotalsTarget[]{
   return entries.filter(entry=>!entry.item.cancelledAt).map(entry=>{
     const {item,usage}=contractUsageAsOf(entry,asOf);
-    return{id:item.id,name:item.name,unitSymbol:item.unitSymbol,materialIds:[...item.materialIds],tracking:usage.tracking,quantity:usage.allowed,counted:usage.used,percentUsed:usage.percentUsed,warning:usage.warning,overBy:usage.overBy,...(usage.usedOnly?{usedOnly:true as const}:{})};
+    return{id:item.id,name:item.name,unitSymbol:item.unitSymbol,materialIds:[...item.materialIds],tracking:usage.tracking,quantity:item.quantity,counted:usage.used,percentUsed:usage.percentUsed,warning:usage.warning,overBy:usage.overBy};
   });
 }
 
@@ -555,7 +514,7 @@ export function dailyContractProgress(entries:readonly ContractDayEntry[],workDa
 }
 
 /** One live target as the Company Daily Report prints it, as of the end of the work date: the same usage rules as the Daily Report (DEC-537). */
-export type ContractTargetRow={itemId:string;name:string;/** DEC-556: how its used quantity is tracked on that date. Absent means automatic. */tracking?:ContractTrackingMode;unitSymbol:string;quantity:number;usedBefore:number;usedToday:number;used:number;percentUsed:number;left:number;overBy:number;warning:ContractWarning;/** DEC-588. A General target with no limit on that date. Absent otherwise. */usedOnly?:true};
+export type ContractTargetRow={itemId:string;name:string;/** DEC-556: how its used quantity is tracked on that date. Absent means automatic. */tracking?:ContractTrackingMode;unitSymbol:string;quantity:number;usedBefore:number;usedToday:number;used:number;percentUsed:number;left:number;overBy:number;warning:ContractWarning};
 
 /**
  * Every live target of one project as of the end of `workDate`, whether or not it moved that day (the Daily Report lists only the ones that moved).
@@ -570,7 +529,7 @@ export function dailyContractTargetTable(entries:readonly ContractDayEntry[],wor
     const adjustedToday=adjustments.filter(value=>value.contractItemId===item.id&&localDateKey(new Date(value.createdAt))===workDate);
     const enteredToday=siteEntriesOn(siteEntries.filter(value=>value.contractItemId===item.id),workDate);
     const usedToday=round6(usage.countedLoads.filter(load=>load.date===workDate).reduce((sum,load)=>sum+load.quantity!,0)+adjustedToday.reduce((sum,value)=>sum+value.amount,0)+enteredToday.reduce((sum,value)=>sum+value.amount,0));
-    rows.push({itemId:item.id,name:item.name,tracking:usage.tracking,unitSymbol:item.unitSymbol,quantity:usage.allowed,usedBefore:round6(usage.used-usedToday),usedToday,used:usage.used,percentUsed:usage.percentUsed,left:usage.leftover,overBy:usage.overBy,warning:usage.warning,...(usage.usedOnly?{usedOnly:true as const}:{})});
+    rows.push({itemId:item.id,name:item.name,tracking:usage.tracking,unitSymbol:item.unitSymbol,quantity:item.quantity,usedBefore:round6(usage.used-usedToday),usedToday,used:usage.used,percentUsed:usage.percentUsed,left:usage.leftover,overBy:usage.overBy,warning:usage.warning});
   }
   return rows;
 }
@@ -606,15 +565,10 @@ export function contractChoiceHeading(chosen:ModeOnly|null,open:boolean):string{
   return open?'TARGET':'Counts toward target';
 }
 
-/**
- * The line under a target's name in the list ("over target" replaces the percent there) and on the chosen target. A General target after the
- * split (`usedOnly`, DEC-588 rule 5) shows what it used only: no limit, no percent and never "over target".
- */
-export function contractChoiceDetail(item:ContractItem,usage:Pick<ContractUsage,'used'|'allowed'|'overContract'|'usedOnly'>,place:'option'|'chosen'):string{
-  if(usage.usedOnly)return `${plain(usage.used)} ${item.unitSymbol} ${isLinkedManual(item)?'logged by hand':'used'}${item.status==='complete'?' · Complete':''}`;
-  // DEC-588 amendment 2026-12-15: the limit is the allowed quantity (stored limit plus Extra work and a dated link), never the stored one alone.
-  const share=place==='option'&&usage.overContract?'over target':`${(Math.round((usage.used/usage.allowed)*1000)/10).toFixed(1)}%`;
-  return `${plain(usage.used)} of ${plain(usage.allowed)} ${item.unitSymbol} ${isLinkedManual(item)?'logged by hand':'used'} · ${share}${item.status==='complete'?' · Complete':''}`;
+/** The line under a target's name in the list ("over target" replaces the percent there) and on the chosen target. */
+export function contractChoiceDetail(item:ContractItem,usage:Pick<ContractUsage,'used'|'overContract'>,place:'option'|'chosen'):string{
+  const share=place==='option'&&usage.overContract?'over target':`${(Math.round((usage.used/item.quantity)*1000)/10).toFixed(1)}%`;
+  return `${plain(usage.used)} of ${plain(item.quantity)} ${item.unitSymbol} ${isLinkedManual(item)?'logged by hand':'used'} · ${share}${item.status==='complete'?' · Complete':''}`;
 }
 
 export type ContractPreviewNote={tone:'amber'|'red'|'quiet';text:string};
@@ -622,20 +576,17 @@ export type ContractPreviewNote={tone:'amber'|'red'|'quiet';text:string};
  * What the chosen target shows under it: whether the load's unit chip is red, the words after the two chips and the notes. A Linked manual
  * target gets one grey sentence and no preview of Used, whatever the unit; an Automatic one warns about units, 90% and over target.
  */
-export function contractLoadPreview(item:ContractItem,usage:Pick<ContractUsage,'used'|'allowed'|'overContract'|'usedOnly'>,{loadUnitId,loadUnitSymbol,loadQuantity}:{loadUnitId:string|null;loadUnitSymbol:string;loadQuantity:number|null}):{unitBad:boolean;countedSuffix:string|null;notes:ContractPreviewNote[]}{
+export function contractLoadPreview(item:ContractItem,usage:Pick<ContractUsage,'used'|'overContract'>,{loadUnitId,loadUnitSymbol,loadQuantity}:{loadUnitId:string|null;loadUnitSymbol:string;loadQuantity:number|null}):{unitBad:boolean;countedSuffix:string|null;notes:ContractPreviewNote[]}{
   if(isLinkedManual(item))return{unitBad:false,countedSuffix:null,notes:[{tone:'quiet',text:item.status==='complete'?`This target is marked Complete. ${DELIVERED_ONLY}`:DELIVERED_ONLY}]};
   const same=loadUnitId!==null&&loadUnitId===item.unitId;
   const notes:ContractPreviewNote[]=[];
   if(loadUnitId&&!same)notes.push({tone:'amber',text:`Unit differs. This load is in ${loadUnitSymbol||'another unit'} and the item counts ${item.unitSymbol}. The load is saved but not counted; it is listed under Not counted, unit differs. Nothing is converted.`});
   if(item.status==='complete')notes.push({tone:'amber',text:'This item is finished. The load will still count as used, and the item will be flagged.'});
-  // DEC-588 rule 5. A General target after the split has no limit: the preview shows used only, never a percent or "over target".
-  if(same&&loadQuantity!==null&&loadQuantity>0&&usage.usedOnly)notes.push({tone:'quiet',text:`After this load: ${plain(usage.used+loadQuantity)} ${item.unitSymbol} used.`});
-  else if(same&&loadQuantity!==null&&loadQuantity>0){
-    // The allowed quantity includes Extra work (DEC-588 amendment 2026-12-15).
-    const limit=usage.allowed,after=usage.used+loadQuantity,line=`${plain(after)} of ${plain(limit)} ${item.unitSymbol} · ${(Math.round((after/limit)*1000)/10).toFixed(1)}%`;
+  if(same&&loadQuantity!==null&&loadQuantity>0){
+    const after=usage.used+loadQuantity,line=`${plain(after)} of ${plain(item.quantity)} ${item.unitSymbol} · ${(Math.round((after/item.quantity)*1000)/10).toFixed(1)}%`;
     if(usage.overContract)notes.push({tone:'red',text:`${item.name} is already over target. This load will add ${plain(loadQuantity)} ${item.unitSymbol} (now ${line}). You can still confirm.`});
-    else if(after>limit+1e-9)notes.push({tone:'red',text:`This load takes ${item.name} over target: ${line}. You can still confirm.`});
-    else if(after/limit>=CONTRACT_NEAR_RATIO-1e-9)notes.push({tone:'amber',text:`After this load: ${line}. You can still confirm.`});
+    else if(after>item.quantity+1e-9)notes.push({tone:'red',text:`This load takes ${item.name} over target: ${line}. You can still confirm.`});
+    else if(after/item.quantity>=CONTRACT_NEAR_RATIO-1e-9)notes.push({tone:'amber',text:`After this load: ${line}. You can still confirm.`});
     else notes.push({tone:'quiet',text:`After this load: ${line}.`});
   }
   return{unitBad:!same,countedSuffix:same?'· same unit, counted':null,notes};
@@ -683,12 +634,8 @@ export function contractLinkFieldLabel(chosen:ModeOnly|null,choices:readonly Mod
   return !chosen&&choices.some(isLinkedManual)?'Target':'Counts toward target';
 }
 
-/**
- * `usedOnly` is what a General target used after the split (DEC-588 rule 5): it then shows used, no limit. `allowed` is the target's limit
- * with its Extra work (DEC-588 amendment 2026-12-15); the stored quantity is shown only when it is not given.
- */
-export const contractLinkOptionDetail=(item:Pick<ContractItem,'quantity'|'unitSymbol'|'trackingMode'>,usedOnly?:number|null,allowed?:number|null):string=>
-  usedOnly!=null?`${plain(usedOnly)} ${item.unitSymbol} used${isLinkedManual(item)?' · logged by hand':''}`:`${plain(allowed??item.quantity)} ${item.unitSymbol} target${isLinkedManual(item)?' · logged by hand':''}`;
+export const contractLinkOptionDetail=(item:Pick<ContractItem,'quantity'|'unitSymbol'|'trackingMode'>):string=>
+  `${plain(item.quantity)} ${item.unitSymbol} target${isLinkedManual(item)?' · logged by hand':''}`;
 
 export function contractLinkHelp(chosen:ModeOnly|null,choices:readonly ModeOnly[]):string{
   const scope='Only targets of this project that use this item are listed.';
@@ -812,7 +759,7 @@ export function planTrackingModeChange(item:ContractItem,usage:ContractUsage,to:
   if(to==='automatic'){
     if(!item.materialIds.length)throw new Error('Link at least one material before switching to Automatic.');
     const count=usage.siteEntries.length;
-    return{...base,discards:count?{count,total:usage.siteEntriesTotal}:null,startsNewSegment:true,needsConfirm:count>0,usedAfter:round6((context.calculatedFromLoads??0)+usage.adjustmentsTotal+usage.fromGeneral-usage.movedOut)};
+    return{...base,discards:count?{count,total:usage.siteEntriesTotal}:null,startsNewSegment:true,needsConfirm:count>0,usedAfter:round6((context.calculatedFromLoads??0)+usage.adjustmentsTotal)};
   }
   if(to==='manual'&&item.materialIds.length)throw new Error(from==='automatic'
     ?'A Manual target has no material. Switch to Linked manual instead, which keeps the linked materials.'

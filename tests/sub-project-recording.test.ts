@@ -80,7 +80,8 @@ describe('new records on a project with sub-projects',()=>{
     await expect(repos.walls.createConstructionSection({projectId:'road',name:'S',location:'',description:''})).rejects.toThrow(REFUSED);
     await expect(repos.workspace.createIssue('road',{title:'Crack',description:'',priority:'Normal',dueDate:''})).rejects.toThrow(REFUSED);
     await expect(repos.workspace.addProjectPhoto('road','file://a.jpg','')).rejects.toThrow(REFUSED);
-    await expect(s.item('road')).rejects.toThrow(REFUSED);
+    // DEC-590 (A). The main project keeps + Add target for its own Quantity Targets; every other new record is still refused.
+    expect((await s.item('road')).projectId).toBe('road');
     await expect(repos.attendance.saveEntry(DAY,{type:'person',id:'driver'},[road])).rejects.toThrow(REFUSED);
     for(const table of ['loads','quarry_purchases','fuel_movements','daily_project_reports','waste_dumps','schedule_tasks','walls','project_issues','daily_attendance'])
       expect(s.db.raw.prepare(`SELECT COUNT(*) count FROM ${table}`).get()).toEqual({count:0});

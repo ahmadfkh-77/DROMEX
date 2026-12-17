@@ -51,16 +51,14 @@ export function Note({tone,children}:{tone:'quiet'|'amber'|'red';children:ReactN
 
 const warningWords=(value:WholeMember,unit:string)=>value.warning==='near'?`90% of the target is used. ${contractAmount(value.remaining)} ${unit} left.`
   :value.warning==='full'?`The target quantity is reached. 0 ${unit} left.`:`Over target by ${contractAmount(value.overBy)} ${unit}.`;
-/** DEC-588. A member's amount in words: "60 t used" for the General target (it has no limit), "40 of 500 t" otherwise. */
-export const memberAmount=(member:WholeMember,unit:string)=>member.usedOnly?`${contractAmount(member.used)} ${unit} used`:`${contractAmount(member.used)} of ${contractAmount(member.quantity)} ${unit}`;
+/** A member's amount in words: "40 of 500 t". */
+export const memberAmount=(member:WholeMember,unit:string)=>`${contractAmount(member.used)} of ${contractAmount(member.quantity)} ${unit}`;
 
-/** One sub-project inside a whole-project card: its own bar, figures and 90% and 100% warning. General shows only what it used. */
+/** One sub-project inside a whole-project card: its own bar, figures and 90% and 100% warning. */
 export function MemberLine({member,unit}:{member:WholeMember;unit:string}){
-  if(member.usedOnly)return <View style={styles.loc}><View style={styles.row}><Text style={styles.rowStrong}>{member.label}</Text><Text style={styles.rowValue}>{contractAmount(member.used)} {unit} used</Text></View></View>;
   return <View style={styles.loc}>
     <View style={styles.row}><Text style={styles.rowStrong}>{member.label}</Text><Text style={styles.small}>{contractAmount(member.used)} of {contractAmount(member.quantity)} {unit} · {percentText(member.percentUsed)}{member.status==='complete'?` · Finished${member.completedOn?` ${contractDay(member.completedOn)}`:''}`:''}</Text></View>
     <Bar percent={member.percentUsed} near={member.warning!=='none'}/>
-    {member.fromGeneral?<Text style={styles.small}>{contractAmount(member.fromGeneral)} {unit} from General</Text>:null}
     {member.warning!=='none'?<Note tone={member.warning==='over'?'red':'amber'}>{warningWords(member,unit)}</Note>:null}
   </View>;
 }
@@ -70,7 +68,7 @@ export function MoneyBlock({figures,unit}:{figures:WholeFigures;unit:string}){
   const{money,members}=figures;
   if(!money)return <View style={styles.loc}><Text style={styles.small}>No price at any sub-project, so no money figures.</Text></View>;
   return <View style={styles.loc}>
-    {members.map(value=><Row key={value.itemId} label={value.unitPriceUsd===null?value.label:`${value.label} · ${contractUsd(value.unitPriceUsd)} / ${unit}`} value={value.valueUsd===null?'Unpriced':value.usedOnly?`${contractUsd(value.valueUsedUsd!)} used`:`${contractUsd(value.valueUsedUsd!)} of ${contractUsd(value.valueUsd)}`}/>)}
+    {members.map(value=><Row key={value.itemId} label={value.unitPriceUsd===null?value.label:`${value.label} · ${contractUsd(value.unitPriceUsd)} / ${unit}`} value={value.valueUsd===null?'Unpriced':`${contractUsd(value.valueUsedUsd!)} of ${contractUsd(value.valueUsd)}`}/>)}
     <Row label={money.unpriced.length?'Value used, priced sub-projects':'Value used'} strong value={`${contractUsd(money.valueUsedUsd)} of ${contractUsd(money.valueUsd)}`}/>
     {money.unpriced.map(value=>{const member=members.find(entry=>entry.itemId===value.itemId);return <Text key={value.itemId} style={styles.small}>{value.label} is Unpriced: its {member?memberAmount(member,unit):`${contractAmount(value.used)} ${unit}`} are not in the money figures.</Text>;})}
     {figures.unassigned>0?<Text style={styles.small}>The unassigned {contractAmount(figures.unassigned)} {unit} has no price.</Text>:null}

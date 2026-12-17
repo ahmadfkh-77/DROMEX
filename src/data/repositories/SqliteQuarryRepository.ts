@@ -18,7 +18,6 @@ import {paymentStatus} from '../../domain/financials';
 import {DEFAULT_STEEL_DIAMETERS,defaultSteelSettings,validateSteelSettings,type SteelSettings} from '../../domain/rebar';
 import type { QuarryRepository } from './QuarryRepository';
 import {linkAtConfirmation,reconcileContractLink} from './contractLinks';
-import {assertGeneralMovesCovered} from './SqliteContractQuantitiesRepository';
 import {projectNameSql,resolveRecordProject} from './projectPlace';
 
 type PurchaseRow = {
@@ -251,7 +250,6 @@ export class SqliteQuarryRepository implements QuarryRepository {
     if(dateChanged){const inStock=await this.db.getFirstAsync<{batch_number:string}>("SELECT batch_number FROM stock_batches WHERE source_purchase_id=? AND status='Active'",id);if(inStock)throw new Error(`This supplier load is in Stock as ${inStock.batch_number}. Cancel that Stock batch first to change its date.`);}
     const movedAt=dateChanged?movedToDate(existing.confirmedAt,draft.recordDate):null;
     const history=[...existing.correctionHistory,{correctedAt:now,correctedBy:'Admin',reason,changes}];
-    const linkedTo=(await this.db.getFirstAsync<{id:string|null}>('SELECT contract_item_id id FROM quarry_purchases WHERE id=?',id))?.id??null;
     await this.db.withTransactionAsync(async()=>{
       await this.db.runAsync(
         'UPDATE quarry_purchases SET supplier_id=?,supplier_name=?,project_id=?,project_name=?,item_id=?,item_name=?,item_code=?,category_name=?,unit_id=?,unit_name=?,unit_symbol=?,quantity_cubic_metres=?,delivery_method=?,driver_profile_id=?,driver_name=?,truck_profile_id=?,truck_plate=?,supplier_ticket_number=?,price_basis=?,unit_price_usd_cents=?,subtotal_usd_cents=?,vat_mode=?,vat_inclusive=?,vat_rate_basis_points=?,vat_amount_usd_cents=?,final_total_usd_cents=?,payment_status=?,notes=?,correction_history_json=?,updated_at=? WHERE id=?',
@@ -264,9 +262,6 @@ export class SqliteQuarryRepository implements QuarryRepository {
       await this.db.runAsync('UPDATE quarry_purchases SET destination_type=?,company_site_id=? WHERE id=?',destination.type,destination.companySiteId,id);
       await this.db.runAsync('UPDATE quarry_purchases SET pieces=?,diameter_mm=?,length_per_bar_m=?,calculated_weight_kg=?,weight_source=? WHERE id=?',piecesOf(draft.pieces),decimalOf(draft.diameterMm),decimalOf(draft.lengthPerBarM),decimalOf(draft.calculatedWeightKg),sourceOf(draft),id);
       await reconcileContractLink(this.db,'supplier',id,now);
-      // DEC-588 R1. A reassigned or smaller supplier load must not leave General's unmoved amount below zero.
-      // Rule 1 (2026-12-15): every day from the older of the old and new dates, so a re-date is checked too.
-      await assertGeneralMovesCovered(this.db,[linkedTo],[oldValues.Date!,draft.recordDate].sort()[0]);
       await this.enqueue('quarryPurchase',id,{id,correctedAt:now,reason,changes,...(movedAt?{confirmedAt:movedAt}:{}),paymentStatus:status,destinationType:destination.type,companySiteId:destination.companySiteId});
     });
     return this.get(id);
@@ -279,12 +274,7 @@ export class SqliteQuarryRepository implements QuarryRepository {
     const inStock=await this.db.getFirstAsync<{batch_number:string}>("SELECT batch_number FROM stock_batches WHERE source_purchase_id=? AND status='Active'",id);
     if(inStock)throw new Error(`This supplier load is in Stock as ${inStock.batch_number}. Cancel that Stock batch first.`);
     const now=new Date().toISOString();
-    const linkedTo=(await this.db.getFirstAsync<{id:string|null}>('SELECT contract_item_id id FROM quarry_purchases WHERE id=?',id))?.id??null;
-    await this.db.withTransactionAsync(async()=>{
-      await this.db.runAsync("UPDATE quarry_purchases SET status='Cancelled',cancellation_reason=?,cancelled_at=?,updated_at=? WHERE id=?",value,now,now,id);await this.enqueue('quarryPurchase',id,{id,status:'Cancelled',cancellationReason:value,cancelledAt:now});
-      // DEC-588 R1. Cancelling a supplier load that a General move stands on is refused; the move is named, never undone here.
-      await assertGeneralMovesCovered(this.db,[linkedTo],dateKey(existing.confirmedAt));
-    });
+    await this.db.withTransactionAsync(async()=>{await this.db.runAsync("UPDATE quarry_purchases SET status='Cancelled',cancellation_reason=?,cancelled_at=?,updated_at=? WHERE id=?",value,now,now,id);await this.enqueue('quarryPurchase',id,{id,status:'Cancelled',cancellationReason:value,cancelledAt:now});});
     return this.get(id);
   }
 
