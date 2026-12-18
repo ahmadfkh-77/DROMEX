@@ -20,6 +20,27 @@ export function printedProject(record: { projectName?: string | null; subProject
 export type ProjectFamilyMember = { id: string; name: string };
 export type ProjectFamily = { main: ProjectFamilyMember; locations: ProjectFamilyMember[]; isWhole: boolean };
 
+/** SQLite's NOCASE: only ASCII letters are folded, then the text is compared code unit by code unit. */
+const nocase = (value: string) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+/**
+ * Step D (D3). The same family as `projectFamily` (data/repositories/projectPlace.ts), built from a project list that already
+ * leaves archived projects out (LoadRepository.listProjects). Locations are in project order: name (NOCASE), then list order.
+ * Null when `projectId` is not in the list. A sub-project's family is itself only, named "Main · Sub".
+ */
+export function familyFromProjects(projects: readonly { id: string; name: string; parentProjectId?: string | null }[], projectId: string): ProjectFamily | null {
+  const project = projects.find((value) => value.id === projectId);
+  if (!project) return null;
+  const parent = project.parentProjectId ? projects.find((value) => value.id === project.parentProjectId) : undefined;
+  const name = project.parentProjectId && parent ? placeName(parent.name, project.name) : project.name;
+  const locations = projects
+    .map((value, position) => ({ value, position }))
+    .filter(({ value }) => value.parentProjectId === projectId)
+    .sort((a, b) => { const left = nocase(a.value.name), right = nocase(b.value.name); return left < right ? -1 : left > right ? 1 : a.position - b.position; })
+    .map(({ value }) => ({ id: value.id, name: value.name }));
+  return { main: { id: project.id, name }, locations, isWhole: locations.length > 0 };
+}
+
 /** R2. The one label for records saved on the main project itself; its section is always the last one. */
 export const MAIN_OWN_RECORDS_LABEL = "Main project's own records";
 
