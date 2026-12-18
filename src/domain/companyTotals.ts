@@ -26,6 +26,14 @@ export const LEGACY_SERIES_KEY = 'legacy';
 export const NO_CUSTOMER_KEY = '__no_customer__';
 export const NO_CUSTOMER_LABEL = 'No customer / Internal';
 export const LEGACY_SERIES_LABEL = 'Legacy loads — no generated load number';
+/**
+ * Step D (D4). A `projectKey` for a whole project: the main project and its non-archived sub-projects (R1). Each record
+ * keeps its own project key in the rows, so the locations stay apart and are never matched by name.
+ */
+export const FAMILY_PROJECT_PREFIX = 'family:';
+export const familyProjectKey = (mainProjectId: string): string => `${FAMILY_PROJECT_PREFIX}${mainProjectId}`;
+/** The main project id of a family key, or null for any other key. */
+export const familyIdOfKey = (key: string | null | undefined): string | null => (key && key.startsWith(FAMILY_PROJECT_PREFIX) ? key.slice(FAMILY_PROJECT_PREFIX.length) || null : null);
 
 export type TotalsView = 'all' | 'delivered' | 'used';
 export type CompanyTotalsFilters = {

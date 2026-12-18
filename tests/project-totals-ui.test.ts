@@ -35,8 +35,10 @@ describe('Project Totals screen',()=>{
     }
   });
   it('runs the project through the shared explorer with the project fixed, so a document is the same everywhere',()=>{
-    expect(screen).toContain("scope={{kind:'project',projectId:project.id,projectName:project.name,customerId:project.customerId,customerName:project.customerName,location:project.location,status:project.status==='completed'?'Completed':'Active'}}");
-    expect(explorer).toContain("scope.kind==='project'?material.projects[0]");
+    // Step D (D4): the scope also carries the family of a main project with sub-projects (null otherwise).
+    expect(screen).toContain("scope={{kind:'project',projectId:project.id,projectName:project.name,customerId:project.customerId,customerName:project.customerName,location:project.location,status:project.status==='completed'?'Completed':'Active',family:whole}}");
+    // One project line per material for a single project; on the whole view one per location, chosen like the company drill.
+    expect(explorer).toContain("scope.kind==='project'&&!wholeView?material.projects[0]:level.project?material.projects.find(value=>value.projectKey===level.project!.key)");
   });
   it('shows Delivered and Used as separate labelled columns, per unit, with Not recorded where missing',()=>{
     expect(parts).toContain('>Delivered<');

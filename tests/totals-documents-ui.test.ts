@@ -173,8 +173,9 @@ describe('Owner corrections after device testing',()=>{
   });
   it('shows each Totals item as its own card with space between',()=>{
     expect(parts).toContain('ledgerSeparate:{gap:10}');
-    expect((explorer.match(/<Ledger separate/g)??[]).length).toBe(5);
-    expect((explorer.match(/ card first=\{index===0\}/g)??[]).length).toBe(5);
+    // Step D (D4) adds the whole project's "By location" ledger and the rows of its "Split by location" fold.
+    expect((explorer.match(/<Ledger separate/g)??[]).length).toBe(6);
+    expect((explorer.match(/ card first=\{index===0\}/g)??[]).length).toBe(7);
   });
   it('returns to Totals when Back is pressed on a record opened from it, and never leaves Load History faded',()=>{
     expect(history).toContain('if(openedDirectly.current&&selected.id===initialLoadId)onBack();');
@@ -188,6 +189,7 @@ describe('fuel in the Project Totals PDF',()=>{
     expect(explorer).toContain('label="Fuel"');
     expect(explorer).toContain("{id:'leave',label:'Leave out'},{id:'include',label:'Include fuel list'}");
     expect(explorer).toContain("fuelChoiceShown?await loadFuelFills!({fromDate:filters.fromDate,toDate:filters.toDate}):undefined");
-    expect(read('src/ui/screens/ProjectTotalsScreen.tsx')).toContain('loadFuelFills={range=>repository.listFuelFills(project.id,range)}');
+    // Step D (D4): the fills of the whole project (scope 'family') on a main project with sub-projects, the project's own otherwise.
+    expect(read('src/ui/screens/ProjectTotalsScreen.tsx')).toContain('loadFuelFills={range=>repository.listFuelFills(project.id,range,scope)}');
   });
 });

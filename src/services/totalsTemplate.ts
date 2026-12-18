@@ -8,6 +8,8 @@ import {reportCss} from './pdfTheme';
 import {formatTotalQuantity,summarizeFuelFills,type ProjectFuelFill} from '../domain/projectTotals';
 import {formatCents,formatDay,formatRecordedAt,recordMoneyLine,recordReferences,recordTitle} from '../domain/recordFormat';
 import {groupRecordsByDay,type DayGroup} from '../domain/totalsDays';
+import {MAIN_OWN_RECORDS_LABEL} from '../domain/projectPlace';
+import type {ProjectTotalsWhole,WholeMaterial} from '../domain/projectTotalsWhole';
 import {groupRecordsByDriver,recordsOfDrivers,type DriverGroup} from '../domain/totalsDrivers';
 import {companyLoadReference,deliveredByLabel,INTERNAL_PROJECT,priceAsRecorded,supplierBox,supplierNameOf,unitTotals,vatAndTotal,type CustomerBox} from '../domain/projectTotalsPdf';
 
@@ -40,7 +42,14 @@ export type TotalsPdf={companyName:string;logo:string|null;title:string;scope:'c
   /** Project Totals top level: the project, its customer box, and every Active load behind the totals (company and supplier kept apart). */
   project?:{name:string;location:string|null;status:string;customer:CustomerBox;loads:CompanyTotalsRecord[]};
   /** Driver filter (Project Totals, or Totals for one customer): only the loads of these drivers are listed, grouped by driver with a subtotal each, the Supplier box becomes a Drivers box, supplier loads and the Notes are left out. `names` is the line printed in the Drivers box. */
-  drivers?:{keys:string[];names:string}};
+  drivers?:{keys:string[];names:string};
+  /**
+   * Step D (D4). Project Totals of a main project with sub-projects (approved mockup output/step-d-project-totals-whole-v2-mockup.html):
+   * one block per material with its locations as groups (the main project's own records last) and a Total row per unit, then
+   * the whole project's fuel block. The load lists gain a Location column. Omitted for
+   * a sub-project or a project without sub-projects, whose PDF is unchanged.
+   */
+  whole?:ProjectTotalsWhole|null};
 
 const e=(value:unknown)=>String(value??'').replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]??character));
 const t=(value:unknown)=>`<span dir="auto">${e(value)}</span>`;
@@ -112,9 +121,9 @@ function materialBlock(material:MaterialNode,index:number,showUsed:boolean,price
   </section>`;
 }
 
-function fuelBlock(fills:ProjectFuelFill[],index:number,prices:boolean):string{
+function fuelBlock(fills:ProjectFuelFill[],index:number,prices:boolean,name='Fuel used on this project'):string{
   const summary=summarizeFuelFills(fills);
-  if(!fills.length)return `<section class="block" data-kind="fuel"><div class="block-bar"><span class="block-index">${index}</span><span class="block-name">Fuel used on this project</span></div>
+  if(!fills.length)return `<section class="block" data-kind="fuel"><div class="block-bar"><span class="block-index">${index}</span><span class="block-name">${name==='Fuel used on this project'?name:t(name)}</span></div>
     <div class="block-body"><p class="empty">No fuel fills recorded for this project in this period.</p></div></section>`;
   const bar=summary.types.map(type=>`<span class="pill">${e(fuelTypeLabels[type.fuelType])} ${e(formatTotalQuantity(type.litres,'L'))}</span>`).join('');
   const equipmentRows=summary.types.map(type=>`<tr class="group-row"><td colspan="3">${e(fuelTypeLabels[type.fuelType])} · ${e(formatTotalQuantity(type.litres,'L'))} · ${plural(type.recordCount,'fill')}</td></tr>`+
@@ -123,7 +132,7 @@ function fuelBlock(fills:ProjectFuelFill[],index:number,prices:boolean):string{
     <td>${e(fuelTypeLabels[fill.fuelType])}</td><td class="num">${e(formatTotalQuantity(fill.litres,'L'))}</td>
     ${prices?`<td class="num">${fill.pricePerLitreCents==null?'<span class="missing">No price recorded</span>':`${e(formatFuelPriceUsd(fuelPriceFromStored(fill.pricePerLitreCents)))} / L`}</td><td class="num">${fill.costCents==null?'':e(formatCents(fill.costCents))}</td>`:''}</tr>`).join('');
   return `<section class="block" data-kind="fuel">
-    <div class="block-bar"><span class="block-index">${index}</span><span class="block-name">Fuel used on this project</span><span class="block-figures">${bar}</span></div>
+    <div class="block-bar"><span class="block-index">${index}</span><span class="block-name">${name==='Fuel used on this project'?name:t(name)}</span><span class="block-figures">${bar}</span></div>
     <div class="block-body">
       <p class="lead">Equipment fills recorded to this project. Each fuel type is totalled on its own; diesel and gasoline are never added together.${prices?` Fuel cost of priced fills: <b>${summary.cost.totalCents==null?'No prices recorded':e(formatCents(summary.cost.totalCents))}</b>${summary.cost.unpricedCount?` (${plural(summary.cost.unpricedCount,'fill')} unpriced)`:''}.`:''}</p>
       <h4 class="sub">By fuel type and equipment</h4>
@@ -157,7 +166,10 @@ const notRecordedOr=(raw:string|null|undefined)=>raw?t(raw):missing;
  * the weekday and date, the number of loads and the day total per unit (units never added together); the first column then
  * shows only the time, and the rows keep their order. The section total row is unchanged.
  */
-function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:boolean,bar:string|null=null,byDriver=false,byDay=false):string{
+function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:boolean,bar:string|null=null,byDriver=false,byDay=false,
+  /** Step D (D4). The whole view: the column is Location, its cell the record's location label (R2); otherwise the Project column as before. */
+  locationOf?:(snapshot:CompanyTotalsRecord['snapshot'])=>string|null):string{
+  const placeOf=(s:CompanyTotalsRecord['snapshot'])=>locationOf?locationOf(s):s.projectName;
   const quantityOf=(s:CompanyTotalsRecord['snapshot'])=>`${formatTotalQuantity(s.quantity,'').trim()} ${s.unitSymbol}`.trim();
   const lines=records.map(record=>{
     const s=record.snapshot,d=record.details,company=s.recordType==='company_load';
@@ -175,7 +187,7 @@ function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:
     return `<tr><td>${when}</td><td>${numberCell}</td><td>${t(s.itemName)}</td>
       ${byDriver?'':`<td>${notRecordedOr(supplierNameOf({snapshot:s,details:d}))}</td>`}<td>${notRecordedOr(company?s.partyName:d?.customerName)}</td>
       <td>${notRecordedOr(driver)}</td><td>${notRecordedOr(d?.truckPlate)}</td><td class="num">${e(quantity)}</td>
-      ${showProject?`<td>${s.projectName?t(s.projectName):missing}</td>`:''}${priceCells}</tr>`;
+      ${showProject?`<td>${placeOf(s)?t(placeOf(s)):missing}</td>`:''}${priceCells}</tr>`;
   };
   const NR='Not recorded';
   const supplierSpec:ColumnSpec[]=byDriver?[]:[{header:'Supplier',cells:lines.map(line=>supplierNameOf({snapshot:line.s,details:line.d})??NR)}];
@@ -188,7 +200,7 @@ function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:
     {header:'Driver',cells:lines.map(line=>line.driver??NR)},
     {header:'Truck plate',cells:lines.map(line=>line.d?.truckPlate??NR)},
     {header:'Quantity',kind:'number',cells:lines.map(line=>line.quantity)},
-    ...(showProject?[{header:'Project',cells:lines.map(line=>line.s.projectName??NR)} as ColumnSpec]:[]),
+    ...(showProject?[{header:locationOf?'Location':'Project',cells:lines.map(line=>placeOf(line.s)??NR)} as ColumnSpec]:[]),
     ...(prices?[{header:'Price as recorded',kind:'amount',cells:lines.map(line=>line.s.unitPriceCents==null?'No price recorded':priceAsRecorded(line.s))} as ColumnSpec,{header:'VAT · Total',kind:'amount',cells:lines.map(line=>line.s.totalCents==null?NR:vatAndTotal(line.s))} as ColumnSpec]:[]),
   ];
   // Ten or more columns (a Project column with prices) use a smaller type so every word still fits its column on A4.
@@ -218,13 +230,13 @@ function loadListTable(records:CompanyTotalsRecord[],prices:boolean,showProject:
  * own per-unit totals; units are never added together. Cancelled loads are not listed. Both sections use the
  * same columns as every other load list. Price and VAT columns exist only on a priced export. Empty sections are left out.
  */
-function projectLoadsBlock(kind:'company'|'supplier',records:CompanyTotalsRecord[],index:number,prices:boolean,byDriver=false):string{
+function projectLoadsBlock(kind:'company'|'supplier',records:CompanyTotalsRecord[],index:number,prices:boolean,byDriver=false,locationOf?:(snapshot:CompanyTotalsRecord['snapshot'])=>string|null):string{
   const ordered=[...records].sort((a,b)=>a.snapshot.recordedAt.localeCompare(b.snapshot.recordedAt)||a.snapshot.reference.localeCompare(b.snapshot.reference,undefined,{numeric:true}));
   const pills=unitTotals(ordered).map(unit=>`<span class="pill">${e(formatTotalQuantity(unit.quantity,unit.unitSymbol))}</span>`).join('');
   const title=byDriver?'Company loads delivered · selected drivers':kind==='company'?'Company loads delivered · own deliveries':'Supplier loads delivered · incoming from suppliers';
   const bar=`<div class="block-bar"><span class="block-index">${index}</span><span class="block-name">${e(title)}</span><span class="block-figures">${pills}<span class="pill">${plural(ordered.length,'load')}</span></span></div>`;
   return `<section class="block table-block" data-kind="project-${kind}-loads">
-    <div class="block-body">${loadListTable(ordered,prices,false,bar,byDriver,!byDriver)}</div>
+    <div class="block-body">${loadListTable(ordered,prices,Boolean(locationOf),bar,byDriver,!byDriver,locationOf)}</div>
   </section>`;
 }
 
@@ -235,6 +247,71 @@ function loadsDeliveredBlock(records:CompanyTotalsRecord[],index:number,prices:b
   return `<section class="block table-block" data-kind="loads-delivered">
     <div class="block-body">${loadListTable(ordered,prices,showProject,bar,byDriver)}</div>
   </section>`;
+}
+
+/**
+ * Step D (D4), approved mockup output/step-d-project-totals-whole-v2-mockup.html. One block per material on the whole view,
+ * with the same details as the single-project block: Delivered and Used tiles per unit, Records (and Recorded value with
+ * prices), "Delivered — by location and supplier" (a group row per location, its suppliers, then a Total row per unit) and
+ * "Recorded on site — Daily Reports" (a row per location and unit, then a Total row per unit). Locations are in project order,
+ * "Main project's own records" always last. A material is never added to another, and units are never added together.
+ */
+function wholeMaterialBlock(entry:WholeMaterial,index:number,showUsed:boolean,prices:boolean):string{
+  const material=entry.material;
+  const figures=material.units.map(unit=>`<div class="figure">
+      <div class="figure-unit">${e(unit.unitSymbol)}</div>
+      <div class="figure-cell delivered"><span class="figure-label">Delivered</span><b>${qty(unit.delivered,unit.unitSymbol)}</b></div>
+      ${showUsed?`<div class="figure-cell used"><span class="figure-label">Used</span><b>${qty(unit.used,unit.unitSymbol)}</b></div>`:''}
+    </div>`).join('');
+  const columns=prices?5:4;
+  const deliveredRows=entry.locations.filter(location=>location.node.suppliers.length).map(location=>`<tr class="group-row${location.isMainOwn?' own':''}"><td colspan="${columns}">${t(location.label)}</td></tr>`+
+    location.node.suppliers.flatMap(supplier=>supplier.units.map((unit,position)=>`<tr><td class="indent">${position===0?t(supplier.supplierName):''}</td><td>${e(unit.unitSymbol)}</td>
+      <td class="num">${e(formatTotalQuantity(unit.quantity,unit.unitSymbol))}</td><td class="num">${plural(unit.recordCount,'record')}</td>${prices?`<td class="num">${position===0?value(supplier.value):''}</td>`:''}</tr>`)).join('')).join('');
+  const deliveredTotals=material.units.filter(unit=>unit.delivered).map((unit,position)=>`<tr class="total-row"><td>Total · ${t(material.itemName)}</td><td>${e(unit.unitSymbol)}</td><td class="num">${e(formatTotalQuantity(unit.delivered!.quantity,unit.unitSymbol))}</td><td class="num">${plural(unit.delivered!.recordCount,'record')}</td>${prices?`<td class="num">${position===0?value(material.value):''}</td>`:''}</tr>`).join('');
+  const usageCells=(units:UnitMeasures[],name:string,own:boolean,total:boolean)=>{
+    const differences=new Map(unitDifferences(units).map(line=>[line.unitKey,line.difference]));
+    return units.filter(unit=>unit.used||unit.transported).map((unit,position)=>`<tr${total?' class="total-row"':own?' class="own"':''}><td>${position===0||total?t(name):''}</td><td>${e(unit.unitSymbol)}</td>
+      <td class="num">${qty(unit.used,unit.unitSymbol)}</td><td class="num">${unit.transported?e(formatTotalQuantity(unit.transported.quantity,unit.unitSymbol)):''}</td>
+      <td class="num">${differences.has(unit.unitKey)?e(formatTotalQuantity(differences.get(unit.unitKey)!,unit.unitSymbol)):''}</td></tr>`).join('');
+  };
+  const useRows=showUsed?entry.locations.map(location=>usageCells(location.node.units,location.label,location.isMainOwn,false)).join(''):'';
+  const useTotals=useRows?usageCells(material.units,`Total · ${material.itemName}`,false,true):'';
+  return `<section class="block whole" data-kind="material">
+    <div class="block-bar"><span class="block-index">${index}</span><span class="block-name">${t(material.itemName)}</span><span class="block-figures">${headline(material.units,showUsed)}</span></div>
+    <div class="block-body">
+      <div class="figures">${figures}
+        <div class="figure side"><span class="figure-label">Records</span><b>${material.inclusion.total}</b>${prices?`<span class="figure-label spaced">Recorded value</span><b>${value(material.value)}</b>`:''}</div>
+      </div>
+      ${deliveredRows?`<h4 class="sub">Delivered — by location and supplier</h4>
+      <table class="grid"><colgroup>${(prices?[46,10,18,10,16]:[52,12,22,14]).map(width=>`<col style="width:${width}%"/>`).join('')}</colgroup><thead><tr><th>Location · supplier or source</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th>${prices?'<th class="num">Recorded value</th>':''}</tr></thead><tbody>${deliveredRows}${deliveredTotals}</tbody></table>`:''}
+      ${useRows?`<h4 class="sub">Recorded on site — Daily Reports</h4>
+      <table class="grid"><colgroup><col style="width:34%"/><col style="width:10%"/><col style="width:18%"/><col style="width:18%"/><col style="width:20%"/></colgroup><thead><tr><th>Location</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered minus recorded use</th></tr></thead><tbody>${useRows}${useTotals}</tbody></table>`:''}
+    </div>
+  </section>`;
+}
+
+/** Step D (D4). The whole project's Fuel block: per fuel type and equipment over every location (fills are consumption, never deliveries). */
+function wholeFuelBlock(fills:ProjectFuelFill[],index:number,prices:boolean):string{
+  const summary=summarizeFuelFills(fills);
+  const bar=summary.types.map(type=>`<span class="pill">${e(fuelTypeLabels[type.fuelType])} ${e(formatTotalQuantity(type.litres,'L'))}</span>`).join('');
+  const equipmentRows=summary.types.map(type=>`<tr class="group-row"><td colspan="3">${e(fuelTypeLabels[type.fuelType])} · ${e(formatTotalQuantity(type.litres,'L'))} · ${plural(type.recordCount,'fill')}</td></tr>`+
+    type.equipment.map(item=>`<tr><td class="indent">${t(item.equipmentName)}</td><td class="num">${e(formatTotalQuantity(item.litres,'L'))}</td><td class="num">${plural(item.recordCount,'fill')}</td></tr>`).join('')).join('');
+  return `<section class="block whole" data-kind="fuel-whole">
+    <div class="block-bar"><span class="block-index">${index}</span><span class="block-name">Fuel used · whole project</span><span class="block-figures">${bar}</span></div>
+    <div class="block-body">
+      ${fills.length?`<p class="lead">Every location's equipment fills, added per fuel type and equipment. Diesel and gasoline are never added together, and fuel is never counted as delivered material.${prices?` Fuel cost of priced fills: <b>${summary.cost.totalCents==null?'No prices recorded':e(formatCents(summary.cost.totalCents))}</b>${summary.cost.unpricedCount?` (${plural(summary.cost.unpricedCount,'fill')} unpriced)`:''}.`:''}</p>
+      <table class="grid"><colgroup><col style="width:60%"/><col style="width:22%"/><col style="width:18%"/></colgroup><thead><tr><th>Fuel type · equipment</th><th class="num">Litres</th><th class="num">Fills</th></tr></thead><tbody>${equipmentRows}</tbody></table>`:'<p class="empty">No fuel fills recorded for this project in this period.</p>'}
+    </div>
+  </section>`;
+}
+
+/** `figures` is HTML (the contents line's headline pills). */
+type WholeBlock={name:string;figures:string;html:(index:number)=>string};
+/** The whole view's numbered blocks in order: one per material, then the whole project's fuel when included. */
+function wholeBlocks(whole:ProjectTotalsWhole,showUsed:boolean,prices:boolean):WholeBlock[]{
+  const blocks:WholeBlock[]=whole.materials.map(entry=>({name:entry.material.itemName,figures:headline(entry.material.units,showUsed),html:index=>wholeMaterialBlock(entry,index,showUsed,prices)}));
+  if(whole.fills)blocks.push({name:'Fuel used · whole project',figures:e(plural(whole.fills.length,'fill')),html:index=>wholeFuelBlock(whole.fills!,index,prices)});
+  return blocks;
 }
 
 /** The two boxes under the header: the project's customer, and its supplier(s) in the period. */
@@ -263,8 +340,13 @@ export function buildTotalsHtml(input:TotalsPdf):string{
   const summaryLoads=recordsOfDrivers((input.loads??[]).filter(record=>record.status!=='Cancelled'),driverKeys);
   const byDriver=driverKeys.length>0;
   const summaryIndex=tree.length+(input.fuel?1:0)+1;
-  const companyIndex=tree.length+(input.fuel?1:0)+1,supplierIndex=companyIndex+(companyLoads.length?1:0);
-  const contents=[...tree.map((material,index)=>`<li><span class="contents-index">${index+1}</span><span class="contents-name">${t(material.itemName)}</span><span class="contents-figures">${headline(material.units,showUsed)}</span></li>`),
+  const wholeView=input.whole??null;
+  const blocks=wholeView?wholeBlocks(wholeView,showUsed,prices):[];
+  const locationOf=wholeView?(snapshot:CompanyTotalsRecord['snapshot'])=>snapshot.projectId?wholeView.locationLabels[snapshot.projectId]??null:null:undefined;
+  const companyIndex=wholeView?blocks.length+1:tree.length+(input.fuel?1:0)+1,supplierIndex=companyIndex+(companyLoads.length?1:0);
+  const contents=wholeView?[...blocks.map((block,index)=>`<li><span class="contents-index">${index+1}</span><span class="contents-name">${t(block.name)}</span><span class="contents-figures">${block.figures}</span></li>`),
+    companyLoads.length?`<li><span class="contents-index">${companyIndex}</span><span class="contents-name">${byDriver?'Company loads delivered · selected drivers':'Company loads delivered'}</span><span class="contents-figures">${plural(companyLoads.length,'load')}</span></li>`:'',
+    supplierLoads.length?`<li><span class="contents-index">${supplierIndex}</span><span class="contents-name">Supplier loads delivered</span><span class="contents-figures">${plural(supplierLoads.length,'load')}</span></li>`:''].join(''):[...tree.map((material,index)=>`<li><span class="contents-index">${index+1}</span><span class="contents-name">${t(material.itemName)}</span><span class="contents-figures">${headline(material.units,showUsed)}</span></li>`),
     input.fuel?`<li><span class="contents-index">${fuelIndex}</span><span class="contents-name">Fuel used on this project</span><span class="contents-figures">${plural(input.fuel.length,'fill')}</span></li>`:'',
     history?`<li><span class="contents-index">${historyIndex}</span><span class="contents-name">Loads history</span><span class="contents-figures">${plural(history.length,'load')}</span></li>`:'',
     summaryLoads.length?`<li><span class="contents-index">${summaryIndex}</span><span class="contents-name">${byDriver?'Company loads delivered · selected drivers':'Loads delivered'}</span><span class="contents-figures">${plural(summaryLoads.length,'load')}</span></li>`:'',
@@ -296,22 +378,23 @@ export function buildTotalsHtml(input:TotalsPdf):string{
     .box-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}.box b{display:block;font-size:11.5pt;color:#173F67;overflow-wrap:anywhere}
     .history.by-day tbody tr:nth-child(even):not(.day-row):not(.total-row) td{background:#FFFFFF}
     .history tbody tr.day-row td{background:#EAF0F6;font-weight:700;color:#173F67;font-size:8.2pt;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2;padding-top:1.8mm;padding-bottom:1.8mm;break-after:avoid}
-    .ln{font-weight:700;color:#173F67}.legacy{color:#52606D;font-style:italic;font-weight:400}.ok{color:#2F6B3A;font-weight:700;font-size:7.5pt}
+    .ln{font-weight:700;color:#173F67}.legacy{color:#52606D;font-style:italic;font-weight:400}.ok{color:#2F6B3A;font-weight:700;font-size:7.5pt}${wholeView?`
+    .whole .grid td,.whole .grid th{border:.2mm solid #C3CED9}.whole tr.own td:first-child{font-style:italic}`:''}
   </style></head><body>
     <div class="head"><div>${input.logo?`<img class="logo" src="${input.logo}" alt=""/>`:''}<b>${t(input.companyName)}</b>${input.contactLine?`<div class="contact">${t(input.contactLine)}</div>`:''}</div>
       <div class="head-right"><h1>${t(input.title)}</h1>${input.issuedTo?`<div class="subtitle">Issued to: ${t(input.issuedTo)}</div>`:''}${input.customerName?`<div class="subtitle">${t(input.customerName)}</div>`:''}${input.project?`<div class="subtitle">${input.project.customer.label===INTERNAL_PROJECT?t(INTERNAL_PROJECT):`Customer: ${t(input.project.customer.label)}`}</div>`:''}<div class="when">${e(formatRecordedAt(input.generatedAt))}</div></div></div>
-    ${input.project?`<div class="proj"><div><span class="figure-label">Project</span><b>${t(input.project.name)}</b></div><div><span class="figure-label">Location</span><b>${input.project.location?t(input.project.location):missing}</b></div><div><span class="figure-label">Status</span><b>${e(input.project.status)}</b></div></div>
+    ${input.project?`${wholeView?`<div class="proj"><div><span class="figure-label">Project</span><b>${t(wholeView.mainName)} (whole project)</b></div><div><span class="figure-label">Locations</span><b>${t(wholeView.locationNames.join(', '))}</b></div><div><span class="figure-label">Status</span><b>${e(input.project.status)}</b></div></div>`:`<div class="proj"><div><span class="figure-label">Project</span><b>${t(input.project.name)}</b></div><div><span class="figure-label">Location</span><b>${input.project.location?t(input.project.location):missing}</b></div><div><span class="figure-label">Status</span><b>${e(input.project.status)}</b></div></div>`}
     ${customerSupplierBoxes(input.project.customer,input.project.loads.filter(record=>record.status!=='Cancelled'),input.drivers)}`:''}
     <div class="meta">${input.filters.map(t).join(' · ')}</div>
     ${input.data.usageHiddenReason&&!history?`<p class="note-plain">${e(input.data.usageHiddenReason)}</p>`:''}
     <div class="tiles">${tiles}</div>
     ${contents?`<nav class="contents"><h3>Contents</h3><ol>${contents}</ol></nav>`:''}
-    ${tree.map((material,index)=>materialBlock(material,index+1,showUsed,prices,input.targets??[])).join('')||'<p class="empty">Nothing recorded for these filters.</p>'}
-    ${input.fuel?fuelBlock(input.fuel,fuelIndex,prices):''}
+    ${wholeView?blocks.map((block,index)=>block.html(index+1)).join(''):`${tree.map((material,index)=>materialBlock(material,index+1,showUsed,prices,input.targets??[])).join('')||'<p class="empty">Nothing recorded for these filters.</p>'}
+    ${input.fuel?fuelBlock(input.fuel,fuelIndex,prices):''}`}
     ${history?historyBlock(history,historyIndex,prices,showProject):''}
     ${summaryLoads.length?loadsDeliveredBlock(summaryLoads,summaryIndex,prices,showProject,byDriver):''}
-    ${companyLoads.length?projectLoadsBlock('company',companyLoads,companyIndex,prices,byDriver):''}
-    ${supplierLoads.length?projectLoadsBlock('supplier',supplierLoads,supplierIndex,prices):''}
-    ${byDriver?'':`<div class="notes"><h4>Notes</h4><ol><li>Delivered counts Active Supplier Loads and company loads; Used and Transported come from Daily Reports. Each unit is totalled on its own and different units are never added together.</li><li>Use is not recorded per supplier. "Delivered minus recorded use" is not an inventory balance.</li>${prices?'<li>Amounts add only records with a recorded price.</li>':''}</ol></div>`}
+    ${companyLoads.length?projectLoadsBlock('company',companyLoads,companyIndex,prices,byDriver,locationOf):''}
+    ${supplierLoads.length?projectLoadsBlock('supplier',supplierLoads,supplierIndex,prices,false,locationOf):''}
+    ${byDriver?'':`<div class="notes"><h4>Notes</h4><ol><li>Delivered counts Active Supplier Loads and company loads; Used and Transported come from Daily Reports. Each unit is totalled on its own and different units are never added together.</li><li>Use is not recorded per supplier. "Delivered minus recorded use" is not an inventory balance.</li>${prices?'<li>Amounts add only records with a recorded price.</li>':''}${wholeView?`<li>Whole project: each record is counted once, in the section of its own location; "${e(MAIN_OWN_RECORDS_LABEL)}" are the records saved on the main project itself. Each material's Total row is the sum of its location rows above it; materials are never added together. Fuel fills are consumption and are never counted as delivered.</li>`:''}</ol></div>`}
   </body></html>`;
 }

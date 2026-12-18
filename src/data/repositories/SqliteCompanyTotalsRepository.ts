@@ -8,7 +8,7 @@ import {
 import type {CompanyTotalsRecord,CompanyTotalsRepository,UsageRecord} from './CompanyTotalsRepository';
 import {COMPANY_LOAD_RECORDS,customerMatchSql,SUPPLIER_LOAD_RECORDS,snapshotFromRow,type RecordRow} from './recordSnapshotSql';
 import {readDocumentLinks} from './SqliteBusinessDocumentRepository';
-import {projectNameSql} from './projectPlace';
+import {projectKeyCondition,projectNameSql} from './projectPlace';
 
 type Row=Record<string,unknown>;
 const text=(value:unknown)=>typeof value==='string'?value:value==null?'':String(value);
@@ -59,7 +59,7 @@ function recordConditions(filters:Partial<CompanyTotalsFilters>,status:'active'|
   if(filters.toDate){where.push('recs.record_day <= ?');params.push(filters.toDate);}
   if(filters.itemKey){where.push('recs.item_key = ?');params.push(filters.itemKey);}
   if(filters.unitKey){where.push('recs.unit_key = ?');params.push(filters.unitKey);}
-  if(filters.projectKey){if(filters.projectKey===NO_PROJECT_KEY)where.push('recs.project_id IS NULL AND recs.site_id IS NULL');else if(filters.projectKey.startsWith('site:')){where.push('recs.site_id = ?');params.push(filters.projectKey.slice(5));}else{where.push('recs.project_id = ?');params.push(filters.projectKey);}}
+  if(filters.projectKey){if(filters.projectKey===NO_PROJECT_KEY)where.push('recs.project_id IS NULL AND recs.site_id IS NULL');else if(filters.projectKey.startsWith('site:')){where.push('recs.site_id = ?');params.push(filters.projectKey.slice(5));}else where.push(projectKeyCondition('recs.project_id',filters.projectKey,params));}
   if(filters.supplierKey){if(filters.supplierKey===COMPANY_SUPPLIER_KEY)where.push("recs.record_type = 'company_load'");else{where.push("recs.record_type = 'supplier_load' AND 'id:' || recs.party_id = ?");params.push(filters.supplierKey);}}
   if(filters.seriesId){where.push("recs.record_type = 'company_load'");if(filters.seriesId===LEGACY_SERIES_KEY)where.push('recs.load_number IS NULL');else{where.push('recs.series_id = ?');params.push(filters.seriesId);}}
   if(filters.customerKeys?.length)where.push(customerCondition(filters.customerKeys,params));
@@ -123,7 +123,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     if(filters.view==='used')where.push("json_extract(m.value,'$.movement') = 'used'");
     if(filters.fromDate){where.push('r.work_date >= ?');params.push(filters.fromDate);}
     if(filters.toDate){where.push('r.work_date <= ?');params.push(filters.toDate);}
-    if(filters.projectKey){where.push('r.project_id = ?');params.push(filters.projectKey);}
+    if(filters.projectKey)where.push(projectKeyCondition('r.project_id',filters.projectKey,params));
     const itemKey="CASE WHEN json_extract(m.value,'$.itemId') IS NOT NULL THEN 'id:' || json_extract(m.value,'$.itemId') ELSE 'name:' || lower(trim(json_extract(m.value,'$.itemName'))) END";
     const unitKey="COALESCE(json_extract(m.value,'$.unitId'), 'symbol:' || json_extract(m.value,'$.unitSymbol'))";
     if(filters.itemKey){where.push(`${itemKey} = ?`);params.push(filters.itemKey);}
@@ -172,7 +172,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     const where=["json_extract(m.value,'$.movement') = ?","json_type(m.value,'$.quantity') IN ('integer','real')"];const params:unknown[]=[movement];
     if(filters.fromDate){where.push('r.work_date >= ?');params.push(filters.fromDate);}
     if(filters.toDate){where.push('r.work_date <= ?');params.push(filters.toDate);}
-    if(filters.projectKey){where.push('r.project_id = ?');params.push(filters.projectKey);}
+    if(filters.projectKey)where.push(projectKeyCondition('r.project_id',filters.projectKey,params));
     if(filters.itemKey){where.push("CASE WHEN json_extract(m.value,'$.itemId') IS NOT NULL THEN 'id:' || json_extract(m.value,'$.itemId') ELSE 'name:' || lower(trim(json_extract(m.value,'$.itemName'))) END = ?");params.push(filters.itemKey);}
     if(filters.unitKey){where.push("COALESCE(json_extract(m.value,'$.unitId'), 'symbol:' || json_extract(m.value,'$.unitSymbol')) = ?");params.push(filters.unitKey);}
     const rows=await this.db.getAllAsync<Row>(`SELECT r.id, r.project_id, ${projectNameSql('p')} project_name, r.work_date, SUM(json_extract(m.value,'$.quantity')) quantity, MAX(json_extract(m.value,'$.unitSymbol')) unit_symbol

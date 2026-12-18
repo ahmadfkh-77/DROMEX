@@ -12,19 +12,23 @@ import {HeaderCompanyPicker} from '../HeaderCompanyPicker';
 import {exportAndShareTotals} from '../../../services/documentExport';
 import {inclusionFilterLabels,type InclusionFilter,type RecordSnapshot} from '../../../domain/businessDocuments';
 import {
-  buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
+  buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,familyProjectKey,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
   type CompanyTotalsData,type CompanyTotalsFilters,type CustomerChoice,type MaterialNode,type ProjectNode,type SupplierNode,type TotalsView,type UnitMeasures,
 } from '../../../domain/companyTotals';
 import {contractTotalsHelp,type ContractTotalsTarget} from '../../../domain/contractQuantities';
 import {describeTotalsRange,formatTotalQuantity,validateTotalsFilters,type ProjectFuelFill} from '../../../domain/projectTotals';
 import {companyContactLine,customerBox} from '../../../domain/projectTotalsPdf';
 import {driverChoices,driverNamesLabel,type DriverChoice} from '../../../domain/totalsDrivers';
+import {wholeFamily} from '../../../domain/projectLoadRecords';
+import {fileSafeName,wholeProjectTitle,type ProjectFamily} from '../../../domain/projectPlace';
+import {locationPlaceName,materialByLocation,projectTotalsWhole} from '../../../domain/projectTotalsWhole';
 import type {DocumentStart} from '../../documentFlow';
 import {colors} from '../../theme';
 import {formatDay} from '../../totalsPresentation';
 import {AppButton,EmptyState,Feedback} from '../AppPrimitives';
 import {DatePickerField} from '../DatePickerField';
-import {useReducedMotion} from '../ExpandableMenu';
+import {ExpandableMenuSection,useReducedMotion} from '../ExpandableMenu';
+import {LocationChip} from '../LocationChip';
 import {FocusedSheet,SheetActions} from '../FocusedSheet';
 import {SearchableSelect} from '../SearchableSelect';
 import {SegmentedChoice} from '../SegmentedChoice';
@@ -34,7 +38,9 @@ import {DocumentStartSheet,type StartQuery} from './DocumentStartSheet';
 import {Ledger,LedgerRow,MeasureRow,QuietButton,RecordRow,SummaryBand,styles as parts} from './TotalsParts';
 
 /** A project also carries what its Totals PDF header shows: its customer, location and status (read from the project, never recalculated). */
-export type ExplorerScope={kind:'company'}|{kind:'project';projectId:string;projectName:string;customerId?:string;customerName?:string;location?:string|null;status?:string};
+export type ExplorerScope={kind:'company'}|{kind:'project';projectId:string;projectName:string;customerId?:string;customerName?:string;location?:string|null;status?:string;
+  /** Step D (D4). The family of a main project with sub-projects: the explorer then covers the whole project, split by location. */
+  family?:ProjectFamily|null};
 type Node={key:string;name:string};
 /** Where the explorer is: nothing chosen is the top level; a supplier (or "all records") is the records level. */
 export type ExplorerLevel={material?:Node;project?:Node;supplier?:Node};
@@ -66,7 +72,10 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
   onFilters?:(filters:CompanyTotalsFilters)=>void;refreshToken?:number;
 }){
   const reducedMotion=useReducedMotion();
-  const fixedProject=scope.kind==='project'?scope.projectId:'';
+  /** Step D (D4). A main project with sub-projects: every figure covers the family, and each location can be opened on its own. */
+  const wholeView=scope.kind==='project'?wholeFamily(scope.family):null;
+  const fixedProject=scope.kind==='project'?(wholeView?familyProjectKey(scope.projectId):scope.projectId):'';
+  const[splitOpen,setSplitOpen]=useState(false);
   const[filters,setFilters]=useState<CompanyTotalsFilters>(()=>({...emptyCompanyTotalsFilters(),projectKey:fixedProject}));
   const[filtersOpen,setFiltersOpen]=useState(false);
   const[data,setData]=useState<CompanyTotalsData|null>(null);
@@ -96,7 +105,7 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
   /** Fuel belongs to the whole project, so it is offered on the project's top level only. */
   const fuelChoiceShown=Boolean(loadFuelFills)&&scope.kind==='project'&&!level.material;
   /** DEC-539. Quantity Targets belong to a project, so the choice is offered on Project Totals only, never on a records level. */
-  const targetsChoiceShown=Boolean(loadContractTargets)&&scope.kind==='project'&&!(level.supplier);
+  const targetsChoiceShown=Boolean(loadContractTargets)&&scope.kind==='project'&&!(level.supplier)&&!wholeView;
   /** Whether the export help must say a Linked manual target shows hand entries, not loads. Read only while the sheet is open. */
   const[handTargets,setHandTargets]=useState(false);
   useEffect(()=>{
@@ -110,7 +119,7 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
   const set=(patch:Partial<CompanyTotalsFilters>)=>setFilters(current=>({...current,...patch}));
   const nodeFilters:CompanyTotalsFilters=useMemo(()=>({...filters,
     itemKey:level.material?.key??filters.itemKey,
-    projectKey:fixedProject||(level.project?.key??filters.projectKey),
+    projectKey:(wholeView&&level.project?.key)||fixedProject||(level.project?.key??filters.projectKey),
     supplierKey:level.supplier?.key||filters.supplierKey}),[filters,level,fixedProject]);
   const atRecords=Boolean(level.supplier);
   useEffect(()=>{onFilters?.(filters);},[filters,onFilters]);
@@ -137,7 +146,8 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
 
   const tree=useMemo(()=>data?buildMaterialTree(data):[],[data]);
   const material:MaterialNode|undefined=level.material?tree.find(value=>value.itemKey===level.material!.key):undefined;
-  const place:ProjectNode|undefined=material?(scope.kind==='project'?material.projects[0]:level.project?material.projects.find(value=>value.projectKey===level.project!.key):undefined):undefined;
+  // A single project has one project line per material; the whole view (Step D, D4) has one per location, chosen like the company drill.
+  const place:ProjectNode|undefined=material?(scope.kind==='project'&&!wholeView?material.projects[0]:level.project?material.projects.find(value=>value.projectKey===level.project!.key):undefined):undefined;
   const supplier:SupplierNode|undefined=place&&level.supplier?.key?place.suppliers.find(value=>value.supplierKey===level.supplier!.key):undefined;
   const choices=useMemo(()=>{
     const rows=choiceData?[...choiceData.deliveries,...choiceData.usage]:[];
@@ -154,8 +164,9 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
   const rangeLabel=describeTotalsRange(filters.fromDate,filters.toDate);
   const active=countCompanyFilters({...filters,projectKey:fixedProject?'':filters.projectKey});
   const usageHidden=Boolean(data?.usageHiddenReason);
-  const scopeName=scope.kind==='project'?scope.projectName:'All projects';
-  const trail=[scopeName,level.material?.name,scope.kind==='company'?level.project?.name:undefined,level.supplier?.name].filter((value):value is string=>Boolean(value));
+  const wholeTitle=wholeView?wholeProjectTitle(wholeView.main,wholeView.locations.map(location=>location.name)):null;
+  const scopeName=scope.kind==='project'?wholeTitle??scope.projectName:'All projects';
+  const trail=[scopeName,level.material?.name,scope.kind==='company'||wholeView?level.project?.name:undefined,level.supplier?.name].filter((value):value is string=>Boolean(value));
   const context=trail.slice(1).join(' › ')||scopeName;
   const openStart=(presetKeys?:string[])=>setStart({context,filters:nodeFilters,presetKeys});
 
@@ -196,6 +207,8 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
       const fuel=includeFuel&&fuelChoiceShown?await loadFuelFills!({fromDate:filters.fromDate,toDate:filters.toDate}):undefined;
       // DEC-539. Targets as of the To date (or now), each with its own figures; none when the option is off.
       const targets=includeTargets&&targetsChoiceShown?await loadContractTargets!(filters.toDate||null):undefined;
+      // Step D (D4). The whole project (not one location, not a records level): sections per location, then the combined total.
+      const wholePdf=Boolean(wholeView)&&!atRecords&&!level.project;
       // Project Totals (not on a records level): the customer and supplier boxes and every Active load behind the totals.
       const projectScope=scope.kind==='project'&&!atRecords;
       // Company Totals (not on a records level): every Active load behind the totals is listed after the materials.
@@ -212,9 +225,10 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
       const contactLine=printed?printed.contactLine:companyContactLine(company);
       if(headers&&rememberHeader&&scope.kind==='project'&&!atRecords)await headers.setProjectHeaderDefault(scope.projectId,header?.kind??'plant');
       const found=scope.kind==='project'&&scope.customerId?customers.find(value=>value.id===scope.customerId):undefined;
-      const project=scope.kind==='project'&&projectScope?{name:scope.projectName,location:scope.location??null,status:scope.status??'Active',customer:customerBox(found?{name:found.name,isOwnCompany:found.isOwnCompany}:scope.customerName?{name:scope.customerName,isOwnCompany:false}:null),loads:projectLoads}:undefined;
+      const projectName=scope.kind!=='project'?'':!wholeView?scope.projectName:level.project?locationPlaceName(level.project.key,wholeView):wholeTitle!;
+      const project=scope.kind==='project'&&projectScope?{name:projectName,location:scope.location??null,status:scope.status??'Active',customer:customerBox(found?{name:found.name,isOwnCompany:found.isOwnCompany}:scope.customerName?{name:scope.customerName,isOwnCompany:false}:null),loads:projectLoads}:undefined;
       const label=(list:Choice[],id:string)=>list.find(value=>value.id===id)?.label??id;
-      const labels=[rangeLabel,...trail.slice(1),
+      const labels=[rangeLabel,...(wholePdf?['Whole project, all locations']:[]),...trail.slice(1),
         ...(filters.itemKey&&!level.material?[`Item: ${label(choices.items,filters.itemKey)}`]:[]),
         ...(filters.projectKey&&scope.kind==='company'&&!level.project?[`Project: ${label(choices.projects,filters.projectKey)}`]:[]),
         ...(filters.supplierKey&&!level.supplier?[`Supplier: ${label(choices.suppliers,filters.supplierKey)}`]:[]),
@@ -225,8 +239,8 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
         ...(filters.view!=='all'?[filters.view==='delivered'?'Delivered only':'Used only']:[]),
         ...(filters.inclusion!=='all'?[`Document status: ${inclusionFilterLabels[filters.inclusion]}`]:[])];
       const title=atRecords?'Loads History':scope.kind==='project'?'Project Totals':onlyCustomer?'Totals':'Company Totals';
-      const parts=[onlyCustomer,level.material?.name,scope.kind==='project'?scope.projectName:level.project?.name,level.supplier?.key?level.supplier.name:undefined];
-      await exportAndShareTotals({companyName:printed?.companyName||company.companyName,logoUri:printed?printed.logoUri:company.logoUri,title,scope:scope.kind,filters:labels,generatedAt:new Date().toISOString(),includePrices,showProject,fuel,targets,data:current,records:history,loads:summaryScope?projectLoads:undefined,customerName:onlyCustomer,issuedTo:issuedTo(level.supplier,history),contactLine,project,drivers:driverKeys.length?{keys:driverKeys,names:driverNames}:undefined,
+      const parts=[onlyCustomer,level.material?.name,scope.kind==='project'?(wholeView?fileSafeName(level.project?locationPlaceName(level.project.key,wholeView):wholeView.main.name):scope.projectName):level.project?.name,level.supplier?.key?level.supplier.name:undefined];
+      await exportAndShareTotals({companyName:printed?.companyName||company.companyName,logoUri:printed?printed.logoUri:company.logoUri,title,scope:scope.kind,filters:labels,generatedAt:new Date().toISOString(),includePrices,showProject,fuel,targets,data:current,records:history,loads:summaryScope?projectLoads:undefined,customerName:onlyCustomer,issuedTo:issuedTo(level.supplier,history),contactLine,project,drivers:driverKeys.length?{keys:driverKeys,names:driverNames}:undefined,whole:wholePdf?projectTotalsWhole(current,wholeView,fuel):undefined,
         fileName:{scopeName:parts.filter(Boolean).join(' ')||null,fromDate:filters.fromDate,toDate:filters.toDate}});
       setExportMessage({kind:'success',text:`${title} PDF ready to share, ${includePrices?'with recorded prices':'without prices'}.`});
     }catch(cause){setExportMessage({kind:'error',text:cause instanceof Error?cause.message:'The PDF could not be created.'});}
@@ -272,10 +286,10 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
       {count>=500?<Text style={styles.helper}>Showing the first 500 records. Narrow the dates to see the rest.</Text>:null}
       {selecting?<AppButton label={selected.size?`Create document from ${selected.size} selected`:'Tick records to continue'} disabled={!selected.size} onPress={()=>openStart([...selected])}/>:null}
     </>;
-  }else if(material&&(place||scope.kind==='project')){
+  }else if(material&&(place||(scope.kind==='project'&&!wholeView))){
     const node=place;
     body=<>
-      <SummaryBand trail={trail.slice(0,-1)} title={scope.kind==='project'?material.itemName:level.project!.name} units={node?.units??[]} view={filters.view} usageHidden={usageHidden} inclusion={node?.inclusion??null} value={node?.value??null}>{createButton}</SummaryBand>
+      <SummaryBand trail={trail.slice(0,-1)} title={scope.kind==='project'&&!wholeView?material.itemName:level.project!.name} units={node?.units??[]} view={filters.view} usageHidden={usageHidden} inclusion={node?.inclusion??null} value={node?.value??null}>{createButton}</SummaryBand>
       {usageNotice}
       {node?.suppliers.length&&filters.view!=='used'?<Ledger separate title="Delivered by" note="Suppliers first, then the company’s own loads, which are not a supplier.">
         {node.suppliers.map((value,index)=><LedgerRow key={value.supplierKey} card first={index===0} name={value.supplierName} tag={value.source==='company_delivery'?'Own loads, not a supplier':undefined}
@@ -290,21 +304,33 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
     body=<>
       <SummaryBand trail={trail.slice(0,-1)} title={material.itemName} units={material.units} view={filters.view} usageHidden={usageHidden} inclusion={material.inclusion} value={material.value}>{createButton}</SummaryBand>
       {usageNotice}
-      <Ledger separate title="By project" note="Only projects with records for this material appear.">
+      {wholeView?<Ledger separate title="By location" note="Each record is counted once, in its own location. The main project's own records are listed last.">
+        {(materialByLocation(material,wholeView)??[]).map(({node,label},index)=><LedgerRow key={node.projectKey} card first={index===0} name={label} units={node.units} view={filters.view} usageHidden={usageHidden} inclusion={node.inclusion} value={node.value}
+          hint="Opens this location’s suppliers and records" onPress={()=>go({material:level.material,project:{key:node.projectKey,name:label}})}/>)}
+      </Ledger>:<Ledger separate title="By project" note="Only projects with records for this material appear.">
         {material.projects.map((value,index)=><LedgerRow key={value.projectKey} card first={index===0} name={value.projectName} units={value.units} view={filters.view} usageHidden={usageHidden} inclusion={value.inclusion} value={value.value}
           hint="Opens this project’s suppliers and records" onPress={()=>go({material:level.material,project:{key:value.projectKey,name:value.projectName}})}/>)}
-      </Ledger>
+      </Ledger>}
       {filters.view!=='used'?<AppButton label="Show every delivered record" tone="secondary" onPress={()=>go({...level,supplier:ALL_RECORDS})}/>:null}
     </>;
   }else{
     const whole=treeTotals(tree);
+    // Step D (D4). The whole view's split, closed by default: each location in project order, the main project's own records last.
+    const split=wholeView?projectTotalsWhole(data,wholeView)?.sections??[]:[];
     body=<>
       <SummaryBand trail={[]} title={scopeName} lead={`${whole.materialCount} material${whole.materialCount===1?'':'s'} · ${rangeLabel}`} view={filters.view} usageHidden={usageHidden} inclusion={whole.inclusion} value={whole.value}>{createButton}</SummaryBand>
       {usageNotice}
       {tree.length?<Ledger separate title="Materials" note="Each unit stays on its own line. Delivered and used are never added together.">
         {tree.map((value,index)=><LedgerRow key={value.itemKey} card first={index===0} name={value.itemName} units={value.units} view={filters.view} usageHidden={usageHidden} inclusion={value.inclusion} value={value.value}
-          hint={scope.kind==='project'?'Opens this material’s suppliers and records':'Opens the projects with this material'} onPress={()=>go({material:{key:value.itemKey,name:value.itemName}})}/>)}
+          hint={wholeView?'Opens this material by location':scope.kind==='project'?'Opens this material’s suppliers and records':'Opens the projects with this material'} onPress={()=>go({material:{key:value.itemKey,name:value.itemName}})}/>)}
       </Ledger>:<EmptyState title="Nothing recorded for these filters" body={`No deliveries or recorded use ${filters.fromDate||filters.toDate?`between ${formatDay(filters.fromDate||null)} and ${formatDay(filters.toDate||null)}`:'yet'}. Widen the dates or clear a filter.`}/>}
+      {split.length?<ExpandableMenuSection title="Split by location" hint={`${split.length} section${split.length===1?'':'s'} · each record counted once, in its own location`} tone="cream" refined polished open={splitOpen} onToggle={()=>setSplitOpen(value=>!value)}>
+        {split.map(section=><View key={section.projectId} style={styles.splitSection}>
+          <View style={styles.chipRow}><Text style={styles.splitTitle}>{section.label}</Text><LocationChip label={section.label} index={section.chipIndex}/></View>
+          {section.tree.map((value,index)=><LedgerRow key={value.itemKey} card first={index===0} name={value.itemName} units={value.units} view={filters.view} usageHidden={usageHidden} inclusion={value.inclusion} value={value.value}
+            hint="Opens this material’s suppliers and records in this location" onPress={()=>go({material:{key:value.itemKey,name:value.itemName},project:{key:section.projectId,name:section.label}})}/>)}
+        </View>)}
+      </ExpandableMenuSection>:null}
     </>;
   }
 
@@ -378,4 +404,7 @@ const styles=StyleSheet.create({
   usageRow:{minHeight:56,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingVertical:10},
   usageTitle:{color:colors.ink,fontSize:14,fontWeight:'700'},
   usageQty:{color:colors.ink,fontSize:15,fontWeight:'700',fontVariant:['tabular-nums']},
+  splitSection:{gap:8,paddingVertical:6},
+  chipRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
+  splitTitle:{flexShrink:1,color:colors.ink,fontSize:15,fontWeight:'800'},
 });

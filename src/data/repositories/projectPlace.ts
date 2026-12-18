@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { familyIdOfKey } from '../../domain/companyTotals';
 import { placeName, type ProjectFamily } from '../../domain/projectPlace';
 
 /**
@@ -38,6 +39,17 @@ export function projectScopeSql(column: string, projectId: string, scope: Projec
   return scope === 'own'
     ? { sql: `${column} = ?`, params: [projectId] }
     : { sql: `${column} IN (SELECT id FROM projects WHERE id = ? OR (parent_project_id = ? AND is_archived = 0))`, params: [projectId, projectId] };
+}
+
+/**
+ * Step D (D4). The condition on `column` for a totals project key: one project (`= ?`, as before), or a whole project's family
+ * (`familyProjectKey` in domain/companyTotals.ts), through projectScopeSql. Pushes its parameters onto `params`.
+ */
+export function projectKeyCondition(column: string, projectKey: string, params: unknown[]): string {
+  const main = familyIdOfKey(projectKey);
+  const condition = projectScopeSql(column, main ?? projectKey, main ? 'family' : 'own');
+  params.push(...condition.params);
+  return condition.sql;
 }
 
 /**

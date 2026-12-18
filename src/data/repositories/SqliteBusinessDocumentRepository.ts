@@ -11,6 +11,7 @@ import {signerSnapshot,type SignerSnapshot} from '../../domain/documentSigners';
 import type {BusinessDocumentRepository} from './BusinessDocumentRepository';
 import {recordSignerEvent,signerFromRow} from './SqliteDocumentSignerRepository';
 import {COMPANY_LOAD_RECORDS,customerMatchSql,SUPPLIER_LOAD_RECORDS,snapshotFromRow,type RecordRow} from './recordSnapshotSql';
+import {projectKeyCondition} from './projectPlace';
 
 type DocumentRow={
   id:string;kind:DocumentKind;party_type:DocumentSide;customer_id:string|null;supplier_id:string|null;party_name:string;status:DocumentStatus;draft_number:string;document_number:string|null;
@@ -141,7 +142,8 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
     if(query.customerKeys?.length&&query.side==='customer')where.push(customerMatchSql(query.customerKeys,'party_id',params));
     if(query.fromDate){where.push('record_day >= ?');params.push(query.fromDate);}
     if(query.toDate){where.push('record_day <= ?');params.push(query.toDate);}
-    if(query.projectId!==undefined){if(query.projectId)where.push('project_id = ?'),params.push(query.projectId);else where.push('project_id IS NULL');}
+    // Step D (D4): a whole project's family key (from Project Totals of a main project) covers the main project and its locations.
+    if(query.projectId!==undefined){if(query.projectId)where.push(projectKeyCondition('project_id',query.projectId,params));else where.push('project_id IS NULL');}
     if(query.itemKey){where.push('item_key = ?');params.push(query.itemKey);}
     if(query.unitKey){where.push('unit_key = ?');params.push(query.unitKey);}
     if(query.seriesId){where.push('series_id = ?');params.push(query.seriesId);}

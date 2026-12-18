@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Project Totals whole project - separate materials with column lines</title><style>
+body{font-family:Arial,Helvetica,sans-serif;background:#e9edf2;margin:0;padding:16px;color:#1d2833}
+.page{width:210mm;background:#fff;margin:0 auto 14px;padding:12mm;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.note{max-width:210mm;margin:0 auto 12px;background:#FFF6E0;border:1px solid #E0B94A;padding:8px 12px;font-size:12px}
+h1{font-size:15pt;margin:0;color:#173F67}.head{display:flex;justify-content:space-between;margin-bottom:4mm}
+.sub{font-size:9pt;color:#52606D}.meta{font-size:8pt;color:#52606D;margin:2mm 0 3mm}
+.proj{border:.35mm solid #9FB0C2;padding:2.5mm 3.5mm;margin:0 0 3mm;display:flex;gap:8mm}
+.lab{display:block;font-size:6.8pt;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#52606D}.proj b{font-size:10.5pt;color:#173F67}
+.block{border:.35mm solid #9FB0C2;margin:0 0 4mm;break-inside:avoid}
+.bar{background:#173F67;color:#fff;padding:2mm 3mm;display:flex;gap:3mm;align-items:center;font-size:10pt}
+.idx{background:#E9803A;color:#fff;font-weight:700;padding:0 2mm}.pill{margin-left:auto;font-size:8.5pt}
+.body{padding:3mm}
+.figures{display:flex;gap:3mm;margin-bottom:3mm}.fig{border:.35mm solid #9FB0C2;padding:2mm 3mm;min-width:30mm}.fig b{display:block;font-size:12pt;color:#173F67}
+h4{font-size:8.5pt;color:#173F67;margin:3mm 0 1.5mm;text-transform:uppercase;letter-spacing:.5px}
+table{width:100%;border-collapse:collapse;font-size:8.5pt;table-layout:fixed}
+th{background:#EAF0F6;color:#173F67;text-align:left;font-size:7.5pt;padding:1.6mm 2mm;border:.2mm solid #9FB0C2}
+td{padding:1.5mm 2mm;border:.2mm solid #C3CED9}
+.num{text-align:right}.indent{padding-left:6mm}
+tr.grp td{background:#F3F6FA;font-weight:700;color:#173F67}
+tr.tot td{background:#EAF0F6;font-weight:700;color:#173F67}
+tr.own td:first-child,tr.grp.own td{font-style:italic}
+.small{font-size:8pt;color:#52606D;margin-top:2mm}
+</style></head><body>
+<div class="note"><b>MOCKUP v2 - Project Totals PDF, whole project (D4).</b> Changes you asked for: <b>each material is its own block and never added to another</b>; <b>every block shows the same details as the single-project PDF</b> (Delivered and Used tiles, Records, Delivered by supplier, Recorded on site); <b>thin vertical lines between all columns</b>. The location is the grouping inside each material; "Main project's own records" is always last. The single COMBINED TOTAL block becomes a Total row at the bottom of each material. Sample data only. Prices hidden (the default); with prices the same tables get the extra Recorded value column.</div>
+<div class="page">
+ <div class="head"><div><b style="font-size:13pt">DROMEX Construction</b><div class="sub">contact line</div></div><div style="text-align:right"><h1>Project Totals</h1><div class="sub">Customer: Al Amal Real Estate</div></div></div>
+ <div class="proj"><div><span class="lab">Project</span><b>Sample Towers (whole project)</b></div><div><span class="lab">Locations</span><b>Tower A, Tower B</b></div><div><span class="lab">Status</span><b>Active</b></div></div>
+ <div class="meta">Whole project · all dates · Tower A · Tower B · Main project's own records</div>
+
+ <section class="block"><div class="bar"><span class="idx">1</span><b>Concrete</b><span class="pill">300 m³ delivered · 285 m³ used</span></div><div class="body">
+  <div class="figures"><div class="fig"><span class="lab">m³ Delivered</span><b>300 m³</b></div><div class="fig"><span class="lab">m³ Used</span><b>285 m³</b></div><div class="fig"><span class="lab">Records</span><b>20</b></div></div>
+  <h4>Delivered — by location and supplier</h4>
+  <table><colgroup><col style="width:46%"/><col style="width:12%"/><col style="width:22%"/><col style="width:20%"/></colgroup>
+   <thead><tr><th>Location · supplier or source</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>
+   <tr class="grp"><td colspan="4">Tower A</td></tr>
+   <tr><td class="indent">Beton Co</td><td>m³</td><td class="num">120 m³</td><td class="num">8 records</td></tr>
+   <tr><td class="indent">Al Noor Concrete</td><td>m³</td><td class="num">60 m³</td><td class="num">4 records</td></tr>
+   <tr class="grp"><td colspan="4">Tower B</td></tr>
+   <tr><td class="indent">Beton Co</td><td>m³</td><td class="num">90 m³</td><td class="num">6 records</td></tr>
+   <tr class="grp own"><td colspan="4">Main project's own records</td></tr>
+   <tr><td class="indent">Beton Co</td><td>m³</td><td class="num">30 m³</td><td class="num">2 records</td></tr>
+   <tr class="tot"><td>Total · Concrete</td><td>m³</td><td class="num">300 m³</td><td class="num">20 records</td></tr></tbody></table>
+  <h4>Recorded on site — Daily Reports</h4>
+  <table><colgroup><col style="width:34%"/><col style="width:10%"/><col style="width:18%"/><col style="width:18%"/><col style="width:20%"/></colgroup>
+   <thead><tr><th>Location</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered minus recorded use</th></tr></thead><tbody>
+   <tr><td>Tower A</td><td>m³</td><td class="num">170 m³</td><td class="num">180 m³</td><td class="num">10 m³</td></tr>
+   <tr><td>Tower B</td><td>m³</td><td class="num">85 m³</td><td class="num">90 m³</td><td class="num">5 m³</td></tr>
+   <tr class="own"><td>Main project's own records</td><td>m³</td><td class="num">30 m³</td><td class="num">30 m³</td><td class="num">0 m³</td></tr>
+   <tr class="tot"><td>Total · Concrete</td><td>m³</td><td class="num">285 m³</td><td class="num">300 m³</td><td class="num">15 m³</td></tr></tbody></table>
+ </div></section>
+
+ <section class="block"><div class="bar"><span class="idx">2</span><b>Sand</b><span class="pill">90 m³ delivered · 80 m³ used</span></div><div class="body">
+  <div class="figures"><div class="fig"><span class="lab">m³ Delivered</span><b>90 m³</b></div><div class="fig"><span class="lab">m³ Used</span><b>80 m³</b></div><div class="fig"><span class="lab">Records</span><b>7</b></div></div>
+  <h4>Delivered — by location and supplier</h4>
+  <table><colgroup><col style="width:46%"/><col style="width:12%"/><col style="width:22%"/><col style="width:20%"/></colgroup>
+   <thead><tr><th>Location · supplier or source</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>
+   <tr class="grp"><td colspan="4">Tower A</td></tr>
+   <tr><td class="indent">Sand Quarry</td><td>m³</td><td class="num">40 m³</td><td class="num">3 records</td></tr>
+   <tr class="grp"><td colspan="4">Tower B</td></tr>
+   <tr><td class="indent">Sand Quarry</td><td>m³</td><td class="num">50 m³</td><td class="num">4 records</td></tr>
+   <tr class="tot"><td>Total · Sand</td><td>m³</td><td class="num">90 m³</td><td class="num">7 records</td></tr></tbody></table>
+  <h4>Recorded on site — Daily Reports</h4>
+  <table><colgroup><col style="width:34%"/><col style="width:10%"/><col style="width:18%"/><col style="width:18%"/><col style="width:20%"/></colgroup>
+   <thead><tr><th>Location</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered minus recorded use</th></tr></thead><tbody>
+   <tr><td>Tower A</td><td>m³</td><td class="num">35 m³</td><td class="num">40 m³</td><td class="num">5 m³</td></tr>
+   <tr><td>Tower B</td><td>m³</td><td class="num">45 m³</td><td class="num">50 m³</td><td class="num">5 m³</td></tr>
+   <tr class="tot"><td>Total · Sand</td><td>m³</td><td class="num">80 m³</td><td class="num">90 m³</td><td class="num">10 m³</td></tr></tbody></table>
+ </div></section>
+ <div class="small">Concrete and Sand are never added together. Each location's records are counted once; the Total row is the sum of the location rows above it.</div>
+</div>
+</body></html>
