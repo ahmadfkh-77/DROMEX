@@ -32,6 +32,6 @@ export function RecordSelect({kind,recordIdOf=id=>id,pinned,...props}:Props){
       return {...option,detail:isPinned?pinned!.details[recordId]??option.detail:option.detail,keywords:isPinned?group:undefined,closedDetail:group??option.detail??''};
     }),
   }));
-  return <GroupedSearchableSelect startOpen eyebrow="CHOOSE FROM SAVED RECORDS" searchPlaceholder="Search name or group…" emptyText="No matching records."
+  return <GroupedSearchableSelect eyebrow="CHOOSE FROM SAVED RECORDS" searchPlaceholder="Search name or group…" emptyText="No matching records."
     label={props.label} groups={groups} selectedId={props.selectedId} onSelect={props.onSelect} placeholder={props.placeholder} variant={props.variant} allowClear={props.allowClear}/>;
 }

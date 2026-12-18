@@ -78,7 +78,7 @@ describe('Supplier loads: who drove',()=>{
 });
 
 describe('Record tables fill the whole width',()=>{
-  const sums=(page:string)=>[...page.matchAll(/<table class="rec"><colgroup>(.*?)<\/colgroup>/g)].map(m=>[...m[1]!.matchAll(/width:(\d+)%/g)].reduce((a,b)=>a+Number(b[1]),0));
+  const sums=(page:string)=>[...page.matchAll(/<table class="rec cols"><colgroup>(.*?)<\/colgroup>/g)].map(m=>[...m[1]!.matchAll(/width:(\d+)%/g)].reduce((a,b)=>a+Number(b[1]),0));
   const input={loadsOut:[out(),base()],supplierLoads:[sup()],fills:[fill()],dumps:[dump()]};
   it('every record table adds up to 100% of its box, so there is no empty strip on the right',()=>{
     const widths=sums(html(input));expect(widths.length).toBeGreaterThan(3);for(const w of widths)expect(w).toBe(100);
@@ -88,7 +88,7 @@ describe('Record tables fill the whole width',()=>{
     const widths=sums(priced);expect(widths.length).toBeGreaterThan(3);for(const w of widths)expect(w).toBe(100);
   });
   it('keeps the first five columns the same width in every table so they line up',()=>{
-    const firstFive=[...html(input).matchAll(/<table class="rec"><colgroup>(.*?)<\/colgroup>/g)].map(m=>[...m[1]!.matchAll(/width:(\d+)%/g)].slice(0,5).map(x=>x[1]).join(','));
+    const firstFive=[...html(input).matchAll(/<table class="rec cols"><colgroup>(.*?)<\/colgroup>/g)].map(m=>[...m[1]!.matchAll(/width:(\d+)%/g)].slice(0,5).map(x=>x[1]).join(','));
     expect(new Set(firstFive).size).toBe(1);
   });
 });

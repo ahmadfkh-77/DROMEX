@@ -51,7 +51,7 @@ const heading=({bitumen,priced,heads}:TableOptions)=>`<thead><tr><th>Time</th><t
 /** `rows` are the cells of the six shared columns, then Bitumen used (asphalt only), then Price and Amount (priced tables only). */
 const recordTable=(rows:string[][],total:{label:string;quantity:string;bitumen?:string;amount?:string}|null,options:TableOptions)=>{
   const widths=widthsFor(options);const numeric=new Set([4,...(options.bitumen?[7]:[]),...(options.priced?[widths.length-2,widths.length-1]:[])]);
-  return `<table class="rec"><colgroup>${widths.map(width=>`<col style="width:${width}%"/>`).join('')}</colgroup>${heading(options)}<tbody>${rows.map(cells=>`<tr>${cells.map((cell,index)=>`<td${numeric.has(index)?' class="num nowrap"':''}>${t(cell)}</td>`).join('')}</tr>`).join('')}${total?`<tr class="total-row"><td colspan="4">${t(total.label)}</td><td class="num nowrap">${e(total.quantity)}</td><td colspan="2"></td>${options.bitumen?`<td class="num nowrap">${e(total.bitumen??'')}</td>`:''}${options.priced?`<td></td><td class="num">${e(total.amount??'').split(' · ').join('<br/>')}</td>`:''}</tr>`:''}</tbody></table>`;
+  return `<table class="rec cols"><colgroup>${widths.map(width=>`<col style="width:${width}%"/>`).join('')}</colgroup>${heading(options)}<tbody>${rows.map(cells=>`<tr>${cells.map((cell,index)=>`<td${numeric.has(index)?' class="num nowrap"':''}>${t(cell)}</td>`).join('')}</tr>`).join('')}${total?`<tr class="total-row"><td colspan="4">${t(total.label)}</td><td class="num nowrap">${e(total.quantity)}</td><td colspan="2"></td>${options.bitumen?`<td class="num nowrap">${e(total.bitumen??'')}</td>`:''}${options.priced?`<td></td><td class="num">${e(total.amount??'').split(' · ').join('<br/>')}</td>`:''}</tr>`:''}</tbody></table>`;
 };
 
 const subHeading=(title:string)=>`<div class="sub-head">${t(title)}</div>`;
@@ -171,6 +171,8 @@ export function buildCompanyDailyReportHtml(input:CompanyDailyReportPdf):string{
     .mat-figures{font-weight:400;color:#173F67;text-align:right}
     .sub-head{background:#EAF0F6;font-weight:700;padding:1.2mm 2.5mm;border-top:.2mm solid #9FB0C2;border-bottom:.2mm solid #9FB0C2;break-after:avoid}
     table.rec,table.sum{margin:0;table-layout:fixed;width:100%}
+    table.rec.cols th,table.rec.cols td{border-right:.2mm solid #B8C4D1}
+    table.rec.cols th:last-child,table.rec.cols td:last-child{border-right:none}
     .block-body{padding:3mm 3.5mm 0}
     .empty-day{margin:10mm 0;font-size:11pt;color:#52606D}
   </style></head><body>

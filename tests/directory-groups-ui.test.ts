@@ -51,8 +51,12 @@ describe('directory group screens',()=>{
       screen('WasteDumpScreen'),screen('ReportsScreen'),component('fuel/FuelFillForm'),screen('FuelTrackingScreen'),component('BitumenFillPanels'),
     ])expect(source).toContain('<RecordSelect');
     expect(screen('AttendanceScreen')).toContain('sectionRecords');
-    expect(component('RecordSelect')).toContain('GroupedSearchableSelect startOpen');
-    expect(component('GroupedSearchableSelect')).toContain('startOpen=false');
+    expect(component('RecordSelect')).toContain('GroupedSearchableSelect eyebrow=');
+    expect(component('RecordSelect')).not.toContain('startOpen');
+    expect(component('GroupedSearchableSelect')).not.toContain('startOpen');
+    expect(component('GroupedSearchableSelect')).toContain('const expanded=searching||toggled.has(group.id)');
+    expect(component('GroupedSearchableSelect')).toContain('function changeSearch');
+    expect(component('GroupedSearchableSelect')).toContain('topInset(Platform.OS,StatusBar.currentHeight)');
   });
 
   it('puts Truck above Driver on Make Receipt',()=>{
