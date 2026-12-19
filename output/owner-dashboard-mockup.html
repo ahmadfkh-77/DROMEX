@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DROMEX Owner dashboard: mockup (computer and phone)</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#DDD7CC;color:#17212B;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:center}
+:focus-visible{outline:3px solid #173F67;outline-offset:2px}
+
+/* mockup notes (not part of the website) */
+.intro{background:#082D61;color:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.intro h1{font-size:20px;font-weight:900}
+.intro p{font-size:13px;max-width:1100px}
+.stage{padding:18px 12px 48px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.label{font-size:13px;font-weight:900;color:#17212B;max-width:1340px;width:100%}
+.note{font-size:12px;color:#55616C;max-width:1340px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;justify-content:center;width:100%}
+
+/* device frames */
+.laptop{width:100%;max-width:1200px;background:#F5F2EC;border:1px solid #17212B;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.phone{width:390px;max-width:100%;background:#F5F2EC;border:1px solid #17212B;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:760px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 14px;background:#fff;border-bottom:1px solid #DDD7CC;font-size:12px;color:#55616C}
+.topbar b{color:#173F67}
+
+/* primitives */
+.eyebrow{color:#A63A24;font-size:12px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase}
+h2{font-size:16px;font-weight:900}
+h3{font-size:14px;font-weight:900}
+.help{color:#55616C;font-size:13px}
+.card{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;border:1px solid #E8DED0}
+.card.navy{background:#173F67;color:#FFF8ED;border-color:#173F67}
+.card.navy .help{color:#FFF8ED}
+.card.cream{background:#FFF8ED}
+.btn{min-height:44px;border-radius:12px;padding:10px 14px;font-weight:900;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.primary{background:#C84B31;color:#fff}
+.navyb{background:#173F67;color:#fff}
+.sec{background:#fff;border:1px solid #173F67;color:#173F67}
+.danger{background:#fff;border:1px solid #A3201A;color:#A3201A}
+.msg{padding:10px 12px;border-radius:10px;font-weight:700;font-size:13px}
+.ok{background:#E5F3EC;color:#1B5C3B}
+.warn{background:#FFF3D8;color:#714A08}
+.err{background:#FCE8E6;color:#97190F}
+.info{background:#E8EFF6;color:#173F67}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800;white-space:nowrap}
+.pill.on{background:#E5F3EC;color:#1B5C3B}
+.pill.off{background:#FCE8E6;color:#97190F}
+.pill.wait{background:#FFF3D8;color:#714A08}
+input{width:100%;min-width:0;min-height:44px;border:1px solid #7C858E;border-radius:11px;padding:9px 12px;background:#FCFBF8;font-size:14px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:800;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:#55616C;font-weight:800;font-size:12px;padding:8px 8px;border-bottom:1px solid #DDD7CC}
+td{padding:9px 8px;border-bottom:1px solid #EFE9DE;vertical-align:top}
+.num{text-align:right;white-space:nowrap}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr);flex:1;min-height:640px}
+.side{background:#fff;border-right:1px solid #DDD7CC;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.side .brand{font-weight:900;color:#A63A24;letter-spacing:1px;font-size:13px;margin-bottom:10px;padding:0 6px}
+.side .it{min-height:42px;display:flex;align-items:center;padding:0 12px;border-radius:11px;color:#55616C;font-weight:800;font-size:14px}
+.side .it.on{background:#E8EFF6;color:#173F67;border:1px solid #173F67}
+.side .sep{font-size:11px;font-weight:900;color:#8A949C;letter-spacing:1px;text-transform:uppercase;padding:12px 12px 4px}
+.main{padding:20px 22px 30px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.stat b{font-size:22px;font-weight:900;color:#173F67}
+.stat span{font-size:12px;color:#55616C;font-weight:700}
+
+/* phone layout */
+.pbody{flex:1;padding:14px 14px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pnav{display:flex;background:#fff;border-top:1px solid #DDD7CC;min-height:66px}
+.pnav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#55616C;font-weight:800;font-size:12px}
+.pnav button.on{color:#8E2E1B;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.tile{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:56px;background:#fff;border:1px solid #DDD7CC;border-radius:13px;padding:10px 12px}
+.tile span{display:flex;flex-direction:column;min-width:0}
+.tile b{font-size:14px}
+.tile small{font-size:12px;color:#55616C}
+.ph{width:100%}
+.phone .btn{width:100%}
+.phone .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.phone .cols{display:none}
+.laptop .pbody,.laptop .pnav{display:none}
+.laptop .phonestuff{display:none}
+</style>
+</head>
+<body>
+
+<section class="intro">
+  <span class="eyebrow">Mockup for approval. Not built. No server, no domain, no deploy.</span>
+  <h1>DROMEX Owner dashboard (website, Owner only)</h1>
+  <p>Shown at computer width (1200 px) and phone width (390 px). Sample names and numbers are invented. The website is a separate place from the Android app and the Windows program. Sign-in uses the Owner's password and authenticator code, and the same again before any change. There is no passcode screen. The daily apps do not show accounts, the activity log or a passcode.</p>
+</section>
+
+<main class="stage">
+
+  <!-- ============ COMPUTER ============ -->
+  <p class="label">1. Computer width: Overview</p>
+  <div class="laptop" role="img" aria-label="Computer width mockup of the Owner dashboard overview">
+    <div class="topbar"><span><b>DROMEX Owner</b> · dashboard.example (address not set)</span><span>Signed in 09:14 · session ends in 25 min</span></div>
+    <div class="cols">
+      <nav class="side">
+        <div class="brand">DROMEX</div>
+        <div class="it on">Overview</div>
+        <div class="it">Devices</div>
+        <div class="it">Accounts</div>
+        <div class="it">Activity log</div>
+        <div class="sep">Settings</div>
+        <div class="it">Owner security</div>
+        <div class="it">Recovery status</div>
+        <div class="it">Backups</div>
+      </nav>
+      <div class="main">
+        <div>
+          <span class="eyebrow">Overview</span>
+          <h2>Good morning, Owner</h2>
+          <p class="help">Nothing needs your attention except one device that has not synced for 4 days.</p>
+        </div>
+        <div class="grid3">
+          <div class="card stat"><b>3</b><span>Registered devices</span></div>
+          <div class="card stat"><b>1</b><span>Device not synced for 4 days</span></div>
+          <div class="card stat"><b>0</b><span>Pending recovery</span></div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <h2>Devices</h2>
+            <table>
+              <thead><tr><th>Device</th><th>App</th><th>Last sync (server time)</th><th>State</th></tr></thead>
+              <tbody>
+                <tr><td>Owner phone (Android)</td><td>0.30.0 (50)</td><td>Today 09:02</td><td><span class="pill on">Synced</span></td></tr>
+                <tr><td>Site laptop (Windows)</td><td>0.30.0</td><td>Today 08:41</td><td><span class="pill on">Synced</span></td></tr>
+                <tr><td>Old tablet</td><td>0.28.0</td><td>14 Dec 17:20</td><td><span class="pill wait">Not synced 4 days</span></td></tr>
+              </tbody>
+            </table>
+            <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec">Remove a device</button><span class="help">Needs password and code again.</span></div>
+          </div>
+          <div class="card">
+            <h2>Latest activity</h2>
+            <table>
+              <thead><tr><th>When (server)</th><th>What</th><th>Device</th></tr></thead>
+              <tbody>
+                <tr><td>Today 09:02</td><td>Load 1842 added</td><td>Owner phone</td></tr>
+                <tr><td>Today 08:41</td><td>Payment corrected (reason typed)</td><td>Site laptop</td></tr>
+                <tr><td>Yesterday 16:55</td><td>Sign-in from new device</td><td>Owner phone</td></tr>
+              </tbody>
+            </table>
+            <button class="btn sec" style="align-self:flex-start">Open full activity log</button>
+          </div>
+        </div>
+        <div class="card navy">
+          <h2>Account changes</h2>
+          <p class="help">Creating, resetting, deactivating or reactivating a person, and changing permissions, ask for your password and a fresh code. Daily apps cannot do these.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="label">2. Computer width: Activity log (read-only)</p>
+  <div class="laptop" role="img" aria-label="Computer width mockup of the activity log">
+    <div class="topbar"><span><b>DROMEX Owner</b> · Activity log</span><span>Kept with no automatic deletion</span></div>
+    <div class="cols">
+      <nav class="side">
+        <div class="brand">DROMEX</div>
+        <div class="it">Overview</div>
+        <div class="it">Devices</div>
+        <div class="it">Accounts</div>
+        <div class="it on">Activity log</div>
+      </nav>
+      <div class="main">
+        <div>
+          <span class="eyebrow">Read-only</span>
+          <h2>Activity log</h2>
+          <p class="help">Each row shows device time and server time. Device-reported rows are marked, because a lost or tampered device can leave events out.</p>
+        </div>
+        <div class="card cream" style="flex-direction:row;flex-wrap:wrap;gap:10px;align-items:flex-end">
+          <label class="f" style="flex:1;min-width:180px">Search<input value="" placeholder="Record no., customer, item, person"></label>
+          <label class="f" style="width:160px">From<input placeholder="dd/mm/yyyy"></label>
+          <label class="f" style="width:160px">To<input placeholder="dd/mm/yyyy"></label>
+          <label class="f" style="width:170px">Type<input placeholder="All types"></label>
+          <label class="f" style="width:170px">Device<input placeholder="All devices"></label>
+        </div>
+        <div class="card">
+          <table>
+            <thead><tr><th>Server time</th><th>Device time</th><th>Event</th><th>Record</th><th>Project</th><th>Customer / supplier</th><th>Item</th><th>Who · device · app</th></tr></thead>
+            <tbody>
+              <tr data-open="1"><td>14 Dec 16:55</td><td>14 Dec 16:54</td><td><span class="pill wait">Correction</span></td><td>Load 1842</td><td>Road A</td><td>Customer B</td><td>Sand 0/4</td><td>Owner · phone · 0.30.0</td></tr>
+              <tr><td>14 Dec 16:12</td><td>14 Dec 16:12</td><td>Load added</td><td>Load 1843</td><td>Road A</td><td>Customer B</td><td>Gravel</td><td>Owner · laptop · 0.30.0</td></tr>
+              <tr><td>14 Dec 15:40</td><td>14 Dec 13:02 <span class="pill wait">sent later</span></td><td>Payment</td><td>Payment 88</td><td>Road A</td><td>Customer B</td><td>—</td><td>Owner · phone · 0.30.0</td></tr>
+              <tr><td>13 Dec 10:18</td><td>13 Dec 10:18</td><td><span class="pill off">Sign-in failed</span></td><td>—</td><td>—</td><td>—</td><td>—</td><td>Server · address 203.0.113.7 · wrong code</td></tr>
+            </tbody>
+          </table>
+          <div class="card cream" style="margin-top:14px">
+            <h2>Detail: Correction, Load 1842 (selected row)</h2>
+            <table>
+              <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+              <tbody>
+                <tr><td>Price per unit</td><td class="num">1,200</td><td class="num">1,150</td></tr>
+                <tr><td>Total (VAT excluded)</td><td class="num">24,000</td><td class="num">23,000</td></tr>
+                <tr><td>Driver / truck</td><td>Driver A</td><td>Driver A</td></tr>
+              </tbody>
+            </table>
+            <p class="help"><b>Reason typed by the Owner:</b> "agreed rate with customer B on 14 Dec"</p>
+            <p class="help">Sent by: device time 16:54, server time 16:55. Never shown: passwords, codes, device credentials, whole records.</p>
+            <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec">Open record 1842</button><button class="btn sec">Export this row (PDF)</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PHONE ============ -->
+  <p class="label">3. Phone width (390 px): Overview and account change check</p>
+  <div class="row">
+    <div class="phone" role="img" aria-label="Phone width mockup of the Owner dashboard overview">
+      <div class="topbar"><span><b>DROMEX Owner</b> · dashboard</span><span>09:14</span></div>
+      <div class="pbody">
+        <div>
+          <span class="eyebrow">Overview</span>
+          <h2>Good morning, Owner</h2>
+          <p class="help">One device has not synced for 4 days.</p>
+        </div>
+        <div class="stack">
+          <div class="tile"><span><b>Owner phone (Android)</b><small>Synced today 09:02</small></span><span class="pill on">Synced</span></div>
+          <div class="tile"><span><b>Site laptop (Windows)</b><small>Synced today 08:41</small></span><span class="pill on">Synced</span></div>
+          <div class="tile"><span><b>Old tablet</b><small>Last sync 14 Dec 17:20</small></span><span class="pill wait">4 days</span></div>
+        </div>
+        <div class="card" style="gap:8px">
+          <h3>Remove a device</h3>
+          <label class="f">Password<input type="password" placeholder="Owner password"></label>
+          <label class="f">Authenticator code<input inputmode="numeric" placeholder="6 digits"></label>
+          <button class="btn danger">Remove device (needs password and code)</button>
+          <p class="help">Shown here as a mockup only. Nothing is changed.</p>
+        </div>
+        <div class="card navy" style="gap:6px">
+          <h3>Recovery status</h3>
+          <p class="help">No recovery is pending.</p>
+        </div>
+      </div>
+      <nav class="pnav">
+        <button class="on">Overview</button>
+        <button>Devices</button>
+        <button>Accounts</button>
+        <button>Log</button>
+      </nav>
+    </div>
+  </div>
+
+  <p class="label">4. Phone width (390 px): Activity log (read-only)</p>
+  <div class="row">
+    <div class="phone" role="img" aria-label="Phone width mockup of the activity log">
+      <div class="topbar"><span><b>DROMEX Owner</b> · Activity log</span><span>09:14</span></div>
+      <div class="pbody">
+        <div>
+          <span class="eyebrow">Read-only</span>
+          <h2>Activity log</h2>
+        </div>
+        <label class="f">Search<input placeholder="Record no., customer, item"></label>
+        <div class="stack">
+          <div class="card" style="gap:6px">
+            <b><span class="pill wait">Correction</span> Load 1842</b>
+            <span class="help">Road A · Customer B · Sand 0/4</span>
+            <span class="help">Server 14 Dec 16:55 · device 16:54 · Owner · phone · 0.30.0</span>
+            <table>
+              <thead><tr><th>Field</th><th class="num">Before</th><th class="num">After</th></tr></thead>
+              <tbody>
+                <tr><td>Price per unit</td><td class="num">1,200</td><td class="num">1,150</td></tr>
+                <tr><td>Total</td><td class="num">24,000</td><td class="num">23,000</td></tr>
+              </tbody>
+            </table>
+            <span class="help">Reason: "agreed rate with customer B on 14 Dec"</span>
+            <button class="btn sec">Open record 1842</button>
+          </div>
+          <div class="card" style="gap:6px">
+            <b>Load added · Load 1843</b>
+            <span class="help">Road A · Customer B · Gravel</span>
+            <span class="help">Server 14 Dec 16:12 · Owner · laptop · 0.30.0</span>
+          </div>
+          <div class="card" style="gap:6px">
+            <b>Payment · Owner phone <span class="pill wait">sent later</span></b>
+            <span class="help">Server 14 Dec 15:40 · device 13:02</span>
+            <span>Amount 5,000</span>
+          </div>
+        </div>
+      </div>
+      <nav class="pnav">
+        <button>Overview</button>
+        <button>Devices</button>
+        <button>Accounts</button>
+        <button class="on">Log</button>
+      </nav>
+    </div>
+  </div>
+
+  <p class="label">5. Phone width (390 px): Sign-in page</p>
+  <div class="row">
+    <div class="phone" role="img" aria-label="Phone width mockup of the sign-in page">
+      <div class="topbar"><span><b>DROMEX Owner</b></span><span>Sign-in</span></div>
+      <div class="pbody" style="justify-content:center">
+        <div>
+          <span class="eyebrow">Owner only</span>
+          <h2>Sign in</h2>
+          <p class="help">Password and authenticator code. Nothing is sent by email.</p>
+        </div>
+        <div class="card" style="gap:10px">
+          <label class="f">Sign-in name<input placeholder="Owner name"></label>
+          <label class="f">Password<input type="password"></label>
+          <label class="f">Authenticator code<input inputmode="numeric" placeholder="6 digits"></label>
+          <button class="btn primary">Sign in</button>
+          <button class="btn sec">Use a recovery code</button>
+        </div>
+        <p class="help">Recovery code: sets up a new authenticator only. It cannot make account changes.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="label">6. Computer width: Accounts and roles (access is deny by default)</p>
+  <div class="laptop" role="img" aria-label="Computer width mockup of accounts with roles and permissions">
+    <div class="topbar"><span><b>DROMEX Owner</b> · Accounts</span><span>Every change is logged. Changes ask for password and code.</span></div>
+    <div class="cols">
+      <nav class="side">
+        <div class="brand">DROMEX</div>
+        <div class="it">Overview</div>
+        <div class="it">Devices</div>
+        <div class="it on">Accounts</div>
+        <div class="it">Activity log</div>
+        <div class="sep">Settings</div>
+        <div class="it">Owner security</div>
+        <div class="it">Backups</div>
+      </nav>
+      <div class="main">
+        <div>
+          <span class="eyebrow">Accounts</span>
+          <h2>People and what they can reach</h2>
+          <p class="help">A role is a starting set of permissions. Each person can then be changed one by one. Nothing is shown to someone who lacks the permission, and the server refuses it anyway.</p>
+        </div>
+        <div class="grid3">
+          <div class="card"><h3>Recorder</h3><p class="help">Field app only: loads, daily reports, waste, fuel. No prices.</p><span class="pill on">2 people</span></div>
+          <div class="card"><h3>Accountant</h3><p class="help">PDFs and payments. No account or device changes. Exact rights open (OQ-196).</p><span class="pill wait">1 person</span></div>
+          <div class="card"><h3>Manager</h3><p class="help">Field app and dashboard reports for assigned projects only.</p><span class="pill wait">1 person</span></div>
+        </div>
+        <div class="card">
+          <h2>Ahmad K. · Recorder · Road A only</h2>
+          <table>
+            <thead><tr><th>Permission</th><th>Field app</th><th>Dashboard</th><th>Scope</th></tr></thead>
+            <tbody>
+              <tr><td>Record loads and daily reports</td><td><span class="pill on">Allowed</span></td><td>—</td><td>Road A</td></tr>
+              <tr><td>See prices and totals</td><td><span class="pill off">Denied</span></td><td>—</td><td>—</td></tr>
+              <tr><td>Record payments</td><td><span class="pill off">Denied</span></td><td>—</td><td>—</td></tr>
+              <tr><td>View activity log</td><td>—</td><td><span class="pill off">Denied</span></td><td>—</td></tr>
+              <tr><td>Create, reset or remove people; change permissions; backups</td><td colspan="2"><span class="pill wait">Owner only, cannot be granted</span></td><td>—</td></tr>
+            </tbody>
+          </table>
+          <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec">Change permissions (needs password and code)</button><button class="btn sec">Summary in plain words</button><button class="btn danger">Deactivate (needs password and code)</button></div>
+          <p class="help">The dashboard is for the Owner only. Only you use the apps for now. The staff accounts shown here are for later (OQ-206).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="label">7. Phone width (390 px): Person and role</p>
+  <div class="row">
+    <div class="phone" role="img" aria-label="Phone width mockup of a person and role">
+      <div class="topbar"><span><b>DROMEX Owner</b> · Accounts</span><span>09:14</span></div>
+      <div class="pbody">
+        <div>
+          <span class="eyebrow">Person</span>
+          <h2>Ahmad K.</h2>
+          <p class="help">Role: Recorder · Scope: Road A</p>
+        </div>
+        <div class="stack">
+          <div class="tile"><span><b>Field app</b><small>Record loads and reports</small></span><span class="pill on">Allowed</span></div>
+          <div class="tile"><span><b>Prices and totals</b><small>Hidden from this role</small></span><span class="pill off">Denied</span></div>
+          <div class="tile"><span><b>Dashboard</b><small>Not open to this role</small></span><span class="pill off">Denied</span></div>
+          <div class="tile"><span><b>Owner-only actions</b><small>Create, reset, remove, permissions, backups</small></span><span class="pill wait">Never</span></div>
+        </div>
+        <div class="card" style="gap:8px">
+          <h3>Change role</h3>
+          <p class="help">Changing a role never changes people already set up from it, unless you apply it to everyone (a separate step).</p>
+          <label class="f">Password<input type="password"></label>
+          <label class="f">Authenticator code<input inputmode="numeric" placeholder="6 digits"></label>
+          <button class="btn primary">Save change (needs password and code)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="label">8. Computer width: Every tick you can choose for an account (nothing is ticked until you tick it)</p>
+  <div class="laptop">
+    <div class="topbar"><span><b>DROMEX Owner</b> · Accounts · Ahmad K. · Permissions</span><span>Saving asks for password and code</span></div>
+    <div class="main">
+      <div class="card cream">
+        <h3>1. Starting role (only pre-ticks boxes)</h3>
+        <div class="chips"><button class="btn navyb">Recorder</button><button class="btn sec">Accountant</button><button class="btn sec">Admin</button><button class="btn sec">Custom</button></div>
+        <h3>2. Projects</h3>
+        <div class="chips"><label><input type="radio" name="scope"> All projects</label><label><input type="radio" name="scope" checked> Only these:</label><label><input type="checkbox" checked> Road A</label><label><input type="checkbox"> Road C</label></div>
+        <p class="help">An empty list means no projects.</p>
+      </div>
+      <p class="help">3. Ticks. <span class="pill wait">New</span> marks parts added since the older list; their actions are proposed and need your approval.</p>
+      <div class="perm" id="permDesk"></div>
+      <div class="card navy"><h3>Yours only, can never be ticked</h3><p class="help">Create, reset and deactivate accounts · change permissions · activity log · backups and restores · company, PDF and system settings.</p></div>
+      <div class="chips"><button class="btn primary">Save (needs password and code)</button><button class="btn sec">Summary in plain words</button></div>
+    </div>
+  </div>
+
+  <p class="label">9. Phone width (390 px): Ticks, groups closed until tapped</p>
+  <div class="row">
+    <div class="phone">
+      <div class="topbar"><span><b>DROMEX Owner</b> · Permissions</span><span>Ahmad K.</span></div>
+      <div class="pbody">
+        <p class="help">Role: Recorder · Projects: Road A</p>
+        <div class="stack" id="permPhone"></div>
+        <div class="card navy"><h3>Yours only</h3><p class="help">Accounts, permissions, activity log, backups, settings.</p></div>
+        <button class="btn primary">Save (needs password and code)</button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .chips{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+    .chips label,.ticks label{display:inline-flex;gap:6px;align-items:center;min-height:32px}
+    .perm{display:flex;flex-direction:column;gap:8px}
+    .perm .pr{display:grid;grid-template-columns:240px minmax(0,1fr);gap:10px;background:#fff;border:1px solid #E8DED0;border-radius:13px;padding:10px 14px}
+    .ticks{display:flex;flex-wrap:wrap;gap:2px 16px}
+    input[type=checkbox],input[type=radio]{width:18px;height:18px;min-height:0;accent-color:#173F67}
+    details{background:#fff;border:1px solid #DDD7CC;border-radius:13px;padding:0 12px}
+    summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:900;cursor:pointer}
+    details .ticks{flex-direction:column;padding-bottom:10px}
+  </style>
+  <script>
+  (function(){
+    var A=[
+      ['Projects','View,Create,Edit,Complete,Reopen','View'],
+      ['Company loads','View,Create,Confirm,Correct,Cancel,Print,See prices,Change prices','View,Create,Confirm,Print'],
+      ['Supplier loads','View,Create,Correct,Cancel,Reactivate,Print,See prices,Change prices',''],
+      ['Fuel','View,Record fill,Record delivery,Record tank reading,Correct,Cancel,See prices,Change prices','View,Record fill'],
+      ['Daily reports','View,Create,Edit,Export,See prices','View,Create'],
+      ['Business reports','View,Export,See prices',''],
+      ['Financials','View,Export,See prices',''],
+      ['Payments','View,Record,Cancel',''],
+      ['Customers','View,Create,Edit,Deactivate,Merge,See balances',''],
+      ['Suppliers','View,Create,Edit,Deactivate,Merge,See balances',''],
+      ['Workers and drivers','View,Create,Edit,Deactivate','View'],
+      ['Trucks and machines','View,Create,Edit,Deactivate','View'],
+      ['Items catalog','View,Create,Edit,Deactivate','View'],
+      ['Units','View,Manage','View'],
+      ['Waste dumps','View,Record,Cancel',''],
+      ['Walls','View,Record,Edit',''],
+      ['Pavement','View,Calculate,Export',''],
+      ['Schedule','View,Manage',''],
+      ['Bitumen batches','View,Record,Correct,Cancel,See prices','',1],
+      ['Stock batches','View,Record,Correct,Cancel,See prices','',1],
+      ['Quantity Targets','View,Create,Edit,Record site entries,Export','',1],
+      ['Invoices and bills','View,Create draft,Issue,Cancel,Print,See prices','',1],
+      ['Signers','View,Manage','',1],
+      ['Load number series','View,Manage','',1],
+      ['Attendance','View,Record,Correct,Export','',1],
+      ['Directory groups','View,Manage','',1],
+      ['Company setups','View,Manage','',1],
+      ['Company daily report','View,Export,See prices','',1]
+    ];
+    var d=document.getElementById('permDesk'),p=document.getElementById('permPhone');
+    A.forEach(function(a){
+      var on=a[2].split(','),n=0;
+      var t=a[1].split(',').map(function(x){var c=on.indexOf(x)>-1;if(c)n++;return '<label><input type="checkbox"'+(c?' checked':'')+'> '+x+'</label>';}).join('');
+      var tag=a[3]?' <span class="pill wait">New</span>':'';
+      d.insertAdjacentHTML('beforeend','<div class="pr"><h3>'+a[0]+tag+'</h3><div class="ticks">'+t+'</div></div>');
+      p.insertAdjacentHTML('beforeend','<details><summary><span>'+a[0]+tag+'</span><span class="help">'+n+' of '+a[1].split(',').length+'</span></summary><div class="ticks">'+t+'</div></details>');
+    });
+  })();
+  </script>
+
+  <p class="note">Mockup notes for the Owner: no email, no passcode, no account pages in the daily apps. The address of this website is not set. Shared-data figures are sample values.</p>
+</main>
+<style>
+.ticks label{white-space:nowrap}
+input[type=checkbox],input[type=radio]{flex:none}
+.card{overflow-x:auto}
+@media (max-width:800px){
+  .cols{grid-template-columns:minmax(0,1fr)}
+  .side{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #DDD7CC;padding:10px}
+  .side .brand,.side .sep{width:100%;margin:0;padding:0 6px}
+  .main{padding:14px 12px 20px}
+  .grid2,.grid3,.perm .pr{grid-template-columns:minmax(0,1fr)}
+  .main .card>table th,.main .card>table td{padding:7px 4px;font-size:12px}
+  .main label.f{width:100%!important;flex:1 1 100%!important}
+}
+</style>
+</body>
+</html>

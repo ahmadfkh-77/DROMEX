@@ -3502,220 +3502,222 @@ per-account limit.
 No business data changes. Server migrations are forward-only. The Android
 database and backups are untouched. The web application needs a connection.
 
-## 26. One Owner, two apps: sign-in, account page, activity log and recovery (2026-12-14)
+## 26. Owner dashboard website, apps that sign in and sync (2026-12-14, rewritten 2026-12-19)
 
-**Plan only; no code is approved.** The Owner approved the six decisions in 26.11 (now DEC-579 to DEC-584) and the mockup on 2026-12-14; other details remain proposals. It follows the Owner's direction of
-2026-12-14 and, if accepted, amends section 25 (some of its steps stay, see 26.6). Mockups:
-`output/owner-apps-mockup.html`. Nothing is deleted.
+**Plan only; no code is approved by this section.** It follows DEC-579 to DEC-584
+as amended by DEC-593 to DEC-599. It replaces the 2026-12-14 version of this
+section, which had the account page and activity log inside the apps behind a
+passcode (that text is in Git history). Mockup: `output/owner-dashboard-mockup.html`.
+The older `output/owner-apps-mockup.html` is kept for history only.
 
 ### 26.1 What the Owner asked for
 
-One Owner account on the Android phone and the Windows program, for daily work and
-account management. Daily work fully offline; a lost connection or an expired
-session never locks the Owner out or loses a record. Sign in once per device.
-Account page and read-only activity log inside the apps, behind a passcode, not on
-the web. No root account. Server-only recovery that works even when password,
-authenticator and recovery codes are all lost. Reactivation resets password and
-authenticator. The accountant receives PDFs; no other accounts yet (OQ-196 stays
-open).
+- A **website for the Owner only**: accounts, roles and permissions, devices,
+  recovery status and a detailed read-only activity log. It is the existing
+  `web/` application, reworked. No employee, accountant or customer can sign in.
+- The **daily apps** (Android and Windows) only sign in and sync. No account,
+  role, permission, passcode or log screens.
+- No customer accounts and no customer website (DEC-598).
+- Daily work stays fully offline. A lost connection or expired sign-in never
+  locks a device or loses a record.
+- No root account. Server-only recovery works even when password, authenticator
+  and recovery codes are all lost.
 
-### 26.2 Sign-in and sessions (answers proposed for OQ-162 and OQ-200)
+**Who uses the apps:** only the Owner for now (DEC-601). Staff may be added later
+(OQ-206, 26.6).
+
+### 26.2 Sign-in and sessions
+
+**Dashboard.** Owner password and authenticator code at sign-in, and again before
+any change (DEC-497 window of 10 minutes). No passcode screen.
+
+**Apps.**
 
 | Item | Proposal |
 | --- | --- |
 | First sign-in | Online, password and authenticator code. Within 10 minutes the server registers the device and then ends that sign-in session |
-| Staying signed in | A DROMEX device credential, not a long Better Auth session (its settings are global, 12 hours, and its bearer plugin adds no device binding). Random 256-bit, only its hash on the server, replaced on use. The previous one stays valid until the new one is first used, and repeating it returns the same new one, so a lost reply does not lock the Owner out. Only an older, superseded one revokes the device, with an audit entry |
-| What it may do | Send and receive records and read the activity log. Sync tokens last 15 minutes and stay in memory. It can never reach an account route |
-| Account actions | Online, a fresh password and code under 10 minutes old, server checks Owner. Passcode and fingerprint never count |
-| Where it is kept | Android: `expo-secure-store`. Windows: Electron `safeStorage` (DPAPI) in the main process; the screen code never sees it. Never in the database or a backup |
+| Staying signed in | A DROMEX device credential. Random 256-bit, only its hash on the server, replaced on use. The previous one stays valid until the new one is first used, and repeating it returns the same new one, so a lost reply does not lock anyone out. Only an older, superseded one revokes the device, with an audit entry |
+| What it may do | Send and receive records. Sync tokens last 15 minutes and stay in memory. It can **never** reach an account route or read the activity log |
+| Where it is kept | Android: `expo-secure-store`. Windows: Electron `safeStorage` in the main process. Never in the database or a backup |
 | Unused device | Expires after 180 days without use (Owner's choice) |
-| Later hardening | Tie the credential to the phone's or laptop's security chip. Needs native code |
-| Network on Windows | One allow-listed server address from the main process; everything else stays blocked |
+| Network on Windows | One allow-listed server address from the main process |
+| Later hardening | Tie the credential to the device's security chip (native code) |
+
+**Account actions.** Only on the dashboard. The server refuses them from any app
+session or device credential (DEC-593 (3)). Removing a device is an account action.
 
 **Offline and expiry.** Daily work never asks the server. An expired credential
-shows "sign in to send"; the queue is kept and sends after sign-in.
+shows "sign in to send"; the queue is kept and sends after sign-in. Installing a
+new build never requires sign-in.
 
-**Lost or stolen device.** Revoking is an account action (online, fresh password and code, server checks Owner), or an audited command on the server. A device credential alone can never revoke a device. The revoked device can no longer sync. Records already on it can still be read by someone who can unlock
-it: use a screen lock and, on Windows, disk encryption (manual checklist, a
-program cannot reliably read its state). Unsent records on a lost device that
-never returns are gone. A revoked device that returns keeps its data; after
-re-registration its unsent records go to review (quarantine), never applied by
-themselves. No remote wipe until the server confirms receipt (OQ-194).
+**Lost or stolen device.** The Owner revokes it on the dashboard, or with an
+audited command on the server. It can no longer sync. Records already on it can
+be read by whoever can unlock it: use a screen lock and, on Windows, disk
+encryption. Unsent records on a lost device that never returns are gone. A
+revoked device that returns keeps its data; after re-registration its unsent
+records go to Owner review, never applied by themselves (DEC-499). No remote wipe
+until the server confirms receipt (OQ-194, open).
 
 **After a long time offline.** Changes are sent once each (unique ID). Stale edits
-are rejected for a person to resolve (DEC-571). Official numbers come from the server. The app reminds the Owner to sync or back up when records have waited unsent for several days.
+are held for a person to resolve (DEC-571). Official numbers come from the server.
+The app reminds the user when records have waited unsent for several days.
 
-**Installing the new build never requires sign-in.** A device that has never signed in works offline as today; only sending needs sign-in.
-
-**Recovery codes.** With the password, one code is accepted in the app only to set up a new authenticator. It gives no other access and never counts for account actions.
+**Recovery codes.** With the password, one code is accepted on the dashboard only
+to set up a new authenticator. It never counts for account actions.
 
 **Backup restore on a registered device.** Refused while records are unsent,
-unless the Owner syncs or exports them first. The sync device identity is kept in secure storage, not in the database; restore keeps this device's own `device_state`, never another device's, pulls everything again and never lowers a counter.
+unless synced or exported first. The device identity is kept in secure storage;
+restore keeps this device's own `device_state`, pulls everything again and never
+lowers a counter.
 
-**Whole-app lock.** Not recommended as a DROMEX PIN, which can be forgotten. If
-wanted: optional, off by default, using the phone's or Windows' own lock.
+### 26.3 The dashboard website
 
-### 26.3 Passcode for the account page and activity log
+- Screens: sign-in, overview, devices, accounts and permissions, activity log,
+  recovery status.
+- Permissions (DEC-575, DEC-599): deny by default, role presets that only
+  pre-tick boxes, project limits, plain-words summary, Owner-only items that can
+  never be ticked. The server enforces every permission.
+- **The sign-in page is public** (DEC-600). It relies on the Owner password and
+  authenticator code, attempt limits, sign-in logging and the fresh check before
+  changes.
+- **A security review is required before it goes online.** It covers sign-in,
+  attempt limits, recovery, the account routes and the server configuration.
+- **Extra locks that can be added later** by server settings, without rebuilding
+  the website or apps (OQ-204; none is chosen):
 
-- It only stops a person holding an unlocked device. The server's protection is
-  the password and code, not the passcode.
-- Android: at least 6 digits. Windows: at least 8 characters.
-- Stored as a salted memory-hard hash inside secure storage, never in the database
-  or a backup.
-- The try counter is saved before each check. Waits grow after 5 wrong tries,
-  timed by the running clock, not the wall clock. The remaining wait is saved; after a restart it starts again in full. After 10 wrong tries the account page and log are locked on that device.
-- Forgotten or locked: reset online with password and code. Daily work is
-  unaffected.
-- Fingerprint: possible on Android (needs a new build). Windows Hello: Electron
-  has no built-in support; it needs a native add-on. Later, optional.
+| Lock | What it does | When you travel |
+| --- | --- | --- |
+| Device certificate | Only browsers holding your certificate reach the page | Works on any network; a new or borrowed device cannot sign in until the certificate is installed |
+| Allowed addresses | Only listed internet addresses reach the page | Breaks on hotel and mobile networks, whose addresses change |
+| Extra front password | A second password asked before the sign-in page | Works anywhere; one more password to keep |
+| Allowed countries | Blocks sign-in from other countries | Must be changed before a trip abroad; easy to get around |
+| Hidden address | An address that is hard to guess | Works anywhere; only hides the page and is not a lock by itself |
+
+  Each must apply to the dashboard only, never to the sync address.
 
 ### 26.4 Activity log
 
 **Today** `dromex_audit_event` records web recovery, terminal recovery,
 invitations, password reset and account actions, with server time, actor and IP
-address. Triggers refuse changes, but whoever owns the database can disable them.
-It does **not** record sign-ins, failed sign-ins, sign-outs, devices or any
-business record.
+address. It does **not** record sign-ins, failed sign-ins, sign-outs, devices or
+any business record. Triggers refuse changes, but whoever owns the database can
+disable them.
 
-**New:** those security events, passcode failures, device registration and
-removal; work events (added, corrected, cancelled, payment, backup, restore);
-columns for event ID, device, app version, device time, server received time,
-record type and reference. Never passwords, codes, secrets or whole records (changed fields only, below).
+**New:** those security events, device registration and removal, and work events
+(added, corrected, cancelled, payment, backup, restore), with event ID, device,
+app version, device time, server received time, record type and reference. Apps
+create work events and send them; only the dashboard shows them. Never passwords,
+codes, secrets or whole records.
 
-Offline events are saved on the device together with the record change and sent
-later; the server ignores repeats. Server events are trustworthy. A tampered or
-lost device can leave events out or lie about its clock, so the screen marks
-device-reported events. Proposal: keep everything, no automatic deletion; include
-it in server and device backups. The log screen is read-only with search, date,
-type and device filters.
+Offline events are saved with the record change and sent later; the server
+ignores repeats. A tampered or lost device can leave events out or lie about its
+clock, so device-reported events are marked. Keep everything, no automatic
+deletion; include it in backups.
 
-**Detail shown (Owner asked for more, 2026-12-14).** Each entry shows record type
-and number, project, customer or supplier, item, who, device, app version and both
-times. A correction shows before and after for the changed fields, including
-prices; a correction or cancellation shows the typed reason; a row opens the
-record. So the log stores those named field values, not whole records and never
-secrets. It therefore holds financial figures and needs the same protection as the
-records. History made before the log exists cannot be filled in.
+**Detail shown.** Record type and number, project, customer or supplier, item,
+who, device, app version and both times. A correction shows before and after for
+changed fields, prices included, and the typed reason. A row opens the record. The
+log therefore holds financial figures and needs the same protection as the records.
 
 ### 26.5 Recovery when everything is lost
 
-A command typed on the server only, with no web route:
+A command typed on the server only, with no web route (DEC-583):
 
 1. **Start.** Checks the single Owner; asks for the sign-in name, a typed phrase and
-   an incident number. It only records a pending recovery and audits it. Devices
-   stay registered and keep working.
-2. **Wait 24 hours** (proposed). Signed-in devices show a warning. Cancel needs a
-   fresh password and code; a device credential or passcode alone cannot cancel.
-   A second typed phrase on the server skips the wait, works even after a Cancel,
-   and is audited.
+   an incident number. It only records a pending recovery and audits it.
+2. **Wait 24 hours.** Signed-in devices and the dashboard show a warning. The
+   Owner cancels on the dashboard with a fresh password and code; apps cannot
+   cancel. A command typed on the server can also cancel, as a backup when the
+   dashboard cannot be used (DEC-601). A second typed phrase on the server skips
+   the wait, works even after a Cancel, and is audited.
 3. **Complete.** On the server: ends every session and device registration,
-   removes the old authenticator, takes a new password (normal password rules),
-   enrols a new authenticator and issues new recovery codes.
+   removes the old authenticator, takes a new password, enrols a new
+   authenticator and issues new recovery codes.
 
-The password can be set through the server-only function DROMEX already has;
-removing the authenticator reuses the two writes of DEC-437 under a new condition
-(no password). It must be rehearsed before real data, and stays disabled until
-separately approved.
+It must be rehearsed before real data and stays disabled until separately
+approved.
 
-**Risk, plainly:** whoever controls the server or the hosting account can take over
-the Owner account. The wait cannot stop them. They could already do it through the
-database; this makes a supported tool for it. Protect: SSH keys with a
-passphrase, password and root login off, authenticator (not SMS) on the hosting
-account, and a sealed encrypted USB with the key and hosting recovery codes kept
-apart from the DROMEX codes. "No root account" is true inside DROMEX only.
+**Risk:** whoever controls the server or hosting account can take over the Owner
+account. Protect: SSH keys with a passphrase, password and root login off, an
+authenticator (not SMS) on the hosting account, and a sealed encrypted USB with
+the key and hosting recovery codes kept apart from the DROMEX codes.
 
-### 26.6 The 14 steps of section 25
+### 26.6 Who uses the apps (only the Owner for now; OQ-206 for staff later)
+
+The right-hand column is not approved. It records what staff accounts would change.
+
+| Topic | Only the Owner | Employees too |
+| --- | --- | --- |
+| App sign-in | One account, signs in once per device | One account each; sign-in name, first password, authenticator set-up at first sign-in (DEC-578 (4)) |
+| Permissions on the device | None needed: everything is shown | Server sends only permitted data (DEC-575 (8)); hidden fields must never reach the device; totals a device cannot compute are supplied by the server or hidden (DEC-578 (9)); narrowing access removes local data |
+| Offline | Everything works | Works within the last permissions received; a change applies at the next sync |
+| Shared devices | Not a case | One user per device unless decided otherwise; a second person needs a separate local database |
+| Lost phone | Revoke the device | Revoke the device; other people's work unaffected |
+| Deactivated person | Not a case | Device stops syncing at next connection; unsent records go to Owner review (DEC-499, OQ-163 closed, OQ-188 to confirm); wipe after confirmed upload (OQ-194, open) |
+| Old questions | OQ-198 stays closed | OQ-198 reopens: DEC-578 (8) limits the apps to the Owner until permissions exist on them |
+| Account work on the dashboard | Screens exist but only the Owner is listed | Create, reset, deactivate, reactivate, permissions (25, steps 3 to 7 and 9) |
+| Extra build work | Small | Large: permissions on two apps, data filtering in sync, field-level hiding, review list, many more tests |
+
+In both cases: the dashboard is Owner only, daily work is offline, sync uses
+device credentials, and recovery is unchanged.
+
+### 26.7 The steps of section 25
 
 | Step | Now |
 | --- | --- |
-| 2 re-authentication, 11 server recovery (widened, 26.5) | Keep |
-| 1 migration, 8 own password and authenticator | Change (Owner and devices only, in-app) |
-| 3 create account, 4 first sign-in of others, 5 to 7 other people's accounts, 9 permissions | Wait |
-| 10 web screens | Not needed |
-| 12 to 14 remove emailed reset, invitations, email | Keep, server routes and email code only, after recovery is rehearsed; web pages stay |
+| 2 re-authentication, 11 server recovery (26.5) | Keep |
+| 1 migration, 8 own password and authenticator | Change: device records; own password on the dashboard |
+| 3 to 7 create, first sign-in, deactivate, reset, and 9 permissions | Wait: needed only when staff accounts are added (OQ-206) |
+| 10 web screens | Needed again: the dashboard, after mockup approval |
+| 12 to 14 remove emailed reset, invitations, email | Keep, after recovery is rehearsed |
 
-**Added:** app sign-in and device registry; recovery-code use in the apps; a server command to list and revoke devices; sign-in auditing and per-account
-password limit; audit columns; offline event upload; device list and revoke; app
-tables; app screens; deployment.
+**Added:** app sign-in and device registry; sign-in auditing and a per-account
+password attempt limit; a server command to list and revoke devices; audit
+columns; offline event upload; app tables and screens for sign-in and sync;
+deployment.
 
-**Web screens no longer needed:** all of `web/apps/web` (sign-in, accounts,
-invitation, password reset, recovery pages and their tests). Kept in the
-repository until a later, separately approved removal.
+### 26.8 Bringing the branches together
 
-### 26.7 Bringing the branches together
+The branches were joined on `integration/web-android` (commit 93583b4, CI on
+`verify/web-android`). It is not in `main`; that needs a separate yes. Android
+work after that commit (DEC-585 to DEC-592) still has to be brought in. SQLite
+migrations and server migrations are separate sequences.
 
-1. The work in progress on `feature/android-receipts-history-pdfs` is finished and
-   committed with tests passing. Its new DEC-567 collides with the web line's
-   DEC-567 and must take a new number; OQ-168 is also used twice.
-The new number must come after the drafts below (DEC-585 or later).
-2. The Owner accepts that Android build; the branch goes into `main` (it
-   fast-forwards `origin/main`).
-3. `main` is merged into the web line on an integration branch. A trial merge
-   conflicts only in `requirements/decisions.md` and `open-questions.md`
-   (not counting uncommitted work).
-4. Check app, desktop and web builds and tests there; add `web/` to `.easignore`;
-   prove it on a `verify/` branch; then merge to `main`.
+### 26.9 Files to be touched
 
-SQLite migrations and server migrations are separate sequences.
+**Server and dashboard:** `web/apps/api`, `web/apps/web`, a new server migration.
+**Apps (sign-in and sync only):** `package.json`, `app.json`, `eas.json`,
+`src/ui/screens/AccountCloudScreen.tsx` and its navigation, a new API config, a
+new device-session store (pattern: `services/cloud/CloudSessionStore.ts`);
+desktop `app/shims/secure-store.ts`, `host/host.ts`, `electron/preload.ts`,
+`electron/main.ts`. **Sync, later:** `src/data/database/migrations.ts` (forward
+only), `services/cloud/SyncSchema.ts`, the writing repositories, numbering,
+receipt and PDF templates ("Provisional"), media upload, backup and restore.
 
-### 26.8 Files to be touched
-
-**Sign-in, account page, passcode:** `package.json`, `package-lock.json`,
-`app.json` (version, `allowBackup` off), `eas.json`, `src/appVersion.ts`,
-`App.tsx`, `src/ui/DromexApp.tsx`, `HomeScreen.tsx`, `WorkspaceHubScreen.tsx`,
-`AccountCloudScreen.tsx`, a new API config beside `src/config/firebase.ts`, a new
-device-session store (pattern: `services/cloud/CloudSessionStore.ts`), new auth
-domain, service, repository and screen files; desktop
-`app/shims/secure-store.ts`, `host/host.ts`, `electron/preload.ts`,
-`electron/main.ts`, `app/laptop-screens.mjs`, `build.mjs`, its checklist and
-tests.
-
-**Sync and log:** `src/data/database/migrations.ts` (forward only),
-`services/cloud/SyncSchema.ts`, the writing repositories (about 33 files; at least
-7 write methods queue nothing today), numbering and batch counters, receipt and
-PDF templates ("Provisional"), media upload, backup and restore services, new sync worker, log and status screens; `src/services/backup/*` including the restore of `device_state`; `tests/` and desktop tests; `.easignore`; `requirements/decisions.md`, `open-questions.md`, `SRS.md`, `docs/claude-context.md`, `CLAUDE.md`; `expo-local-authentication` only if fingerprint is added.
-
-### 26.9 Keeping records, backups and upgrades safe
+### 26.10 Keeping records, backups and upgrades safe
 
 Secrets stay outside the database and backups. Take a verified database copy
-before every upgrade (none is taken today). Test upgrades from real old database
-versions. Same package name, signing key and rising version code; never downgrade.
-Keep the desktop's app ID and "keep data on uninstall". Turn Android auto-backup
-off so a new phone cannot clone a device.
+before every upgrade. Test upgrades from real old database versions. Same package
+name, signing key and rising version code; never downgrade. Turn Android
+auto-backup off so a new phone cannot clone a device.
 
-### 26.10 Order, effort and cost
+### 26.11 Order, effort and cost
 
 | Phase | Content | Effort |
 | --- | --- | --- |
-| 0 | Records and branch merge; no behaviour change | Small |
-| 1 | Server: device sign-in, sign-in auditing, password limit; test databases only | Medium to large |
+| 0 | Records and branch merge (done on the integration branch) | Small |
+| 1 | Server: device sign-in, sign-in logging, per-account password limit; test databases only | Medium |
 | 2 | Server recovery, rehearsed on test data | Medium |
-| 3 | Deployment with HTTPS, backups and a real restore, **test data only**, separately approved | Medium, needs domain and server |
-| 4 | App sign-in, passcode, account page | Medium (phone), small to medium (Windows) |
-| 5 | Security activity log | Medium |
-| 6 | Central database design and import from a phone backup (DEC-577 (3)); shared business rules (OQ-159, DEC-498 spike) and OQ-202 first | Large |
-| 7 | Work events in the log, then sync in several parts | Very large |
-| 8 | Real data, only after restore and sync are proven | Small, high risk |
+| 3 | Dashboard screens | Large |
+| 4 | Deployment with HTTPS, backups and a real restore, **test data only**, separately approved, after OQ-204 | Medium, needs domain and server |
+| 5 | App sign-in (phone and Windows) | Medium |
+| 6 | Security activity log | Medium |
+| 7 | Central database design and import from a phone backup; shared business rules (OQ-159, DEC-498) and OQ-202 first | Large |
+| 8 | Work events in the log, then sync in several parts | Very large |
+| 9 | Real data, only after restore and sync are proven | Small, high risk |
 
-Smallest first phase: **0**, then 1. New running costs: server, domain, off-site
-backup storage, maintenance time; possibly an EAS plan and a Windows signing
-certificate. Prices not checked.
-
-### 26.11 Decisions (recorded in `requirements/decisions.md`)
-
-| Draft | Decision | Why and consequence | Changes |
-| --- | --- | --- | --- |
-| DEC-579 | Owner only; phone and Windows are the clients; no web screens; accountant gets PDFs | Owner works on site. Web code unused | DEC-406, 408, 409 web clauses; 494; 577 steps 2 to 5; section 25 |
-| DEC-580 | Device sign-in with a sync-only credential that stays signed in; account changes need fresh password and code | Offline work never blocked. Deviates from NIST guidance on persistent bearer secrets | DEC-420 (adds apps), 565 (2), 572 (3) (the API must change), 576 (API address) |
-| DEC-581 | Passcode on the account page and log; optional whole-app lock deferred | Stops casual access only | DEC-053, DEC-573 (6) |
-| DEC-582 | Activity log with device and server times, kept without limit | Device events can be incomplete | Extends DEC-411, 430 |
-| DEC-583 | Server recovery needs no password, authenticator or code | Server control equals Owner control | DEC-578 (2) and (3), 437 (1) and (4)(c), 435 (4), 494, section 25 P2 |
-| DEC-584 | Reactivation resets password and authenticator; waits until other accounts exist | Old phone stops working | DEC-496, 578 (5), section 25 P8 |
-
-Deferred: other accounts and permissions (OQ-196), hardware-bound credential,
-Windows Hello, remote wipe (OQ-194), recovery notification without email (would widen OQ-201, which covers backup and monitoring alerts).
-A recovery cannot send a notification (NIST SP 800-63B-4 section 4.2.3 asks for
-one); only device warnings and the log do.
+Running costs: server, domain, off-site backup storage, maintenance time; possibly
+an EAS plan and a Windows signing certificate. Prices not checked.
 
 ### 26.12 Sources (accessed 2026-12-14)
 
