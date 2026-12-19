@@ -90,10 +90,10 @@ export class SqliteWholeTargetRepository implements WholeTargetRepository{
     return (await this.project(projectId)).name;
   }
 
-  /** The members of a whole-project target: sub-project targets, by sub-project name. */
+  /** The members of a whole-project target: sub-project targets, by sub-project name. An archived (removed) sub-project is left out (DEC-591). */
   private async members(whole:WholeTarget):Promise<WholeMemberInput[]>{
     const rows=await this.db.getAllAsync<{id:string}>(`SELECT i.id FROM contract_items i JOIN projects p ON p.id=i.project_id
-      WHERE i.whole_target_id=? AND i.cancelled_at IS NULL ORDER BY p.name COLLATE NOCASE,i.rowid`,whole.id);
+      WHERE i.whole_target_id=? AND i.cancelled_at IS NULL AND p.is_archived=0 ORDER BY p.name COLLATE NOCASE,i.rowid`,whole.id);
     const members:WholeMemberInput[]=[];
     for(const {id} of rows){const target=await this.target(id);members.push(this.memberInput(target,await this.labelOf(target.item.projectId)));}
     return members;

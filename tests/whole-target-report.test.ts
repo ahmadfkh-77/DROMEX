@@ -87,6 +87,13 @@ async function family(){
 }
 
 describe('a main project with sub-projects (DEC-591 D5)',()=>{
+  it("leaves an archived location out of the screen figures, so screen and export match",async()=>{
+    const {view}=await family();
+    const card=view.set[0]!;
+    expect(card.figures.members.map(member=>member.label)).toEqual(['Location "A"','Location B']);
+    expect({used:card.figures.used,assigned:card.figures.assigned,unassigned:card.figures.unassigned}).toEqual({used:226,assigned:250,unassigned:570});
+  });
+
   it('lists each target once, split by location, with Unassigned for a set total and the other targets apart',async()=>{
     const {report}=await family();
     const value=report(true),whole=value.whole!;
