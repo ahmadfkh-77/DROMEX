@@ -36,9 +36,11 @@ export function ContractQuantitiesScreen({project,contracts,onBack,onAdd,onOpenI
 
   // DEC-590 (A). The project's own targets are always shown; with sub-projects they sit in a fold above the whole-project section.
   const sections=quantityTargetSections(Boolean(state.status==='ready'&&state.whole));
-  const exportButton=state.status==='ready'&&state.summary.itemCount?<>
+  // DEC-591 (D5). A main project also exports when only its sub-projects or whole-project totals have targets.
+  const hasExport=state.status==='ready'&&Boolean(state.summary.itemCount||(state.whole&&(state.whole.sum.length||state.whole.set.length||state.whole.notGrouped.length)));
+  const exportButton=state.status==='ready'&&hasExport?<>
     <AppButton label="Export report (PDF / Excel)" tone="secondary" onPress={()=>setExporting(true)}/>
-    <ContractExportSheet project={project} contracts={contracts} rows={state.rows} summary={state.summary} visible={exporting} onClose={()=>setExporting(false)}/>
+    <ContractExportSheet project={project} contracts={contracts} rows={state.rows} summary={state.summary} whole={state.whole} visible={exporting} onClose={()=>setExporting(false)}/>
   </>:null;
   const own=state.status==='ready'?<Ready rows={state.rows} summary={state.summary} showCancelled={showCancelled} onToggleCancelled={()=>setShowCancelled(value=>!value)} onAdd={onAdd} onOpenItem={onOpenItem} addLast={sections.ownTargetsFolded}/>:null;
   const liveCount=state.status==='ready'?state.rows.filter(row=>!row.item.cancelledAt).length:0;
