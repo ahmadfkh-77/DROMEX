@@ -589,6 +589,7 @@ describe('DROMEX migration mechanism', () => {
         'previous_credential_hash',
         'revoked_at',
         'revoked_reason',
+        'rotated_at',
         'user_id',
       ]);
     });
