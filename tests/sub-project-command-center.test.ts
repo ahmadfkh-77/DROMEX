@@ -1,3 +1,5 @@
+import {SqliteBusinessReportRepository} from '../src/data/repositories/SqliteBusinessReportRepository';
+import {buildDashboardSnapshot,resolveDashboardRange} from '../src/domain/dashboard';
 import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 
@@ -72,7 +74,7 @@ const weighbridge=(emptyKg:number,fullKg:number):Partial<LoadDraft>=>({quantityM
 
 const close=(left:WorkspaceMetrics,right:WorkspaceMetrics)=>{
   expect(Object.keys(left).sort()).toEqual(METRIC_KEYS);
-  for(const key of METRIC_KEYS as (keyof WorkspaceMetrics)[])expect(left[key],key).toBeCloseTo(right[key],9);
+  for(const key of METRIC_KEYS as (keyof WorkspaceMetrics)[])if(key==='otherDelivered')expect(left[key]).toEqual(right[key]);else expect(left[key],key).toBeCloseTo(right[key],9);
 };
 
 describe('the whole view of a main project (Command Center)',()=>{
@@ -93,9 +95,21 @@ describe('the whole view of a main project (Command Center)',()=>{
     expect(whole.metrics.netTonnes).toBeGreaterThan(whole.metricsByLocation![0]!.metrics.netTonnes);
   });
 
+  it('DEC-592: counts typed tonnes as tonnes, keeps m³ apart, and Home agrees with the Command Center',async()=>{
+    const {db,a,workspace,load}=await fixture();
+    await load(a,{directQuantity:'8',directUnitId:'unit_m3'});
+    const whole=await workspace.getProjectWorkspace('road','family');
+    // Typed tonnes: A 10 + 5, B 10, own records 10. The m³ load adds nothing to tonnes.
+    expect(whole.metrics.netTonnes).toBeCloseTo(35,9);
+    expect(whole.metrics.otherDelivered).toEqual([{unit:'m³',quantity:8}]);
+    const data=await new SqliteBusinessReportRepository(db as never).getReportData();
+    const direct=data.loads.filter(row=>row['Project ID']===a);
+    expect(direct.map(row=>row['Net Weight kg'])).toEqual([null,null,null]);
+    const home=buildDashboardSnapshot(data,resolveDashboardRange('custom',DAY)).production.projects;
+    expect(home.find(project=>project.id===a)).toMatchObject({netTonnes:15,otherDelivered:[{unit:'m³',quantity:8}]});
+  });
+
   it('counts Delivered (t) from the real net weights, per location and for the whole project',async()=>{
-    // Weighbridge loads are used on purpose: a direct-entry load stores a 1 kg placeholder net weight (a known older bug,
-    // not fixed in D2), so only weighbridge loads give a real tonnage to check against.
     const {a,b,workspace,load}=await fixture();
     const before=await workspace.getProjectWorkspace('road','family');
     await load(a,weighbridge(10000,22000));

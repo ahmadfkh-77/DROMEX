@@ -1,3 +1,4 @@
+import {addUnitQuantities,type UnitQuantity} from './deliveredWeight';
 import type {Project} from './loads';
 
 export type WorkspaceIssuePriority='Low'|'Normal'|'High'|'Urgent';
@@ -13,7 +14,7 @@ export type WorkspacePhoto={id:string;projectId:string;uri:string;caption:string
 /** `projectId` (the record's own project) is set together with `locationName`, on the whole view only. */
 export type WorkspaceActivity={id:string;type:'Load'|'Daily Report'|'Waste Dump'|'Fuel'|'Quarry'|'Schedule'|'Pavement'|'Wall'|'Issue'|'Photo';occurredAt:string;title:string;detail:string|null;projectId?:string}&WorkspaceLocationTag;
 export type WorkspaceActivityGroup={type:WorkspaceActivity['type'];label:string;activities:WorkspaceActivity[]};
-export type WorkspaceMetrics={loads:number;netTonnes:number;dailyReports:number;wasteDumps:number;fuelLitres:number;quarryPurchases:number;scheduled:number;pavementCalculations:number;walls:number;openIssues:number};
+export type WorkspaceMetrics={loads:number;netTonnes:number;/** DEC-592. Delivered in units that are not a weight. */otherDelivered:UnitQuantity[];dailyReports:number;wasteDumps:number;fuelLitres:number;quarryPurchases:number;scheduled:number;pavementCalculations:number;walls:number;openIssues:number};
 /** Step D (D2). One location's share of the whole-project metrics; the main project's own records are the last entry. */
 export type WorkspaceLocationMetrics={projectId:string;label:string;isMainOwn:boolean;metrics:WorkspaceMetrics};
 export type ProjectWorkspaceSnapshot={
@@ -29,17 +30,18 @@ export type ProjectWorkspaceSnapshot={
   photos:WorkspacePhoto[];
 };
 
-export const emptyWorkspaceMetrics:WorkspaceMetrics={loads:0,netTonnes:0,dailyReports:0,wasteDumps:0,fuelLitres:0,quarryPurchases:0,scheduled:0,pavementCalculations:0,walls:0,openIssues:0};
+export const emptyWorkspaceMetrics:WorkspaceMetrics={loads:0,netTonnes:0,otherDelivered:[],dailyReports:0,wasteDumps:0,fuelLitres:0,quarryPurchases:0,scheduled:0,pavementCalculations:0,walls:0,openIssues:0};
 
 /** R3. The whole-project metrics: the sum of the location entries, metric by metric. */
 export function sumWorkspaceMetrics(entries:readonly WorkspaceMetrics[]):WorkspaceMetrics{
   const total={...emptyWorkspaceMetrics};
-  for(const entry of entries)for(const key of Object.keys(total) as (keyof WorkspaceMetrics)[])total[key]+=entry[key];
+  for(const entry of entries)for(const key of Object.keys(total) as (keyof WorkspaceMetrics)[])if(key!=='otherDelivered')total[key]+=entry[key];
+  total.otherDelivered=addUnitQuantities(entries.map(entry=>entry.otherDelivered));
   return total;
 }
 
 export function hasWorkspaceRecords(metrics:WorkspaceMetrics):boolean{
-  return Object.values(metrics).some(value=>value!==0);
+  return Object.values(metrics).some(value=>Array.isArray(value)?value.length>0:value!==0);
 }
 
 export type GlobalSearchRoute='loads'|'customers'|'projects'|'directory'|'catalog'|'reports'|'quarry'|'quickText'|'financials'|'waste'|'schedule'|'pavement'|'walls';

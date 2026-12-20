@@ -1,3 +1,4 @@
+import type {DeliveredLoad} from './deliveredWeight';
 import {wholeProjectTitle,PLACE_SEPARATOR} from './projectPlace';
 
 export type BusinessReportKind='loads'|'customers'|'quarry'|'fuel'|'projects'|'analysis';
@@ -9,6 +10,8 @@ export type BusinessReportData={
   generatedAt:string;
   companyName:string;
   loads:WorkbookRow[];
+  /** DEC-592. How each load was entered, by Record ID. Read by the dashboard; not a workbook sheet. */
+  loadQuantities?:Record<string,DeliveredLoad>;
   customers:WorkbookRow[];
   payments:WorkbookRow[];
   openingBalances:WorkbookRow[];

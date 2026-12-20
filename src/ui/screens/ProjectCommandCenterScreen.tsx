@@ -12,6 +12,7 @@ import {ProjectPicker,SUB_PROJECT_ISSUE} from '../components/ProjectPicker';
 import {emptyWorkspaceIssue,groupWorkspaceActivities,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft,type WorkspaceMetrics} from '../../domain/workspace';
 import {LocationChip} from '../components/LocationChip';
 import {capturePersistentImage,pickPersistentImage} from '../../services/media';
+import {otherUnitsText} from '../../domain/deliveredWeight';
 import {AppButton,AppCard,AppField,AppPage,EmptyState,Feedback,MetricCard,PageHeader} from '../components/AppPrimitives';
 import {DatePickerField,todayIso} from '../components/DatePickerField';
 import {ExpandableMenuSection,MenuAction} from '../components/ExpandableMenu';
@@ -106,10 +107,10 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
     {METRIC_GROUPS.map(group=>{const splitKey=`split-${group.key}`;return <MetricGroup key={group.key} label={group.label} split={split?<ExpandableMenuSection title="Split by location" hint={`${split.length} section${split.length===1?'':'s'} · each record counted once, in its own location`} tone="cream" refined polished open={open.has(splitKey)} onToggle={()=>toggle(splitKey)}>
       {split.map(entry=><View key={entry.projectId} style={styles.splitCard}>
         <View style={styles.chipRow}><Text style={styles.splitTitle}>{entry.label}</Text><LocationChip label={entry.label} index={chipIndex(entry.projectId)}/></View>
-        {group.metrics.map(metric=><View key={metric.label} style={styles.splitLine}><Text style={styles.splitLabel}>{metric.label}</Text><Text style={styles.splitValue}>{metric.value(entry.metrics)}</Text></View>)}
+        {group.metrics.map(metric=><View key={metric.label} style={styles.splitLine}><Text style={styles.splitLabel}>{metric.label}</Text><Text style={styles.splitValue}>{[metric.value(entry.metrics),metric.note?.(entry.metrics)].filter(Boolean).join(' + ')}</Text></View>)}
       </View>)}
     </ExpandableMenuSection>:null}>
-      {group.metrics.map(metric=><MetricCard key={metric.label} label={metric.label} value={metric.value(m)} accent={metric.accent?.(m)}/>)}
+      {group.metrics.map(metric=><MetricCard key={metric.label} label={metric.label} value={metric.value(m)} note={metric.note?.(m)} accent={metric.accent?.(m)}/>)}
     </MetricGroup>;})}
 
     {isSubProject?<ManageSubProjectSheet visible={managingSubProject} project={project} mainStartDate={parentProject?.startDate??undefined} repository={loadRepository} onClose={()=>setManagingSubProject(false)} onChanged={updated=>{onProjectUpdated?.(updated);setReloadToken(value=>value+1);}}/>
@@ -189,12 +190,12 @@ function contractCardHint(view:{rows:ContractRowView[];summary:ContractProjectSu
   return items+used+over;
 }
 
-type MetricDef={label:string;value:(metrics:WorkspaceMetrics)=>string;accent?:(metrics:WorkspaceMetrics)=>boolean};
+type MetricDef={label:string;value:(metrics:WorkspaceMetrics)=>string;note?:(metrics:WorkspaceMetrics)=>string;accent?:(metrics:WorkspaceMetrics)=>boolean};
 /** The three groups and their metrics. Step D (D2): the whole view keeps exactly these, counted over the family. */
 const METRIC_GROUPS:ReadonlyArray<{key:string;label:string;metrics:MetricDef[]}>=[
   {key:'site',label:'Site Activity',metrics:[
     {label:'Loads',value:value=>String(value.loads)},
-    {label:'Delivered',value:value=>`${value.netTonnes.toFixed(1)} t`},
+    {label:'Delivered',value:value=>`${value.netTonnes.toFixed(1)} t`,note:value=>otherUnitsText(value.otherDelivered)},
     {label:'Supplier Loads',value:value=>String(value.quarryPurchases)},
     {label:'Waste Dumps',value:value=>String(value.wasteDumps)},
     {label:'Fuel Used',value:value=>`${value.fuelLitres.toFixed(0)} L`},

@@ -1,3 +1,4 @@
+import {deliveredTally} from '../../domain/deliveredWeight';
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {isMeaningfulLoadDraft,type LoadDraft,type Project} from '../../domain/loads';
 import {locationLabel,type ProjectFamily} from '../../domain/projectPlace';
@@ -41,6 +42,10 @@ function activitySource(projectId:string,whole:ProjectFamily|null){
 /** On the whole view each record carries its own project id and location label; on every other page nothing is added. */
 const tagged=<T extends object>(value:T,projectId:string,whole:ProjectFamily|null):T=>whole?{...value,locationName:locationLabel(projectId,whole)??undefined}:value;
 
+type LoadWeightRow={project_id:string;quantity_method:'weighbridge'|'direct'|null;net_weight_kg:number|null;direct_quantity:number|null;direct_unit_symbol:string|null;billed_quantity:number|null;output_unit_symbol:string|null};
+/** DEC-592. Load count, delivered tonnes and the units that are not a weight. */
+const loadMetrics=(rows:readonly LoadWeightRow[])=>{const tally=deliveredTally(rows.map(row=>({quantityMethod:row.quantity_method??'weighbridge',netWeightKg:row.net_weight_kg,directQuantity:row.direct_quantity,directUnitSymbol:row.direct_unit_symbol,billedQuantity:row.billed_quantity,outputUnitSymbol:row.output_unit_symbol})));return{loads:rows.length,netTonnes:tally.kg/1000,otherDelivered:tally.other};};
+
 export class SqliteWorkspaceRepository implements WorkspaceRepository{
   constructor(private readonly db:SQLiteDatabase){}
 
@@ -48,7 +53,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
     const project=await this.loadProject(projectId);
     if(scope==='family'){const family=await projectFamily(this.db,projectId);if(family.isWhole)return this.getWholeWorkspace(project,family);}
     const[loads,reports,waste,fuel,quarry,scheduled,pavement,walls,openIssues,issues,photos,activities]=await Promise.all([
-      this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count,COALESCE(SUM(net_weight_kg),0) value FROM loads WHERE project_id=? AND is_archived=0 AND status='Active'`,projectId),
+      this.db.getAllAsync<LoadWeightRow>(`SELECT project_id,quantity_method,net_weight_kg,direct_quantity,direct_unit_symbol,billed_quantity,output_unit_symbol FROM loads WHERE project_id=? AND is_archived=0 AND status='Active'`,projectId),
       this.db.getFirstAsync<CountRow>('SELECT COUNT(*) count FROM daily_project_reports WHERE project_id=?',projectId),
       this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count FROM waste_dumps WHERE project_id=? AND status='Active'`,projectId),
       this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count,COALESCE(SUM(litres),0) value FROM fuel_movements WHERE project_id=? AND movement_type='fill' AND status='Active'`,projectId),
@@ -61,7 +66,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
       this.db.getAllAsync<PhotoRow>('SELECT * FROM project_media WHERE project_id=? ORDER BY created_at DESC',projectId),
       this.recentActivities(projectId,null),
     ]);
-    return{project,metrics:{loads:loads?.count??0,netTonnes:Number(loads?.value??0)/1000,dailyReports:reports?.count??0,wasteDumps:waste?.count??0,fuelLitres:Number(fuel?.value??0),quarryPurchases:quarry?.count??0,scheduled:scheduled?.count??0,pavementCalculations:pavement?.count??0,walls:walls?.count??0,openIssues:openIssues?.count??0},activities,issues:issues.map(issue),photos:photos.map(photo)};
+    return{project,metrics:{...loadMetrics(loads),dailyReports:reports?.count??0,wasteDumps:waste?.count??0,fuelLitres:Number(fuel?.value??0),quarryPurchases:quarry?.count??0,scheduled:scheduled?.count??0,pavementCalculations:pavement?.count??0,walls:walls?.count??0,openIssues:openIssues?.count??0},activities,issues:issues.map(issue),photos:photos.map(photo)};
   }
 
   private async loadProject(projectId:string):Promise<Project>{
@@ -87,7 +92,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
     const scoped=projectScopeSql('project_id',projectId,'family');
     const grouped=(sql:string)=>this.db.getAllAsync<GroupedCountRow>(`${sql.replace('{scope}',scoped.sql)} GROUP BY project_id`,...scoped.params);
     const[loads,reports,waste,fuel,quarry,scheduled,pavement,walls,openIssues,issues,photos,activities]=await Promise.all([
-      grouped(`SELECT project_id,COUNT(*) count,COALESCE(SUM(net_weight_kg),0) value FROM loads WHERE {scope} AND is_archived=0 AND status='Active'`),
+      this.db.getAllAsync<LoadWeightRow>(`SELECT project_id,quantity_method,net_weight_kg,direct_quantity,direct_unit_symbol,billed_quantity,output_unit_symbol FROM loads WHERE ${scoped.sql} AND is_archived=0 AND status='Active'`,...scoped.params),
       grouped('SELECT project_id,COUNT(*) count FROM daily_project_reports WHERE {scope}'),
       grouped(`SELECT project_id,COUNT(*) count FROM waste_dumps WHERE {scope} AND status='Active'`),
       grouped(`SELECT project_id,COUNT(*) count,COALESCE(SUM(litres),0) value FROM fuel_movements WHERE {scope} AND movement_type='fill' AND status='Active'`),
@@ -102,7 +107,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
     ]);
     const of=(rows:GroupedCountRow[],id:string)=>rows.find(row=>row.project_id===id);
     const metricsOf=(id:string):WorkspaceMetrics=>({...emptyWorkspaceMetrics,
-      loads:of(loads,id)?.count??0,netTonnes:Number(of(loads,id)?.value??0)/1000,dailyReports:of(reports,id)?.count??0,wasteDumps:of(waste,id)?.count??0,
+      ...loadMetrics(loads.filter(row=>row.project_id===id)),dailyReports:of(reports,id)?.count??0,wasteDumps:of(waste,id)?.count??0,
       fuelLitres:Number(of(fuel,id)?.value??0),quarryPurchases:of(quarry,id)?.count??0,scheduled:of(scheduled,id)?.count??0,
       pavementCalculations:of(pavement,id)?.count??0,walls:of(walls,id)?.count??0,openIssues:of(openIssues,id)?.count??0});
     const metricsByLocation:WorkspaceLocationMetrics[]=whole.locations.map(location=>({projectId:location.id,label:locationLabel(location.id,whole)!,isMainOwn:false,metrics:metricsOf(location.id)}));
