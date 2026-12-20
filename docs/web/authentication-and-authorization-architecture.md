@@ -3505,7 +3505,7 @@ database and backups are untouched. The web application needs a connection.
 ## 26. Owner dashboard website, apps that sign in and sync (2026-12-14, rewritten 2026-12-19)
 
 **Plan only; no code is approved by this section.** It follows DEC-579 to DEC-584
-as amended by DEC-593 to DEC-599. It replaces the 2026-12-14 version of this
+as amended by DEC-701 to DEC-707. It replaces the 2026-12-14 version of this
 section, which had the account page and activity log inside the apps behind a
 passcode (that text is in Git history). Mockup: `output/owner-dashboard-mockup.html`.
 The older `output/owner-apps-mockup.html` is kept for history only.
@@ -3517,13 +3517,13 @@ The older `output/owner-apps-mockup.html` is kept for history only.
   `web/` application, reworked. No employee, accountant or customer can sign in.
 - The **daily apps** (Android and Windows) only sign in and sync. No account,
   role, permission, passcode or log screens.
-- No customer accounts and no customer website (DEC-598).
+- No customer accounts and no customer website (DEC-706).
 - Daily work stays fully offline. A lost connection or expired sign-in never
   locks a device or loses a record.
 - No root account. Server-only recovery works even when password, authenticator
   and recovery codes are all lost.
 
-**Who uses the apps:** only the Owner for now (DEC-601). Staff may be added later
+**Who uses the apps:** only the Owner for now (DEC-709). Staff may be added later
 (OQ-206, 26.6).
 
 ### 26.2 Sign-in and sessions
@@ -3544,7 +3544,7 @@ any change (DEC-497 window of 10 minutes). No passcode screen.
 | Later hardening | Tie the credential to the device's security chip (native code) |
 
 **Account actions.** Only on the dashboard. The server refuses them from any app
-session or device credential (DEC-593 (3)). Removing a device is an account action.
+session or device credential (DEC-701 (3)). Removing a device is an account action.
 
 **Offline and expiry.** Daily work never asks the server. An expired credential
 shows "sign in to send"; the queue is kept and sends after sign-in. Installing a
@@ -3574,10 +3574,10 @@ lowers a counter.
 
 - Screens: sign-in, overview, devices, accounts and permissions, activity log,
   recovery status.
-- Permissions (DEC-575, DEC-599): deny by default, role presets that only
+- Permissions (DEC-575, DEC-707): deny by default, role presets that only
   pre-tick boxes, project limits, plain-words summary, Owner-only items that can
   never be ticked. The server enforces every permission.
-- **The sign-in page is public** (DEC-600). It relies on the Owner password and
+- **The sign-in page is public** (DEC-708). It relies on the Owner password and
   authenticator code, attempt limits, sign-in logging and the fresh check before
   changes.
 - **A security review is required before it goes online.** It covers sign-in,
@@ -3628,7 +3628,7 @@ A command typed on the server only, with no web route (DEC-583):
 2. **Wait 24 hours.** Signed-in devices and the dashboard show a warning. The
    Owner cancels on the dashboard with a fresh password and code; apps cannot
    cancel. A command typed on the server can also cancel, as a backup when the
-   dashboard cannot be used (DEC-601). A second typed phrase on the server skips
+   dashboard cannot be used (DEC-709). A second typed phrase on the server skips
    the wait, works even after a Cancel, and is audited.
 3. **Complete.** On the server: ends every session and device registration,
    removes the old authenticator, takes a new password, enrols a new
