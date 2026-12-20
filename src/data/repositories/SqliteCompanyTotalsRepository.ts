@@ -3,7 +3,7 @@ import type {SQLiteDatabase} from 'expo-sqlite';
 import {deriveInclusion,type DocumentLink,type InclusionFilter,type InclusionState,type RecordSnapshot} from '../../domain/businessDocuments';
 import {
   COMPANY_SUPPLIER_KEY,COMPANY_SUPPLIER_LABEL,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_CUSTOMER_KEY,NO_CUSTOMER_LABEL,NO_PROJECT_KEY,NO_PROJECT_LABEL,
-  type CompanyDeliveryRow,type CompanyLoadTotalRow,type CustomerChoice,type CompanyTotalsData,type CompanyTotalsFilters,type CompanyUsageRow,type InclusionCounts,
+  type CompanyDeliveryRow,type CompanyLoadTotalRow,type CustomerChoice,type CompanyTotalsData,type CompanyTotalsFilters,type CompanyUsageRow,type InclusionCounts,type ProjectPlace,
 } from '../../domain/companyTotals';
 import type {CompanyTotalsRecord,CompanyTotalsRepository,UsageRecord} from './CompanyTotalsRepository';
 import {COMPANY_LOAD_RECORDS,customerMatchSql,SUPPLIER_LOAD_RECORDS,snapshotFromRow,type RecordRow} from './recordSnapshotSql';
@@ -68,6 +68,21 @@ function recordConditions(filters:Partial<CompanyTotalsFilters>,status:'active'|
   return [where,params];
 }
 
+/**
+ * Step D (D8, DEC-593). Where a grouped line's project sits, read from `projects` p (the record's project) and pm (its main
+ * project): one LEFT JOIN on a primary key each, so no record is repeated. Grouped by project, so MAX is the one value.
+ */
+const PLACE_COLUMNS="MAX(p.parent_project_id) parent_project_id, MAX(p.is_archived) project_archived, MAX(p.name) own_project_name, MAX(pm.name) main_project_name, MAX(EXISTS(SELECT 1 FROM projects s WHERE s.parent_project_id = p.id AND s.is_archived = 0)) has_locations";
+const PLACE_JOIN='LEFT JOIN projects pm ON pm.id = p.parent_project_id';
+/** The place of a project line; undefined for a project without sub-projects (its rows stay exactly as before). */
+function placeOf(row:Row,projectKey:string):ProjectPlace|undefined{
+  const parent=text(row.parent_project_id);
+  if(parent)return {kind:Number(row.project_archived)===1?'removed':'location',mainKey:parent,mainName:text(row.main_project_name),locationName:text(row.own_project_name)};
+  if(Number(row.has_locations)===1)return {kind:'main_own',mainKey:projectKey,mainName:text(row.own_project_name),locationName:''};
+  return undefined;
+}
+const withPlace=<T extends object>(value:T,place:ProjectPlace|undefined):T&{place?:ProjectPlace}=>place?{...value,place}:value;
+
 function inclusionCounts(row:Row):InclusionCounts{
   const total=Number(row.record_count),included=Number(row.included_count??0),inDraft=Number(row.draft_count??0);
   const includedIn=[...new Set(text(row.issued_numbers).split(SEP).filter(Boolean))].sort();
@@ -104,16 +119,16 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
         recs.unit_key, MAX(recs.unit_symbol) unit_symbol, SUM(recs.quantity) quantity, COUNT(*) record_count,
         SUM(recs.total_cents) value_cents, COUNT(recs.unit_price_cents) priced_count,
         SUM(recs.inclusion_state = 'included') included_count, SUM(recs.inclusion_state = 'in_draft') draft_count,
-        group_concat(recs.issued_numbers, char(31)) issued_numbers
-      FROM recs LEFT JOIN catalog_items ci ON recs.item_key = 'id:' || ci.id LEFT JOIN projects p ON p.id = recs.project_id
+        group_concat(recs.issued_numbers, char(31)) issued_numbers, ${PLACE_COLUMNS}
+      FROM recs LEFT JOIN catalog_items ci ON recs.item_key = 'id:' || ci.id LEFT JOIN projects p ON p.id = recs.project_id ${PLACE_JOIN}
         LEFT JOIN suppliers s ON recs.record_type = 'supplier_load' AND s.id = recs.party_id
       WHERE ${where.join(' AND ')}
       GROUP BY recs.record_type, recs.item_key, project_key, supplier_key, recs.unit_key`,...params as never[]);
     return rows.map(row=>{
       const company=row.record_type==='company_load';const projectKey=text(row.project_key);
-      return {source:company?'company_delivery':'supplier_delivery',itemKey:text(row.item_key),itemName:text(row.item_name),projectKey,projectName:projectKey===NO_PROJECT_KEY?NO_PROJECT_LABEL:projectKey.startsWith('site:')?`${text(row.project_name)} (Site)`:text(row.project_name),
+      return withPlace({source:company?'company_delivery':'supplier_delivery' as CompanyDeliveryRow['source'],itemKey:text(row.item_key),itemName:text(row.item_name),projectKey,projectName:projectKey===NO_PROJECT_KEY?NO_PROJECT_LABEL:projectKey.startsWith('site:')?`${text(row.project_name)} (Site)`:text(row.project_name),
         supplierKey:text(row.supplier_key),supplierName:company?(text(row.supplier_name)||COMPANY_SUPPLIER_LABEL):text(row.supplier_name),unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),
-        quantity:number(row.quantity),recordCount:Number(row.record_count),valueCents:row.value_cents==null?null:Number(row.value_cents),pricedCount:Number(row.priced_count),inclusion:inclusionCounts(row)};
+        quantity:number(row.quantity),recordCount:Number(row.record_count),valueCents:row.value_cents==null?null:Number(row.value_cents),pricedCount:Number(row.priced_count),inclusion:inclusionCounts(row)},placeOf(row,projectKey));
     });
   }
 
@@ -130,13 +145,13 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
     if(filters.unitKey){where.push(`${unitKey} = ?`);params.push(filters.unitKey);}
     const rows=await this.db.getAllAsync<Row>(`SELECT json_extract(m.value,'$.movement') movement, ${itemKey} item_key,
         COALESCE(MAX(ci.name), MAX(json_extract(m.value,'$.itemName'))) item_name, r.project_id project_key, MAX(${projectNameSql('p')}) project_name,
-        ${unitKey} unit_key, MAX(json_extract(m.value,'$.unitSymbol')) unit_symbol, SUM(json_extract(m.value,'$.quantity')) quantity, COUNT(*) record_count
+        ${unitKey} unit_key, MAX(json_extract(m.value,'$.unitSymbol')) unit_symbol, SUM(json_extract(m.value,'$.quantity')) quantity, COUNT(*) record_count, ${PLACE_COLUMNS}
       FROM daily_project_reports r JOIN json_each(CASE WHEN json_valid(r.materials_json) AND json_type(r.materials_json) = 'array' THEN r.materials_json ELSE '[]' END) m
-        LEFT JOIN catalog_items ci ON ci.id = json_extract(m.value,'$.itemId') LEFT JOIN projects p ON p.id = r.project_id
+        LEFT JOIN catalog_items ci ON ci.id = json_extract(m.value,'$.itemId') LEFT JOIN projects p ON p.id = r.project_id ${PLACE_JOIN}
       WHERE ${where.join(' AND ')}
       GROUP BY movement, item_key, r.project_id, unit_key`,...params as never[]);
-    return rows.map(row=>({movement:text(row.movement) as CompanyUsageRow['movement'],itemKey:text(row.item_key),itemName:text(row.item_name),projectKey:text(row.project_key),projectName:text(row.project_name),
-      unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),quantity:number(row.quantity),recordCount:Number(row.record_count)}));
+    return rows.map(row=>withPlace({movement:text(row.movement) as CompanyUsageRow['movement'],itemKey:text(row.item_key),itemName:text(row.item_name),projectKey:text(row.project_key),projectName:text(row.project_name),
+      unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),quantity:number(row.quantity),recordCount:Number(row.record_count)},placeOf(row,text(row.project_key))));
   }
 
   /** The original delivered records behind any node, newest last, with their status and history count. */
@@ -191,15 +206,15 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
       SELECT CASE WHEN recs.load_number IS NULL THEN '${LEGACY_SERIES_KEY}' ELSE COALESCE(recs.series_id,'${LEGACY_SERIES_KEY}') END series_key,
         MAX(ls.prefix) series_prefix, COALESCE(MAX(ls.display_name), MAX(recs.load_number_series_name)) series_name,
         recs.item_key, COALESCE(MAX(ci.name), MAX(recs.item_name)) item_name, ${PROJECT_KEY} project_key, COALESCE(MAX(${projectNameSql('p')}), MAX(recs.project_name)) project_name,
-        recs.unit_key, MAX(recs.unit_symbol) unit_symbol, recs.record_status, SUM(recs.quantity) quantity, COUNT(*) load_count
-      FROM recs LEFT JOIN load_number_series ls ON ls.id = recs.series_id LEFT JOIN catalog_items ci ON recs.item_key = 'id:' || ci.id LEFT JOIN projects p ON p.id = recs.project_id
+        recs.unit_key, MAX(recs.unit_symbol) unit_symbol, recs.record_status, SUM(recs.quantity) quantity, COUNT(*) load_count, ${PLACE_COLUMNS}
+      FROM recs LEFT JOIN load_number_series ls ON ls.id = recs.series_id LEFT JOIN catalog_items ci ON recs.item_key = 'id:' || ci.id LEFT JOIN projects p ON p.id = recs.project_id ${PLACE_JOIN}
       WHERE ${where.join(' AND ')}
       GROUP BY series_key, recs.item_key, project_key, recs.unit_key, recs.record_status`,...params as never[]);
     return rows.map(row=>{
       const seriesKey=text(row.series_key);const projectKey=text(row.project_key);
-      return {seriesKey,seriesLabel:seriesKey===LEGACY_SERIES_KEY?LEGACY_SERIES_LABEL:`${text(row.series_prefix)} · ${text(row.series_name)}`,itemKey:text(row.item_key),itemName:text(row.item_name),
+      return withPlace({seriesKey,seriesLabel:seriesKey===LEGACY_SERIES_KEY?LEGACY_SERIES_LABEL:`${text(row.series_prefix)} · ${text(row.series_name)}`,itemKey:text(row.item_key),itemName:text(row.item_name),
         projectKey,projectName:projectKey===NO_PROJECT_KEY?NO_PROJECT_LABEL:text(row.project_name),unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),
-        status:text(row.record_status)==='Cancelled'?'Cancelled':'Active',quantity:number(row.quantity),loadCount:Number(row.load_count)};
+        status:(text(row.record_status)==='Cancelled'?'Cancelled':'Active') as CompanyLoadTotalRow['status'],quantity:number(row.quantity),loadCount:Number(row.load_count)},placeOf(row,projectKey));
     });
   }
 

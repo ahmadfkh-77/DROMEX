@@ -4,6 +4,7 @@ import {SqliteBusinessDocumentRepository} from '../src/data/repositories/SqliteB
 import {SqliteCompanyTotalsRepository} from '../src/data/repositories/SqliteCompanyTotalsRepository';
 import {recordKey} from '../src/domain/businessDocuments';
 import {buildCompanyLoadTree,buildMaterialTree,emptyCompanyTotalsFilters,NO_PROJECT_KEY,summarizeInclusionCounts,treeTotals,unitDifferences} from '../src/domain/companyTotals';
+import {groupByMainProject} from '../src/domain/companyTotalsGroups';
 import {type SqliteTestDatabase} from './support/sqliteTestDatabase';
 import {recordsDatabase} from './support/recordFixtures';
 
@@ -100,6 +101,15 @@ describe('company totals tree',()=>{
     expect(noProject.map(item=>[item.itemName,item.units.map(unit=>unit.delivered?.quantity)])).toEqual([['Sand',[3]]]);
     const dated=await totals.getCompanyTotals({...emptyCompanyTotalsFilters(),fromDate:'2026-09-01'});
     expect(dated.deliveries).toEqual([]);
+  });
+
+  it('Step D (D8): with no sub-projects anywhere, no row or node carries a place and every project stays a single line',async()=>{
+    const {totals}=await setup();
+    const data=await totals.getCompanyTotals(emptyCompanyTotalsFilters());
+    for(const row of [...data.deliveries,...data.usage])expect('place' in row).toBe(false);
+    for(const row of await totals.getCompanyLoadTotals(emptyCompanyTotalsFilters()))expect('place' in row).toBe(false);
+    const sand=buildMaterialTree(data).find(item=>item.itemName==='Sand')!;
+    expect(groupByMainProject(sand.projects).map(entry=>[entry.kind,entry.label])).toEqual(sand.projects.map(project=>['single',project.projectName]));
   });
 
   it('filters by company-load series, leaving out Supplier Loads and use',async()=>{

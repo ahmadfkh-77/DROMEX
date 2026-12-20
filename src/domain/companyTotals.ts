@@ -54,19 +54,28 @@ export type CompanyTotalsFilters = {
 export const emptyCompanyTotalsFilters = (): CompanyTotalsFilters => ({ fromDate: '', toDate: '', itemKey: '', projectKey: '', supplierKey: '', unitKey: '', view: 'all', seriesId: '', inclusion: 'all', customerKeys: [] });
 
 export type DeliverySource = 'supplier_delivery' | 'company_delivery';
+/**
+ * Step D (D8, DEC-593). Where a company-wide project line sits. Present only for a project that belongs to a main project
+ * with sub-projects; a project without sub-projects has no place, so its rows and nodes are exactly as before.
+ * - 'location': a non-archived sub-project of `mainKey`.
+ * - 'main_own': the main project's own records (the main project has non-archived sub-projects).
+ * - 'removed': an archived sub-project. Still counted company-wide, on its own line, outside the main project's total.
+ */
+export type ProjectPlace = { kind: 'location' | 'main_own' | 'removed'; mainKey: string; mainName: string; locationName: string };
 export type CompanyDeliveryRow = {
   source: DeliverySource; itemKey: string; itemName: string; projectKey: string; projectName: string;
   supplierKey: string; supplierName: string; unitKey: string; unitSymbol: string;
   quantity: number; recordCount: number; valueCents: number | null; pricedCount: number; inclusion: InclusionCounts;
+  place?: ProjectPlace;
 };
-export type CompanyUsageRow = { movement: 'used' | 'transported'; itemKey: string; itemName: string; projectKey: string; projectName: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number };
+export type CompanyUsageRow = { movement: 'used' | 'transported'; itemKey: string; itemName: string; projectKey: string; projectName: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number; place?: ProjectPlace };
 export type CompanyTotalsData = { deliveries: CompanyDeliveryRow[]; usage: CompanyUsageRow[]; usageHiddenReason: string | null };
 
 export type Measure = { quantity: number; recordCount: number };
 export type UnitMeasures = { unitKey: string; unitSymbol: string; delivered: Measure | null; used: Measure | null; transported: Measure | null };
 export type RecordedValue = { totalCents: number | null; pricedCount: number; unpricedCount: number };
 export type SupplierNode = { supplierKey: string; supplierName: string; source: DeliverySource; units: (Measure & { unitKey: string; unitSymbol: string })[]; value: RecordedValue; inclusion: InclusionCounts };
-export type ProjectNode = { projectKey: string; projectName: string; units: UnitMeasures[]; value: RecordedValue; inclusion: InclusionCounts; suppliers: SupplierNode[] };
+export type ProjectNode = { projectKey: string; projectName: string; units: UnitMeasures[]; value: RecordedValue; inclusion: InclusionCounts; suppliers: SupplierNode[]; place?: ProjectPlace };
 export type MaterialNode = { itemKey: string; itemName: string; units: UnitMeasures[]; value: RecordedValue; inclusion: InclusionCounts; projects: ProjectNode[] };
 
 const clean = (value: number) => Math.round(value * 1e6) / 1e6;
@@ -86,13 +95,13 @@ const projectOrder = (a: { projectKey: string; projectName: string }, b: { proje
 
 /** Material → Project → Supplier, hiding anything with no records. */
 export function buildMaterialTree(data: CompanyTotalsData): MaterialNode[] {
-  type P = { projectName: string; units: Map<string, UnitMeasures>; value: RecordedValue; inclusion: InclusionCounts; suppliers: Map<string, SupplierNode> };
+  type P = { projectName: string; place?: ProjectPlace; units: Map<string, UnitMeasures>; value: RecordedValue; inclusion: InclusionCounts; suppliers: Map<string, SupplierNode> };
   type M = { itemName: string; units: Map<string, UnitMeasures>; value: RecordedValue; inclusion: InclusionCounts; projects: Map<string, P> };
   const items = new Map<string, M>();
   const material = (key: string, name: string) => { const found = items.get(key); if (found) return found; const made: M = { itemName: name, units: new Map(), value: emptyValue(), inclusion: emptyInclusion(), projects: new Map() }; items.set(key, made); return made; };
-  const project = (entry: M, key: string, name: string) => { const found = entry.projects.get(key); if (found) return found; const made: P = { projectName: name, units: new Map(), value: emptyValue(), inclusion: emptyInclusion(), suppliers: new Map() }; entry.projects.set(key, made); return made; };
+  const project = (entry: M, key: string, name: string, at?: ProjectPlace) => { const found = entry.projects.get(key); if (found) { if (at && !found.place) found.place = at; return found; } const made: P = { projectName: name, ...(at ? { place: at } : {}), units: new Map(), value: emptyValue(), inclusion: emptyInclusion(), suppliers: new Map() }; entry.projects.set(key, made); return made; };
   for (const row of data.deliveries) {
-    const item = material(row.itemKey, row.itemName); const place = project(item, row.projectKey, row.projectName);
+    const item = material(row.itemKey, row.itemName); const place = project(item, row.projectKey, row.projectName, row.place);
     for (const target of [unitOf(item.units, row.unitKey, row.unitSymbol), unitOf(place.units, row.unitKey, row.unitSymbol)]) target.delivered = addMeasure(target.delivered, row.quantity, row.recordCount);
     item.value = addValue(item.value, row); place.value = addValue(place.value, row);
     item.inclusion = addInclusion(item.inclusion, row.inclusion); place.inclusion = addInclusion(place.inclusion, row.inclusion);
@@ -103,7 +112,7 @@ export function buildMaterialTree(data: CompanyTotalsData): MaterialNode[] {
     place.suppliers.set(row.supplierKey, { ...supplier, units: sortUnits(units), value: addValue(supplier.value, row), inclusion: addInclusion(supplier.inclusion, row.inclusion) });
   }
   for (const row of data.usage) {
-    const item = material(row.itemKey, row.itemName); const place = project(item, row.projectKey, row.projectName);
+    const item = material(row.itemKey, row.itemName); const place = project(item, row.projectKey, row.projectName, row.place);
     for (const target of [unitOf(item.units, row.unitKey, row.unitSymbol), unitOf(place.units, row.unitKey, row.unitSymbol)]) {
       if (row.movement === 'used') target.used = addMeasure(target.used, row.quantity, row.recordCount);
       else target.transported = addMeasure(target.transported, row.quantity, row.recordCount);
@@ -114,6 +123,7 @@ export function buildMaterialTree(data: CompanyTotalsData): MaterialNode[] {
     projects: [...entry.projects.entries()].map(([projectKey, place]) => ({
       projectKey, projectName: place.projectName, units: sortUnits(place.units.values()), value: place.value, inclusion: place.inclusion,
       suppliers: [...place.suppliers.values()].sort((a, b) => Number(a.source === 'company_delivery') - Number(b.source === 'company_delivery') || byLabel(a.supplierName, b.supplierName)),
+      ...(place.place ? { place: place.place } : {}),
     })).sort(projectOrder),
   })).sort((a, b) => byLabel(a.itemName, b.itemName) || a.itemKey.localeCompare(b.itemKey));
 }
@@ -128,23 +138,28 @@ export function countCompanyFilters(filters: CompanyTotalsFilters): number {
 export type CompanyLoadTotalRow = {
   seriesKey: string; seriesLabel: string; itemKey: string; itemName: string; projectKey: string; projectName: string;
   unitKey: string; unitSymbol: string; status: 'Active' | 'Cancelled'; quantity: number; loadCount: number;
+  place?: ProjectPlace;
 };
 export type UnitQuantity = { unitKey: string; unitSymbol: string; quantity: number; loadCount: number };
-export type CompanyLoadProjectNode = { projectKey: string; projectName: string; loadCount: number; units: UnitQuantity[]; cancelledCount: number };
-export type CompanyLoadGroupNode = { key: string; label: string; loadCount: number; units: UnitQuantity[]; cancelledCount: number; cancelledUnits: UnitQuantity[]; projects: CompanyLoadProjectNode[] };
+export type CompanyLoadProjectNode = { projectKey: string; projectName: string; loadCount: number; units: UnitQuantity[]; cancelledCount: number; place?: ProjectPlace };
+export type CompanyLoadGroupNode = { key: string; label: string; loadCount: number; units: UnitQuantity[]; cancelledCount: number; cancelledUnits: UnitQuantity[]; projects: CompanyLoadProjectNode[];
+  /** Step D (D8, DEC-593 (5)). Grouped by number series only: the series split by item, so different items are never added together. */
+  items?: CompanyLoadGroupNode[] };
 
 /**
  * Company Load Totals: Series (or Item) → Project. Active loads make the totals; cancelled loads are
- * counted beside them and never added in. Units stay separate.
+ * counted beside them and never added in. Units stay separate. Grouped by series, each group also carries its items
+ * (Series → Item → Project), so a project's figures never add different items together.
  */
 export function buildCompanyLoadTree(rows: readonly CompanyLoadTotalRow[], groupBy: 'series' | 'item'): CompanyLoadGroupNode[] {
-  const groups = new Map<string, { label: string; units: Map<string, UnitQuantity>; cancelled: Map<string, UnitQuantity>; projects: Map<string, { projectName: string; units: Map<string, UnitQuantity>; cancelledCount: number }> }>();
+  const groups = new Map<string, { label: string; rows: CompanyLoadTotalRow[]; units: Map<string, UnitQuantity>; cancelled: Map<string, UnitQuantity>; projects: Map<string, { projectName: string; place?: ProjectPlace; units: Map<string, UnitQuantity>; cancelledCount: number }> }>();
   const add = (map: Map<string, UnitQuantity>, row: CompanyLoadTotalRow) => { const found = map.get(row.unitKey) ?? { unitKey: row.unitKey, unitSymbol: row.unitSymbol, quantity: 0, loadCount: 0 }; map.set(row.unitKey, { ...found, quantity: clean(found.quantity + row.quantity), loadCount: found.loadCount + row.loadCount }); };
   for (const row of rows) {
     const key = groupBy === 'series' ? row.seriesKey : row.itemKey;
-    const group = groups.get(key) ?? { label: groupBy === 'series' ? row.seriesLabel : row.itemName, units: new Map(), cancelled: new Map(), projects: new Map() };
+    const group = groups.get(key) ?? { label: groupBy === 'series' ? row.seriesLabel : row.itemName, rows: [] as CompanyLoadTotalRow[], units: new Map(), cancelled: new Map(), projects: new Map() };
     groups.set(key, group);
-    const place = group.projects.get(row.projectKey) ?? { projectName: row.projectName, units: new Map(), cancelledCount: 0 };
+    group.rows.push(row);
+    const place = group.projects.get(row.projectKey) ?? { projectName: row.projectName, ...(row.place ? { place: row.place } : {}), units: new Map(), cancelledCount: 0 };
     group.projects.set(row.projectKey, place);
     if (row.status === 'Active') { add(group.units, row); add(place.units, row); }
     else { add(group.cancelled, row); place.cancelledCount += row.loadCount; }
@@ -152,8 +167,9 @@ export function buildCompanyLoadTree(rows: readonly CompanyLoadTotalRow[], group
   const count = (map: Map<string, UnitQuantity>) => [...map.values()].reduce((sum, value) => sum + value.loadCount, 0);
   return [...groups.entries()].map(([key, group]) => ({
     key, label: group.label, loadCount: count(group.units), units: sortUnits(group.units.values()), cancelledCount: count(group.cancelled), cancelledUnits: sortUnits(group.cancelled.values()),
-    projects: [...group.projects.entries()].map(([projectKey, place]) => ({ projectKey, projectName: place.projectName, loadCount: count(place.units), units: sortUnits(place.units.values()), cancelledCount: place.cancelledCount }))
+    projects: [...group.projects.entries()].map(([projectKey, place]) => ({ projectKey, projectName: place.projectName, loadCount: count(place.units), units: sortUnits(place.units.values()), cancelledCount: place.cancelledCount, ...(place.place ? { place: place.place } : {}) }))
       .filter((place) => place.loadCount || place.cancelledCount).sort(projectOrder),
+    ...(groupBy === 'series' ? { items: buildCompanyLoadTree(group.rows, 'item') } : {}),
   })).sort((a, b) => Number(a.key === LEGACY_SERIES_KEY) - Number(b.key === LEGACY_SERIES_KEY) || byLabel(a.label, b.label));
 }
 

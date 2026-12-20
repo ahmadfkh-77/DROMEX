@@ -15,6 +15,7 @@ import {
   buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,familyProjectKey,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
   type CompanyTotalsData,type CompanyTotalsFilters,type CustomerChoice,type MaterialNode,type ProjectNode,type SupplierNode,type TotalsView,type UnitMeasures,
 } from '../../../domain/companyTotals';
+import {groupByMainProject,lineName,projectFilterChoices,sumProjectNodes} from '../../../domain/companyTotalsGroups';
 import {contractTotalsHelp,type ContractTotalsTarget} from '../../../domain/contractQuantities';
 import {describeTotalsRange,formatTotalQuantity,validateTotalsFilters,type ProjectFuelFill} from '../../../domain/projectTotals';
 import {companyContactLine,customerBox} from '../../../domain/projectTotalsPdf';
@@ -35,7 +36,7 @@ import {SegmentedChoice} from '../SegmentedChoice';
 import {CustomerFilter} from './CustomerFilter';
 import {DriverPicker,type DriverTotalChoice} from './DriverPicker';
 import {DocumentStartSheet,type StartQuery} from './DocumentStartSheet';
-import {Ledger,LedgerRow,MeasureRow,QuietButton,RecordRow,SummaryBand,styles as parts} from './TotalsParts';
+import {Ledger,LedgerRow,MainProjectCard,MeasureRow,QuietButton,RecordRow,SummaryBand,styles as parts} from './TotalsParts';
 
 /** A project also carries what its Totals PDF header shows: its customer, location and status (read from the project, never recalculated). */
 export type ExplorerScope={kind:'company'}|{kind:'project';projectId:string;projectName:string;customerId?:string;customerName?:string;location?:string|null;status?:string;
@@ -153,7 +154,8 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
     const rows=choiceData?[...choiceData.deliveries,...choiceData.usage]:[];
     return {
       items:unique(rows.map(row=>({id:row.itemKey,label:row.itemName}))),
-      projects:unique(rows.map(row=>({id:row.projectKey,label:row.projectName}))),
+      // Step D (D8). A main project with sub-projects is one choice covering its family; each location stays a choice.
+      projects:unique(projectFilterChoices(rows)),
       suppliers:unique((choiceData?.deliveries??[]).map(row=>({id:row.supplierKey,label:row.supplierName}))),
       units:unique(rows.map(row=>({id:row.unitKey,label:row.unitSymbol}))),
     };
@@ -241,6 +243,8 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
       const title=atRecords?'Loads History':scope.kind==='project'?'Project Totals':onlyCustomer?'Totals':'Company Totals';
       const parts=[onlyCustomer,level.material?.name,scope.kind==='project'?(wholeView?fileSafeName(level.project?locationPlaceName(level.project.key,wholeView):wholeView.main.name):scope.projectName):level.project?.name,level.supplier?.key?level.supplier.name:undefined];
       await exportAndShareTotals({companyName:printed?.companyName||company.companyName,logoUri:printed?printed.logoUri:company.logoUri,title,scope:scope.kind,filters:labels,generatedAt:new Date().toISOString(),includePrices,showProject,fuel,targets,data:current,records:history,loads:summaryScope?projectLoads:undefined,customerName:onlyCustomer,issuedTo:issuedTo(level.supplier,history),contactLine,project,drivers:driverKeys.length?{keys:driverKeys,names:driverNames}:undefined,whole:wholePdf?projectTotalsWhole(current,wholeView,fuel):undefined,
+        // Step D (D8, DEC-593 (4)). Thin column lines on the Company Totals PDF (look only).
+        columnLines:summaryScope,
         fileName:{scopeName:parts.filter(Boolean).join(' ')||null,fromDate:filters.fromDate,toDate:filters.toDate}});
       setExportMessage({kind:'success',text:`${title} PDF ready to share, ${includePrices?'with recorded prices':'without prices'}.`});
     }catch(cause){setExportMessage({kind:'error',text:cause instanceof Error?cause.message:'The PDF could not be created.'});}
@@ -308,8 +312,16 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
         {(materialByLocation(material,wholeView)??[]).map(({node,label},index)=><LedgerRow key={node.projectKey} card first={index===0} name={label} units={node.units} view={filters.view} usageHidden={usageHidden} inclusion={node.inclusion} value={node.value}
           hint="Opens this location’s suppliers and records" onPress={()=>go({material:level.material,project:{key:node.projectKey,name:label}})}/>)}
       </Ledger>:<Ledger separate title="By project" note="Only projects with records for this material appear.">
-        {material.projects.map((value,index)=><LedgerRow key={value.projectKey} card first={index===0} name={value.projectName} units={value.units} view={filters.view} usageHidden={usageHidden} inclusion={value.inclusion} value={value.value}
-          hint="Opens this project’s suppliers and records" onPress={()=>go({material:level.material,project:{key:value.projectKey,name:value.projectName}})}/>)}
+        {/* Step D (D8). A main project's locations are nested under it, its own records last; only the location rows open (DEC-593). */}
+        {groupByMainProject(material.projects).map((entry,index)=>{
+          if(entry.kind==='single')return <LedgerRow key={entry.key} card first={index===0} name={entry.label} units={entry.node.units} view={filters.view} usageHidden={usageHidden} inclusion={entry.node.inclusion} value={entry.node.value}
+            hint="Opens this project’s suppliers and records" onPress={()=>go({material:level.material,project:{key:entry.node.projectKey,name:entry.label}})}/>;
+          const sum=sumProjectNodes(entry.lines.map(line=>line.node));
+          return <MainProjectCard key={`main:${entry.key}`} name={entry.label} units={sum.units} view={filters.view} usageHidden={usageHidden} inclusion={sum.inclusion} value={sum.value}>
+            {entry.lines.map((line,position)=><LedgerRow key={line.node.projectKey} card first={position===0} name={line.label} units={line.node.units} view={filters.view} usageHidden={usageHidden} inclusion={line.node.inclusion} value={line.node.value}
+              hint="Opens this location’s suppliers and records" onPress={()=>go({material:level.material,project:{key:line.node.projectKey,name:lineName(entry.label,line)}})}/>)}
+          </MainProjectCard>;
+        })}
       </Ledger>}
       {filters.view!=='used'?<AppButton label="Show every delivered record" tone="secondary" onPress={()=>go({...level,supplier:ALL_RECORDS})}/>:null}
     </>;

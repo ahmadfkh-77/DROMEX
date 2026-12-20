@@ -78,6 +78,33 @@ export function LedgerRow({name,tag,units,view,usageHidden=false,inclusion,value
   </Pressable>;
 }
 
+/**
+ * Step D (D8, DEC-593 (2)). A main project with its locations nested inside (approved mockup output/step-d-d8-mockups.html):
+ * its figures are the sum of the nested lines. The card itself is not tappable; only the nested location rows open.
+ */
+export function MainProjectCard({name,units,view,usageHidden=false,inclusion,value,children}:{name:string;units:UnitMeasures[];view:TotalsView;usageHidden?:boolean;inclusion?:InclusionCounts|null;value?:RecordedValue|null;children:ReactNode}){
+  const rows=unitFigures(units,view,usageHidden);
+  const showDelivered=view!=='used',showUsed=view!=='delivered'&&!usageHidden;
+  const spoken=`${name}, main project. ${rows.map(row=>[showDelivered?`Delivered ${row.delivered}`:null,showUsed?`Used ${row.used}`:null].filter(Boolean).join(', ')).join('; ')}${inclusion?`. ${summarizeInclusionCounts(inclusion)}`:''}`;
+  return <View style={[styles.card,styles.mainCard]}>
+    <View style={styles.mainSummary} accessible accessibilityLabel={spoken}>
+      <View style={styles.rowHead}>
+        <Text style={[styles.rowName,styles.flex]} accessibilityRole="header">{name}</Text>
+        <Text style={styles.mainTag}>Main project</Text>
+      </View>
+      <View style={styles.figures}>
+        {rows.map(row=><View key={row.unitKey} style={styles.figureLine}>
+          {showDelivered?<View style={[styles.figureCell,styles.deliveredCell]}><Text style={styles.figureLabelDelivered}>Delivered</Text><Text style={[styles.figure,row.delivered==='Not recorded'&&styles.missing]}>{row.delivered}</Text></View>:null}
+          {showUsed?<View style={[styles.figureCell,styles.usedCell]}><Text style={styles.figureLabelUsed}>Used</Text><Text style={[styles.figure,row.used==='Not recorded'&&styles.missing]}>{row.used}</Text></View>:null}
+        </View>)}
+      </View>
+      {inclusion&&inclusion.total?<Text style={styles.rowMeta}>{summarizeInclusionCounts(inclusion)}</Text>:null}
+      {value?<Text style={styles.rowMeta}>{recordedValueLine(value)}</Text>:null}
+    </View>
+    <View style={styles.nested}>{children}</View>
+  </View>;
+}
+
 /** A row for a recorded-use or transported figure, which opens its Daily Report records. */
 export function MeasureRow({label,quantity,unitSymbol,recordCount,first,card=false,onPress}:{label:string;quantity:number;unitSymbol:string;recordCount:number;first:boolean;card?:boolean;onPress:()=>void}){
   return <Pressable onPress={onPress} style={({pressed})=>[styles.measure,card?styles.card:!first&&styles.rowRule,pressed&&styles.pressed]} accessibilityRole="button" accessibilityLabel={`${label}: ${formatTotalQuantity(quantity,unitSymbol)}, ${recordCount} records. View Daily Reports.`}>
@@ -172,6 +199,10 @@ export const styles=StyleSheet.create({
   figureLabelDelivered:{color:colors.navy,fontSize:11,fontWeight:'700'},
   figureLabelUsed:{color:'#6E4B1F',fontSize:11,fontWeight:'700'},
   figure:{color:colors.ink,fontSize:16,fontWeight:'700',fontVariant:['tabular-nums'],marginTop:1},
+  mainCard:{borderColor:colors.navy,padding:12,gap:8},
+  mainSummary:{gap:8,paddingHorizontal:4},
+  mainTag:{color:'#8F321F',fontSize:12,fontWeight:'600'},
+  nested:{gap:8},
 
   measure:{minHeight:56,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingVertical:10},
   measureLabel:{color:colors.ink,fontSize:14,fontWeight:'600'},

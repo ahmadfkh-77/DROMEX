@@ -1,5 +1,6 @@
 import type {CompanyTotalsRecord} from '../data/repositories/CompanyTotalsRepository';
 import {LEGACY_SERIES_KEY,type CompanyLoadGroupNode,type UnitQuantity} from '../domain/companyTotals';
+import {groupByMainProject,sumLoadProjects} from '../domain/companyTotalsGroups';
 import {formatTotalQuantity} from '../domain/projectTotals';
 import {breakAfterHyphens,colgroup,columnWidths} from './pdfColumns';
 import {formatDay,formatRecordedAt,recordTitle} from '../domain/recordFormat';
@@ -20,6 +21,8 @@ const two=(value:number)=>String(value).padStart(2,'0');
 const localDay=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?value.slice(0,10):`${date.getFullYear()}-${two(date.getMonth()+1)}-${two(date.getDate())}`;};
 const localTime=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?'':`${two(date.getHours())}:${two(date.getMinutes())}`;};
 const loadsWord=(count:number)=>`${count} load${count===1?'':'s'}`;
+/** A series' Delivered figure, one line per item (DEC-593 (5)): different items are never added together. */
+const itemUnits=(items:CompanyLoadGroupNode[])=>items.filter(item=>item.units.length).map(item=>`${t(item.label)} ${item.units.map(value=>e(formatTotalQuantity(value.quantity,value.unitSymbol))).join(' · ')}`).join('<br/>')||'—';
 
 function groupKeyOf(record:CompanyTotalsRecord,groupBy:'series'|'item'){
   if(groupBy==='item')return record.snapshot.itemKey;
@@ -39,20 +42,33 @@ export function buildCompanyLoadTotalsHtml(input:CompanyLoadTotalsPdf):string{
     {header:'Quantity',kind:'number',cells:everyActive.map(record=>formatTotalQuantity(record.snapshot.quantity,record.snapshot.unitSymbol))},
     {header:'History',cells:everyActive.map(record=>record.correctionCount?`Corrected ${record.correctionCount}×`:'')},
   ]));
-  const sections=input.groups.map(group=>{
+  // Step D (D8, DEC-593). A main project's locations are grouped under it, "Main project's own records" last, then a
+  // "Total · <main>" row that is the sum of its lines. A removed location stays on its own line, outside that total.
+  // A cancelled load is never in this PDF, so a project (or item, or group) with no Active load has no row, table or section.
+  const projectRows=(projects:CompanyLoadGroupNode['projects'])=>groupByMainProject(projects.filter(project=>project.loadCount>0)).map(entry=>{
+    if(entry.kind==='single')return `<tr><td>${t(entry.label)}</td><td class="num nowrap">${loadsWord(entry.node.loadCount)}</td><td class="num nowrap">${units(entry.node.units)}</td></tr>`;
+    const lines=entry.lines;
+    const sum=sumLoadProjects(lines.map(line=>line.node));
+    return `<tr class="group-row"><td colspan="3">${t(entry.label)}</td></tr>`
+      +lines.map(line=>`<tr class="ind${line.isMainOwn?' own':''}"><td>${t(line.label)}</td><td class="num nowrap">${loadsWord(line.node.loadCount)}</td><td class="num nowrap">${units(line.node.units)}</td></tr>`).join('')
+      +`<tr class="proj-total"><td>Total · ${t(entry.label)}</td><td class="num nowrap">${loadsWord(sum.loadCount)}</td><td class="num nowrap">${units(sum.units)}</td></tr>`;
+  }).join('');
+  const projectsTable=(projects:CompanyLoadGroupNode['projects'],caption:string|null)=>`<table class="projects lines"><colgroup><col style="width:52%"/><col style="width:20%"/><col style="width:28%"/></colgroup><thead>${caption?`<tr class="caption"><th colspan="3">${caption}</th></tr>`:''}<tr><th>Project</th><th class="num">Loads</th><th class="num">Delivered</th></tr></thead><tbody>${projectRows(projects)}</tbody></table>`;
+  const sections=input.groups.filter(group=>group.loadCount>0).map(group=>{
     const own=input.loads.filter(record=>groupKeyOf(record,input.groupBy)===group.key);
     const active=own.filter(record=>record.status==='Active');
-    const projectRows=group.projects.map(project=>`<tr><td>${t(project.projectName)}</td><td class="num nowrap">${loadsWord(project.loadCount)}</td><td class="num nowrap">${units(project.units)}</td></tr>`).join('');
+    // DEC-593 (5). By number series, each item of the series has its own projects table, so different items are never added.
+    const items=input.groupBy==='series'&&group.items?group.items.filter(item=>item.loadCount>0):null;
     const loadRow=(record:CompanyTotalsRecord)=>`<tr><td class="strong">${breakAfterHyphens(e(recordTitle(record.snapshot)))}<div class="muted">Transaction ${e(record.snapshot.reference)}</div></td>
       <td class="nowrap">${e(formatDay(localDay(record.snapshot.recordedAt)))}<div class="muted">${e(localTime(record.snapshot.recordedAt))}</div></td><td>${t(record.snapshot.itemName)}</td><td>${t(record.snapshot.projectName??'No project')}</td><td>${t(record.snapshot.partyName)}</td>
       <td class="num nowrap">${e(formatTotalQuantity(record.snapshot.quantity,record.snapshot.unitSymbol))}</td>
       <td class="history">${record.correctionCount?`Corrected ${record.correctionCount}×`:''}</td></tr>`;
-    const table=(caption:string,rows:CompanyTotalsRecord[])=>rows.length?`<table class="loads">${loadsColgroup}<thead><tr class="caption"><th colspan="7">${t(group.label)} · ${e(caption)}</th></tr>
+    const table=(caption:string,rows:CompanyTotalsRecord[])=>rows.length?`<table class="loads lines">${loadsColgroup}<thead><tr class="caption"><th colspan="7">${t(group.label)} · ${e(caption)}</th></tr>
       <tr><th>Load number</th><th>Date and time</th><th>Item</th><th>Project</th><th>Customer</th><th class="num">Quantity</th><th>History</th></tr></thead><tbody>${rows.map(loadRow).join('')}</tbody></table>`:'';
     return `<section class="group">
       <h2>${t(group.label)}</h2>
-      <div class="summary"><div><span class="label">Loads</span><b>${loadsWord(group.loadCount)}</b></div><div><span class="label">Delivered</span><b>${units(group.units)}</b></div></div>
-      <table class="projects"><colgroup><col style="width:52%"/><col style="width:20%"/><col style="width:28%"/></colgroup><thead><tr><th>Project</th><th class="num">Loads</th><th class="num">Delivered</th></tr></thead><tbody>${projectRows}</tbody></table>
+      <div class="summary"><div><span class="label">Loads</span><b>${loadsWord(group.loadCount)}</b></div><div><span class="label">Delivered</span><b>${items?itemUnits(items):units(group.units)}</b></div></div>
+      ${items?items.map(item=>projectsTable(item.projects,`${t(item.label)} · ${e(loadsWord(item.loadCount))}`)).join(''):projectsTable(group.projects,null)}
       ${table('Loads',active)}
     </section>`;
   }).join('');
@@ -85,6 +101,11 @@ export function buildCompanyLoadTotalsHtml(input:CompanyLoadTotalsPdf):string{
     .loads .muted{overflow-wrap:anywhere}
     .note{color:#5A6570;font-size:8pt;margin-top:6mm}
     .meta{color:#4F5B66;margin:0 0 2mm}
+    table.lines td,table.lines th{border-left:.2mm solid #C3CED9;border-right:.2mm solid #C3CED9}
+    .caption th{border-left:none;border-right:none}
+    tbody tr.group-row td{background:#EAF0F6;font-weight:700}
+    tr.ind td:first-child{padding-left:5mm}tr.own td:first-child{font-style:italic}
+    tbody tr.proj-total td{font-weight:700;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2}
   </style></head><body>
     <div class="head"><div>${input.logo?`<img class="logo" src="${input.logo}" alt=""/>`:''}<b>${t(input.companyName)}</b>${input.contactLine?`<div class="contact">${t(input.contactLine)}</div>`:''}</div>
       <div><h1>Company Load Totals</h1><div class="filters">${e(formatRecordedAt(input.generatedAt))}</div></div></div>

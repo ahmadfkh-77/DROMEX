@@ -1,5 +1,6 @@
 import type {CompanyTotalsRecord} from '../data/repositories/CompanyTotalsRepository';
-import {buildMaterialTree,treeTotals,unitDifferences,type CompanyTotalsData,type MaterialNode,type RecordedValue,type UnitMeasures} from '../domain/companyTotals';
+import {buildMaterialTree,treeTotals,unitDifferences,type CompanyTotalsData,type MaterialNode,type ProjectNode,type RecordedValue,type UnitMeasures} from '../domain/companyTotals';
+import {groupByMainProject,sumProjectNodes,type ProjectEntry} from '../domain/companyTotalsGroups';
 import {contractCountedLabel,type ContractTotalsTarget} from '../domain/contractQuantities';
 import {formatFuelPriceUsd,fuelPriceFromStored,fuelTypeLabels} from '../domain/fuel';
 import {contractModeBadgeHtml} from './contractModeBadge';
@@ -49,7 +50,11 @@ export type TotalsPdf={companyName:string;logo:string|null;title:string;scope:'c
    * the whole project's fuel block. The load lists gain a Location column. Omitted for
    * a sub-project or a project without sub-projects, whose PDF is unchanged.
    */
-  whole?:ProjectTotalsWhole|null};
+  whole?:ProjectTotalsWhole|null;
+  /** Step D (D8, DEC-593 (4)). Thin column lines on every table (Company Totals and Customer Deliveries); look only. */
+  columnLines?:boolean;
+  /** Step D (D8, DEC-593 (6)). Customer Deliveries: use is not recorded per customer, so no Used figure is printed. */
+  hideUsed?:boolean};
 
 const e=(value:unknown)=>String(value??'').replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]??character));
 const t=(value:unknown)=>`<span dir="auto">${e(value)}</span>`;
@@ -88,22 +93,40 @@ function targetTiles(material:MaterialNode,targets:readonly ContractTotalsTarget
   }).join('');
 }
 
-function materialBlock(material:MaterialNode,index:number,showUsed:boolean,prices:boolean,targets:readonly ContractTotalsTarget[]=[]):string{
+function materialBlock(material:MaterialNode,index:number,showUsed:boolean,prices:boolean,targets:readonly ContractTotalsTarget[]=[],
+  /** Step D (D8). Company-wide PDFs: a main project's locations are grouped under it (approved mockup output/step-d-d8-mockups.html). */
+  grouped=false):string{
   const figures=material.units.map(unit=>`<div class="figure">
       <div class="figure-unit">${e(unit.unitSymbol)}</div>
       <div class="figure-cell delivered"><span class="figure-label">Delivered</span><b>${qty(unit.delivered,unit.unitSymbol)}</b></div>
       ${showUsed?`<div class="figure-cell used"><span class="figure-label">Used</span><b>${qty(unit.used,unit.unitSymbol)}</b></div>`:''}
     </div>`).join('');
   const columns=prices?5:4;
-  const deliveredRows=material.projects.filter(project=>project.suppliers.length).map(project=>`<tr class="group-row"><td colspan="${columns}">${t(project.projectName)}</td></tr>`+
-    project.suppliers.flatMap(supplier=>supplier.units.map((unit,position)=>`<tr><td class="indent">${position===0?t(supplier.supplierName):''}</td><td>${e(unit.unitSymbol)}</td>
-      <td class="num">${e(formatTotalQuantity(unit.quantity,unit.unitSymbol))}</td><td class="num">${plural(unit.recordCount,'record')}</td>${prices?`<td class="num">${position===0?value(supplier.value):''}</td>`:''}</tr>`)).join('')).join('');
-  const useRows=showUsed?material.projects.flatMap(project=>{
-    const lines=project.units.filter(unit=>unit.used||unit.transported);
-    const differences=new Map(unitDifferences(project.units).map(line=>[line.unitKey,line.difference]));
-    return lines.map((unit,position)=>`<tr><td>${position===0?t(project.projectName):''}</td><td>${e(unit.unitSymbol)}</td>
+  const supplierRows=(project:ProjectNode,indent:string)=>project.suppliers.flatMap(supplier=>supplier.units.map((unit,position)=>`<tr><td class="${indent}">${position===0?t(supplier.supplierName):''}</td><td>${e(unit.unitSymbol)}</td>
+      <td class="num">${e(formatTotalQuantity(unit.quantity,unit.unitSymbol))}</td><td class="num">${plural(unit.recordCount,'record')}</td>${prices?`<td class="num">${position===0?value(supplier.value):''}</td>`:''}</tr>`)).join('');
+  const useLines=(units:UnitMeasures[],name:string,rowClass:string,repeatName:boolean)=>{
+    const differences=new Map(unitDifferences(units).map(line=>[line.unitKey,line.difference]));
+    return units.filter(unit=>unit.used||unit.transported).map((unit,position)=>`<tr${rowClass?` class="${rowClass}"`:''}><td>${position===0||repeatName?t(name):''}</td><td>${e(unit.unitSymbol)}</td>
       <td class="num">${qty(unit.used,unit.unitSymbol)}</td><td class="num">${unit.transported?e(formatTotalQuantity(unit.transported.quantity,unit.unitSymbol)):''}</td>
-      <td class="num">${differences.has(unit.unitKey)?e(formatTotalQuantity(differences.get(unit.unitKey)!,unit.unitSymbol)):''}</td></tr>`);
+      <td class="num">${differences.has(unit.unitKey)?e(formatTotalQuantity(differences.get(unit.unitKey)!,unit.unitSymbol)):''}</td></tr>`).join('');
+  };
+  const entries:ProjectEntry<ProjectNode>[]=grouped?groupByMainProject(material.projects):material.projects.map(node=>({kind:'single',key:node.projectKey,label:node.projectName,node}));
+  const deliveredRows=entries.map(entry=>{
+    if(entry.kind==='single')return entry.node.suppliers.length?`<tr class="group-row"><td colspan="${columns}">${t(entry.label)}</td></tr>${supplierRows(entry.node,'indent')}`:'';
+    const lines=entry.lines.filter(line=>line.node.suppliers.length);
+    if(!lines.length)return '';
+    // R3. The main project's Total rows are the sum of its location lines above them, per unit; units are never added together.
+    const sum=sumProjectNodes(lines.map(line=>line.node));
+    const totals=sum.units.filter(unit=>unit.delivered).map((unit,position)=>`<tr class="proj-total"><td>Total · ${t(entry.label)}</td><td>${e(unit.unitSymbol)}</td><td class="num">${e(formatTotalQuantity(unit.delivered!.quantity,unit.unitSymbol))}</td><td class="num">${plural(unit.delivered!.recordCount,'record')}</td>${prices?`<td class="num">${position===0?value(sum.value):''}</td>`:''}</tr>`).join('');
+    return `<tr class="group-row"><td colspan="${columns}">${t(entry.label)}</td></tr>`+lines.map(line=>`<tr class="loc-row${line.isMainOwn?' own':''}"><td colspan="${columns}">${t(line.label)}</td></tr>${supplierRows(line.node,'indent2')}`).join('')+totals;
+  }).join('');
+  const useRows=showUsed?entries.map(entry=>{
+    if(entry.kind==='single')return useLines(entry.node.units,entry.label,'',false);
+    const lines=entry.lines.filter(line=>line.node.units.some(unit=>unit.used||unit.transported));
+    if(!lines.length)return '';
+    return `<tr class="group-row"><td colspan="5">${t(entry.label)}</td></tr>`+lines.map(line=>useLines(line.node.units,line.label,line.isMainOwn?'own ind':'ind',false)).join('')
+      // As on the whole-project PDF (D4): the Total's "Delivered minus recorded use" is the main project's delivered minus its used.
+      +useLines(sumProjectNodes(entry.lines.map(line=>line.node)).units,`Total · ${entry.label}`,'proj-total',true);
   }).join(''):'';
   const deliveredTotals=material.units.filter(unit=>unit.delivered).map((unit,position)=>`<tr class="total-row"><td>Total</td><td>${e(unit.unitSymbol)}</td><td class="num">${e(formatTotalQuantity(unit.delivered!.quantity,unit.unitSymbol))}</td><td class="num">${plural(unit.delivered!.recordCount,'record')}</td>${prices?`<td class="num">${position===0?value(material.value):''}</td>`:''}</tr>`).join('');
   return `<section class="block">
@@ -326,7 +349,7 @@ function customerSupplierBoxes(customer:CustomerBox,loads:CompanyTotalsRecord[],
 export function buildTotalsHtml(input:TotalsPdf):string{
   const tree=buildMaterialTree(input.data);
   const whole=treeTotals(tree);
-  const showUsed=!input.data.usageHiddenReason;
+  const showUsed=!input.data.usageHiddenReason&&!input.hideUsed;
   const prices=input.includePrices;
   const showProject=input.showProject!==false;
   const history=input.records??null;
@@ -379,8 +402,11 @@ export function buildTotalsHtml(input:TotalsPdf):string{
     .history.by-day tbody tr:nth-child(even):not(.day-row):not(.total-row) td{background:#FFFFFF}
     .history tbody tr.day-row td{background:#EAF0F6;font-weight:700;color:#173F67;font-size:8.2pt;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2;padding-top:1.8mm;padding-bottom:1.8mm;break-after:avoid}
     .ln{font-weight:700;color:#173F67}.legacy{color:#52606D;font-style:italic;font-weight:400}.ok{color:#2F6B3A;font-weight:700;font-size:7.5pt}${wholeView?`
-    .whole .grid td,.whole .grid th{border:.2mm solid #C3CED9}.whole tr.own td:first-child{font-style:italic}`:''}
-  </style></head><body>
+    .whole .grid td,.whole .grid th{border:.2mm solid #C3CED9}.whole tr.own td:first-child{font-style:italic}`:''}${input.scope==='company'?`
+    tbody tr.loc-row td{font-weight:700;color:#173F67;padding-left:5mm}tr.own td:first-child{font-style:italic}tr.ind td:first-child{padding-left:5mm}td.indent2{padding-left:10mm}
+    tbody tr.proj-total td{font-weight:700;background:#FFFFFF;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2}`:''}${input.columnLines?`
+    .col-lines table.grid td,.col-lines table.grid tr:not(.bar-row) th{border-left:.2mm solid #C3CED9;border-right:.2mm solid #C3CED9}`:''}
+  </style></head><body${input.columnLines?' class="col-lines"':''}>
     <div class="head"><div>${input.logo?`<img class="logo" src="${input.logo}" alt=""/>`:''}<b>${t(input.companyName)}</b>${input.contactLine?`<div class="contact">${t(input.contactLine)}</div>`:''}</div>
       <div class="head-right"><h1>${t(input.title)}</h1>${input.issuedTo?`<div class="subtitle">Issued to: ${t(input.issuedTo)}</div>`:''}${input.customerName?`<div class="subtitle">${t(input.customerName)}</div>`:''}${input.project?`<div class="subtitle">${input.project.customer.label===INTERNAL_PROJECT?t(INTERNAL_PROJECT):`Customer: ${t(input.project.customer.label)}`}</div>`:''}<div class="when">${e(formatRecordedAt(input.generatedAt))}</div></div></div>
     ${input.project?`${wholeView?`<div class="proj"><div><span class="figure-label">Project</span><b>${t(wholeView.mainName)} (whole project)</b></div><div><span class="figure-label">Locations</span><b>${t(wholeView.locationNames.join(', '))}</b></div><div><span class="figure-label">Status</span><b>${e(input.project.status)}</b></div></div>`:`<div class="proj"><div><span class="figure-label">Project</span><b>${t(input.project.name)}</b></div><div><span class="figure-label">Location</span><b>${input.project.location?t(input.project.location):missing}</b></div><div><span class="figure-label">Status</span><b>${e(input.project.status)}</b></div></div>`}
@@ -389,7 +415,7 @@ export function buildTotalsHtml(input:TotalsPdf):string{
     ${input.data.usageHiddenReason&&!history?`<p class="note-plain">${e(input.data.usageHiddenReason)}</p>`:''}
     <div class="tiles">${tiles}</div>
     ${contents?`<nav class="contents"><h3>Contents</h3><ol>${contents}</ol></nav>`:''}
-    ${wholeView?blocks.map((block,index)=>block.html(index+1)).join(''):`${tree.map((material,index)=>materialBlock(material,index+1,showUsed,prices,input.targets??[])).join('')||'<p class="empty">Nothing recorded for these filters.</p>'}
+    ${wholeView?blocks.map((block,index)=>block.html(index+1)).join(''):`${tree.map((material,index)=>materialBlock(material,index+1,showUsed,prices,input.targets??[],input.scope==='company')).join('')||'<p class="empty">Nothing recorded for these filters.</p>'}
     ${input.fuel?fuelBlock(input.fuel,fuelIndex,prices):''}`}
     ${history?historyBlock(history,historyIndex,prices,showProject):''}
     ${summaryLoads.length?loadsDeliveredBlock(summaryLoads,summaryIndex,prices,showProject,byDriver):''}

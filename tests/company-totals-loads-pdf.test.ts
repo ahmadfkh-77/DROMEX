@@ -47,6 +47,14 @@ describe('Company Totals PDF - Loads delivered',()=>{
     expect(history).toContain('data-kind="history"');
     expect(history).not.toContain('data-kind="loads-delivered"');
   });
+  it('Step D (D8): column lines only when asked, and no grouping rows without sub-projects',()=>{
+    const lined=buildTotalsHtml({...base,includePrices:false,loads:[first],columnLines:true});
+    expect(lined).toContain('<body class="col-lines">');
+    expect(lined).toContain('.col-lines table.grid td');
+    const plainBody=buildTotalsHtml({...base,includePrices:false,loads:[first]});
+    expect(plainBody).toContain('<body>');expect(plainBody).not.toContain('.col-lines');
+    for(const html of [lined,plainBody]){expect(html).not.toContain('<tr class="loc-row');expect(html).not.toContain('<tr class="proj-total"');}
+  });
   it('a one-customer export reads Totals with the customer name in bold under the title, never as "Issued to"',()=>{
     const html=buildTotalsHtml({...base,title:'Totals',customerName:'Youssef hashem',includePrices:false,loads:[first,second]});
     expect(html).toContain('<h1><span dir="auto">Totals</span></h1><div class="subtitle"><span dir="auto">Youssef hashem</span></div>');

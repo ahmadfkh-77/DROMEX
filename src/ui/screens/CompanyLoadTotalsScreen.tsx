@@ -7,6 +7,7 @@ import type {LoadNumberSeriesRepository} from '../../data/repositories/LoadNumbe
 import type {ProfileRepository} from '../../data/repositories/ProfileRepository';
 import type {RecordSnapshot} from '../../domain/businessDocuments';
 import {buildCompanyLoadTree,customerFilterLabel,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,type CompanyLoadGroupNode,type CustomerChoice,type CompanyLoadTotalRow,type CompanyTotalsFilters,type UnitQuantity} from '../../domain/companyTotals';
+import {groupByMainProject,lineName,projectFilterChoices,sumLoadProjects} from '../../domain/companyTotalsGroups';
 import {describeTotalsRange,formatTotalQuantity,validateTotalsFilters} from '../../domain/projectTotals';
 import {companyContactLine} from '../../domain/projectTotalsPdf';
 import {exportAndShareCompanyLoadTotals} from '../../services/documentExport';
@@ -39,7 +40,8 @@ export function CompanyLoadTotalsScreen({totals,series,profiles,onBack,onOpenRec
   const[seriesChoices,setSeriesChoices]=useState<Choice[]>([]);
   const[customerChoices,setCustomerChoices]=useState<CustomerChoice[]>([]);
   const[group,setGroup]=useState<CompanyLoadGroupNode|null>(null);
-  const[project,setProject]=useState<{key:string;name:string}|null>(null);
+  /** The project (or location) opened; by number series it is opened within one item of the series (DEC-593 (5)). */
+  const[project,setProject]=useState<{key:string;name:string;itemKey?:string}|null>(null);
   const[loads,setLoads]=useState<CompanyTotalsRecord[]|null>(null);
   const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);const[busy,setBusy]=useState(false);
   const issues=validateTotalsFilters({fromDate:filters.fromDate,toDate:filters.toDate,itemKey:'',supplierKey:'',unitKey:'',view:'all'});
@@ -55,16 +57,16 @@ export function CompanyLoadTotalsScreen({totals,series,profiles,onBack,onOpenRec
 
   const visibleRows=useMemo(()=>rows?.filter(row=>status==='all'||(status==='active'?row.status==='Active':row.status==='Cancelled'))??[],[rows,status]);
   const tree=useMemo(()=>buildCompanyLoadTree(visibleRows,groupBy),[visibleRows,groupBy]);
-  const choices=useMemo(()=>({items:unique((rows??[]).map(row=>({id:row.itemKey,label:row.itemName}))),projects:unique((rows??[]).map(row=>({id:row.projectKey,label:row.projectName}))),units:unique((rows??[]).map(row=>({id:row.unitKey,label:row.unitSymbol})))}),[rows]);
+  const choices=useMemo(()=>({items:unique((rows??[]).map(row=>({id:row.itemKey,label:row.itemName}))),projects:unique(projectFilterChoices(rows??[])),units:unique((rows??[]).map(row=>({id:row.unitKey,label:row.unitSymbol})))}),[rows]);
   const groupFilters=(target:CompanyLoadGroupNode):CompanyTotalsFilters=>groupBy==='series'?{...filters,seriesId:target.key}:{...filters,itemKey:target.key};
   const currentGroup=group?tree.find(value=>value.key===group.key)??null:null;
 
   useEffect(()=>{
     if(!currentGroup||!project){setLoads(null);return;}
     let active=true;setLoads(null);
-    totals.listCompanyLoads({...groupFilters(currentGroup),projectKey:project.key},status).then(found=>{if(active)setLoads(found);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Loads could not be loaded.');});
+    totals.listCompanyLoads({...groupFilters(currentGroup),projectKey:project.key,...(project.itemKey?{itemKey:project.itemKey}:{})},status).then(found=>{if(active)setLoads(found);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Loads could not be loaded.');});
     return()=>{active=false;};
-  },[currentGroup?.key,project?.key,status,filters,groupBy]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[currentGroup?.key,project?.key,project?.itemKey,status,filters,groupBy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const back=()=>{if(project){setProject(null);return;}if(group){setGroup(null);return;}onBack();};
   // Phase 5. The Header company for this PDF; the PDF always lists Active loads only, whatever the Status filter on screen.
@@ -107,25 +109,54 @@ export function CompanyLoadTotalsScreen({totals,series,profiles,onBack,onOpenRec
           {loads.map((record,index)=><RecordRow key={record.key} record={record} first={index===0} onOpen={()=>onOpenRecord(record.snapshot)}/>)}
         </Ledger>:<EmptyState title="No loads" body="No loads match these filters."/>}
       </>
-      :currentGroup?<Ledger title="By project" note={`${currentGroup.label}: ${loadsWord(currentGroup.loadCount)}${currentGroup.units.length?` · ${unitText(currentGroup.units)}`:''}`}>
-        {currentGroup.projects.map((value,index)=><GroupRow key={value.projectKey} first={index===0} title={value.projectName} count={value.loadCount} units={value.units} cancelled={value.cancelledCount} onPress={()=>setProject({key:value.projectKey,name:value.projectName})}/>)}
-      </Ledger>
+      // Step D (D8, DEC-593 (5)). By number series the series is split by item, so a project's figures never add different items.
+      :currentGroup?(groupBy==='series'&&currentGroup.items?<>{currentGroup.items.map(item=><ProjectLedger key={item.key} title={`${item.label} · by project`} group={item}
+          onOpen={(key,name)=>setProject({key,name,itemKey:item.key})}/>)}</>
+        :<ProjectLedger title="By project" group={currentGroup} onOpen={(key,name)=>setProject({key,name})}/>)
       :tree.length?<Ledger title={groupBy==='series'?'By number series':'By item'}>
-        {tree.map((value,index)=><GroupRow key={value.key} first={index===0} title={value.label} count={value.loadCount} units={value.units} cancelled={value.cancelledCount} onPress={()=>setGroup(value)}/>)}
+        {tree.map((value,index)=><GroupRow key={value.key} first={index===0} title={value.label} count={value.loadCount} units={value.units} lines={groupBy==='series'?itemLines(value):undefined} cancelled={value.cancelledCount} onPress={()=>setGroup(value)}/>)}
       </Ledger>:<EmptyState title="No company loads" body="No company loads match these filters."/>}
     {!issues.length&&rows?<>{exportHeader.picker}{status==='cancelled'?<Feedback kind="warning">Your Status filter shows only cancelled loads. PDFs never include cancelled loads, so choose Active or Both to export.</Feedback>:<AppButton label="Export PDF" tone="secondary" onPress={()=>void exportPdf()} busy={busy} hint="Every series or item, project and active load for these filters. Cancelled loads are never in a PDF."/>}</>:null}
   </AppPage>;
 }
 
-function GroupRow({title,count,units,cancelled,first,onPress}:{title:string;count:number;units:UnitQuantity[];cancelled:number;first:boolean;onPress:()=>void}){
-  return <Pressable onPress={onPress} style={({pressed})=>[styles.row,!first&&parts.rowRule,pressed&&parts.pressed]} accessibilityRole="button" accessibilityLabel={`${title}: ${loadsWord(count)}, ${unitText(units)||'nothing delivered'}${cancelled?`, ${cancelled} cancelled, not counted`:''}`}>
+/** A series' figures, one line per item and unit (DEC-593 (5)): different items are never added together. */
+const itemLines=(group:CompanyLoadGroupNode)=>(group.items??[]).flatMap(item=>item.units.map(unit=>`${item.label} · ${formatTotalQuantity(unit.quantity,unit.unitSymbol)}`));
+
+function GroupRow({title,count,units,lines,cancelled,first,indent=false,onPress}:{title:string;count:number;units:UnitQuantity[];
+  /** Figures as written lines in place of `units` (a number series split by item). */
+  lines?:string[];cancelled:number;first:boolean;indent?:boolean;onPress:()=>void}){
+  const figures=lines??units.map(unit=>formatTotalQuantity(unit.quantity,unit.unitSymbol));
+  return <Pressable onPress={onPress} style={({pressed})=>[styles.row,indent&&styles.indent,!first&&parts.rowRule,pressed&&parts.pressed]} accessibilityRole="button" accessibilityLabel={`${title}: ${loadsWord(count)}, ${figures.join(' · ')||'nothing delivered'}${cancelled?`, ${cancelled} cancelled, not counted`:''}`}>
     <View style={parts.flex}>
       <Text style={styles.rowTitle}>{title}</Text>
       <Text style={styles.rowMeta}>{loadsWord(count)}{cancelled?` · ${cancelled} cancelled, not counted`:''}</Text>
     </View>
-    <View style={styles.figures}>{units.length?units.map(unit=><Text key={unit.unitKey} style={styles.figure}>{formatTotalQuantity(unit.quantity,unit.unitSymbol)}</Text>):<Text style={[styles.figure,parts.missing]}>None active</Text>}</View>
+    <View style={styles.figures}>{figures.length?figures.map((text,index)=><Text key={`${index}:${text}`} style={styles.figure}>{text}</Text>):<Text style={[styles.figure,parts.missing]}>None active</Text>}</View>
     <Text style={parts.chevron}>›</Text>
   </Pressable>;
+}
+
+/**
+ * Step D (D8, DEC-593). One group's projects: a main project's locations are nested under it, "Main project's own records"
+ * last. The main project's row is the sum of its lines and is not tappable; only the location rows open (DEC-593 (2)).
+ */
+function ProjectLedger({title,group,onOpen}:{title:string;group:CompanyLoadGroupNode;onOpen:(key:string,name:string)=>void}){
+  let row=0;
+  return <Ledger title={title} note={`${group.label}: ${loadsWord(group.loadCount)}${group.units.length?` · ${unitText(group.units)}`:''}`}>
+    {groupByMainProject(group.projects).flatMap(entry=>{
+      if(entry.kind==='single'){const first=row++===0;return [<GroupRow key={entry.key} first={first} title={entry.label} count={entry.node.loadCount} units={entry.node.units} cancelled={entry.node.cancelledCount} onPress={()=>onOpen(entry.node.projectKey,entry.label)}/>];}
+      const sum=sumLoadProjects(entry.lines.map(line=>line.node));const first=row++===0;
+      return [<View key={`main:${entry.key}`} style={[styles.row,styles.mainRow,!first&&parts.rowRule]} accessible accessibilityLabel={`${entry.label}, main project: ${loadsWord(sum.loadCount)}, ${unitText(sum.units)||'nothing delivered'}${sum.cancelledCount?`, ${sum.cancelledCount} cancelled, not counted`:''}`}>
+          <View style={parts.flex}>
+            <Text style={styles.rowTitle}>{entry.label}</Text>
+            <Text style={styles.rowMeta}>{loadsWord(sum.loadCount)}{sum.cancelledCount?` · ${sum.cancelledCount} cancelled, not counted`:''}</Text>
+          </View>
+          <View style={styles.figures}>{sum.units.length?sum.units.map(unit=><Text key={unit.unitKey} style={styles.figure}>{formatTotalQuantity(unit.quantity,unit.unitSymbol)}</Text>):<Text style={[styles.figure,parts.missing]}>None active</Text>}</View>
+        </View>,
+        ...entry.lines.map(line=><GroupRow key={line.node.projectKey} first={false} indent title={line.label} count={line.node.loadCount} units={line.node.units} cancelled={line.node.cancelledCount} onPress={()=>onOpen(line.node.projectKey,lineName(entry.label,line))}/>)];
+    })}
+  </Ledger>;
 }
 
 const styles=StyleSheet.create({
@@ -140,6 +171,7 @@ const styles=StyleSheet.create({
   dates:{flexDirection:'row',flexWrap:'wrap',gap:10},date:{flexGrow:1,flexBasis:140,minWidth:0},
   row:{minHeight:64,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:16,paddingVertical:12},
   rowTitle:{color:colors.ink,fontSize:15,fontWeight:'700'},
+  mainRow:{backgroundColor:'#EEF3F8'},indent:{paddingLeft:32},
   rowMeta:{color:'#4F5B66',fontSize:12,marginTop:2},
   figures:{alignItems:'flex-end',flexShrink:0,maxWidth:'45%'},
   figure:{color:colors.ink,fontSize:15,fontWeight:'700',fontVariant:['tabular-nums']},

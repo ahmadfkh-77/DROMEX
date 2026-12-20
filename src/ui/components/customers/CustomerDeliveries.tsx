@@ -16,7 +16,8 @@ import {DatePickerField} from '../DatePickerField';
 import {FocusedSheet,SheetActions} from '../FocusedSheet';
 import {SearchableSelect} from '../SearchableSelect';
 import {SegmentedChoice} from '../SegmentedChoice';
-import {LedgerRow,styles as parts} from '../totals/TotalsParts';
+import {LedgerRow,MainProjectCard,styles as parts} from '../totals/TotalsParts';
+import {groupByMainProject,lineName,projectFilterChoices,sumProjectNodes} from '../../../domain/companyTotalsGroups';
 
 type Choice={id:string;label:string};
 const unique=(values:Choice[])=>[...new Map(values.map(value=>[value.id,value])).values()].sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base',numeric:true}));
@@ -66,7 +67,7 @@ export function CustomerDeliveries({customer,totals,profiles,onOpenRecord,onOpen
   const material:MaterialNode|undefined=drill.material?tree.find(value=>value.itemKey===drill.material!.key):undefined;
   const project:ProjectNode|undefined=material&&drill.project?material.projects.find(value=>value.projectKey===drill.project!.key):undefined;
   const choices=useMemo(()=>{const rows=choiceData?.deliveries??[];return {
-    items:unique(rows.map(row=>({id:row.itemKey,label:row.itemName}))),projects:unique(rows.map(row=>({id:row.projectKey,label:row.projectName})))};},[choiceData]);
+    items:unique(rows.map(row=>({id:row.itemKey,label:row.itemName}))),projects:unique(projectFilterChoices(rows))};},[choiceData]);
   const set=(patch:Partial<CustomerDeliveryScope>)=>{setScope(current=>({...current,...patch}));setDrill({});};
   const active=countCustomerDeliveryFilters(scope);
   const rangeLabel=describeTotalsRange(scope.fromDate,scope.toDate);
@@ -80,6 +81,8 @@ export function CustomerDeliveries({customer,totals,profiles,onOpenRecord,onOpen
       const names={project:choices.projects.find(value=>value.id===scope.projectKey)?.label,item:choices.items.find(value=>value.id===scope.itemKey)?.label};
       await exportAndShareTotals({companyName:chosen?chosen.list.companyName:company.companyName,logoUri:chosen?chosen.list.logoUri:company.logoUri,contactLine:chosen?chosen.list.contactLine:companyContactLine(company),title:'Customer Deliveries',scope:'company',
         filters:customerDeliveryLabels(customer.name,scope,names),generatedAt:new Date().toISOString(),includePrices:exportPrices==='with',showProject:true,data:current,records:history,issuedTo:customer.name,
+        // Step D (D8, DEC-593 (4), (6)). Column lines, and no "Used: Not recorded": use is not recorded per customer.
+        columnLines:true,hideUsed:true,
         fileName:{scopeName:customer.name,fromDate:scope.fromDate,toDate:scope.toDate}});
       setExportOpen(false);
       setMessage({kind:'success',text:`Customer Deliveries PDF ready to share, ${exportPrices==='with'?'with recorded prices':'without prices'}.`});
@@ -120,8 +123,14 @@ export function CustomerDeliveries({customer,totals,profiles,onOpenRecord,onOpen
         {!drill.material?(tree.length?tree.map((value,index)=><LedgerRow key={value.itemKey} card first={index===0} name={value.itemName} units={value.units} view="delivered" usageHidden
           hint="Shows the projects this material was delivered to" onPress={()=>setDrill({material:{key:value.itemKey,name:value.itemName}})}/>)
           :<EmptyState title="Nothing delivered" body={active?'No loads were delivered to this customer for these filters.':'No loads have been delivered to this customer yet.'}/>)
-          :!drill.project&&material?material.projects.map((value,index)=><LedgerRow key={value.projectKey} card first={index===0} name={value.projectName} units={value.units} view="delivered" usageHidden
-            hint="Shows the loads delivered to this project" onPress={()=>setDrill({material:drill.material,project:{key:value.projectKey,name:value.projectName}})}/>):null}
+          // Step D (D8, DEC-593). A main project's locations are nested under it, its own records last; only the location cards open.
+          :!drill.project&&material?groupByMainProject(material.projects).map((entry,index)=>entry.kind==='single'
+            ?<LedgerRow key={entry.key} card first={index===0} name={entry.label} units={entry.node.units} view="delivered" usageHidden
+              hint="Shows the loads delivered to this project" onPress={()=>setDrill({material:drill.material,project:{key:entry.node.projectKey,name:entry.label}})}/>
+            :<MainProjectCard key={`main:${entry.key}`} name={entry.label} units={sumProjectNodes(entry.lines.map(line=>line.node)).units} view="delivered" usageHidden>
+              {entry.lines.map((line,position)=><LedgerRow key={line.node.projectKey} card first={position===0} name={line.label} units={line.node.units} view="delivered" usageHidden
+                hint="Shows the loads delivered to this location" onPress={()=>setDrill({material:drill.material,project:{key:line.node.projectKey,name:lineName(entry.label,line)}})}/>)}
+            </MainProjectCard>):null}
         {drill.project&&project?<LedgerRow card first name={project.projectName} units={project.units} view="delivered" usageHidden hint="Totals for this project" onPress={()=>undefined}/>:null}
         {records.length?<>
           <Text style={styles.listTitle} accessibilityRole="header">{listTitle} · {records.length}</Text>
