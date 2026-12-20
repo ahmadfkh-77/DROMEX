@@ -103,6 +103,9 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'device_revoked',
   'device_revocation_refused',
   'device_credential_reused',
+  // The Owner's password-and-code confirmation (DEC-602).
+  'owner_confirmed',
+  'owner_confirmation_failed',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

@@ -113,7 +113,7 @@ export interface AuthenticatedIdentity {
   /**
    * The session this identity came from: Better Auth's internal identifier,
    * never the token, and when the full password-and-code sign-in that began
-   * it happened. Device registration and removal use its age as freshness.
+   * it happened.
    */
   session: { id: string; createdAt: Date };
 }

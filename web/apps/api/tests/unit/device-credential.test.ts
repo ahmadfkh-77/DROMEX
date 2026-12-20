@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEVICE_IDLE_EXPIRY_DAYS,
+  PREVIOUS_CREDENTIAL_SECONDS,
   decidePresentation,
   deriveNextCredential,
   deviceUsableFor,
@@ -43,6 +44,7 @@ function stateAfter(credentials: string[], overrides: Partial<DeviceState> = {})
     previousHash: previous === null ? null : hashDeviceCredential(previous),
     createdAt: new Date(NOW - DAY),
     lastUsedAt: new Date(NOW - 60_000),
+    rotatedAt: previous === null ? null : new Date(NOW - 60_000),
     revokedAt: null,
     ...overrides,
   };
@@ -193,5 +195,19 @@ describe('who may use a device', () => {
     expect(deviceUsableFor({ ...owner, mfaCompletedAt: new Date(NOW - 1000) }, device)).toBe(false);
     expect(deviceUsableFor({ ...owner, credentialsChangedAt: new Date(NOW - 1000) }, device)).toBe(false);
     expect(deviceUsableFor({ ...owner, sessionsRevokedAt: new Date(NOW - 1000) }, device)).toBe(false);
+  });
+
+  it('keeps the replaced key for fifteen minutes from the swap, then refuses it without revoking', () => {
+    const credentials = ['41', '41'];
+    const first = issueFirstCredential(credentials[0]!, KEYS);
+    const second = deriveNextCredential(parsed(first), KEYS, 0);
+    const windowMs = PREVIOUS_CREDENTIAL_SECONDS * 1000;
+    const swapped = (ageMs: number | null) => stateAfter([first, second], { rotatedAt: ageMs === null ? null : new Date(NOW - ageMs) });
+
+    expect(PREVIOUS_CREDENTIAL_SECONDS).toBe(900);
+    expect(decidePresentation(swapped(windowMs), parsed(first), NOW)).toEqual({ kind: 'repeat' });
+    expect(decidePresentation(swapped(windowMs + 1), parsed(first), NOW)).toEqual({ kind: 'refuse' });
+    expect(decidePresentation(swapped(null), parsed(first), NOW)).toEqual({ kind: 'refuse' });
+    expect(decidePresentation(swapped(windowMs + 1), parsed(second), NOW)).toEqual({ kind: 'rotate' });
   });
 });

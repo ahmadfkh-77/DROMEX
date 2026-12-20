@@ -44,6 +44,7 @@ function deviceRow(credential: string, overrides: Record<string, unknown> = {}) 
     previous_credential_hash: null,
     created_at: new Date(NOW.getTime() - 86_400_000),
     last_used_at: new Date(NOW.getTime() - 60_000),
+    rotated_at: null,
     revoked_at: null,
     revoked_reason: null,
     db_now: NOW,
@@ -98,7 +99,7 @@ describe('device registry statements', () => {
 
     const second = deriveNextCredential(parseDeviceCredential(first)!, KEYS, 0);
     const repeated = scriptedPool(
-      deviceRow(second, { previous_credential_hash: hashDeviceCredential(first) }),
+      deviceRow(second, { previous_credential_hash: hashDeviceCredential(first), rotated_at: new Date(NOW.getTime() - 60_000) }),
     );
     await createDeviceRegistry({ pool: repeated.pool, audit, keys: KEYS }).present(first, null);
 

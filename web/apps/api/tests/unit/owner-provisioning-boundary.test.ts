@@ -184,6 +184,7 @@ describe('Owner provisioning isolation from the running server', () => {
         ['POST /api/owner/accounts/:userId/enable', 'owner'],
         ['POST /api/owner/accounts/:userId/sessions/:sessionRef/revoke', 'owner'],
         ['POST /api/owner/accounts/:userId/sessions/revoke-all', 'owner'],
+        ['POST /api/owner/confirmation', 'owner'],
         ['POST /api/owner/devices', 'owner'],
         ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
         ['POST /api/owner/invitations', 'owner'],

@@ -33,6 +33,9 @@ import type { Principal } from '../auth/principal.ts';
  */
 
 export const DEVICE_CREDENTIAL_VERSION = 'dxc1';
+/** How long a replaced credential still repeats that swap (DEC-604). */
+export const PREVIOUS_CREDENTIAL_SECONDS = 15 * 60;
+
 export const DEVICE_IDLE_EXPIRY_DAYS = 180;
 export const DEVICE_IDLE_EXPIRY_MS = DEVICE_IDLE_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
 
@@ -65,6 +68,8 @@ export interface DeviceState {
   previousHash: Buffer | null;
   createdAt: Date;
   lastUsedAt: Date;
+  /** When the current credential replaced the previous one. */
+  rotatedAt: Date | null;
   revokedAt: Date | null;
 }
 
@@ -175,7 +180,11 @@ export function decidePresentation(state: DeviceState, parsed: ParsedDeviceCrede
     return sameHash(presented, state.currentHash) ? { kind: 'rotate' } : { kind: 'reuse', reason: 'credential_mismatch' };
   }
   if (parsed.generation === state.generation - 1) {
-    return sameHash(presented, state.previousHash) ? { kind: 'repeat' } : { kind: 'reuse', reason: 'credential_mismatch' };
+    if (!sameHash(presented, state.previousHash)) return { kind: 'reuse', reason: 'credential_mismatch' };
+    // A lost reply is answered again only for a short window from the swap.
+    // After it the old credential is refused, which alone is not theft.
+    const age = state.rotatedAt === null ? Number.POSITIVE_INFINITY : nowMs - state.rotatedAt.getTime();
+    return age <= PREVIOUS_CREDENTIAL_SECONDS * 1000 ? { kind: 'repeat' } : { kind: 'refuse' };
   }
   if (parsed.generation < state.generation - 1) return { kind: 'reuse', reason: 'superseded_credential' };
   // A genuine credential newer than anything stored: the server database was

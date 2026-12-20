@@ -304,7 +304,7 @@ describe('security audit writer', () => {
 
   it('names exactly the same event vocabulary in migration 0012 as in the writer', async () => {
     const { readFile } = await import('node:fs/promises');
-    const sql = await readFile(new URL('../../migrations/dromex/0012_dromex_device_signin.sql', import.meta.url), 'utf8');
+    const sql = await readFile(new URL('../../migrations/dromex/0013_dromex_owner_confirmation.sql', import.meta.url), 'utf8');
     const list = /ADD CONSTRAINT dromex_audit_event_event_type_check CHECK \(event_type IN \(([\s\S]*?)\)\);/.exec(sql);
     expect(list).not.toBeNull();
     const types = [...list![1]!.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);

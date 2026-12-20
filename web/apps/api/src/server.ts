@@ -12,7 +12,10 @@ import {
   registerAuthRoutes,
   type AuthRoutesDependencies,
 } from './auth/http.ts';
+import { registerConfirmationRoutes, type ConfirmationFactors } from './auth/confirmation-http.ts';
 import { deriveServerKeys } from './auth/derived-keys.ts';
+import { createOwnerConfirmation } from './auth/owner-confirmation.ts';
+import { createRecoveryAttemptLimit } from './auth/recovery-attempts.ts';
 import { createAuth } from './auth/instance.ts';
 import { createPasswordAttemptLimiter } from './auth/password-attempts.ts';
 import { commonPasswordBlocklistSize } from './auth/password-policy.ts';
@@ -120,6 +123,26 @@ function recoveryBackendOf(api: unknown): RecoveryBackend {
   };
 }
 
+interface ConfirmationServerApi {
+  verifyPassword(input: { headers: Headers; body: { password: string }; asResponse: true }): Promise<Response>;
+  verifyTOTP(input: { headers: Headers; body: { code: string }; asResponse: true }): Promise<Response>;
+}
+
+/**
+ * Server-side Better Auth calls for the Owner's confirmation, never routed.
+ * Neither counts attempts for a signed-in user, so the confirmation route does.
+ */
+function confirmationFactorsOf(api: unknown): ConfirmationFactors {
+  const factorApi = api as ConfirmationServerApi;
+  if (typeof factorApi?.verifyPassword !== 'function' || typeof factorApi.verifyTOTP !== 'function') {
+    throw new Error('The configured authentication system lacks the Owner confirmation API.');
+  }
+  return {
+    password: (headers, password) => factorApi.verifyPassword({ headers, body: { password }, asResponse: true }),
+    code: (headers, code) => factorApi.verifyTOTP({ headers, body: { code }, asResponse: true }),
+  };
+}
+
 const LOG_REDACTIONS = [
   'req.headers.cookie',
   'req.headers.authorization',
@@ -169,6 +192,12 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     throw cause;
   }
   const signInAttempts = createSignInAttemptGate(passwordAttempts);
+  // Recovery and the Owner's confirmation count apart from sign-in (DEC-602,
+  // DEC-603): the same table, each under its own key.
+  const attemptsFor = (purpose: 'confirmation-attempt' | 'recovery-attempt' | 'recovery-address-attempt') =>
+    createPasswordAttemptLimiter(pool, deriveServerKeys(options.auth.secrets, purpose)[0]!, Date.now, {
+      onPruneError: (code) => app.log.error({ errorCode: code }, 'password attempt pruning failed'),
+    });
 
   let auth: ReturnType<typeof createAuth>;
   try {
@@ -278,7 +307,21 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
 
   // Owner recovery (DEC-436). Registered before the authentication routes so
   // its sign-out hooks are in place for them.
-  registerRecoveryRoutes(app, { ...authDependencies, recovery, audit, recoveryBackend });
+  registerRecoveryRoutes(app, {
+    ...authDependencies,
+    recovery,
+    audit,
+    recoveryBackend,
+    recoveryAttempts: createRecoveryAttemptLimit(attemptsFor('recovery-attempt'), attemptsFor('recovery-address-attempt')),
+  });
+  const confirmation = createOwnerConfirmation(pool);
+  registerConfirmationRoutes(app, {
+    auth: authDependencies,
+    factors: confirmationFactorsOf(auth.api),
+    confirmation,
+    attempts: attemptsFor('confirmation-attempt'),
+    audit,
+  });
   registerAuthRoutes(app, authDependencies);
   registerInvitationRoutes(app, invitations);
   registerAccountRoutes(app, accounts);
@@ -290,10 +333,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   // as long as the old secret is retained.
   registerDeviceRoutes(app, {
     auth: authDependencies,
-    // Ends the registering sign-in session through Better Auth's own session
-    // store, then confirms it is gone: Better Auth's sign-out route reports
-    // success even when its session deletion failed.
-    sessions: sessionControl,
+    confirmation,
     devices: createDeviceRegistry({
       pool,
       audit,

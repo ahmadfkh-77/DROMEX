@@ -1,3 +1,4 @@
+import type { RecoveryAttemptLimit } from './recovery-attempts.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { PASSWORD_MAX_LENGTH } from './config.ts';
@@ -81,6 +82,8 @@ export interface RecoveryRoutesDependencies extends AuthRoutesDependencies {
   recovery: OwnerRecovery;
   audit: SecurityAudit;
   recoveryBackend: RecoveryBackend;
+  /** Recovery's own password attempt limit (DEC-603). */
+  recoveryAttempts: RecoveryAttemptLimit;
 }
 
 interface RecoveryContext {
@@ -94,12 +97,6 @@ declare module 'fastify' {
   interface FastifyRequest {
     dromexRecovery: RecoveryContext | null;
     dromexRecoverySignOut: string | null;
-    /**
-     * The recovering account's sign-in name, read from Better Auth's verified
-     * session by the recovery gate. Used only as the password attempt key's
-     * input (section 26.2); never logged, audited, or returned.
-     */
-    dromexRecoverySignInName: string | null;
   }
 }
 
@@ -236,7 +233,6 @@ function signedOutCookies(deps: RecoveryRoutesDependencies): string[] {
 function recoveryGateFor(step: OpenRecoveryStep, deps: RecoveryRoutesDependencies) {
   return async (request: FastifyRequest): Promise<boolean> => {
     request.dromexRecovery = null;
-    request.dromexRecoverySignInName = null;
     if (!hasTrustedOrigin(request, deps)) return false;
 
     const token = requestCookie(request, deps.cookies.sessionToken);
@@ -272,7 +268,6 @@ function recoveryGateFor(step: OpenRecoveryStep, deps: RecoveryRoutesDependencie
     if (found.step !== step) return false;
 
     request.dromexRecovery = { recovery: found, actor, sessionPair };
-    request.dromexRecoverySignInName = view.user.email;
     return true;
   };
 }
@@ -281,7 +276,6 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryRoute
   assertRecoveryDependencies(deps);
   app.decorateRequest('dromexRecovery', null);
   app.decorateRequest('dromexRecoverySignOut', null);
-  app.decorateRequest('dromexRecoverySignInName', null);
 
   // A sign-out by a recovery session abandons the recovery. The session is
   // identified before sign-out destroys it, and the abandonment is recorded
@@ -439,14 +433,12 @@ async function startReplacement(request: FastifyRequest, reply: FastifyReply, de
   const password = readPassword(request.body);
   if (password === null) return reply.code(401).send(UNAUTHORIZED);
 
-  // Section 26.2: this step verifies the password again (through Better
-  // Auth's disableTwoFactor), so it shares the per-account attempt limit.
+  // DEC-603: this step checks the password again (through Better Auth's
+  // disableTwoFactor), under recovery's own limit, per account and address.
   // The attempt is reserved before the step is claimed, so a refusal here
   // leaves the recovery exactly where it was.
-  const signInName = request.dromexRecoverySignInName;
-  if (signInName === null) return reply.code(401).send(UNAUTHORIZED);
   const reservation = await attempt(request, 'checking the password attempt limit failed', () =>
-    deps.passwordAttempts.reserve(signInName),
+    deps.recoveryAttempts.reserve(context.actor.userId, request.ip),
   );
   if (reservation === null) return reply.code(500).send(INTERNAL_ERROR);
   if (!reservation.allowed) {
@@ -487,7 +479,7 @@ async function startReplacement(request: FastifyRequest, reply: FastifyReply, de
 
   // The password verified: the count is cleared. A failure to clear leaves it
   // to expire with its window.
-  await attempt(request, 'clearing the password attempt count failed', () => deps.passwordAttempts.clear(signInName));
+  await attempt(request, 'clearing the password attempt count failed', () => deps.recoveryAttempts.clear(context.actor.userId));
 
   // Better Auth rotated the session while disabling the factor.
   const enrolmentCookies = liveSessionCookies(disabled, deps);

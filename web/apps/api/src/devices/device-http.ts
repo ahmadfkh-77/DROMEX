@@ -6,37 +6,33 @@ import {
   UNAUTHORIZED,
   errorName,
   expiredCookie,
+  requestCookie,
   type AuthRoutesDependencies,
   type AuthenticatedIdentity,
 } from '../auth/http.ts';
+import type { OwnerConfirmation } from '../auth/owner-confirmation.ts';
 import { DEVICE_IDLE_EXPIRY_DAYS } from './device-credential.ts';
 import type { DevicePlatform, DeviceRegistry } from './device-registry.ts';
 
 /**
- * Device sign-in over HTTP (section 26.2, DEC-580, DEC-593 (3), DEC-601).
+ * Device sign-in over HTTP (section 26.2, DEC-580, DEC-601, DEC-602).
  * Four routes, and nothing else:
  *
- * 1. `POST /api/owner/devices` (`owner`): from an Owner sign-in at most ten
- *    minutes old (password and authenticator code), registers one device,
- *    then deletes that sign-in session by its identifier through Better
- *    Auth's session store, confirms it is gone, and expires its cookie. The
- *    app keeps only the device credential. Better Auth's sign-out route is not
- *    used: in 1.7.4 it reports success even when its deletion failed. If the
- *    session is not confirmed gone, the device is withdrawn and no credential
- *    is returned.
+ * 1. `POST /api/owner/devices` (`owner`): from an Owner session that has just
+ *    given the password and a code again (`POST /api/owner/confirmation`).
+ *    The confirmation is used up, so it adds one device. The session is then
+ *    signed out and the same cookie is checked to find no session: Better Auth
+ *    1.7.4's sign-out reports success even when its deletion failed. If it is
+ *    not confirmed gone, the device is withdrawn and no credential returned.
  * 2. `GET /api/owner/devices` (`owner`): the Owner's devices. No credential
  *    or hash is ever shown.
- * 3. `POST /api/owner/devices/:deviceId/revoke` (`owner`): removing a device
- *    is an account action, so it needs a sign-in at most ten minutes old.
+ * 3. `POST /api/owner/devices/:deviceId/revoke` (`owner`): needs a
+ *    confirmation at most ten minutes old.
  * 4. `POST /api/device/credential` (`device-credential`): exchanges a device
  *    credential, sent in the body, for the next one. No cookie or session is
  *    read, no Origin is required (a device is not a browser and the body is
  *    not an ambient credential, so there is nothing to forge cross-site), and
  *    every refusal is one generic 401.
- *
- * DROMEX has no password-and-code re-check yet (DEC-497 is not implemented),
- * so "fresh" here means the session itself began with a full password and
- * authenticator sign-in no more than ten minutes ago.
  *
  * Origin: the Owner routes are cookie-authenticated, so the authentication
  * guard requires an exact trusted Origin on every POST, as for every Owner
@@ -45,14 +41,13 @@ import type { DevicePlatform, DeviceRegistry } from './device-registry.ts';
  * convention, not a security control.
  */
 
-export const FRESH_SIGN_IN_SECONDS = 10 * 60;
 const EXPIRES_IN_SECONDS = DEVICE_IDLE_EXPIRY_DAYS * 24 * 60 * 60;
 const OWNER_DEVICES_PATH = '/api/owner/devices';
 const DEVICE_CREDENTIAL_PATH = '/api/device/credential';
 const BODY_LIMIT = 1024;
 
 const INVALID_REQUEST = { error: 'invalid_request' } as const;
-const REAUTHENTICATION_REQUIRED = { error: 'reauthentication_required' } as const;
+const CONFIRMATION_REQUIRED = { error: 'confirmation_required' } as const;
 const PLATFORMS = new Set<DevicePlatform>(['android', 'windows']);
 const DEVICE_ID = /^[1-9][0-9]{0,17}$/;
 /** A control character, or a bidirectional embedding, override, or isolate, which could disguise the name. */
@@ -63,14 +58,7 @@ const AUDITABLE_ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
 export interface DeviceRoutesDependencies {
   auth: AuthRoutesDependencies;
   devices: DeviceRegistry;
-  /**
-   * Better Auth's session store, through the Owner's session-control port
-   * (DEC-431). `revokeSession` deletes one session of the user and answers
-   * whether it found one.
-   */
-  sessions: { revokeSession(userId: string, sessionId: string): Promise<boolean> };
-  /** The clock sign-in sessions are stamped with. */
-  now?: () => number;
+  confirmation: Pick<OwnerConfirmation, 'isRecent' | 'consume'>;
 }
 
 function addressOf(request: FastifyRequest): string | null {
@@ -110,18 +98,25 @@ function isEmptyBody(body: unknown): boolean {
 export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDependencies): void {
   if (typeof deps?.devices?.present !== 'function') throw new Error('Device sign-in requires the device registry.');
   if (typeof deps.auth?.backend?.getSession !== 'function') throw new Error('Device sign-in requires the authentication backend.');
-  if (typeof deps.sessions?.revokeSession !== 'function') throw new Error('Device sign-in requires the session store.');
-  const now = deps.now ?? Date.now;
+  if (typeof deps.confirmation?.consume !== 'function' || typeof deps.confirmation.isRecent !== 'function') {
+    throw new Error('Device sign-in requires the Owner confirmation.');
+  }
 
   const noStore = async (_request: FastifyRequest, reply: FastifyReply, payload: unknown) => {
     reply.header('cache-control', 'no-store');
     return payload;
   };
 
-  /** A sign-in at most ten minutes old, on the clock Better Auth stamps sessions with. */
-  function isFresh(identity: AuthenticatedIdentity): boolean {
-    const age = now() - identity.session.createdAt.getTime();
-    return Number.isFinite(age) && age >= 0 && age <= FRESH_SIGN_IN_SECONDS * 1000;
+  /** Signs out the registering session, then checks its cookie finds nothing. Throws unless confirmed. */
+  async function endSession(request: FastifyRequest): Promise<void> {
+    const name = deps.auth.cookies.sessionToken;
+    const token = requestCookie(request, name);
+    if (token === null) throw new Error('The registering session cookie is missing.');
+    const headers = () => new Headers({ cookie: `${name}=${token}` });
+    const signedOut = await deps.auth.backend.signOut(headers());
+    await signedOut.body?.cancel();
+    const check = await deps.auth.backend.getSession(headers());
+    if (!check.ok || (await check.json()) !== null) throw new Error('The registering session was not confirmed gone.');
   }
 
   /** The guard filled the identity; the Owner is checked again here (DEC-428). */
@@ -130,17 +125,17 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
     return identity !== null && identity.principal.isOwner === true ? identity : null;
   }
 
-  async function refuseStale(
+  async function refuseUnconfirmed(
     request: FastifyRequest,
     reply: FastifyReply,
     identity: AuthenticatedIdentity,
     type: 'device_registration_refused' | 'device_revocation_refused',
     deviceId: string | null,
   ) {
-    await deps.devices.recordRefusal(actorOf(identity), type, 'session_not_fresh', addressOf(request), deviceId).catch((error: unknown) => {
+    await deps.devices.recordRefusal(actorOf(identity), type, 'not_confirmed', addressOf(request), deviceId).catch((error: unknown) => {
       request.log.warn({ errorName: errorName(error) }, 'recording a device refusal failed');
     });
-    return reply.code(403).send(REAUTHENTICATION_REQUIRED);
+    return reply.code(403).send(CONFIRMATION_REQUIRED);
   }
 
   app.post(
@@ -151,10 +146,11 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
       if (identity === null) return reply.code(403).send(FORBIDDEN);
       const input = readRegistration(request.body);
       if (input === null) return reply.code(400).send(INVALID_REQUEST);
-      if (!isFresh(identity)) return refuseStale(request, reply, identity, 'device_registration_refused', null);
-
       let registered;
       try {
+        if (!(await deps.confirmation.consume(identity.user.id, identity.session.id))) {
+          return await refuseUnconfirmed(request, reply, identity, 'device_registration_refused', null);
+        }
         registered = await deps.devices.register(actorOf(identity), input, addressOf(request));
       } catch (error) {
         request.log.error({ errorName: errorName(error) }, 'registering a device failed');
@@ -166,13 +162,8 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
 
       // The sign-in session that registered the device ends now. Without that,
       // the device would hold a full Owner session as well as its credential.
-      // The first deletion must find it (the store's listing is limited, so
-      // "not found" is not "gone"), and a second one must find nothing.
       try {
-        const ended = await deps.sessions.revokeSession(identity.user.id, identity.session.id);
-        if (!ended || (await deps.sessions.revokeSession(identity.user.id, identity.session.id))) {
-          throw new Error('The registering session was not confirmed gone.');
-        }
+        await endSession(request);
       } catch (error) {
         request.log.error({ errorName: errorName(error) }, 'ending the registering session failed');
         await deps.devices.abandonRegistration(actorOf(identity), registered.deviceId, addressOf(request)).catch((abandonError: unknown) => {
@@ -211,8 +202,10 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
       if (!isEmptyBody(request.body)) return reply.code(400).send(INVALID_REQUEST);
       const { deviceId } = request.params;
       if (!DEVICE_ID.test(deviceId)) return reply.code(404).send({ error: 'not_found' });
-      if (!isFresh(identity)) return refuseStale(request, reply, identity, 'device_revocation_refused', deviceId);
       try {
+        if (!(await deps.confirmation.isRecent(identity.user.id, identity.session.id))) {
+          return await refuseUnconfirmed(request, reply, identity, 'device_revocation_refused', deviceId);
+        }
         const result = await deps.devices.revoke(actorOf(identity), deviceId, addressOf(request));
         if (result.ok) return reply.send({ device: result.device });
         if (result.error === 'forbidden') return reply.code(403).send(FORBIDDEN);

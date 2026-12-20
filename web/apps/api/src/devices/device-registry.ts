@@ -110,6 +110,7 @@ interface DeviceRow {
   previous_credential_hash: Buffer | null;
   created_at: Date;
   last_used_at: Date;
+  rotated_at: Date | null;
   revoked_at: Date | null;
   revoked_reason: DeviceRevocationReason | null;
   db_now: Date;
@@ -118,7 +119,7 @@ interface DeviceRow {
 const PRINCIPAL = `SELECT status, is_owner, mfa_completed_at, credentials_changed_at, sessions_revoked_at
                      FROM dromex_principal WHERE user_id = $1`;
 const DEVICE_COLUMNS = `id::text AS id, user_id, platform, name, credential_generation::text AS credential_generation,
-                        current_credential_hash, previous_credential_hash, created_at, last_used_at, revoked_at,
+                        current_credential_hash, previous_credential_hash, created_at, last_used_at, rotated_at, revoked_at,
                         revoked_reason, clock_timestamp() AS db_now`;
 const DATABASE_ID = /^[1-9][0-9]{0,17}$/;
 
@@ -146,6 +147,7 @@ function stateOf(row: DeviceRow): DeviceState {
     previousHash: row.previous_credential_hash,
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
+    rotatedAt: row.rotated_at,
     revokedAt: row.revoked_at,
   };
 }
@@ -369,6 +371,7 @@ export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDepend
                       SET credential_generation = credential_generation + 1,
                           previous_credential_hash = current_credential_hash,
                           current_credential_hash = $2,
+                          rotated_at = clock_timestamp(),
                           last_used_at = GREATEST(last_used_at, clock_timestamp())
                     WHERE id = $1 AND revoked_at IS NULL AND credential_generation = $3
                     RETURNING last_used_at`,

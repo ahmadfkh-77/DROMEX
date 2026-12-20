@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -640,7 +640,7 @@ describe('DROMEX migration mechanism', () => {
     });
     const before = await snapshot();
 
-    const result = await applyMigrations(pool, migrations);
+    const result = await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0012'));
     expect(result.applied).toEqual(['0012']);
     expect(await snapshot()).toEqual(before);
     const devices = await pool.query(`SELECT device_id FROM dromex_audit_event WHERE device_id IS NOT NULL`);
@@ -649,7 +649,8 @@ describe('DROMEX migration mechanism', () => {
 
   it('applies 0012 idempotently: running its SQL again changes nothing', async () => {
     const migrations = await loadDromexMigrations();
-    await applyMigrations(pool, migrations);
+    // Up to 0012 only: 0013 legitimately replaces the audit vocabulary again.
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0012'));
     const sql = migrations.find((migration) => migration.id === '0012')!.sql;
     const shape = async () =>
       (
@@ -1187,6 +1188,8 @@ describe('DROMEX migration mechanism', () => {
       'dromex_device',
       'dromex_migration',
       'dromex_owner_bootstrap',
+      // Migration 0013 (DEC-602).
+      'dromex_owner_confirmation',
       'dromex_owner_recovery',
       // Migration 0012 (section 26.2).
       'dromex_password_attempt',

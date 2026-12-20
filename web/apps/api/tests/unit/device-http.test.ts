@@ -9,7 +9,7 @@ import {
   type AuthRoutesDependencies,
 } from '../../src/auth/http.ts';
 import type { Principal } from '../../src/auth/principal.ts';
-import { FRESH_SIGN_IN_SECONDS, registerDeviceRoutes } from '../../src/devices/device-http.ts';
+import { registerDeviceRoutes } from '../../src/devices/device-http.ts';
 import type { DeviceRegistry, DeviceView } from '../../src/devices/device-registry.ts';
 import { registerRouteAccessGuard } from '../../src/routeAccess.ts';
 import { TEST_BASE_URL, TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN } from '../helpers/auth-settings.ts';
@@ -32,19 +32,27 @@ function jsonResponse(status: number, body: unknown, setCookies: string[] = []):
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function backend(sessionAgeMs: number) {
+/** How signing out behaves: it works, silently leaves the session, or the check after it fails. */
+type SessionEnd = 'gone' | 'left' | 'fails';
+
+function backend(sessionAgeMs: number, sessionEnd: SessionEnd) {
+  let stored = true;
   return {
     handle: vi.fn(async () => jsonResponse(404, {})),
-    getSession: vi.fn(async (headers: Headers) =>
-      (headers.get('cookie') ?? '').includes(`${COOKIES.sessionToken}=owner-signed-session`)
+    getSession: vi.fn(async (headers: Headers) => {
+      if (!stored && sessionEnd === 'fails') return jsonResponse(500, {});
+      return stored && (headers.get('cookie') ?? '').includes(`${COOKIES.sessionToken}=owner-signed-session`)
         ? jsonResponse(200, {
             session: { id: 'session_internal_id', createdAt: new Date(NOW - sessionAgeMs).toISOString() },
             user: { id: 'user_owner', name: 'Synthetic Owner', email: 'owner@synthetic.invalid', twoFactorEnabled: true },
           })
-        : jsonResponse(200, null),
-    ),
+        : jsonResponse(200, null);
+    }),
     // Better Auth 1.7.4's sign-out answers 200 even when its deletion failed: never relied on here.
-    signOut: vi.fn(async () => jsonResponse(200, { success: true })),
+    signOut: vi.fn(async (_headers: Headers) => {
+      if (sessionEnd !== 'left') stored = false;
+      return jsonResponse(200, { success: true });
+    }),
   } satisfies AuthBackend;
 }
 
@@ -103,35 +111,34 @@ const apps: FastifyInstance[] = [];
 async function buildApp(
   options: {
     sessionAgeMs?: number;
-    /** How the registering session's deletion behaves: really gone, silently left in place, or failing. */
-    sessionEnd?: 'gone' | 'left' | 'fails' | 'unlisted';
+    /** Whether the Owner confirmed this session with password and code in the last ten minutes. */
+    confirmed?: boolean;
+    sessionEnd?: SessionEnd;
     devices?: DeviceRegistry;
     principal?: Principal;
     logStream?: Writable;
   } = {},
 ) {
-  const auth = backend(options.sessionAgeMs ?? 60_000);
+  const auth = backend(options.sessionAgeMs ?? 60_000, options.sessionEnd ?? 'gone');
   const devices = options.devices ?? registry();
   const deps = authDeps(auth, options.principal);
-  let stored = true;
-  const sessions = {
-    revokeSession: vi.fn(async (_userId: string, _sessionId: string) => {
-      if (options.sessionEnd === 'fails') throw new Error('synthetic session store failure');
-      // A session missing from the store's (limited) listing: nothing is found or deleted.
-      if (options.sessionEnd === 'unlisted') return false;
-      const found = stored;
-      // Like Better Auth's sign-out route: a deletion that fails quietly leaves the row.
-      if (options.sessionEnd !== 'left') stored = false;
-      return found;
+  let confirmed = options.confirmed ?? true;
+  const confirmation = {
+    isRecent: vi.fn(async () => confirmed),
+    // One confirmation adds one device.
+    consume: vi.fn(async () => {
+      const had = confirmed;
+      confirmed = false;
+      return had;
     }),
   };
   const app = Fastify({ logger: options.logStream ? { level: 'trace', stream: options.logStream } : false });
   registerRouteAccessGuard(app);
   registerAuthenticationGuard(app, deps);
-  registerDeviceRoutes(app, { auth: deps, devices, sessions, now: () => NOW });
+  registerDeviceRoutes(app, { auth: deps, devices, confirmation });
   await app.ready();
   apps.push(app);
-  return { app, auth, devices, sessions };
+  return { app, auth, devices, confirmation };
 }
 
 const browser = { origin: TEST_TRUSTED_ORIGIN, 'content-type': 'application/json' };
@@ -173,22 +180,22 @@ describe('device routes (section 26.2)', () => {
       ['POST /api/owner/devices', 'owner'],
       ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
     ]);
-    expect(FRESH_SIGN_IN_SECONDS).toBe(600);
   });
 
   describe('registration', () => {
-    it('returns no credential when the registering session is not found to delete', async () => {
-      const { app, devices } = await buildApp({ sessionEnd: 'unlisted' });
+    it('adds one device per confirmation', async () => {
+      const { app, devices, confirmation } = await buildApp({ sessionEnd: 'left' });
 
-      const response = await register(app);
+      await register(app);
+      const second = await register(app);
 
-      expect(response.statusCode).toBe(500);
-      expect(response.body).not.toContain(CREDENTIAL);
-      expect(devices.abandonRegistration).toHaveBeenCalled();
+      expect(second.statusCode).toBe(403);
+      expect(devices.register).toHaveBeenCalledOnce();
+      expect(confirmation.consume).toHaveBeenCalledWith('user_owner', 'session_internal_id');
     });
 
     it('registers a device from a fresh Owner sign-in, then ends that sign-in session', async () => {
-      const { app, devices, sessions } = await buildApp({ sessionAgeMs: 5 * 60_000 });
+      const { app, auth, devices } = await buildApp({ sessionAgeMs: 5 * 60_000 });
 
       const response = await register(app);
 
@@ -200,36 +207,34 @@ describe('device routes (section 26.2)', () => {
         { name: 'Owner phone', platform: 'android' },
         '127.0.0.1',
       );
-      // The sign-in session is deleted by its identifier, the deletion is
-      // confirmed (a second attempt finds nothing), and its cookie expired.
-      expect(sessions.revokeSession.mock.calls).toEqual([
-        ['user_owner', 'session_internal_id'],
-        ['user_owner', 'session_internal_id'],
-      ]);
+      // Signed out, then checked: the same cookie no longer finds a session.
+      expect(auth.signOut).toHaveBeenCalledOnce();
+      expect(auth.signOut.mock.calls[0]![0].get('cookie')).toBe(SESSION_COOKIE);
+      expect(auth.getSession.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(auth.signOut.mock.invocationCallOrder[0]!);
       expect(setCookies(response.headers['set-cookie']).some((cookie) => cookie.startsWith(`${COOKIES.sessionToken}=;`) && /Max-Age=0/.test(cookie))).toBe(true);
     });
 
-    it('refuses a sign-in older than ten minutes, records why, and registers nothing', async () => {
+    it('refuses a sign-in that was not confirmed, records why, and registers nothing', async () => {
       const devices = registry();
-      const { app, sessions } = await buildApp({ sessionAgeMs: FRESH_SIGN_IN_SECONDS * 1000 + 1, devices });
+      const { app, auth } = await buildApp({ confirmed: false, devices });
 
       const response = await register(app);
 
       expect(response.statusCode).toBe(403);
-      expect(response.json()).toEqual({ error: 'reauthentication_required' });
+      expect(response.json()).toEqual({ error: 'confirmation_required' });
       expect(devices.register).not.toHaveBeenCalled();
-      expect(sessions.revokeSession).not.toHaveBeenCalled();
+      expect(auth.signOut).not.toHaveBeenCalled();
       expect(devices.recordRefusal).toHaveBeenCalledWith(
         { userId: 'user_owner', name: 'Synthetic Owner' },
         'device_registration_refused',
-        'session_not_fresh',
+        'not_confirmed',
         '127.0.0.1',
         null,
       );
     });
 
-    it('accepts a sign-in exactly ten minutes old', async () => {
-      const { app } = await buildApp({ sessionAgeMs: FRESH_SIGN_IN_SECONDS * 1000 });
+    it('accepts a confirmed session', async () => {
+      const { app } = await buildApp();
       expect((await register(app)).statusCode).toBe(201);
     });
 
@@ -303,22 +308,22 @@ describe('device routes (section 26.2)', () => {
       expect(response.body).not.toContain('dxc1');
     });
 
-    it('removes a device only from a sign-in at most ten minutes old', async () => {
+    it('removes a device only from a confirmed session', async () => {
       const fresh = await buildApp({ sessionAgeMs: 60_000 });
       const ok = await fresh.app.inject({ method: 'POST', url: '/api/owner/devices/41/revoke', headers: { ...browser, cookie: SESSION_COOKIE }, payload: {} });
       expect(ok.statusCode).toBe(200);
       expect(ok.json().device.status).toBe('revoked');
       expect(fresh.devices.revoke).toHaveBeenCalledWith({ userId: 'user_owner', name: 'Synthetic Owner' }, '41', '127.0.0.1');
 
-      const stale = await buildApp({ sessionAgeMs: FRESH_SIGN_IN_SECONDS * 1000 + 1 });
+      const stale = await buildApp({ confirmed: false });
       const refused = await stale.app.inject({ method: 'POST', url: '/api/owner/devices/41/revoke', headers: { ...browser, cookie: SESSION_COOKIE }, payload: {} });
       expect(refused.statusCode).toBe(403);
-      expect(refused.json()).toEqual({ error: 'reauthentication_required' });
+      expect(refused.json()).toEqual({ error: 'confirmation_required' });
       expect(stale.devices.revoke).not.toHaveBeenCalled();
       expect(stale.devices.recordRefusal).toHaveBeenCalledWith(
         { userId: 'user_owner', name: 'Synthetic Owner' },
         'device_revocation_refused',
-        'session_not_fresh',
+        'not_confirmed',
         '127.0.0.1',
         '41',
       );
