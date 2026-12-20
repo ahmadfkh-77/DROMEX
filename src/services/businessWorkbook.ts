@@ -7,6 +7,8 @@ import {
   type WorkbookCell,
   type WorkbookRow,
 } from '../domain/businessReports';
+import { ALL_LOCATIONS_LABEL, PROJECT_GROUPS_SHEET, projectGroupRows, sortByProjectPlace } from '../domain/businessProjectGroups';
+import { MAIN_OWN_RECORDS_LABEL } from '../domain/projectPlace';
 
 export type WorkbookLocale = 'en' | 'ar';
 export type ChartSpec = {
@@ -121,6 +123,9 @@ const ARABIC_LABELS: Record<string, string> = {
   'Base Gross Volume m³': 'حجم القاعدة الإجمالي م³', 'Base Deduction m³': 'خصم القاعدة م³', 'Base Net Volume m³': 'صافي حجم القاعدة م³',
   'Recorded Quantity': 'الكمية المسجلة', 'Quantity Unit': 'وحدة الكمية', 'Manual Override': 'تعديل يدوي', 'Consumption Date': 'تاريخ الاستهلاك', 'Events On This Date': 'أحداث هذا التاريخ', 'Curing Note': 'ملاحظة المعالجة',
   'Wall Layers': 'طبقات الجدار', Phase: 'المرحلة', Layer: 'الطبقة', 'Layer Bottom Thickness m': 'سماكة الطبقة السفلية م', 'Layer Top Thickness m': 'سماكة الطبقة العلوية م',
+  // Step D, D9 (DEC-591): locations grouped under their main project.
+  'Main Project ID': 'معرف المشروع الرئيسي', 'Main Project': 'المشروع الرئيسي', 'Project Groups': 'مجموعات المشاريع', 'Row Type': 'نوع الصف',
+  Source: 'المصدر', Records: 'السجلات', 'Unpriced Records': 'السجلات غير المسعرة',
   'Wall Bottom Thickness m': 'سماكة الجدار السفلية م', 'Wall Top Thickness m': 'سماكة الجدار العلوية م', 'Wall Gross Volume m³': 'حجم الجدار الإجمالي م³', 'Wall Layer Count': 'عدد طبقات الجدار',
 };
 
@@ -134,7 +139,11 @@ const ARABIC_VALUES: Record<string, string> = {
   'Customer receivable': 'ذمم العملاء', 'Supplier payable': 'ذمم الموردين', 'Load sales': 'مبيعات الأحمال',
   'Supplier loads': 'أحمال الموردين', Loads: 'الأحمال', 'Fuel movements': 'حركات الوقود', 'Daily reports': 'التقارير اليومية',
   Delivered: 'الوقود المورد', 'Equipment fills': 'تعبئة المعدات',
+  [MAIN_OWN_RECORDS_LABEL]: 'سجلات المشروع الرئيسي نفسه', [ALL_LOCATIONS_LABEL]: 'كل المواقع مع سجلات المشروع الرئيسي نفسه',
+  'Company loads': 'أحمال الشركة',
 };
+/** Translated only in the "Project Groups" `Level` column: "Project" and "Location" are also stored values elsewhere. */
+const ARABIC_LEVELS: Record<string, string> = { Location: 'الموقع', Project: 'المشروع' };
 
 const abortError = () => { const error = new Error('Workbook export cancelled.'); error.name = 'AbortError'; return error; };
 const checkCancelled = (signal?: AbortSignal) => { if (signal?.aborted) throw abortError(); };
@@ -151,6 +160,11 @@ const summary = (data: BusinessReportData): WorkbookRow[] => [
   { Metric: 'Supplier payable USD', Value: money(data.suppliers, 'Remaining USD') }, { Metric: 'Current fuel litres', Value: data.fuelMovements.at(-1)?.['Balance After Litres'] ?? 0 },
   { Metric: 'Projects', Value: data.projects.length }, { Metric: 'Daily reports', Value: data.dailyReports.length },
 ];
+
+const placeDictionary: WorkbookRow[] = [
+  { Sheet: 'Main Project ID, Main Project, Location', Purpose: `Last columns of each per-record sheet. Filled for a project with sub-projects: the main project, and the location or "${MAIN_OWN_RECORDS_LABEL}". Empty otherwise.` },
+];
+const groupsDictionary: WorkbookRow = { Sheet: PROJECT_GROUPS_SHEET, Purpose: 'Subtotals of active loads per location and per project, for each material and unit. Units, materials, company loads and supplier loads are never added together. Deleted sub-projects are left out.' };
 
 const dictionary: WorkbookRow[] = [
   { Sheet: 'Loads and Sales', Purpose: 'One row per confirmed outgoing load; amounts and quantities are numeric.' },
@@ -191,7 +205,24 @@ function chartSheet(name: string, rows: WorkbookRow[], title: string, categoryKe
   return { name, rows, charts: [{ title, categoryKey, valueKeys, direction }] };
 }
 
-function englishSheetsForBusinessReport(kind: BusinessReportKind, data: BusinessReportData): SheetSpec[] {
+/** DEC-591 (D9). The "Project Groups" sheet, only when a record belongs to a project with sub-projects. */
+function projectGroupsSheets(kind: BusinessReportKind, data: BusinessReportData): SheetSpec[] {
+  const company = { label: 'Company loads' as const, rows: data.loads, quantityKey: 'Billed Quantity' };
+  const supplier = { label: 'Supplier loads' as const, rows: data.quarryPurchases, quantityKey: 'Quantity' };
+  const sources = kind === 'loads' ? [company] : kind === 'quarry' ? [supplier] : kind === 'projects' || kind === 'analysis' ? [company, supplier] : [];
+  const rows = projectGroupRows(data, sources);
+  return rows.length ? [{ name: PROJECT_GROUPS_SHEET, rows }] : [];
+}
+
+/** The workbook's copy of the data with each per-record list in project order. Totals and charts do not depend on order. */
+function inProjectOrder(data: BusinessReportData): BusinessReportData {
+  const sorted = (rows: WorkbookRow[]) => sortByProjectPlace(rows, data);
+  // Fuel movements stay chronological: the sheet is a running tank balance.
+  return { ...data, loads: sorted(data.loads), quarryPurchases: sorted(data.quarryPurchases), payments: sorted(data.payments), projects: sortByProjectPlace(data.projects, data, 'Project'), dailyReports: sorted(data.dailyReports), materials: sorted(data.materials) };
+}
+
+function englishSheetsForBusinessReport(kind: BusinessReportKind, source: BusinessReportData): SheetSpec[] {
+  const data = inProjectOrder(source), groups = projectGroupsSheets(kind, data);
   const payments = (types: string[]) => data.payments.filter((row) => types.includes(String(row['Target Type'])));
   const overview: SheetSpec = { name: 'Report Overview', rows: [
     { 'Report information': 'Report title', Details: businessReportLabels[kind] },
@@ -200,24 +231,24 @@ function englishSheetsForBusinessReport(kind: BusinessReportKind, data: Business
     { 'Report information': 'Export contents', Details: 'Only records matching the scope below are included.' },
     ...(data.activeFilters ?? [{ Filter: 'Scope', Value: 'All records' }]).map((row) => ({ 'Report information': String(row.Filter), Details: row.Value ?? null })),
   ] };
-  if (kind === 'loads') return [overview, { name: 'Summary', rows: summary(data).slice(0, 5) }, chartSheet('Charts', groupedRows(data.loads, 'Item', ['Final Total USD'], ['Sales USD']), 'Load sales by item (USD)', 'Item', ['Sales USD']), { name: 'Loads and Sales', rows: data.loads }, { name: 'Payment Details', rows: payments(['load']) }];
+  if (kind === 'loads') return [overview, { name: 'Summary', rows: summary(data).slice(0, 5) }, chartSheet('Charts', groupedRows(data.loads, 'Item', ['Final Total USD'], ['Sales USD']), 'Load sales by item (USD)', 'Item', ['Sales USD']), { name: 'Loads and Sales', rows: data.loads }, { name: 'Payment Details', rows: payments(['load']) }, ...groups];
   if (kind === 'customers') return [overview, chartSheet('Charts', data.customers.length ? data.customers.slice().sort((a, b) => Number(b['Remaining USD'] ?? 0) - Number(a['Remaining USD'] ?? 0)).slice(0, 10).map((row) => ({ Customer: row.Customer ?? null, 'Billed USD': row['Total Billed USD'] ?? null, 'Paid USD': row['Total Paid USD'] ?? null, 'Remaining USD': row['Remaining USD'] ?? null })) : [{ Customer: 'No matching records', 'Billed USD': 0, 'Paid USD': 0, 'Remaining USD': 0 }], 'Customer balances (USD)', 'Customer', ['Billed USD', 'Paid USD', 'Remaining USD'], 'bar'), { name: 'Customer Summary', rows: data.customers }, { name: 'Payment Details', rows: payments(['load', 'openingBalance']).filter((value) => value['Customer ID']) }, { name: 'Opening Balances', rows: data.openingBalances.filter((value) => value['Party Type'] === 'customer') }];
-  if (kind === 'quarry') return [overview, chartSheet('Charts', groupedRows(data.quarryPurchases.filter((row) => row['Record Status'] === 'Active'), 'Supplier', ['Final Total USD'], ['Purchase USD']), 'Supplier load value by supplier (USD)', 'Supplier', ['Purchase USD'], 'bar'), { name: 'Supplier Summary', rows: data.suppliers }, { name: 'Purchase Details', rows: data.quarryPurchases }, ...categoryTotalsSheet(data.quarryPurchases), { name: 'Payment Details', rows: payments(['quarryPurchase', 'openingBalance']).filter((value) => value['Supplier ID']) }];
+  if (kind === 'quarry') return [overview, chartSheet('Charts', groupedRows(data.quarryPurchases.filter((row) => row['Record Status'] === 'Active'), 'Supplier', ['Final Total USD'], ['Purchase USD']), 'Supplier load value by supplier (USD)', 'Supplier', ['Purchase USD'], 'bar'), { name: 'Supplier Summary', rows: data.suppliers }, { name: 'Purchase Details', rows: data.quarryPurchases }, ...categoryTotalsSheet(data.quarryPurchases), { name: 'Payment Details', rows: payments(['quarryPurchase', 'openingBalance']).filter((value) => value['Supplier ID']) }, ...groups];
   if (kind === 'fuel') {
     const gauge = [...data.fuelMovements].reverse().find((value) => value.Type === 'gauge' && value.Status === 'Active');
     const fuelChart = [{ Type: 'Delivered', Litres: data.fuelMovements.filter((value) => value.Type === 'delivery' && value.Status === 'Active').reduce((sum, value) => sum + Number(value['Litres In'] ?? 0), 0) }, { Type: 'Equipment fills', Litres: data.fuelMovements.filter((value) => value.Type === 'fill' && value.Status === 'Active').reduce((sum, value) => sum + Number(value['Litres Out'] ?? 0), 0) }];
     return [overview, { name: 'Balance Summary', rows: [{ Metric: 'Current calculated litres', Value: gauge?data.fuelMovements.at(-1)?.['Balance After Litres']??null:null }, { Metric: 'Latest physical gauge litres', Value: gauge?.['Gauge Litres'] ?? null }, { Metric: 'Latest physical gauge date', Value: gauge?.['Confirmed At'] ?? null }, { Metric: 'Total active purchased litres', Value: fuelChart[0]!.Litres }, { Metric: 'Total active filled litres', Value: fuelChart[1]!.Litres }, { Metric: 'Total consumption cost USD', Value: data.fuelMovements.filter(value=>value.Type==='fill'&&value.Status==='Active').reduce((sum,value)=>sum+Number(value['Consumption Cost USD']??0),0) }, {Metric:'Unpriced fill litres',Value:data.fuelMovements.filter(value=>value.Type==='fill'&&value.Status==='Active'&&value['Consumption Cost USD']==null).reduce((sum,value)=>sum+Number(value['Litres Out']??0),0)}, { Metric: 'Total active correction difference', Value: data.fuelMovements.filter((value) => value.Type === 'gauge' && value.Status === 'Active').reduce((sum, value) => sum + Number(value['Correction Difference'] ?? 0), 0) }] }, chartSheet('Charts', fuelChart, 'Purchased versus equipment-filled fuel (L)', 'Type', ['Litres']), { name: 'Movement Details', rows: data.fuelMovements }, ...batchSheets(data), { name: 'Project Cost Totals', rows: data.projectFuelTotals??[] }, { name: 'Machine Cost Totals', rows: data.equipmentTotals }, { name: 'Payment Details', rows: payments(['fuelDelivery']) }];
   }
-  if (kind === 'projects') return [overview, chartSheet('Charts', data.projects.length ? data.projects.slice().sort((a, b) => Number(b['Daily Report Count'] ?? 0) - Number(a['Daily Report Count'] ?? 0)).slice(0, 10).map((row) => ({ Project: row.Project ?? null, 'Daily Report Count': row['Daily Report Count'] ?? null })) : [{ Project: 'No matching records', 'Daily Report Count': 0 }], 'Daily reports by project', 'Project', ['Daily Report Count'], 'bar'), { name: 'Project Summary', rows: data.projects }, { name: 'Project Loads', rows: data.loads }, { name: 'Supplier Loads', rows: data.quarryPurchases }, { name: 'Fuel Movements', rows: data.fuelMovements }, { name: 'Payment Details', rows: data.payments }, { name: 'Daily Report Index', rows: data.dailyReports }, { name: 'Materials Summary', rows: data.materials }];
+  if (kind === 'projects') return [overview, chartSheet('Charts', data.projects.length ? data.projects.slice().sort((a, b) => Number(b['Daily Report Count'] ?? 0) - Number(a['Daily Report Count'] ?? 0)).slice(0, 10).map((row) => ({ Project: row.Project ?? null, 'Daily Report Count': row['Daily Report Count'] ?? null })) : [{ Project: 'No matching records', 'Daily Report Count': 0 }], 'Daily reports by project', 'Project', ['Daily Report Count'], 'bar'), { name: 'Project Summary', rows: data.projects }, { name: 'Project Loads', rows: data.loads }, { name: 'Supplier Loads', rows: data.quarryPurchases }, { name: 'Fuel Movements', rows: data.fuelMovements }, { name: 'Payment Details', rows: data.payments }, { name: 'Daily Report Index', rows: data.dailyReports }, { name: 'Materials Summary', rows: data.materials }, ...groups];
   const financialRows = [{ Category: 'Customer receivable', 'Remaining USD': money(data.customers, 'Remaining USD') }, { Category: 'Supplier payable', 'Remaining USD': money(data.suppliers, 'Remaining USD') }, { Category: 'Load sales', 'Remaining USD': money(data.loads, 'Final Total USD') }, { Category: 'Supplier loads', 'Remaining USD': money(data.quarryPurchases, 'Final Total USD') }];
   const operationsRows = [{ Category: 'Loads', Count: data.loads.length }, { Category: 'Supplier loads', Count: data.quarryPurchases.length }, { Category: 'Fuel movements', Count: data.fuelMovements.length }, { Category: 'Daily reports', Count: data.dailyReports.length }];
-  return [overview, { name: 'Executive Summary', rows: summary(data) }, chartSheet('Financial Charts', financialRows, 'Financial overview (USD)', 'Category', ['Remaining USD']), chartSheet('Operations Charts', operationsRows, 'Operational record counts', 'Category', ['Count']), { name: 'Loads and Sales', rows: data.loads }, { name: 'Customer Summary', rows: data.customers }, { name: 'Payments', rows: data.payments }, { name: 'Opening Balances', rows: data.openingBalances }, { name: 'Supplier Loads', rows: data.quarryPurchases }, { name: 'Supplier Summary', rows: data.suppliers }, { name: 'Fuel Movements', rows: data.fuelMovements }, ...batchSheets(data), { name: 'Equipment Totals', rows: data.equipmentTotals }, { name: 'Project Summary', rows: data.projects }, { name: 'Daily Reports', rows: data.dailyReports }, { name: 'Materials Summary', rows: data.materials }, { name: 'Data Dictionary', rows: dictionary }];
+  return [overview, { name: 'Executive Summary', rows: summary(data) }, chartSheet('Financial Charts', financialRows, 'Financial overview (USD)', 'Category', ['Remaining USD']), chartSheet('Operations Charts', operationsRows, 'Operational record counts', 'Category', ['Count']), { name: 'Loads and Sales', rows: data.loads }, { name: 'Customer Summary', rows: data.customers }, { name: 'Payments', rows: data.payments }, { name: 'Opening Balances', rows: data.openingBalances }, { name: 'Supplier Loads', rows: data.quarryPurchases }, { name: 'Supplier Summary', rows: data.suppliers }, { name: 'Fuel Movements', rows: data.fuelMovements }, ...batchSheets(data), { name: 'Equipment Totals', rows: data.equipmentTotals }, { name: 'Project Summary', rows: data.projects }, { name: 'Daily Reports', rows: data.dailyReports }, { name: 'Materials Summary', rows: data.materials }, ...groups, { name: 'Data Dictionary', rows: [...dictionary, ...placeDictionary, ...(groups.length ? [groupsDictionary] : [])] }];
 }
 
 const translate = (value: string, locale: WorkbookLocale) => locale === 'ar' ? (ARABIC_LABELS[value] ?? ARABIC_VALUES[value] ?? value) : value;
 function localizeRow(row: WorkbookRow, locale: WorkbookLocale): WorkbookRow {
   if (locale === 'en') return row;
-  return Object.entries(row).reduce<WorkbookRow>((result, [key, value]) => { const generatedLabelValue=['Report information','Metric','Section'].includes(key)||(key==='Value'&&row.Metric==='Report title')||(key==='Details'&&row['Report information']==='Report title');result[translate(key, locale)] = typeof value === 'string' ? (ARABIC_VALUES[value] ?? (generatedLabelValue?ARABIC_LABELS[value]:undefined) ?? value) : value; return result; }, {});
+  return Object.entries(row).reduce<WorkbookRow>((result, [key, value]) => { const generatedLabelValue=['Report information','Metric','Section'].includes(key)||(key==='Value'&&row.Metric==='Report title')||(key==='Details'&&row['Report information']==='Report title');result[translate(key, locale)] = typeof value === 'string' ? ((key === 'Level' ? ARABIC_LEVELS[value] : undefined) ?? ARABIC_VALUES[value] ?? (generatedLabelValue?ARABIC_LABELS[value]:undefined) ?? value) : value; return result; }, {});
 }
 function localizeSheet(sheet: SheetSpec, locale: WorkbookLocale): SheetSpec {
   if (locale === 'en') return sheet;

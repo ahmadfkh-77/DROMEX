@@ -1,3 +1,5 @@
+import {wholeProjectTitle,PLACE_SEPARATOR} from './projectPlace';
+
 export type BusinessReportKind='loads'|'customers'|'quarry'|'fuel'|'projects'|'analysis';
 export type WorkbookCell=string|number|boolean|null;
 export type WorkbookRow=Record<string,WorkbookCell>;
@@ -19,6 +21,8 @@ export type BusinessReportData={
   dieselBatches?:WorkbookRow[];
   fuelStations?:WorkbookRow[];
   projects:WorkbookRow[];
+  /** DEC-591. Sub-projects that were deleted: their records stay listed but are in no whole-project group. */
+  archivedSubProjectIds?:string[];
   dailyReports:WorkbookRow[];
   materials:WorkbookRow[];
   activeFilters?:WorkbookRow[];
@@ -29,14 +33,16 @@ export const businessReportLabels:Record<BusinessReportKind,string>={loads:'Load
 const dateValue=(row:WorkbookRow)=>String(row['Confirmed At']??row['Payment Date']??row['As-of Date']??row['Work Date']??row['Created At']??'').slice(0,10);
 const matchesDate=(row:WorkbookRow,filters:BusinessReportFilters)=>{const date=dateValue(row);return(!filters.fromDate||!date||date>=filters.fromDate)&&(!filters.toDate||!date||date<=filters.toDate)};
 const matches=(value:WorkbookCell|undefined,selected:string)=>!selected||String(value??'')===selected;
+/** DEC-591. A main project keeps its family: its own rows and those of its locations (`Main Project ID`). */
+const inProject=(row:WorkbookRow,selected:string)=>matches(row['Project ID'],selected)||row['Main Project ID']===selected;
 export function activeBusinessFilterCount(filters:BusinessReportFilters){return Object.values(filters).filter(Boolean).length;}
 export function filterBusinessReportData(data:BusinessReportData,filters:BusinessReportFilters):BusinessReportData{
-  const loads=data.loads.filter(row=>matchesDate(row,filters)&&matches(row['Project ID'],filters.projectId)&&matches(row['Customer ID'],filters.customerId)&&matches(row.Item,filters.item)&&matches(row['Payment Status'],filters.paymentStatus));
-  const quarryPurchases=data.quarryPurchases.filter(row=>matchesDate(row,filters)&&matches(row['Project ID'],filters.projectId)&&matches(row['Supplier ID'],filters.supplierId)&&matches(row.Item,filters.item)&&matches(row['Payment Status'],filters.paymentStatus));
-  const fuelMovements=data.fuelMovements.filter(row=>matchesDate(row,filters)&&matches(row['Project ID'],filters.projectId)&&matches(row['Supplier ID'],filters.supplierId)&&matches(row['Payment Status'],filters.paymentStatus));
-  const projects=data.projects.filter(row=>matches(row['Project ID'],filters.projectId)&&matches(row['Customer ID'],filters.customerId));
-  const dailyReports=data.dailyReports.filter(row=>matchesDate(row,filters)&&matches(row['Project ID'],filters.projectId));
-  const materials=data.materials.filter(row=>matchesDate(row,filters)&&matches(row['Project ID'],filters.projectId)&&matches(row.Item,filters.item));
+  const loads=data.loads.filter(row=>matchesDate(row,filters)&&inProject(row,filters.projectId)&&matches(row['Customer ID'],filters.customerId)&&matches(row.Item,filters.item)&&matches(row['Payment Status'],filters.paymentStatus));
+  const quarryPurchases=data.quarryPurchases.filter(row=>matchesDate(row,filters)&&inProject(row,filters.projectId)&&matches(row['Supplier ID'],filters.supplierId)&&matches(row.Item,filters.item)&&matches(row['Payment Status'],filters.paymentStatus));
+  const fuelMovements=data.fuelMovements.filter(row=>matchesDate(row,filters)&&inProject(row,filters.projectId)&&matches(row['Supplier ID'],filters.supplierId)&&matches(row['Payment Status'],filters.paymentStatus));
+  const projects=data.projects.filter(row=>inProject(row,filters.projectId)&&matches(row['Customer ID'],filters.customerId));
+  const dailyReports=data.dailyReports.filter(row=>matchesDate(row,filters)&&inProject(row,filters.projectId));
+  const materials=data.materials.filter(row=>matchesDate(row,filters)&&inProject(row,filters.projectId)&&matches(row.Item,filters.item));
   const openingBalances=data.openingBalances.filter(row=>matchesDate(row,filters)&&matches(row['Customer ID'],filters.customerId)&&matches(row['Supplier ID'],filters.supplierId)&&matches(row.Status,filters.paymentStatus));
   const selectedRecordIds=new Set<string>();
   for(const row of [...loads,...quarryPurchases,...fuelMovements,...openingBalances]){const id=String(row['Record ID']??row['Movement ID']??'');if(id)selectedRecordIds.add(id);}
@@ -45,7 +51,9 @@ export function filterBusinessReportData(data:BusinessReportData,filters:Busines
   const supplierPayments=payments.filter(row=>row['Supplier ID']);const suppliers=data.suppliers.filter(row=>matches(row['Supplier ID'],filters.supplierId)).map(row=>{const id=row['Supplier ID'],purchases=quarryPurchases.filter(value=>value['Supplier ID']===id&&value['Record Status']==='Active'),deliveries=fuelMovements.filter(value=>value['Supplier ID']===id&&value.Type==='delivery'&&value.Status==='Active'),billed=purchases.reduce((sum,value)=>sum+Number(value['Final Total USD']??0),0)+deliveries.reduce((sum,value)=>sum+Number(value['Final Total USD']??0),0),paid=supplierPayments.filter(value=>value['Supplier ID']===id&&value.Status==='Active').reduce((sum,value)=>sum+Number(value['Amount USD']??0),0);return{...row,'Total Billed USD':billed,'Total Paid USD':paid,'Remaining USD':Math.max(0,billed-paid),'Overpaid USD':Math.max(0,paid-billed)}}).filter(row=>!filters.paymentStatus||Number(row['Total Billed USD'])>0);
   const costTotals=(keyColumn:'Equipment ID'|'Project ID',nameColumn:'Equipment'|'Project')=>[...fuelMovements.reduce((totals,row)=>{if(row.Type!=='fill'||row.Status!=='Active')return totals;const key=String(row[keyColumn]??row[nameColumn]??'Unassigned'),current=totals.get(key)??{[keyColumn]:row[keyColumn]??null,[nameColumn]:row[nameColumn]??(nameColumn==='Project'?'No project linked':'Unknown equipment'),'Total Litres Filled':0,'Priced Litres':0,'Unpriced Litres':0,'Consumption Cost USD':0,'Fill Count':0};const litres=Number(row['Litres Out']??0),cost=row['Consumption Cost USD'];current['Total Litres Filled']=Number(current['Total Litres Filled'])+litres;current['Fill Count']=Number(current['Fill Count'])+1;if(cost==null)current['Unpriced Litres']=Number(current['Unpriced Litres'])+litres;else{current['Priced Litres']=Number(current['Priced Litres'])+litres;current['Consumption Cost USD']=Number(current['Consumption Cost USD'])+Number(cost);}totals.set(key,current);return totals;},new Map<string,WorkbookRow>()).values()].map(row=>({...row,'Average Cost / Priced Litre USD':Number(row['Priced Litres'])>0?Number(row['Consumption Cost USD'])/Number(row['Priced Litres']):null}));
   const equipmentTotals=costTotals('Equipment ID','Equipment'),projectFuelTotals=costTotals('Project ID','Project');
-  const projectName=String(data.projects.find(row=>row['Project ID']===filters.projectId)?.Project??filters.projectId);
+  const selectedName=String(data.projects.find(row=>row['Project ID']===filters.projectId)?.Project??filters.projectId);
+  const prefix=`${selectedName}${PLACE_SEPARATOR}`;
+  const projectName=wholeProjectTitle(selectedName,data.projects.filter(row=>row['Main Project ID']===filters.projectId&&row['Project ID']!==filters.projectId).map(row=>String(row.Project??'')).map(name=>name.startsWith(prefix)?name.slice(prefix.length):name));
   const customerName=String(data.customers.find(row=>row['Customer ID']===filters.customerId)?.Customer??filters.customerId);
   const supplierName=String(data.suppliers.find(row=>row['Supplier ID']===filters.supplierId)?.Supplier??filters.supplierId);
   const activeFilters:WorkbookRow[]=[

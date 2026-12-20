@@ -53,7 +53,7 @@ describe('business analysis workbook',()=>{
     companyLoad('asphalt',{loadNumber:'ASP-2026-004',time:'08:00:00'});companyLoad('asphalt',{time:'11:00:00'});
     const loads=(await new SqliteBusinessReportRepository(db as never).getReportData()).loads;
     expect(loads.map(row=>row['Load Number'])).toEqual(['ASP-2026-004','Legacy load — no generated load number']);
-    expect(Object.keys(loads[0]!).at(-1)).toBe('Load Number');
+    expect(Object.keys(loads[0]!).slice(-4)).toEqual(['Load Number','Main Project ID','Main Project','Location']);// DEC-591: the place cells follow.
   });
 });
 
