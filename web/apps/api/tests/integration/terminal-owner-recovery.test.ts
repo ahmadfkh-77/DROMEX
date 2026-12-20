@@ -414,7 +414,11 @@ async function audit(): Promise<AuditRow[]> {
   return rows<AuditRow>(
     `SELECT event_type, outcome, actor_user_id, reason, revoked_session_count, recovery_id::text AS recovery_id,
             terminal_recovery_id::text AS terminal_recovery_id, incident_reference
-       FROM dromex_audit_event ORDER BY id`,
+       FROM dromex_audit_event
+      -- Sign-in and device events (migration 0012) are proved by their own
+      -- suites; this helper reads the recovery trail.
+      WHERE event_type NOT LIKE 'sign_in_%' AND event_type <> 'signed_out' AND event_type NOT LIKE 'device_%'
+      ORDER BY id`,
   );
 }
 

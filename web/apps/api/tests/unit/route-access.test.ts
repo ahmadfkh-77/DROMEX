@@ -43,7 +43,7 @@ describe('route access classification (default-deny registration)', () => {
     }).toThrow(/access/i);
   });
 
-  it('accepts each of the nine recognised classifications', async () => {
+  it('accepts each of the ten recognised classifications', async () => {
     app = await build();
 
     expect(() => {
@@ -56,7 +56,36 @@ describe('route access classification (default-deny registration)', () => {
       app!.get('/g', { config: { access: 'owner' } }, async () => ({ ok: true }));
       app!.post('/h', { config: { access: 'invitation' } }, async () => ({ ok: true }));
       app!.post('/i', { config: { access: 'password-reset' } }, async () => ({ ok: true }));
+      app!.post('/api/device/j', { config: { access: 'device-credential' } }, async () => ({ ok: true }));
     }).not.toThrow();
+  });
+
+  it('accepts the device-credential classification only for POST routes under /api/device/ (section 26.2)', async () => {
+    app = await build();
+
+    expect(() => app!.post('/api/device/probe', { config: { access: 'device-credential' } }, async () => ({ ok: true }))).not.toThrow();
+    for (const misplaced of ['/api/owner/devices/probe', '/api/devicex/probe', '/device/probe', '/api/device']) {
+      expect(() => app!.post(misplaced, { config: { access: 'device-credential' } }, async () => ({ ok: true })), misplaced).toThrow(
+        /device-credential/,
+      );
+    }
+    expect(() => app!.get('/api/device/read', { config: { access: 'device-credential' } }, async () => ({ ok: true }))).toThrow(
+      /device-credential/,
+    );
+  });
+
+  it('lets a device-credential route reach its own handler without any session work, and never fills an identity', async () => {
+    app = await build();
+    let identity: unknown = 'unset';
+    app.post('/api/device/probe', { config: { access: 'device-credential' } }, async (request) => {
+      identity = request.dromexIdentity;
+      return { reached: true };
+    });
+    await app.ready();
+
+    const response = await app.inject({ method: 'POST', url: '/api/device/probe', payload: {} });
+    expect(response.statusCode).toBe(200);
+    expect(identity).toBeNull();
   });
 
   it('refuses a recovery-classified route that brings no recovery gate of its own', async () => {
@@ -98,12 +127,14 @@ describe('route access classification (default-deny registration)', () => {
     expect([...app.routeAccess.entries()].sort(([a], [b]) => a.localeCompare(b))).toEqual([
       ['GET /api/owner/accounts', 'owner'],
       ['GET /api/owner/accounts/:userId', 'owner'],
+      ['GET /api/owner/devices', 'owner'],
       ['GET /api/owner/invitations', 'owner'],
       ['GET /api/session', 'authenticated'],
       ['GET /health', 'public'],
       ['GET /ready', 'public'],
       ['HEAD /api/owner/accounts', 'owner'],
       ['HEAD /api/owner/accounts/:userId', 'owner'],
+      ['HEAD /api/owner/devices', 'owner'],
       ['HEAD /api/owner/invitations', 'owner'],
       ['HEAD /api/session', 'authenticated'],
       ['HEAD /health', 'public'],
@@ -114,6 +145,7 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/auth/sign-in/email', 'guest-only'],
       ['POST /api/auth/sign-out', 'session-cleanup'],
       ['POST /api/auth/two-factor/verify-totp', 'mfa-challenge'],
+      ['POST /api/device/credential', 'device-credential'],
       ['POST /api/invitation/complete', 'invitation'],
       ['POST /api/invitation/inspect', 'invitation'],
       ['POST /api/invitation/password', 'invitation'],
@@ -122,6 +154,8 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/owner/accounts/:userId/enable', 'owner'],
       ['POST /api/owner/accounts/:userId/sessions/:sessionRef/revoke', 'owner'],
       ['POST /api/owner/accounts/:userId/sessions/revoke-all', 'owner'],
+      ['POST /api/owner/devices', 'owner'],
+      ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
       ['POST /api/owner/invitations', 'owner'],
       ['POST /api/owner/invitations/:id/cancel', 'owner'],
       ['POST /api/owner/invitations/:id/resend', 'owner'],
@@ -192,6 +226,44 @@ describe('route access classification (default-deny registration)', () => {
         ...(method === 'POST' ? { payload: { reason: 'Synthetic reason' } } : {}),
       });
       expect(response.statusCode, `${method} ${url}`).toBe(401);
+      expect(response.json()).toEqual({ error: 'unauthorized' });
+    }
+  });
+
+  it('refuses every Owner device route without a session, before any database work (section 26.2)', async () => {
+    app = await build();
+    await app.ready();
+
+    for (const [method, url] of [
+      ['GET', '/api/owner/devices'],
+      ['POST', '/api/owner/devices'],
+      ['POST', '/api/owner/devices/1/revoke'],
+    ] as const) {
+      const response = await app.inject({
+        method,
+        url,
+        headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' },
+        ...(method === 'POST' ? { payload: {} } : {}),
+      });
+      expect(response.statusCode, `${method} ${url}`).toBe(401);
+      expect(response.json()).toEqual({ error: 'unauthorized' });
+    }
+  });
+
+  it('refuses a malformed or forged device credential before any database work', async () => {
+    app = await build();
+    await app.ready();
+
+    // The second is well-formed with a tag no server key made.
+    for (const credential of ['raw-session-token-value', `dxc1.1.1.${'A'.repeat(43)}.${'A'.repeat(43)}`]) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/device/credential',
+        headers: { 'content-type': 'application/json' },
+        payload: { credential },
+      });
+      // The database is unreachable: any query would have answered 500.
+      expect(response.statusCode).toBe(401);
       expect(response.json()).toEqual({ error: 'unauthorized' });
     }
   });

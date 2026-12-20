@@ -1,0 +1,204 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+
+import type { Principal } from '../auth/principal.ts';
+
+/**
+ * The DROMEX device credential (section 26.2, DEC-580): what keeps the Owner's
+ * phone or Windows program signed in to send and receive records, and nothing
+ * more. Pure functions only; the registry owns the database.
+ *
+ * Format: `dxc1.<device id>.<generation>.<secret>.<tag>`, where the secret is
+ * 32 bytes and the tag is an HMAC-SHA-256 over the device, the generation, and
+ * the secret under a server key. Both are base64url without padding.
+ *
+ * - **Random and hashed.** The first secret is 256 random bits. The server
+ *   stores only the SHA-256 of the whole credential, for the current one and
+ *   the one before it.
+ *
+ * - **Replaced on use, and a lost reply never locks out.** Each use returns
+ *   the next credential, whose secret is an HMAC of the presented secret under
+ *   a server key. Because it is derived, not stored, the server can answer a
+ *   repeat of the previous credential with exactly the same new one while
+ *   storing only hashes. Without the server key, holding one credential never
+ *   lets anyone compute the next.
+ *
+ * - **An older one is reuse.** The tag proves a credential was issued by this
+ *   server for this device and generation, so a credential older than the
+ *   previous one is recognised as genuine and superseded, and revokes the
+ *   device. A credential with a bad tag is refused before any database work,
+ *   so nobody can revoke a device by guessing its number.
+ *
+ * - **Never a session.** The prefix, the format, and the route that accepts it
+ *   are disjoint from Better Auth's session tokens and cookies.
+ */
+
+export const DEVICE_CREDENTIAL_VERSION = 'dxc1';
+export const DEVICE_IDLE_EXPIRY_DAYS = 180;
+export const DEVICE_IDLE_EXPIRY_MS = DEVICE_IDLE_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
+
+const SECRET_BYTES = 32;
+const FORMAT = /^dxc1\.([1-9][0-9]{0,17})\.([1-9][0-9]{0,8})\.([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/;
+const NEXT_CONTEXT = 'dromex-device-next-v1';
+const TAG_CONTEXT = 'dromex-device-tag-v1';
+
+/** Server keys, newest secret version first, aligned by version: `next[i]` and `tag[i]` belong together. */
+export interface DeviceKeys {
+  next: readonly Buffer[];
+  tag: readonly Buffer[];
+}
+
+export interface ParsedDeviceCredential {
+  deviceId: string;
+  generation: number;
+  secret: Buffer;
+  tag: Buffer;
+  /** The credential exactly as presented, for hashing. */
+  text: string;
+}
+
+/** What the server holds for one device. Hashes only. */
+export interface DeviceState {
+  id: string;
+  userId: string;
+  generation: number;
+  currentHash: Buffer;
+  previousHash: Buffer | null;
+  createdAt: Date;
+  lastUsedAt: Date;
+  revokedAt: Date | null;
+}
+
+export type PresentationDecision =
+  | { kind: 'rotate' }
+  | { kind: 'repeat' }
+  | { kind: 'reuse'; reason: 'superseded_credential' | 'credential_mismatch' }
+  | { kind: 'expired' }
+  | { kind: 'refuse' };
+
+function toBase64Url(bytes: Buffer): string {
+  return bytes.toString('base64url');
+}
+
+function fromBase64Url(text: string): Buffer | null {
+  const bytes = Buffer.from(text, 'base64url');
+  // Only the canonical spelling is accepted, so one credential has one form.
+  return bytes.length === SECRET_BYTES && toBase64Url(bytes) === text ? bytes : null;
+}
+
+function mac(key: Buffer, context: string, deviceId: string, generation: number, secret: Buffer): Buffer {
+  return createHmac('sha256', key)
+    .update(`${context}\u0000${deviceId}\u0000${generation}\u0000`, 'utf8')
+    .update(secret)
+    .digest();
+}
+
+function format(deviceId: string, generation: number, secret: Buffer, tagKey: Buffer): string {
+  const tag = mac(tagKey, TAG_CONTEXT, deviceId, generation, secret);
+  return `${DEVICE_CREDENTIAL_VERSION}.${deviceId}.${generation}.${toBase64Url(secret)}.${toBase64Url(tag)}`;
+}
+
+function assertKeys(keys: DeviceKeys): void {
+  if (keys.next.length === 0 || keys.next.length !== keys.tag.length) {
+    throw new Error('Device credentials require aligned server keys.');
+  }
+}
+
+export function parseDeviceCredential(value: unknown): ParsedDeviceCredential | null {
+  if (typeof value !== 'string' || value.length > 200) return null;
+  const match = FORMAT.exec(value);
+  if (match === null) return null;
+  const secret = fromBase64Url(match[3]!);
+  const tag = fromBase64Url(match[4]!);
+  if (secret === null || tag === null) return null;
+  return { deviceId: match[1]!, generation: Number(match[2]!), secret, tag, text: value };
+}
+
+export function hashDeviceCredential(text: string): Buffer {
+  return createHash('sha256').update(text, 'utf8').digest();
+}
+
+/** True when any retained server key made this tag. Constant time per key. */
+export function verifyCredentialTag(parsed: ParsedDeviceCredential, keys: DeviceKeys): boolean {
+  assertKeys(keys);
+  let valid = false;
+  for (const key of keys.tag) {
+    const expected = mac(key, TAG_CONTEXT, parsed.deviceId, parsed.generation, parsed.secret);
+    if (timingSafeEqual(expected, parsed.tag)) valid = true;
+  }
+  return valid;
+}
+
+/** Generation 1: 256 random bits, tagged with the newest key. */
+export function issueFirstCredential(deviceId: string, keys: DeviceKeys): string {
+  assertKeys(keys);
+  return format(deviceId, 1, randomBytes(SECRET_BYTES), keys.tag[0]!);
+}
+
+/** The credential that follows `parsed`, under the key version at `keyIndex`. Deterministic. */
+export function deriveNextCredential(parsed: ParsedDeviceCredential, keys: DeviceKeys, keyIndex: number): string {
+  assertKeys(keys);
+  const nextKey = keys.next[keyIndex];
+  const tagKey = keys.tag[keyIndex];
+  if (nextKey === undefined || tagKey === undefined) throw new Error('No such server key version.');
+  const generation = parsed.generation + 1;
+  const secret = mac(nextKey, NEXT_CONTEXT, parsed.deviceId, generation, parsed.secret);
+  return format(parsed.deviceId, generation, secret, tagKey);
+}
+
+/**
+ * The current credential re-derived from the previous one, trying every
+ * retained key version, or `null` when none reproduces the stored hash (for
+ * example after the secret it was made with was retired).
+ */
+export function repeatCredential(previous: ParsedDeviceCredential, state: DeviceState, keys: DeviceKeys): string | null {
+  for (let index = 0; index < keys.next.length; index += 1) {
+    const candidate = deriveNextCredential(previous, keys, index);
+    if (timingSafeEqual(hashDeviceCredential(candidate), state.currentHash)) return candidate;
+  }
+  return null;
+}
+
+function sameHash(a: Buffer, b: Buffer | null): boolean {
+  return b !== null && a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * What presenting a well-formed, correctly tagged credential means for this
+ * device. Revocation is final; expiry is checked before anything else changes.
+ */
+export function decidePresentation(state: DeviceState, parsed: ParsedDeviceCredential, nowMs: number): PresentationDecision {
+  if (state.revokedAt !== null) return { kind: 'refuse' };
+  if (nowMs - state.lastUsedAt.getTime() > DEVICE_IDLE_EXPIRY_MS) return { kind: 'expired' };
+
+  const presented = hashDeviceCredential(parsed.text);
+  if (parsed.generation === state.generation) {
+    return sameHash(presented, state.currentHash) ? { kind: 'rotate' } : { kind: 'reuse', reason: 'credential_mismatch' };
+  }
+  if (parsed.generation === state.generation - 1) {
+    return sameHash(presented, state.previousHash) ? { kind: 'repeat' } : { kind: 'reuse', reason: 'credential_mismatch' };
+  }
+  if (parsed.generation < state.generation - 1) return { kind: 'reuse', reason: 'superseded_credential' };
+  // A genuine credential newer than anything stored: the server database was
+  // restored from before the device last rotated. That is not theft, so the
+  // device is not revoked; it is refused and must be registered again.
+  return { kind: 'refuse' };
+}
+
+/**
+ * Whether the account a device belongs to may use it now: the active Owner
+ * (only the Owner uses the apps, DEC-601), with MFA complete, and no
+ * authenticator replacement, password change, or Owner sign-out-everywhere
+ * since the device was registered. A refusal here changes nothing.
+ */
+export function deviceUsableFor(
+  principal: Pick<Principal, 'status' | 'isOwner' | 'mfaCompletedAt' | 'credentialsChangedAt' | 'sessionsRevokedAt'> | null,
+  device: Pick<DeviceState, 'createdAt'>,
+): boolean {
+  if (principal === null || principal.status !== 'active' || principal.isOwner !== true) return false;
+  if (!(principal.mfaCompletedAt instanceof Date)) return false;
+  const registered = device.createdAt.getTime();
+  if (!Number.isFinite(registered) || registered < principal.mfaCompletedAt.getTime()) return false;
+  if (principal.credentialsChangedAt !== null && registered < principal.credentialsChangedAt.getTime()) return false;
+  if (principal.sessionsRevokedAt !== null && registered < principal.sessionsRevokedAt.getTime()) return false;
+  return true;
+}

@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -543,6 +543,134 @@ describe('DROMEX migration mechanism', () => {
     });
   });
 
+  describe('server sign-in and devices (0012, section 26.2)', () => {
+    beforeEach(async () => {
+      await applyMigrations(pool, await loadDromexMigrations());
+      await seedUser(pool, 'dev_owner');
+      await pool.query(`INSERT INTO dromex_principal (user_id, status, is_owner, mfa_completed_at) VALUES ('dev_owner', 'active', TRUE, CURRENT_TIMESTAMP)`);
+    });
+
+    const hash = (fill: number) => Buffer.alloc(32, fill);
+    const device = (values: { name?: string; platform?: string; current?: Buffer; previous?: Buffer | null; generation?: number } = {}) =>
+      pool.query<{ id: string }>(
+        `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash, previous_credential_hash)
+         VALUES ('dev_owner', $1, $2, $3, $4, $5) RETURNING id::text`,
+        [values.platform ?? 'android', values.name ?? 'Owner phone', values.generation ?? 1, values.current ?? hash(1), values.previous ?? null],
+      );
+
+    it('holds attempt counts by a 32-byte key only, between 1 and 10', async () => {
+      const { rows } = await pool.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'dromex_password_attempt' ORDER BY column_name`,
+      );
+      expect(rows.map((row) => row.column_name)).toEqual(['account_key', 'failed_count', 'window_started_ms']);
+      const attempt = (key: Buffer, count: number) =>
+        pool.query(`INSERT INTO dromex_password_attempt (account_key, failed_count, window_started_ms) VALUES ($1, $2, 0)`, [key, count]);
+      await attempt(hash(1), 1);
+      await attempt(hash(2), 10);
+      await expect(attempt(hash(3), 11)).rejects.toThrow(/check constraint/i);
+      await expect(attempt(hash(4), 0)).rejects.toThrow(/check constraint/i);
+      await expect(attempt(Buffer.alloc(31), 1)).rejects.toThrow(/check constraint/i);
+    });
+
+    it('holds a device with hashes only: no column for a credential, token, or secret', async () => {
+      const { rows } = await pool.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'dromex_device' ORDER BY column_name`,
+      );
+      expect(rows.map((row) => row.column_name)).toEqual([
+        'created_at',
+        'credential_generation',
+        'current_credential_hash',
+        'id',
+        'last_used_at',
+        'name',
+        'platform',
+        'previous_credential_hash',
+        'revoked_at',
+        'revoked_reason',
+        'user_id',
+      ]);
+    });
+
+    it.each([
+      ['an unknown platform', { platform: 'ios' }],
+      ['an empty name', { name: '' }],
+      ['a name with surrounding whitespace', { name: ' Owner phone ' }],
+      ['a name with a line break', { name: 'Owner\nphone' }],
+      ['a name with a right-to-left override', { name: 'Owner \u202Eenohp' }],
+      ['an overlong name', { name: 'n'.repeat(61) }],
+      ['a short hash', { current: Buffer.alloc(31) }],
+      ['a previous hash on the first credential', { previous: hash(9) }],
+    ])('refuses a device with %s', async (_label, values) => {
+      await expect(device(values)).rejects.toThrow(/check constraint/i);
+    });
+
+    it('accepts the device audit vocabulary and device reference, and still refuses unknown events', async () => {
+      const { rows } = await device();
+      for (const type of ['device_registered', 'device_registration_refused', 'device_revoked', 'device_revocation_refused', 'device_credential_reused', 'sign_in_succeeded', 'sign_in_failed', 'sign_in_blocked', 'signed_out', 'owner_route_refused']) {
+        await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, device_id) VALUES ($1, 'success', $2)`, [type, rows[0]!.id]);
+      }
+      await expect(pool.query(`INSERT INTO dromex_audit_event (event_type, outcome) VALUES ('device_deleted', 'success')`)).rejects.toThrow(
+        /check constraint/i,
+      );
+      await expect(
+        pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, device_id) VALUES ('device_registered', 'success', 0)`),
+      ).rejects.toThrow(/check constraint/i);
+    });
+  });
+
+  it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0011'));
+    await seedUser(pool, 'kept_owner');
+    await pool.query(
+      `INSERT INTO dromex_principal (user_id, status, is_owner, mfa_completed_at, credentials_changed_at, sessions_revoked_at, created_at, updated_at) VALUES
+         ('kept_owner', 'active', TRUE, '2026-09-01T10:00:00Z', NULL, '2026-09-02T10:00:00Z', '2026-09-01T09:00:00Z', '2026-09-02T10:00:00Z')`,
+    );
+    await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('owner_route_refused', 'failure', 'kept_owner')`);
+    const snapshot = async () => ({
+      principals: (
+        await pool.query(
+          `SELECT user_id, status, is_owner, mfa_completed_at, credentials_changed_at, sessions_revoked_at, created_at, updated_at
+             FROM dromex_principal ORDER BY user_id`,
+        )
+      ).rows,
+      audit: (await pool.query(`SELECT id, event_type, outcome, target_user_id, occurred_at FROM dromex_audit_event ORDER BY id`)).rows,
+    });
+    const before = await snapshot();
+
+    const result = await applyMigrations(pool, migrations);
+    expect(result.applied).toEqual(['0012']);
+    expect(await snapshot()).toEqual(before);
+    const devices = await pool.query(`SELECT device_id FROM dromex_audit_event WHERE device_id IS NOT NULL`);
+    expect(devices.rowCount).toBe(0);
+  });
+
+  it('applies 0012 idempotently: running its SQL again changes nothing', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations);
+    const sql = migrations.find((migration) => migration.id === '0012')!.sql;
+    const shape = async () =>
+      (
+        await pool.query(
+          `SELECT conrelid::regclass::text AS relation, conname::text AS name, pg_get_constraintdef(oid) AS definition
+             FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+           UNION ALL
+           SELECT tgrelid::regclass::text, tgname::text, pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
+           UNION ALL
+           SELECT tablename::text, indexname::text, indexdef FROM pg_indexes WHERE schemaname = 'public'
+           UNION ALL
+           SELECT table_name::text, column_name::text, data_type::text FROM information_schema.columns WHERE table_schema = 'public'
+           ORDER BY 1, 2, 3`,
+        )
+      ).rows;
+    const before = await shape();
+    await pool.query(sql);
+    await pool.query(sql);
+    expect(await shape()).toEqual(before);
+  });
+
   it('preserves existing principals exactly when 0011 is applied over 0010', async () => {
     const migrations = await loadDromexMigrations();
     await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0010'));
@@ -562,7 +690,7 @@ describe('DROMEX migration mechanism', () => {
       ).rows;
     const before = await snapshot();
 
-    const result = await applyMigrations(pool, migrations);
+    const result = await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0011'));
     expect(result.applied).toEqual(['0011']);
     expect(await snapshot()).toEqual(before);
     const stamped = await pool.query(`SELECT count(*)::int AS n FROM dromex_principal WHERE sessions_revoked_at IS NOT NULL`);
@@ -571,7 +699,9 @@ describe('DROMEX migration mechanism', () => {
 
   it('applies 0011 idempotently: running its SQL again changes nothing', async () => {
     const migrations = await loadDromexMigrations();
-    await applyMigrations(pool, migrations);
+    // Up to 0011 only: 0012 legitimately replaces the audit vocabulary that
+    // 0011 would restore.
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0011'));
     const sql = migrations.find((migration) => migration.id === '0011')!.sql;
     const shape = async () =>
       (
@@ -1053,9 +1183,13 @@ describe('DROMEX migration mechanism', () => {
       'dromex_admin_enrolment_session',
       'dromex_admin_invitation',
       'dromex_audit_event',
+      // Migration 0012 (section 26.2).
+      'dromex_device',
       'dromex_migration',
       'dromex_owner_bootstrap',
       'dromex_owner_recovery',
+      // Migration 0012 (section 26.2).
+      'dromex_password_attempt',
       'dromex_password_reset',
       'dromex_principal',
       'dromex_rate_limit',

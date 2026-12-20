@@ -215,7 +215,11 @@ async function auditEvents(): Promise<AuditRow[]> {
   const { rows } = await pool.query<AuditRow>(
     `SELECT event_type, outcome, actor_user_id, actor_name, recovery_id::text AS recovery_id, reason,
             revoked_session_count, client_address
-       FROM dromex_audit_event ORDER BY id`,
+       FROM dromex_audit_event
+      -- Sign-in and device events (migration 0012) are proved by their own
+      -- suites; this helper reads the recovery trail.
+      WHERE event_type NOT LIKE 'sign_in_%' AND event_type <> 'signed_out' AND event_type NOT LIKE 'device_%'
+      ORDER BY id`,
   );
   return rows;
 }
@@ -1418,6 +1422,8 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
         { column_name: 'actor_name', data_type: 'text' },
         { column_name: 'actor_user_id', data_type: 'text' },
         { column_name: 'client_address', data_type: 'text' },
+        // Section 26.2 (migration 0012): a plain device number, never a credential.
+        { column_name: 'device_id', data_type: 'bigint' },
         { column_name: 'event_type', data_type: 'text' },
         { column_name: 'id', data_type: 'bigint' },
         // DEC-437 (migration 0007): both pattern-constrained, neither free-form.

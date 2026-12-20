@@ -38,6 +38,7 @@ const VALID: SecurityAuditEvent = {
   passwordResetId: null,
   targetUserId: null,
   accountChangeId: null,
+  deviceId: null,
 };
 
 describe('security audit writer', () => {
@@ -65,6 +66,7 @@ describe('security audit writer', () => {
       null,
       null,
       null,
+      null,
     ]);
   });
 
@@ -85,6 +87,7 @@ describe('security audit writer', () => {
       passwordResetId: null,
       targetUserId: null,
       accountChangeId: null,
+      deviceId: null,
     });
 
     expect(statements[0]!.values).toEqual([
@@ -98,6 +101,7 @@ describe('security audit writer', () => {
       null,
       '7',
       'INC-20260915-01',
+      null,
       null,
       null,
       null,
@@ -122,6 +126,7 @@ describe('security audit writer', () => {
       passwordResetId: null,
       targetUserId: null,
       accountChangeId: null,
+      deviceId: null,
     });
 
     expect(statements[0]!.values).toEqual([
@@ -131,6 +136,7 @@ describe('security audit writer', () => {
       null,
       null,
       'invalid_code',
+      null,
       null,
       null,
       null,
@@ -159,6 +165,7 @@ describe('security audit writer', () => {
       passwordResetId: null,
       targetUserId: null,
       accountChangeId: null,
+      deviceId: null,
     });
 
     expect(statements[0]!.text).toContain('invitation_id');
@@ -174,6 +181,7 @@ describe('security audit writer', () => {
       null,
       null,
       '12',
+      null,
       null,
       null,
       null,
@@ -197,6 +205,7 @@ describe('security audit writer', () => {
       passwordResetId: '9',
       targetUserId: null,
       accountChangeId: null,
+      deviceId: null,
     });
 
     expect(statements[0]!.text).toContain('password_reset_id');
@@ -213,6 +222,7 @@ describe('security audit writer', () => {
       null,
       null,
       '9',
+      null,
       null,
       null,
     ]);
@@ -235,6 +245,7 @@ describe('security audit writer', () => {
       passwordResetId: null,
       targetUserId: 'user_admin',
       accountChangeId: '5',
+      deviceId: null,
     });
 
     expect(statements[0]!.text).toContain('target_user_id');
@@ -254,6 +265,7 @@ describe('security audit writer', () => {
       null,
       'user_admin',
       '5',
+      null,
     ]);
   });
 
@@ -269,6 +281,55 @@ describe('security audit writer', () => {
       'admin_account_action_refused',
       'owner_route_refused',
     ]);
+  });
+
+  it('accepts exactly the closed sign-in event vocabulary (section 26.4)', () => {
+    expect(SECURITY_AUDIT_EVENT_TYPES.filter((type) => type.startsWith('sign_in_') || type === 'signed_out')).toEqual([
+      'sign_in_succeeded',
+      'sign_in_failed',
+      'sign_in_blocked',
+      'signed_out',
+    ]);
+  });
+
+  it('accepts exactly the closed device event vocabulary (section 26.2)', () => {
+    expect(SECURITY_AUDIT_EVENT_TYPES.filter((type) => type.startsWith('device_'))).toEqual([
+      'device_registered',
+      'device_registration_refused',
+      'device_revoked',
+      'device_revocation_refused',
+      'device_credential_reused',
+    ]);
+  });
+
+  it('names exactly the same event vocabulary in migration 0012 as in the writer', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const sql = await readFile(new URL('../../migrations/dromex/0012_dromex_device_signin.sql', import.meta.url), 'utf8');
+    const list = /ADD CONSTRAINT dromex_audit_event_event_type_check CHECK \(event_type IN \(([\s\S]*?)\)\);/.exec(sql);
+    expect(list).not.toBeNull();
+    const types = [...list![1]!.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    expect(types).toEqual([...SECURITY_AUDIT_EVENT_TYPES]);
+  });
+
+  it('writes a device event with its device reference, and never a credential', async () => {
+    const { db, statements } = recordingDatabase();
+
+    await createSecurityAudit(db).record({ ...VALID, type: 'device_credential_reused', outcome: 'failure', actor: null, recoveryId: null, revokedSessionCount: null, reason: 'superseded_credential', targetUserId: 'user_owner', deviceId: '41' });
+
+    expect(statements[0]!.text).toContain('device_id');
+    expect(statements[0]!.values.at(-1)).toBe('41');
+    expect(statements[0]!.values).toHaveLength(15);
+  });
+
+  it.each<[string, unknown]>([
+    ['a missing device reference', (({ deviceId: _omit, ...rest }) => rest)(VALID)],
+    ['a zero device reference', { ...VALID, deviceId: '0' }],
+    ['a device reference carrying a credential', { ...VALID, deviceId: `dxc1.41.1.${'A'.repeat(43)}` }],
+    ['a numeric device reference', { ...VALID, deviceId: 41 }],
+  ])('refuses %s before touching the database', async (_label, event) => {
+    const { db, statements } = recordingDatabase();
+    await expect(createSecurityAudit(db).record(event as SecurityAuditEvent)).rejects.toThrow();
+    expect(statements).toEqual([]);
   });
 
   it('accepts exactly the closed password-reset event vocabulary', () => {

@@ -9,6 +9,9 @@ import {
   type Principal,
   type PrincipalRepository,
 } from './principal.ts';
+import type { PasswordAttemptLimiter } from './password-attempts.ts';
+import { securityEvent, type SecurityAuditEvent } from './security-audit.ts';
+import { ATTEMPT_REF_HEADER, type SignInAttemptGate } from './sign-in-attempt-gate.ts';
 import type { TotpReplayGuard } from './totp-replay.ts';
 
 /**
@@ -63,6 +66,18 @@ export interface OwnerRefusalAudit {
   recordOwnerRefusal(actor: { userId: string; name: string }, clientAddress: string): Promise<void>;
 }
 
+/**
+ * Sign-in logging (section 26.4). `record` writes one structured event through
+ * the security audit; `targetOf` names the account a typed sign-in name
+ * belongs to, or `null`, so a failure on a real account is attributed to it
+ * without ever recording the typed name. Both throw on failure; the transport
+ * logs the error name and never lets a failure change a response.
+ */
+export interface SignInAudit {
+  record(event: SecurityAuditEvent): Promise<void>;
+  targetOf(typedName: string): Promise<string | null>;
+}
+
 export interface AuthRoutesDependencies {
   backend: AuthBackend;
   principals: PrincipalRepository;
@@ -71,6 +86,20 @@ export interface AuthRoutesDependencies {
   recoverySessions: RecoverySessionGate;
   /** Audits a non-Owner refused at an Owner route. */
   ownerRefusals: OwnerRefusalAudit;
+  /**
+   * The per-account password attempt limit (section 26.2). The sign-in route
+   * clears it after a verified password; the recovery route reserves and
+   * clears it directly.
+   */
+  passwordAttempts: PasswordAttemptLimiter;
+  /**
+   * Where the sign-in route's reservation happens: inside Better Auth's before
+   * hook, after its per-address limit. The same gate must be installed as that
+   * hook on the Better Auth instance the backend uses.
+   */
+  signInAttempts: Pick<SignInAttemptGate, 'open'>;
+  /** Records sign-in, sign-in failure, block, and sign-out events. */
+  signInAudit: SignInAudit;
   cookies: AuthCookieNames;
   /** Canonical origin used to build the internal request URL. */
   baseURL: string;
@@ -81,6 +110,12 @@ export interface AuthRoutesDependencies {
 export interface AuthenticatedIdentity {
   user: { id: string; name: string; email: string };
   principal: Principal;
+  /**
+   * The session this identity came from: Better Auth's internal identifier,
+   * never the token, and when the full password-and-code sign-in that began
+   * it happened. Device registration and removal use its age as freshness.
+   */
+  session: { id: string; createdAt: Date };
 }
 
 declare module 'fastify' {
@@ -169,6 +204,15 @@ function assertDependencies(deps: AuthRoutesDependencies | undefined): asserts d
   if (typeof deps.ownerRefusals?.recordOwnerRefusal !== 'function') {
     throw new Error('Authentication requires an Owner refusal audit.');
   }
+  if (typeof deps.passwordAttempts?.reserve !== 'function' || typeof deps.passwordAttempts.clear !== 'function') {
+    throw new Error('Authentication requires a per-account password attempt limit.');
+  }
+  if (typeof deps.signInAttempts?.open !== 'function') {
+    throw new Error('Authentication requires the sign-in attempt gate.');
+  }
+  if (typeof deps.signInAudit?.record !== 'function' || typeof deps.signInAudit.targetOf !== 'function') {
+    throw new Error('Authentication requires a sign-in audit.');
+  }
   if (!deps.cookies?.sessionToken || !deps.cookies.twoFactor || !deps.cookies.trustDevice) {
     throw new Error('Authentication requires the authentication cookie names.');
   }
@@ -254,10 +298,35 @@ function sendTooManyRequests(response: Response, reply: FastifyReply): FastifyRe
 }
 
 /**
+ * The per-account limit's refusal: the same status and body as Better Auth's
+ * per-address limit, and nothing about whether the name has an account. The
+ * two limits are not fully indistinguishable: their Retry-After values come
+ * from different windows (up to 15 minutes here, up to 60 seconds there), so
+ * a caller can often tell which one refused it. That reveals only that the
+ * typed name is blocked, never whether it has an account.
+ */
+function sendAttemptLimited(seconds: number, reply: FastifyReply): FastifyReply {
+  if (Number.isSafeInteger(seconds) && seconds >= 1 && seconds <= MAX_RETRY_AFTER_SECONDS) {
+    reply.header('retry-after', String(seconds));
+  }
+  return reply.code(429).send(TOO_MANY_REQUESTS);
+}
+
+/** The typed sign-in name, when the body carries one as a string. Never logged. */
+function readSignInName(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const { email } = body as { email?: unknown };
+  return typeof email === 'string' ? email : null;
+}
+
+/**
  * Builds the headers Better Auth sees. Client-supplied address claims are
  * dropped, then the address is set from `request.ip`, which with Fastify's
  * `trustProxy` disabled is the TCP peer. A trusted-device cookie is never
- * forwarded, so Better Auth can never skip the second factor for one.
+ * forwarded, so Better Auth can never skip the second factor for one. An
+ * Authorization header is never forwarded either: DROMEX authenticates no
+ * account by a bearer value, so a device credential sent that way can never
+ * be mistaken for a session (section 26.2).
  */
 function toBackendHeaders(request: FastifyRequest, deps: AuthRoutesDependencies): Headers {
   const headers = new Headers();
@@ -265,7 +334,15 @@ function toBackendHeaders(request: FastifyRequest, deps: AuthRoutesDependencies)
   for (const [name, value] of Object.entries(request.headers)) {
     if (value === undefined) continue;
     const key = name.toLowerCase();
-    if (HOP_BY_HOP_HEADERS.has(key) || CLIENT_ADDRESS_HEADERS.has(key) || key === 'host' || key === 'content-length') {
+    if (
+      HOP_BY_HOP_HEADERS.has(key) ||
+      CLIENT_ADDRESS_HEADERS.has(key) ||
+      key === 'host' ||
+      key === 'content-length' ||
+      key === 'authorization' ||
+      // Only the transport sets the attempt reference (sign-in-attempt-gate.ts).
+      key === ATTEMPT_REF_HEADER
+    ) {
       continue;
     }
     if (key === 'cookie') {
@@ -373,7 +450,7 @@ async function gateIdentity(view: SessionView, deps: AuthRoutesDependencies): Pr
   // ordinary session, even after MFA is complete again.
   if (await deps.recoverySessions.isRecoverySession(view.sessionId)) return null;
 
-  return { user: view.user, principal };
+  return { user: view.user, principal, session: { id: view.sessionId, createdAt: view.createdAt } };
 }
 
 /**
@@ -411,6 +488,55 @@ function errorCode(body: unknown): unknown {
   return typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : undefined;
 }
 
+/** The audit column accepts only an address; anything else is recorded as unknown. */
+const AUDITABLE_ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
+
+function auditableAddress(request: FastifyRequest): string | null {
+  return AUDITABLE_ADDRESS.test(request.ip) ? request.ip : null;
+}
+
+/**
+ * Records one sign-in event, best effort (section 26.4). The event is built
+ * inside the guarded block, so a failed account lookup is a failed record too.
+ * A failure is logged by error name only and never changes the response: the
+ * same rule as the recovery routes' `recordQuietly` and the Owner refusal
+ * audit, because sign-in events observe a decision already made.
+ */
+async function recordSignIn(
+  request: FastifyRequest,
+  deps: AuthRoutesDependencies,
+  build: () => Promise<SecurityAuditEvent[]> | SecurityAuditEvent[],
+): Promise<void> {
+  try {
+    for (const event of await build()) await deps.signInAudit.record(event);
+  } catch (error) {
+    request.log.warn({ errorName: errorName(error) }, 'recording a sign-in event failed');
+  }
+}
+
+/**
+ * The events for a password attempt that did not succeed: one failure, and,
+ * on the attempt that filled the window, one block. Refused attempts never
+ * reach here, so nothing an attacker repeats past a limit adds a row.
+ */
+async function passwordFailureEvents(
+  request: FastifyRequest,
+  deps: AuthRoutesDependencies,
+  typedName: string | null,
+  reason: 'invalid_credentials' | 'mfa_not_enrolled' | null,
+  reachedLimit: boolean,
+): Promise<SecurityAuditEvent[]> {
+  if (reason === null && !reachedLimit) return [];
+  const targetUserId = typedName === null ? null : await deps.signInAudit.targetOf(typedName);
+  const address = auditableAddress(request);
+  const events: SecurityAuditEvent[] = [];
+  if (reason !== null) events.push(securityEvent('sign_in_failed', 'failure', null, null, address, { reason, targetUserId }));
+  if (reachedLimit) {
+    events.push(securityEvent('sign_in_blocked', 'failure', null, null, address, { reason: 'password_attempt_limit', targetUserId }));
+  }
+  return events;
+}
+
 /** Exactly `{ code: "<six digits>" }`, and nothing else. */
 function readTotpCode(body: unknown): string | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
@@ -439,6 +565,12 @@ export function registerAuthenticationGuard(app: FastifyInstance, deps: AuthRout
 
     // Cleanup and challenge routes enforce their own Origin and state checks.
     if (access === 'public' || access === 'session-cleanup' || access === 'mfa-challenge') return;
+
+    // The device credential exchange (section 26.2): no cookie, session, or
+    // Origin is consulted and no identity is filled. The handler establishes
+    // the device from the credential in the body, and registration confines
+    // the class to POST routes under /api/device/.
+    if (access === 'device-credential') return;
 
     // Invitation acceptance (DEC-444): a cross-origin caller is refused before
     // the handler runs; the handler establishes and re-checks everything else.
@@ -520,23 +652,65 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
   assertDependencies(deps);
 
   app.post(SIGN_IN_PATH, { config: { access: 'guest-only' }, bodyLimit: AUTH_BODY_LIMIT }, async (request, reply) => {
-    let response: Response;
+    // Section 26.2: the attempt is counted against the typed name before the
+    // password is checked, inside Better Auth's before hook, which Better Auth
+    // runs only after its per-address limit admitted the request (see
+    // sign-in-attempt-gate.ts). A request that limit refuses counts nothing.
+    const typedName = readSignInName(request.body);
+    const attempt = deps.signInAttempts.open();
+    let response: Response | null = null;
+    let backendError: unknown = null;
     try {
-      response = await deps.backend.handle(
-        backendRequest(deps, SIGN_IN_PATH, toBackendHeaders(request, deps), request.body),
-      );
+      const headers = toBackendHeaders(request, deps);
+      headers.set(ATTEMPT_REF_HEADER, attempt.ref);
+      response = await deps.backend.handle(backendRequest(deps, SIGN_IN_PATH, headers, request.body));
     } catch (error) {
-      request.log.error({ errorName: errorName(error) }, 'sign-in failed');
+      backendError = error;
+    }
+    const outcome = attempt.outcome();
+    attempt.close();
+
+    if (outcome?.kind === 'fault') {
+      await response?.body?.cancel();
+      request.log.error({ errorName: 'PasswordAttemptLimitError' }, 'checking the password attempt limit failed');
+      return reply.code(500).send(INTERNAL_ERROR);
+    }
+    // A refused attempt is never audited: nothing repeated past a limit adds a row.
+    if (outcome?.kind === 'refused') {
+      await response?.body?.cancel();
+      return sendAttemptLimited(outcome.retryAfterSeconds, reply);
+    }
+    const reachedLimit = outcome?.kind === 'reserved' && outcome.reachedLimit;
+
+    if (response === null) {
+      request.log.error({ errorName: errorName(backendError) }, 'sign-in failed');
+      await recordSignIn(request, deps, () => passwordFailureEvents(request, deps, typedName, null, reachedLimit));
       return reply.code(500).send(INTERNAL_ERROR);
     }
 
     if (!response.ok) {
       await response.body?.cancel();
-      if (response.status === 429) return sendTooManyRequests(response, reply);
-      if (response.status >= 500) return reply.code(500).send(INTERNAL_ERROR);
+      // Better Auth's per-address limit and server faults are not sign-in
+      // decisions and are not recorded as failures; the block they may have
+      // completed still is.
+      if (response.status === 429 || response.status >= 500) {
+        await recordSignIn(request, deps, () => passwordFailureEvents(request, deps, typedName, null, reachedLimit));
+        return response.status === 429 ? sendTooManyRequests(response, reply) : reply.code(500).send(INTERNAL_ERROR);
+      }
+      await recordSignIn(request, deps, () =>
+        passwordFailureEvents(request, deps, typedName, 'invalid_credentials', reachedLimit),
+      );
       // Unknown email, wrong password, missing principal, disabled principal,
       // malformed input, and a refused origin are deliberately one response.
       return reply.code(401).send(INVALID_CREDENTIALS);
+    }
+
+    // Better Auth answers 200 only for a verified password: that clears the
+    // count. A failure to clear leaves the count to expire with its window.
+    if (typedName !== null) {
+      await deps.passwordAttempts.clear(typedName).catch((error: unknown) => {
+        request.log.warn({ errorName: errorName(error) }, 'clearing the password attempt count failed');
+      });
     }
 
     // Better Auth's body carries a session token or challenge detail and is
@@ -562,6 +736,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
         return reply.code(500).send(INTERNAL_ERROR);
       }
     }
+    await recordSignIn(request, deps, () => passwordFailureEvents(request, deps, typedName, 'mfa_not_enrolled', false));
     return reply.code(401).send(INVALID_CREDENTIALS);
   });
 
@@ -602,6 +777,14 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
         if (response.status >= 500 && errorCode(failure) !== 'FAILED_TO_CREATE_SESSION') {
           return reply.code(500).send(INTERNAL_ERROR);
         }
+        // Counted by Better Auth's per-address limit before it was verified;
+        // the challenge does not name its user to DROMEX, so there is no actor.
+        // A session the principal hook refused followed a correct code: that is
+        // a refusal of the account, not a wrong code.
+        const reason = errorCode(failure) === 'FAILED_TO_CREATE_SESSION' ? 'not_permitted' : 'invalid_code';
+        await recordSignIn(request, deps, () => [
+          securityEvent('sign_in_failed', 'failure', null, null, auditableAddress(request), { reason }),
+        ]);
         return reply.code(401).send(INVALID_CODE);
       }
       await response.body?.cancel();
@@ -616,13 +799,20 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
       // Nothing is returned to the browser until the new session is recorded
       // against replay and passes the full gate.
       let identity: AuthenticatedIdentity | null = null;
+      let refusedActor: { userId: string; name: string } | null = null;
+      let refusal: 'code_replayed' | 'not_permitted' = 'not_permitted';
       try {
         const sessionResponse = await deps.backend.getSession(new Headers({ cookie: sessionPair }));
         const view = sessionResponse.ok
           ? readSession(await sessionResponse.json())
           : (await sessionResponse.body?.cancel(), null);
-        if (view !== null && (await deps.replay.record(view.user.id, code)) === 'accepted') {
-          identity = await gateIdentity(view, deps);
+        if (view !== null) {
+          refusedActor = { userId: view.user.id, name: view.user.name };
+          if ((await deps.replay.record(view.user.id, code)) === 'accepted') {
+            identity = await gateIdentity(view, deps);
+          } else {
+            refusal = 'code_replayed';
+          }
         }
       } catch (error) {
         request.log.error({ errorName: errorName(error) }, 'completing the MFA challenge failed');
@@ -639,10 +829,23 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
           request.log.error({ errorName: errorName(error) }, 'revoking a refused session failed');
           return reply.code(500).send(INTERNAL_ERROR);
         }
+        await recordSignIn(request, deps, () => [
+          securityEvent('sign_in_failed', 'failure', refusedActor, null, auditableAddress(request), { reason: refusal }),
+        ]);
         if (challengeCookies.length > 0) reply.header('set-cookie', challengeCookies);
         return reply.code(401).send(INVALID_CODE);
       }
 
+      const signedIn = identity;
+      await recordSignIn(request, deps, () => [
+        securityEvent(
+          'sign_in_succeeded',
+          'success',
+          { userId: signedIn.user.id, name: signedIn.user.name },
+          null,
+          auditableAddress(request),
+        ),
+      ]);
       reply.header('set-cookie', [...sessionCookies, ...challengeCookies]);
       return reply.code(200).send({ authenticated: true });
     },
@@ -655,6 +858,21 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
   app.post(SIGN_OUT_PATH, { config: { access: 'session-cleanup' }, bodyLimit: AUTH_BODY_LIMIT }, async (request, reply) => {
     if (!hasTrustedOrigin(request, deps)) return reply.code(403).send(FORBIDDEN);
 
+    // Section 26.4: whose session this was is read before sign-out destroys
+    // it, and only so it can be logged. A sign-out with no real session adds
+    // no row. Identifying it can never change the sign-out.
+    let signingOut: { userId: string; name: string } | null = null;
+    const token = requestCookie(request, deps.cookies.sessionToken);
+    if (token !== null) {
+      try {
+        const sessionResponse = await deps.backend.getSession(new Headers({ cookie: `${deps.cookies.sessionToken}=${token}` }));
+        const view = sessionResponse.ok ? readSession(await sessionResponse.json()) : (await sessionResponse.body?.cancel(), null);
+        if (view !== null) signingOut = { userId: view.user.id, name: view.user.name };
+      } catch (error) {
+        request.log.warn({ errorName: errorName(error) }, 'identifying a signing-out session failed');
+      }
+    }
+
     let response: Response;
     try {
       response = await deps.backend.handle(backendRequest(deps, SIGN_OUT_PATH, toBackendHeaders(request, deps), request.body));
@@ -666,6 +884,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
     await response.body?.cancel();
 
     if (response.ok) {
+      const actor = signingOut;
+      if (actor !== null) {
+        await recordSignIn(request, deps, () => [securityEvent('signed_out', 'success', actor, null, auditableAddress(request))]);
+      }
       const cleared = [...cookies];
       for (const name of [deps.cookies.twoFactor, deps.cookies.trustDevice]) {
         if (!cleared.some((cookie) => cookieName(cookie) === name)) cleared.push(expiredCookie(name));

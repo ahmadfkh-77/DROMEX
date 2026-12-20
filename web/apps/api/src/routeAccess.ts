@@ -38,6 +38,14 @@ import type { FastifyInstance, RouteOptions } from 'fastify';
  *                     runs. The route never reads a session, never signs
  *                     anyone in, and establishes everything from the request
  *                     body alone.
+ * - `device-credential` reachable only to exchange a device credential for
+ *                     the next one (section 26.2, DEC-580). No cookie, session,
+ *                     or Origin is consulted and no identity is filled: the
+ *                     route establishes the device from the credential in the
+ *                     body alone, and must never grant access to any account
+ *                     route. Allowed only for POST routes under `/api/device/`,
+ *                     so a device credential route cannot sit beside account
+ *                     routes.
  *
  * The classification itself does not authenticate anything; the
  * authentication guard in `auth/http.ts` enforces it per request. What this
@@ -53,7 +61,10 @@ export const ROUTE_ACCESS = [
   'owner',
   'invitation',
   'password-reset',
+  'device-credential',
 ] as const;
+
+/** The only path prefix a `device-credential` route may use. */ const DEVICE_CREDENTIAL_PREFIX = '/api/device/';
 
 export type RouteAccess = (typeof ROUTE_ACCESS)[number];
 
@@ -99,6 +110,15 @@ export function registerRouteAccessGuard(app: FastifyInstance): void {
     }
 
     const methods = Array.isArray(route.method) ? route.method : [route.method];
+    if (access === 'device-credential') {
+      const placed = route.url.startsWith(DEVICE_CREDENTIAL_PREFIX) && route.url.length > DEVICE_CREDENTIAL_PREFIX.length;
+      if (!placed || methods.some((method) => method !== 'POST')) {
+        throw new Error(
+          `Route "${route.method} ${route.url}" may not use the "device-credential" classification: ` +
+            `it is allowed only for POST routes under ${DEVICE_CREDENTIAL_PREFIX}.`,
+        );
+      }
+    }
     for (const method of methods) {
       recorded.set(`${method} ${route.url}`, access);
     }

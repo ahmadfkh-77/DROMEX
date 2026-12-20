@@ -1,3 +1,4 @@
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import type { BetterAuthOptions } from 'better-auth';
 import { twoFactor } from 'better-auth/plugins';
 import type { Pool } from 'pg';
@@ -65,6 +66,14 @@ export interface AuthConfigInput {
    * Requesting it outside development is a startup failure, never a warning.
    */
   allowInsecureCookies?: boolean;
+  /**
+   * Section 26.2: the per-account password attempt reservation, run as a
+   * Better Auth before hook for `/sign-in/email`. Better Auth runs before
+   * hooks only after its per-address limit admitted the request, and before
+   * the password is checked (see sign-in-attempt-gate.ts). It throws to stop
+   * the sign-in. Absent for instances that serve no HTTP sign-in.
+   */
+  beforeSignInPasswordCheck?: (headers: Headers | undefined, body: unknown) => Promise<void>;
 }
 
 /** The cookie names Better Auth issues under this configuration. */
@@ -312,6 +321,18 @@ export function authCookieNames(options: Pick<BetterAuthOptions, 'advanced'>): A
  * Throws on any invalid input rather than falling back to a weaker default:
  * a configuration error must stop the process, not quietly degrade it.
  */
+/** A refusal Better Auth answers itself; the DROMEX transport decides the response from the gate. */
+function signInAttemptHook(check: (headers: Headers | undefined, body: unknown) => Promise<void>) {
+  return createAuthMiddleware(async (ctx) => {
+    if (ctx.path !== '/sign-in/email') return;
+    try {
+      await check(ctx.headers, ctx.body);
+    } catch {
+      throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many requests.' });
+    }
+  });
+}
+
 export function createAuthOptions(input: AuthConfigInput): BetterAuthOptions {
   const secrets = validateSecrets(input.secrets);
   const baseURL = normalizeOrigin(input.baseURL, input.environment, 'baseURL');
@@ -415,6 +436,14 @@ export function createAuthOptions(input: AuthConfigInput): BetterAuthOptions {
         },
       },
     },
+
+    ...(input.beforeSignInPasswordCheck === undefined
+      ? {}
+      : {
+          hooks: {
+            before: signInAttemptHook(input.beforeSignInPasswordCheck),
+          },
+        }),
 
     // Only explicitly approved plugins: two-factor, and nothing else — no
     // admin, social, bearer, JWT, Expo, invitation, email verification,

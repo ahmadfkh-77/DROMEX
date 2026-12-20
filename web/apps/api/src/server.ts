@@ -12,15 +12,21 @@ import {
   registerAuthRoutes,
   type AuthRoutesDependencies,
 } from './auth/http.ts';
+import { deriveServerKeys } from './auth/derived-keys.ts';
 import { createAuth } from './auth/instance.ts';
+import { createPasswordAttemptLimiter } from './auth/password-attempts.ts';
 import { commonPasswordBlocklistSize } from './auth/password-policy.ts';
 import { createOwnerRecovery } from './auth/owner-recovery.ts';
 import { createPrincipalRepository } from './auth/principal.ts';
 import { registerRecoveryRoutes, type RecoveryBackend } from './auth/recovery-http.ts';
 import { createSecurityAudit, securityEvent } from './auth/security-audit.ts';
+import { createSignInAttemptGate } from './auth/sign-in-attempt-gate.ts';
+import { createSignInAudit } from './auth/sign-in-audit.ts';
 import { createTotpReplayGuard } from './auth/totp-replay.ts';
 import { loadRuntimeConfig, type RuntimeConfig } from './config/runtime.ts';
 import { checkDatabase, createPool } from './db.ts';
+import { registerDeviceRoutes } from './devices/device-http.ts';
+import { createDeviceRegistry } from './devices/device-registry.ts';
 import { parseLinkOrigin } from './email/message.ts';
 import type { ResendDependencies } from './email/resend.ts';
 import type { SecretFileOptions } from './email/secret-file.ts';
@@ -149,9 +155,24 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     app.log.error({ errorCode }, 'database pool reported an error; the failed connection was discarded'),
   );
 
+  // Section 26.2: keyed by the typed name under a key derived from the newest
+  // authentication secret. A rotation restarts every count, which only ever
+  // shortens a block. The sign-in reservation runs inside Better Auth's before
+  // hook, after its per-address limit (sign-in-attempt-gate.ts).
+  let passwordAttempts: ReturnType<typeof createPasswordAttemptLimiter>;
+  try {
+    passwordAttempts = createPasswordAttemptLimiter(pool, deriveServerKeys(options.auth.secrets, 'password-attempt')[0]!, Date.now, {
+      onPruneError: (code) => app.log.error({ errorCode: code }, 'password attempt pruning failed'),
+    });
+  } catch (cause) {
+    await pool.end().catch(() => undefined);
+    throw cause;
+  }
+  const signInAttempts = createSignInAttemptGate(passwordAttempts);
+
   let auth: ReturnType<typeof createAuth>;
   try {
-    auth = createAuth({ ...options.auth, database: pool });
+    auth = createAuth({ ...options.auth, database: pool, beforeSignInPasswordCheck: signInAttempts.beforePasswordCheck });
   } catch (cause) {
     await pool.end().catch(() => undefined);
     throw cause;
@@ -215,6 +236,10 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
           securityEvent('owner_route_refused', 'failure', actor, null, AUDITABLE_ADDRESS.test(clientAddress) ? clientAddress : null),
         ),
     },
+    passwordAttempts,
+    signInAttempts,
+    // Section 26.4: sign-in, failure, block, and sign-out events.
+    signInAudit: createSignInAudit(pool, audit),
     cookies: authCookieNames(auth.options),
     // Already validated and normalised by createAuth, which would have thrown.
     baseURL: new URL(options.auth.baseURL).origin,
@@ -259,6 +284,25 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerAccountRoutes(app, accounts);
   registerInvitationAcceptanceRoutes(app, { acceptance, cookies: authDependencies.cookies });
   registerPasswordResetRoutes(app, { resets, cookies: authDependencies.cookies });
+  // Device sign-in for the Owner's phone and Windows program (section 26.2).
+  // Keys are derived per purpose from every retained authentication secret,
+  // newest first, so a secret rotation keeps existing devices signed in for
+  // as long as the old secret is retained.
+  registerDeviceRoutes(app, {
+    auth: authDependencies,
+    // Ends the registering sign-in session through Better Auth's own session
+    // store, then confirms it is gone: Better Auth's sign-out route reports
+    // success even when its session deletion failed.
+    sessions: sessionControl,
+    devices: createDeviceRegistry({
+      pool,
+      audit,
+      keys: {
+        next: deriveServerKeys(options.auth.secrets, 'device-credential-next'),
+        tag: deriveServerKeys(options.auth.secrets, 'device-credential-tag'),
+      },
+    }),
+  });
 
   app.addHook('onClose', async () => {
     // Queued reset jobs finish before the pool they use closes.

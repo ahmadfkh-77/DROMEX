@@ -92,6 +92,17 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'admin_account_session_cleanup_incomplete',
   'admin_account_action_refused',
   'owner_route_refused',
+  // Sign-in logging (section 26.4, migration 0012).
+  'sign_in_succeeded',
+  'sign_in_failed',
+  'sign_in_blocked',
+  'signed_out',
+  // Device sign-in (section 26.2, migration 0012).
+  'device_registered',
+  'device_registration_refused',
+  'device_revoked',
+  'device_revocation_refused',
+  'device_credential_reused',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];
@@ -124,6 +135,8 @@ export interface SecurityAuditEvent {
   targetUserId: string | null;
   /** The account status change's database identifier, as a decimal string. Never the reason text. */
   accountChangeId: string | null;
+  /** The registered device's database identifier, as a decimal string. Never a credential. */
+  deviceId: string | null;
 }
 
 /** Anything that runs a parameterised statement: a pool or a client in a transaction. */
@@ -148,6 +161,7 @@ const EVENT_KEYS = [
   'accountChangeId',
   'actor',
   'clientAddress',
+  'deviceId',
   'incidentReference',
   'invitationId',
   'outcome',
@@ -174,8 +188,8 @@ const TARGET_USER_ID = /^[A-Za-z0-9_-]{1,255}$/;
 const INSERT = `
   INSERT INTO dromex_audit_event
     (event_type, outcome, actor_user_id, actor_name, recovery_id, reason, revoked_session_count, client_address,
-     terminal_recovery_id, incident_reference, invitation_id, password_reset_id, target_user_id, account_change_id)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`;
+     terminal_recovery_id, incident_reference, invitation_id, password_reset_id, target_user_id, account_change_id, device_id)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -190,7 +204,7 @@ function nullableMatch(value: unknown, pattern: RegExp): boolean {
   return value === null || (typeof value === 'string' && pattern.test(value));
 }
 
-/** The fourteen statement values, in column order, or a thrown refusal. */
+/** The fifteen statement values, in column order, or a thrown refusal. */
 function valuesOf(event: unknown): unknown[] {
   if (!isPlainObject(event) || !hasExactly(event, EVENT_KEYS)) throw new SecurityAuditValidationError('event shape');
 
@@ -208,6 +222,7 @@ function valuesOf(event: unknown): unknown[] {
     passwordResetId,
     targetUserId,
     accountChangeId,
+    deviceId,
   } = event;
 
   if (typeof type !== 'string' || !EVENT_TYPES.has(type)) throw new SecurityAuditValidationError('event type');
@@ -243,6 +258,7 @@ function valuesOf(event: unknown): unknown[] {
   if (!nullableMatch(passwordResetId, DATABASE_ID)) throw new SecurityAuditValidationError('password reset reference');
   if (!nullableMatch(targetUserId, TARGET_USER_ID)) throw new SecurityAuditValidationError('target reference');
   if (!nullableMatch(accountChangeId, DATABASE_ID)) throw new SecurityAuditValidationError('status-change reference');
+  if (!nullableMatch(deviceId, DATABASE_ID)) throw new SecurityAuditValidationError('device reference');
 
   return [
     type,
@@ -259,6 +275,7 @@ function valuesOf(event: unknown): unknown[] {
     passwordResetId,
     targetUserId,
     accountChangeId,
+    deviceId,
   ];
 }
 
@@ -278,6 +295,7 @@ export function securityEvent(
     passwordResetId?: string | null;
     targetUserId?: string | null;
     accountChangeId?: string | null;
+    deviceId?: string | null;
   } = {},
 ): SecurityAuditEvent {
   return {
@@ -294,6 +312,7 @@ export function securityEvent(
     passwordResetId: extra.passwordResetId ?? null,
     targetUserId: extra.targetUserId ?? null,
     accountChangeId: extra.accountChangeId ?? null,
+    deviceId: extra.deviceId ?? null,
   };
 }
 

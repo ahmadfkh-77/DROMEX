@@ -159,6 +159,17 @@ function deps(
     replay,
     recoverySessions,
     ownerRefusals,
+    // Section 26.2. Always allowing here: the limit itself is proved in
+    // sign-in-limit-http.test.ts, so these transport tests are unchanged.
+    passwordAttempts: {
+      reserve: vi.fn(async () => ({ allowed: true as const, reachedLimit: false })),
+      clear: vi.fn(async () => undefined),
+    },
+    // These fakes do not run Better Auth's before hook, so nothing is reserved here.
+    signInAttempts: { open: () => ({ ref: crypto.randomUUID(), outcome: () => null, close: () => undefined }) },
+    // Section 26.4. Recording only: sign-in logging is proved in
+    // sign-in-audit-http.test.ts.
+    signInAudit: { record: vi.fn(async () => undefined), targetOf: vi.fn(async () => null) },
     cookies: COOKIES,
     baseURL: TEST_BASE_URL,
     trustedOrigins: [TEST_TRUSTED_ORIGIN],
