@@ -17,7 +17,7 @@ export interface ProjectReportRepository {
   listLinkedWallWork(projectId: string, workDate: string): Promise<LinkedWallWork[]>;
   /** DEC-464. Foundations with activity on this work date but no wall linked to them yet. */
   listLinkedFoundationActivity(projectId: string, workDate: string): Promise<LinkedFoundationActivity[]>;
-  listProjectLoads(projectId: string): Promise<ProjectCompletionLoad[]>;
-  listProjectWasteDumps(projectId: string): Promise<ProjectCompletionWasteDump[]>;
+  listProjectLoads(projectId: string, scope?: 'own' | 'family'): Promise<ProjectCompletionLoad[]>;
+  listProjectWasteDumps(projectId: string, scope?: 'own' | 'family'): Promise<ProjectCompletionWasteDump[]>;
   saveReport(draft: DailyProjectReportDraft): Promise<DailyProjectReport>;
 }

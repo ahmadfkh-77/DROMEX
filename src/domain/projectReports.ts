@@ -156,8 +156,8 @@ export type DailyReportSectionOptions = {
   /** False drops the whole-project completion row from Quantity Targets. Default true. */
   includeWholeProject?: boolean;
 };
-export type ProjectCompletionLoad =LinkedProjectLoad & { workDate: string };
-export type ProjectCompletionWasteDump = LinkedWasteDump & { workDate: string };
+export type ProjectCompletionLoad =LinkedProjectLoad & { workDate: string; /** The project (location) the load belongs to; read for a whole-project PDF. */ projectId?: string };
+export type ProjectCompletionWasteDump = LinkedWasteDump & { workDate: string; projectId?: string };
 
 export type ProjectReportSetup = {
   projects: ReportProject[];
