@@ -68,7 +68,7 @@ describe('Wall Construction UI contract',()=>{
     expect(reports).toMatch(/<LedgerSection number="11" title="Site Notes"/);
     expect(reports).toMatch(/<LedgerSection number="15" title="PDF Headers"/);
     expect(reports).toContain('of 13</Text>');
-    expect(reports.match(/repository\.listLinkedWallWork\(project\.id,\s*report\.workDate\)/g)).toHaveLength(2);
+    expect(reports.match(/repository\.listLinkedWallWork\((?:project|owner)\.id,\s*report\.workDate\)/g)).toHaveLength(2);
     // DEC-470 appends the foundation activity so a foundation with no wall linked also reaches both
     // exports; DEC-471 gates it behind the Owner's include switch. The exact gated shape is pinned in
     // tests/report-section-preferences.test.ts.

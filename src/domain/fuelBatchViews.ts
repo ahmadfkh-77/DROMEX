@@ -50,6 +50,8 @@ export type DayFillRow={
   /** Only History shows cancelled fills: struck through, with their reason, never counted in a total. */
   cancelled:boolean;
   cancellationReason:string|null;
+  /** Step D (D7). Set only on the whole view of a main project: the fill's location chip. */
+  location?:{label:string;index:number}|null;
 };
 
 const time=(iso:string)=>{const value=new Date(iso);return `${String(value.getHours()).padStart(2,'0')}:${String(value.getMinutes()).padStart(2,'0')}`;};
@@ -189,8 +191,9 @@ export type ProjectFuelSummary={
 };
 
 /** Screen E. A project's fuel by source, with priced cost and the unpriced litres counted openly. */
-export function projectFuelSummary(projectId:string,movements:FuelMovement[],overview:DieselBatchOverview):ProjectFuelSummary{
-  return summarise(movements.filter(movement=>movement.type==='fill'&&movement.status==='Active'&&movement.projectId===projectId),overview);
+export function projectFuelSummary(projectId:string|readonly string[],movements:FuelMovement[],overview:DieselBatchOverview):ProjectFuelSummary{
+  const ids=typeof projectId==='string'?[projectId]:projectId;
+  return summarise(movements.filter(movement=>movement.type==='fill'&&movement.status==='Active'&&movement.projectId!=null&&ids.includes(movement.projectId)),overview);
 }
 
 const destinationKey=(fill:FuelMovement)=>{const type=fill.destinationType??(fill.projectId?'project':'unassigned');return type==='project'?`p:${fill.projectId}`:type==='company_site'?`s:${fill.companySiteId}`:'u';};

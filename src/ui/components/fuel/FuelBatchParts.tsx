@@ -7,6 +7,7 @@ import type {DayCard,FillSource} from '../../../domain/fuelBatchViews';
 import {formatLitres} from '../../../domain/fuelFillForm';
 import {colors,radius} from '../../theme';
 import {useReducedMotion} from '../ExpandableMenu';
+import {LocationChip} from '../LocationChip';
 
 /**
  * DEC-505. The small parts every diesel batch screen shares: the source tag, the status badge, the navy
@@ -42,11 +43,11 @@ const totalLabel={project:'Project total',company_site:'Site total',unassigned:'
  * A record row inside a day card. Tapping opens the record when the screen allows it; a cancelled record
  * is struck through and tagged with its reason, and never counts in a total.
  */
-function RecordRow({first,title,tag,time,detail,splitLine,litresText,cancelled,onPress,accessibilityLabel}:{first:boolean;title:string;tag:ReactNode;time:string;detail:string|null;splitLine?:string|null;litresText:string;cancelled:boolean;onPress?:()=>void;accessibilityLabel:string}){
+function RecordRow({first,title,tag,time,detail,splitLine,litresText,cancelled,onPress,accessibilityLabel,location}:{location?:{label:string;index:number}|null;first:boolean;title:string;tag:ReactNode;time:string;detail:string|null;splitLine?:string|null;litresText:string;cancelled:boolean;onPress?:()=>void;accessibilityLabel:string}){
   const body=<>
     <View style={styles.flex}>
       <Text style={[styles.equipment,cancelled&&styles.struck]}>{title}</Text>
-      <View style={styles.meta}>{tag}<Text style={styles.metaText}>{time}</Text>{detail?<Text style={styles.metaText}>{detail}</Text>:null}</View>
+      <View style={styles.meta}>{tag}{location?<LocationChip label={location.label} index={location.index}/>:null}<Text style={styles.metaText}>{time}</Text>{detail?<Text style={styles.metaText}>{detail}</Text>:null}</View>
       {splitLine?<Text style={styles.split}>{splitLine}</Text>:null}
     </View>
     <Text style={[styles.litres,cancelled&&styles.struck]}>{litresText}</Text>
@@ -79,7 +80,7 @@ export function FuelDayCard({card,footer,onSelectRow,extraGroups=[],headerRight}
     </View>)}
     {card.groups.map((group,index)=><View key={group.key} style={[styles.groupBody,(index>0||extraGroups.some(extra=>extra.rows.length))&&styles.groupDivider]}>
       {group.type!=='all'?<><Text style={styles.typeLabel}>{typeLabel[group.type]}</Text>{group.type!=='unassigned'?<Text style={[styles.destination,styles.destinationName]}>{group.name}</Text>:null}</>:null}
-      {group.rows.map((row,rowIndex)=><RecordRow key={row.id} first={rowIndex===0} title={row.equipmentLabel} time={row.time} detail={row.detail} splitLine={row.cancelled?null:row.splitLine} litresText={formatLitres(row.litres)} cancelled={row.cancelled} onPress={press(row.id)}
+      {group.rows.map((row,rowIndex)=><RecordRow key={row.id} first={rowIndex===0} title={row.equipmentLabel} time={row.time} detail={row.detail} splitLine={row.cancelled?null:row.splitLine} litresText={formatLitres(row.litres)} cancelled={row.cancelled} onPress={press(row.id)} location={row.location}
         tag={row.cancelled?<CancelledTag reason={row.cancellationReason}/>:<SourceTag source={row.source}/>}
         accessibilityLabel={`${row.equipmentLabel}, ${row.cancelled?'cancelled':row.source.text}, ${formatLitres(row.litres)}`}/>)}
       {group.type!=='all'?<View style={styles.subtotal}><Text style={styles.subtotalText}>{totalLabel[group.type]}</Text><Text style={styles.subtotalText}>{formatLitres(group.total)}</Text></View>:null}

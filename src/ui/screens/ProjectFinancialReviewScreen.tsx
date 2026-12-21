@@ -42,8 +42,10 @@ import {
  * Motion note: sections and disclosures animate, numbers never do. An animated money value would
  * suggest the amount itself is moving.
  */
-export function ProjectFinancialReview({ repository, projectId, projectName, customerName, projectStatus, onBack }: {
+export function ProjectFinancialReview({ repository, projectId, projectName, customerName, projectStatus, onBack, scope = 'own' }: {
   repository: FinancialRepository; projectId: string; projectName: string; customerName: string; projectStatus: string; onBack: () => void;
+  /** Step D (D6). 'family' on a main project with locations reviews the whole project; anything else is as before. */
+  scope?: 'own' | 'family';
 }) {
   const reducedMotion = useReducedMotion();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -56,11 +58,11 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
     let active = true;
     setPhase('loading');
     setFailure(null);
-    repository.getProjectFinancials(projectId)
+    repository.getProjectFinancials(projectId, scope)
       .then((value) => { if (!active) return; setSummary(value); setPhase('ready'); })
       .catch((cause) => { if (!active) return; setFailure(cause instanceof Error ? cause.message : 'Could not load this project financial review.'); setPhase('error'); });
     return () => { active = false; };
-  }, [projectId, reloadToken, repository]);
+  }, [projectId, reloadToken, repository, scope]);
 
   const toggle = (key: string) => {
     if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity'));
@@ -68,6 +70,8 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
   };
   const isOpen = (key: string) => expanded.has(key);
 
+  const places = summary?.locationLabels;
+  const split = summary?.byLocation;
   const attention = useMemo(() => summary ? projectAttentionTargets(summary.revenue.targets) : [], [summary]);
   const paymentEvents = useMemo(() => summary ? projectPaymentEvents(summary.revenue.targets) : [], [summary]);
   // Supplier -> material rollup for display only, derived from the priced deliveries already in the
@@ -119,6 +123,8 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
           fuelCost: summary.fuel.costUsd,
         }}
       />
+
+      {split ? <Text style={styles.metaLine} accessibilityRole="text">Whole project · Locations: {split.filter((entry) => !entry.isMainOwn).map((entry) => entry.label).join(', ')}</Text> : null}
 
       <View style={styles.readOnlyBar} accessibilityRole="text" accessibilityLabel="Read only. Payments are recorded in Financials, not here.">
         <View style={styles.readOnlyMark}><Text style={styles.readOnlyMarkText}>i</Text></View>
@@ -187,7 +193,7 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
                   tone={attention.length ? 'warning' : undefined}
                 >
                   {attention.length
-                    ? attention.map((target) => <RecordRow key={target.id} target={target} />)
+                    ? attention.map((target) => <RecordRow key={target.id} target={target} place={places?.[target.projectId ?? '']} />)
                     : <Text style={styles.blockEmpty}>Nothing outstanding on this project.</Text>}
                 </Disclosure>
                 <Disclosure
@@ -196,8 +202,9 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
                   open={isOpen('records')}
                   onToggle={() => toggle('records')}
                 >
-                  {summary.revenue.targets.map((target) => <RecordRow key={target.id} target={target} />)}
+                  {summary.revenue.targets.map((target) => <RecordRow key={target.id} target={target} place={places?.[target.projectId ?? '']} />)}
                 </Disclosure>
+                {split ? <ByLocation open={isOpen('split:revenue')} onToggle={() => toggle('split:revenue')} total={{ label: 'Whole project', value: summary.revenue.outstandingUsd, word: 'due' }} rows={split.map((entry) => ({ key: entry.projectId, label: entry.label, own: entry.isMainOwn, headline: entry.revenue.outstandingUsd, word: 'due', left: `Billed ${formatMoney(entry.revenue.billedUsd)}`, right: `Paid ${formatMoney(entry.revenue.paidUsd)}` }))} /> : null}
                 <Disclosure
                   title="Payment history"
                   summary={paymentEvents.length ? plural(paymentEvents.length, 'payment event') : 'No payments recorded'}
@@ -205,7 +212,7 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
                   onToggle={() => toggle('payments')}
                 >
                   {paymentEvents.length
-                    ? paymentEvents.map(({ target, payment }) => <PaymentRow key={payment.id} target={target} payment={payment} />)
+                    ? paymentEvents.map(({ target, payment }) => <PaymentRow key={payment.id} target={target} payment={payment} place={places?.[target.projectId ?? '']} />)
                     : <Text style={styles.blockEmpty}>No payments recorded against this project.</Text>}
                 </Disclosure>
               </>
@@ -253,9 +260,11 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
                       onToggle={() => toggle(`supplier:${group.supplier}`)}
                       recordsOpen={isOpen(`supplierRecords:${group.supplier}`)}
                       onToggleRecords={() => toggle(`supplierRecords:${group.supplier}`)}
+                      places={places}
                     />
                   ))}
                 </View>
+                {split ? <ByLocation open={isOpen('split:suppliers')} onToggle={() => toggle('split:suppliers')} total={{ label: 'Whole project', value: summary.supplierPayables.outstandingUsd, word: 'owed' }} rows={split.map((entry) => ({ key: entry.projectId, label: entry.label, own: entry.isMainOwn, headline: entry.supplierPayables.outstandingUsd, word: 'owed', left: `Billed ${formatMoney(entry.supplierPayables.billedUsd)}`, right: `Paid ${formatMoney(entry.supplierPayables.paidUsd)}` }))} /> : null}
                 <Text style={styles.footnote}>Quantities here cover priced deliveries only. For every delivered quantity including unpriced ones, use Supplier Loads, then Delivery Summary.</Text>
                 <Disclosure
                   title="All supplier records"
@@ -263,7 +272,7 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
                   open={isOpen('supplierRecords')}
                   onToggle={() => toggle('supplierRecords')}
                 >
-                  {summary.supplierPayables.targets.map((target) => <RecordRow key={target.id} target={target} />)}
+                  {summary.supplierPayables.targets.map((target) => <RecordRow key={target.id} target={target} place={places?.[target.projectId ?? '']} />)}
                 </Disclosure>
               </>
             )}
@@ -286,6 +295,7 @@ export function ProjectFinancialReview({ repository, projectId, projectName, cus
                   <QuantityTile label="Fuel used" value={summary.fuel.litres} unit="L" accessibilityLabel={`Fuel used, ${formatQuantity(summary.fuel.litres)} litres. This is a quantity, not money.`} />
                 </View>
                 <Text style={styles.metaLine}>Across {plural(summary.fuel.fillCount, 'equipment fill')} on this project.</Text>
+                {split ? <ByLocation open={isOpen('split:fuel')} onToggle={() => toggle('split:fuel')} total={{ label: 'Whole project', value: summary.fuel.costUsd, word: 'fuel' }} rows={split.map((entry) => ({ key: entry.projectId, label: entry.label, own: entry.isMainOwn, headline: entry.fuel.costUsd, word: 'fuel', left: `${formatQuantity(entry.fuel.litres)} L`, right: plural(entry.fuel.fillCount, 'fill') }))} /> : null}
                 {summary.fuel.unpricedLitres > 0 ? (
                   <ExclusionStrip
                     phrase={`${formatQuantity(summary.fuel.unpricedLitres)} L recorded without a price`}
@@ -389,6 +399,28 @@ function HeroFigure({ label, value }: { label: string; value: string }) {
       <Text style={styles.heroFigureLabel} numberOfLines={2}>{label}</Text>
       <Text style={styles.heroFigureValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{value}</Text>
     </View>
+  );
+}
+
+/** Step D (D6). A closed "By location" fold: each place's own figures, the main project's own records last, then the whole. */
+function ByLocation({ open, onToggle, rows, total }: {
+  open: boolean; onToggle: () => void;
+  rows: { key: string; label: string; own: boolean; headline: number; word: string; left: string; right: string }[];
+  total: { label: string; value: number; word: string };
+}) {
+  return (
+    <Disclosure title="By location" summary={plural(rows.length, 'place')} open={open} onToggle={onToggle}>
+      {rows.map((row) => (
+        <View key={row.key} style={styles.recordCard} accessibilityRole="text" accessibilityLabel={`${row.label}. ${formatMoney(row.headline)} ${row.word}. ${row.left}. ${row.right}.`}>
+          <View style={styles.recordTopRow}>
+            <Text style={[styles.rowTitle, styles.flex]}>{row.label}</Text>
+            <Text style={styles.recordMoney}>{formatMoney(row.headline)} {row.word}</Text>
+          </View>
+          <View style={styles.recordBottomRow}><Text style={styles.metaLine}>{row.left}</Text><Text style={styles.metaLine}>{row.right}</Text></View>
+        </View>
+      ))}
+      <View style={styles.recordTopRow}><Text style={[styles.rowTitle, styles.flex]}>{total.label}</Text><Text style={styles.recordMoney}>{formatMoney(total.value)} {total.word}</Text></View>
+    </Disclosure>
   );
 }
 
@@ -533,7 +565,7 @@ function Disclosure({ title, summary, open, onToggle, tone, prose = false, child
 }
 
 /** One financial record as its own small card: reference and billed amount first, then status and balance. */
-function RecordRow({ target }: { target: FinancialTarget }) {
+function RecordRow({ target, place }: { target: FinancialTarget; place?: string }) {
   const quantity = target.quantity != null ? `${formatQuantity(target.quantity)} ${target.unitSymbol ?? ''}`.trim() : null;
   const balance = target.overpaidUsd > 0
     ? { label: 'Overpaid', value: target.overpaidUsd }
@@ -547,7 +579,7 @@ function RecordRow({ target }: { target: FinancialTarget }) {
       <View style={styles.recordTopRow}>
         <View style={styles.flex}>
           <Text style={styles.rowTitle}>{target.reference}</Text>
-          <Text style={styles.metaLine}>{target.recordDate.slice(0, 10)}{target.itemName ? ` · ${target.itemName}` : ''}</Text>
+          <Text style={styles.metaLine}>{target.recordDate.slice(0, 10)}{target.itemName ? ` · ${target.itemName}` : ''}{place ? ` · ${place}` : ''}</Text>
           {quantity ? <Text style={styles.quantityInline}>{quantity}</Text> : null}
         </View>
         <View style={styles.recordRight}>
@@ -564,7 +596,7 @@ function RecordRow({ target }: { target: FinancialTarget }) {
   );
 }
 
-function PaymentRow({ target, payment }: { target: FinancialTarget; payment: PaymentEntry }) {
+function PaymentRow({ target, payment, place }: { target: FinancialTarget; payment: PaymentEntry; place?: string }) {
   const cancelled = payment.status === 'Cancelled';
   return (
     <View
@@ -575,7 +607,7 @@ function PaymentRow({ target, payment }: { target: FinancialTarget; payment: Pay
       <View style={styles.recordTopRow}>
         <View style={styles.flex}>
           <Text style={[styles.recordMoney, cancelled && styles.strikethrough]}>{formatMoney(payment.amountUsd)}</Text>
-          <Text style={styles.metaLine}>{payment.paymentDate} · {target.reference}</Text>
+          <Text style={styles.metaLine}>{payment.paymentDate} · {target.reference}{place ? ` · ${place}` : ''}</Text>
         </View>
         <StatusPill status={cancelled ? 'Cancelled' : 'Active'} label={payment.status} />
       </View>
@@ -593,7 +625,8 @@ function PaymentRow({ target, payment }: { target: FinancialTarget; payment: Pay
  * paid and outstanding figures in one line; opened (+), it shows the three money boxes, the materials,
  * and the delivery records behind their own + / ×.
  */
-function SupplierCard({ group, records, open, onToggle, recordsOpen, onToggleRecords }: {
+function SupplierCard({ group, records, open, onToggle, recordsOpen, onToggleRecords, places }: {
+  places?: Record<string, string>;
   group: ReturnType<typeof groupSupplierTargets>[number];
   records: FinancialTarget[]; open: boolean; onToggle: () => void; recordsOpen: boolean; onToggleRecords: () => void;
 }) {
@@ -662,7 +695,7 @@ function SupplierCard({ group, records, open, onToggle, recordsOpen, onToggleRec
             open={recordsOpen}
             onToggle={onToggleRecords}
           >
-            {records.map((target) => <RecordRow key={target.id} target={target} />)}
+            {records.map((target) => <RecordRow key={target.id} target={target} place={places?.[target.projectId ?? '']} />)}
           </Disclosure>
         </View>
       ) : null}

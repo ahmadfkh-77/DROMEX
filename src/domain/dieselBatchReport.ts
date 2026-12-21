@@ -9,7 +9,7 @@ import {supplierDieselDeliveries} from './supplierDiesel';
  * date range: computed here so it can be tested, then printed by the template. Gasoline is not part of
  * a diesel report; records from before batches and outside station fills keep their own source label.
  */
-export type DieselReportFilter={batchId?:string;projectId?:string;companySiteId?:string;stationId?:string;/** Only fills with no destination. */unassigned?:boolean;fromDate?:string;toDate?:string;
+export type DieselReportFilter={batchId?:string;projectId?:string;/** Step D (D7). A main project's whole family: the fills of every listed project, named `projectLabel` in the header. */projectIds?:string[];projectLabel?:string;companySiteId?:string;stationId?:string;/** Only fills with no destination. */unassigned?:boolean;fromDate?:string;toDate?:string;
   /** DEC-506. One supplier's batches, the batch status, and where the fuel came from. */supplierId?:string;status?:'open'|'closed'|'cancelled';source?:'tank'|'station';includePrices:boolean};
 type Named={id:string;name:string};
 export type DieselReportInput={movements:FuelMovement[];overview:DieselBatchOverview;names:{projects:Named[];companySites:Named[];stations:Named[];suppliers?:Named[]};filter:DieselReportFilter;exportedAt:string};
@@ -52,13 +52,14 @@ export function buildDieselBatchReport({movements,overview,names,filter,exported
   const arrivedInRange=(batch:BatchDetail)=>(!filter.fromDate||localDateKey(batch.arrivedAt)>=filter.fromDate)&&(!filter.toDate||localDateKey(batch.arrivedAt)<=filter.toDate);
   const rows=allRows.filter(row=>
     (!filter.projectId||(row.destinationType==='project'&&row.destinationId===filter.projectId))&&
+    (!filter.projectIds||(row.destinationType==='project'&&row.destinationId!=null&&filter.projectIds.includes(row.destinationId)))&&
     (!filter.companySiteId||(row.destinationType==='company_site'&&row.destinationId===filter.companySiteId))&&
     (!filter.stationId||row.stationId===filter.stationId)&&
     (!filter.unassigned||row.destinationType==='unassigned')&&
     (!batchFilterOn||row.batchIds.some(id=>allowedBatches.has(id)))&&
     (!filter.source||(filter.source==='station')===(row.source.kind==='station'))&&
     (!filter.fromDate||row.day>=filter.fromDate)&&(!filter.toDate||row.day<=filter.toDate));
-  const destinationFilter=Boolean(filter.projectId||filter.companySiteId||filter.stationId||filter.unassigned);
+  const destinationFilter=Boolean(filter.projectId||filter.projectIds||filter.companySiteId||filter.stationId||filter.unassigned);
 
   // The batches the report is about: the one batch, or those that supplied the fills shown and, with only
   // a date filter, those that arrived inside the dates.
@@ -136,7 +137,7 @@ export function buildDieselBatchReport({movements,overview,names,filter,exported
       {label:'Batch',value:scoped?scoped.batchNumber:'All batches'},{label:'Exported',value:exported},
       // One batch: the batch's own supplier, arrival date and invoice, not the filter below.
       ...(scoped?[{label:'Batch supplier',value:scoped.supplierName??'Not recorded'},{label:'Arrived',value:fuelDayLabel(localDateKey(scoped.arrivedAt))},{label:'Invoice',value:scoped.invoiceNumber??'Not recorded'}]:[]),
-      {label:'Project filter',value:filter.unassigned?'Unassigned only':nameOf(names.projects,filter.projectId)??'All projects'},{label:'Site filter',value:filter.unassigned?'Unassigned only':nameOf(names.companySites,filter.companySiteId)??'All sites'},
+      {label:'Project filter',value:filter.unassigned?'Unassigned only':nameOf(names.projects,filter.projectId)??filter.projectLabel??'All projects'},{label:'Site filter',value:filter.unassigned?'Unassigned only':nameOf(names.companySites,filter.companySiteId)??'All sites'},
       {label:'Station filter',value:nameOf(names.stations,filter.stationId)??'All stations'},{label:'Supplier',value:supplierName??'All suppliers'},{label:'Date range',value:dateRange},{label:'Prices',value:filter.includePrices?'Included':'Excluded'},
     ],
     summary:{

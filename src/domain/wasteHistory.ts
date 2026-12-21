@@ -1,4 +1,5 @@
 import {fuelDayLabel} from './fuelBatchViews';
+import {fileSafeName,MAIN_OWN_RECORDS_LABEL,type ProjectFamily} from './projectPlace';
 import {wasteLocationOf,type WasteDump,type WasteLocationType} from './waste';
 
 /**
@@ -55,11 +56,20 @@ export type WasteHistory = {
   cancelledCount: number;
 };
 
+/** Step D (D7). The Location choice for a main project's whole family: every location and its own records together. */
+export const wasteFamilyKey = (mainId: string) => `family:${mainId}`;
+
+/** Step D (D7). "Sample-Towers-" for the file name of a project's history, or '' when no project is chosen (all locations, a company site). */
+export function wasteFileProjectPart(projectName: string | null | undefined): string {
+  const name = projectName ? fileSafeName(projectName) : '';
+  return name ? `${name}-` : '';
+}
+
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const driverKey = (row: WasteHistoryRow) => row.driverProfileId ?? (row.driverName?.trim() ? `name:${row.driverName.trim().toLowerCase()}` : 'none');
 const driverName = (row: WasteHistoryRow) => row.driverName?.trim() || NO_DRIVER;
 
-function blocks(rows: readonly WasteHistoryRow[]): WasteProjectBlock[] {
+function blocks(rows: readonly WasteHistoryRow[], family?: ProjectFamily | null): WasteProjectBlock[] {
   const projects = new Map<string, { block: WasteProjectBlock; drivers: Map<string, WasteDriverLine> }>();
   for (const row of rows) {
     const where = wasteLocationOf(row);
@@ -72,18 +82,28 @@ function blocks(rows: readonly WasteHistoryRow[]): WasteProjectBlock[] {
     entry.block.total += 1;
     projects.set(where.key, entry);
   }
-  return [...projects.values()].map(({ block, drivers }) => ({ ...block, drivers: [...drivers.values()].sort((a, b) => b.count - a.count || byName(a.name, b.name)) }))
+  const sorted = [...projects.values()].map(({ block, drivers }) => ({ ...block, drivers: [...drivers.values()].sort((a, b) => b.count - a.count || byName(a.name, b.name)) }))
     .sort((a, b) => byName(a.projectName, b.projectName));
+  return family ? inFamilyOrder(sorted, family) : sorted;
+}
+
+/** Step D (D7). Locations in project order, then the main project's own records LAST, under their one label. */
+function inFamilyOrder(blocksIn: WasteProjectBlock[], family: ProjectFamily): WasteProjectBlock[] {
+  const place = (block: WasteProjectBlock) => block.projectId === family.main.id ? family.locations.length : Math.max(0, family.locations.findIndex((location) => location.id === block.projectId));
+  return blocksIn.map((block) => block.projectId === family.main.id ? { ...block, projectName: MAIN_OWN_RECORDS_LABEL, location: null } : block).sort((a, b) => place(a) - place(b));
 }
 
 /** `scope` is a Location key (`project:<id>` or `site:<id>`); a bare project id still works. */
-export function buildWasteHistory(rows: readonly WasteHistoryRow[], range: WasteRange, scope?: string): WasteHistory {
-  const key = scope && !scope.includes(':') ? `project:${scope}` : scope;
-  const inScope = rows.filter((row) => row.workDate >= range.fromDate && row.workDate <= range.toDate && (!key || wasteLocationOf(row).key === key));
+export function buildWasteHistory(rows: readonly WasteHistoryRow[], range: WasteRange, scope?: string, family?: ProjectFamily | null): WasteHistory {
+  // Step D (D7). `family:<main id>` with that family: every location's dumps and the main project's own, each counted once.
+  const whole = family && scope === wasteFamilyKey(family.main.id) ? family : null;
+  const familyKeys = whole ? new Set([whole.main.id, ...whole.locations.map((location) => location.id)].map((id) => `project:${id}`)) : null;
+  const key = whole ? undefined : scope && !scope.includes(':') ? `project:${scope}` : scope;
+  const inScope = rows.filter((row) => row.workDate >= range.fromDate && row.workDate <= range.toDate && (!key || wasteLocationOf(row).key === key) && (!familyKeys || familyKeys.has(wasteLocationOf(row).key)));
   const active = inScope.filter((row) => row.status === 'Active');
   const days = new Map<string, WasteHistoryRow[]>();
   for (const row of active) days.set(row.workDate, [...(days.get(row.workDate) ?? []), row]);
-  const dayGroups = [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([day, dayRows]): WasteDayGroup => ({ day, label: fuelDayLabel(day), total: dayRows.length, projects: blocks(dayRows) }));
+  const dayGroups = [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([day, dayRows]): WasteDayGroup => ({ day, label: fuelDayLabel(day), total: dayRows.length, projects: blocks(dayRows, whole) }));
   const drivers = new Map<string, WasteDriverLine>();
   for (const row of active) {
     const line = drivers.get(driverKey(row)) ?? { key: driverKey(row), name: driverName(row), count: 0 };
@@ -92,7 +112,7 @@ export function buildWasteHistory(rows: readonly WasteHistoryRow[], range: Waste
     drivers.set(line.key, line);
   }
   return {
-    range, days: dayGroups, periodProjects: blocks(active),
+    range, days: dayGroups, periodProjects: blocks(active, whole),
     periodDrivers: [...drivers.values()].sort((a, b) => b.count - a.count || byName(a.name, b.name)),
     total: active.length, cancelledCount: inScope.length - active.length,
   };

@@ -13,6 +13,9 @@ import {PavementPageFrame} from '../components/PavementPageFrame';
 import {PavementSectionsEditor} from '../components/PavementSectionsEditor';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
+import {LocationFilter} from '../components/LocationFilter';
+import {familyFromProjects} from '../../domain/projectPlace';
+import {inLoadRecordsScope,loadLocationChip,locationFilterLabel,locationFilterOptions,wholeFamily} from '../../domain/projectLoadRecords';
 import {exportPavementExcel,exportPavementPdf} from '../../services/pavementExport';
 import {colors,radius} from '../theme';
 
@@ -30,6 +33,8 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   const locked=!!initialProjectId;
   // DEC-585. A main project with sub-projects asks which one; its old General calculations stay under the main project.
   const tree=useProjectTree(),lockedFamily=locked&&tree.hasSubProjects(initialProjectId!);
+  // Step D (D7). Opened from a main project: the saved list, PDF and Excel cover the whole project, with a Location filter (default all).
+  const family=lockedFamily?wholeFamily(familyFromProjects([...tree.byId.values()],initialProjectId!)):null;const[locationId,setLocationId]=useState('');
   const needsSub=tree.needsSubProject(form.projectId,editingId?records.find(value=>value.id===editingId)?.projectId:null);
   // The typed values of the seven tools live here, so they survive going to another page and coming back.
   const tools=usePavementTools();
@@ -46,9 +51,10 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   const set=(changes:Partial<PavementForm>)=>setForm(current=>({...current,...changes}));
   const go=(next:Page)=>{setError(null);setMessage(null);setPage(next);};
 
-  const visible=form.projectId?records.filter(value=>value.projectId===form.projectId):records;
+  const visible=family?records.filter(value=>inLoadRecordsScope(value,family,locationId)):form.projectId?records.filter(value=>value.projectId===form.projectId):records;
   const totalArea=visible.reduce((sum,value)=>sum+value.areaM2,0),totalPlanned=visible.reduce((sum,value)=>sum+value.plannedKg,0)/1000;
-  const exportProject=form.projectId?projectName:initialProjectId?projectName:'All Projects';
+  const exportProject=family?(locationId&&locationId!==family.main.id?tree.nameOf(locationId,family.main.name):family.main.name):form.projectId?projectName:initialProjectId?projectName:'All Projects';
+  const exportFamily=family&&!locationId?family:null;
   const trucks=result?trucksForPlanned(result.plannedTonnes,formNumber(payload)):null;
   const figures=area.areaM2>0?`${format(area.areaM2)} m²${result?` · ${format(result.plannedTonnes,3)} t`:''}`:'—';
 
@@ -57,7 +63,7 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   async function save(){setBusy(true);setError(null);setMessage(null);try{await repository.saveCalculation(draftFromPavementForm(form),editingId??undefined);const updated=!!editingId;setEditingId(null);setForm(emptyPavementForm(form.projectId||initialProjectId||''));setShowErrors(false);await refresh();setPage('saved');setMessage(updated?'Pavement calculation updated.':'Pavement calculation saved under the project.');}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the pavement calculation.');}finally{setBusy(false);}}
   function edit(record:PavementCalculation){setEditingId(record.id);setForm(pavementFormFromRecord(record));setShowErrors(false);setError(null);setMessage(null);setPage('area');}
   function cancelEditing(){setEditingId(null);setForm(emptyPavementForm(form.projectId||initialProjectId||''));setShowErrors(false);setError(null);setMessage(null);setPage('area');}
-  async function runExport(kind:'pdf'|'excel'){setBusy(true);setError(null);setMessage(null);try{if(kind==='pdf')await exportPavementPdf(visible,exportProject);else await exportPavementExcel(visible,exportProject);setMessage(`${kind==='pdf'?'PDF':'Excel workbook'} created and ready to share.`);}catch(cause){setError(cause instanceof Error?cause.message:'Could not export pavement calculations.');}finally{setBusy(false);}}
+  async function runExport(kind:'pdf'|'excel'){setBusy(true);setError(null);setMessage(null);try{if(kind==='pdf')await exportPavementPdf(visible,exportProject,exportFamily);else await exportPavementExcel(visible,exportProject,exportFamily);setMessage(`${kind==='pdf'?'PDF':'Excel workbook'} created and ready to share.`);}catch(cause){setError(cause instanceof Error?cause.message:'Could not export pavement calculations.');}finally{setBusy(false);}}
 
   if(page==='area')return <PavementPageFrame dots={{total:3,current:1}} band={{mark:'1',title:'Area',hint:'How big is the paved area?',tone:'navy'}} onBack={onBack} error={error} message={message}
     bar={{label:area.areaM2>0&&form.areaMode==='sections'?`TOTAL AREA · ${form.sections.length} SECTION${form.sections.length===1?'':'S'}`:'NET AREA',value:area.areaM2>0?`${format(area.areaM2)} m²`:'—',muted:showErrors&&!!area.sections?.errors.length,secondary:{label:editingId?'Cancel editing':'Cancel',onPress:editingId?cancelEditing:onBack},primary:{label:'Next',onPress:nextFromArea}}}>
@@ -107,11 +113,12 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
 
   if(page==='tools')return <PavementTools tools={tools} areaM2={area.areaM2} plannedTonnes={result?.plannedTonnes??0} onBack={()=>go('result')} error={error} message={message} onUseArea={value=>{set({areaMode:'direct',directArea:value.toFixed(2)});setMessage(`Direct net area set to ${format(value,2)} m². Open 1 · Area to see it.`);}}/>;
 
-  if(page==='saved')return <PavementPageFrame band={{mark:'▤',title:'Saved calculations',hint:`${visible.length} ${form.projectId||initialProjectId?`under ${projectName}`:'saved'} · ${format(totalArea,1)} m² · ${format(totalPlanned,3)} t`,tone:'cream'}} onBack={()=>go('result')} error={error} message={message}
+  if(page==='saved')return <PavementPageFrame band={{mark:'▤',title:'Saved calculations',hint:`${visible.length} ${family?`under ${family.main.name} · ${locationId?locationFilterLabel(family,locationId):'whole project'}`:form.projectId||initialProjectId?`under ${projectName}`:'saved'} · ${format(totalArea,1)} m² · ${format(totalPlanned,3)} t`,tone:'cream'}} onBack={()=>go('result')} error={error} message={message}
     bar={{label:'COMBINED PLANNED',value:`${format(totalPlanned,3)} t`,secondary:{label:'Back to result',onPress:()=>go('result')}}}>
+    {family?<LocationFilter options={locationFilterOptions(family)} selectedId={locationId} onSelect={setLocationId}/>:null}
     {visible.length?<View style={styles.two}><View style={styles.half}><AppButton label="Export PDF" tone="secondary" disabled={busy} onPress={()=>void runExport('pdf')}/></View><View style={styles.half}><AppButton label="Export Excel" tone="secondary" disabled={busy} onPress={()=>void runExport('excel')}/></View></View>:null}
     {visible.length?visible.map(record=><TouchableOpacity key={record.id} style={styles.record} onPress={()=>edit(record)} accessibilityRole="button" accessibilityLabel={`Edit ${record.name}`}>
-      <View style={styles.recordCopy}><Text style={styles.recordProject}>{record.projectName.toUpperCase()}</Text><Text style={styles.recordTitle}>{record.name}</Text>
+      <View style={styles.recordCopy}><Text style={styles.recordProject}>{(family?loadLocationChip(record,family)?.label??record.projectName:record.projectName).toUpperCase()}</Text><Text style={styles.recordTitle}>{record.name}</Text>
         <Text style={styles.recordDetail}>{format(record.spreadRateKgM2,0)} kg/m² · {format(record.thicknessMm)} mm finished{record.looseThicknessMm!==null?` · ${format(record.looseThicknessMm)} mm loose`:''} · {format(record.areaM2,2)} m²{record.areaSections?.length?` · ${record.areaSections.length} road section${record.areaSections.length===1?'':'s'}`:''} · {format(record.densityTM3,2)} t/m³ · {format(record.allowancePercent)}% allowance</Text></View>
       <View style={styles.recordSide}><Text style={styles.recordValue}>{format(record.plannedKg/1000,3)} t</Text><Text style={styles.recordEdit}>Edit ›</Text></View>
     </TouchableOpacity>):<EmptyState title="No saved calculations" body="Your project-linked asphalt layers and quantities will appear here."/>}

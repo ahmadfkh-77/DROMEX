@@ -5,6 +5,7 @@ import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/Proj
 import type {BusinessDocumentRepository} from '../../data/repositories/BusinessDocumentRepository';
 import {deriveInclusion,inclusionLabel,type DocumentLink} from '../../domain/businessDocuments';
 import {loadNumberLabel} from '../../domain/loadNumberSeries';
+import {MAIN_OWN_RECORDS_LABEL} from '../../domain/projectPlace';
 import { ActivityIndicator, Alert, Animated, Image, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import type { ProjectReportRepository } from '../../data/repositories/ProjectReportRepository';
@@ -55,6 +56,9 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
   const exportHeader = useExportHeader(project?.id);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [reports, setReports] = useState<DailyProjectReport[]>([]);
+  // Step D (D6). On a main project with locations the history lists every location's reports; `reports` stays this project's own.
+  const [familyReports, setFamilyReports] = useState<DailyProjectReport[]>([]);
+  const [placeFilter, setPlaceFilter] = useState('all');
   const [draft, setDraft] = useState<DailyProjectReportDraft | null>(null);
   const [linkedLoads, setLinkedLoads] = useState<LinkedProjectLoad[]>([]);
   const [loadLinks, setLoadLinks] = useState<Record<string, DocumentLink[]>>({});
@@ -117,6 +121,8 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     }).catch(()=>setBusinessFilterOptions({customers:[],suppliers:[],items:[]}));
   },[businessReportRepository]);
   useEffect(() => { if (project) void repository.listReports(project.id).then(setReports); }, [project, repository]);
+  const wholeProject = Boolean(project) && tree.hasSubProjects(project!.id);
+  useEffect(() => { setPlaceFilter('all'); if (project && wholeProject) void repository.listReports(project.id, 'family').then(setFamilyReports); else setFamilyReports([]); }, [project, wholeProject, repository, reports]);
   useEffect(()=>{setHistoryVisible(HISTORY_PAGE);setPdfChoiceId(null);},[project?.id]);
   useEffect(()=>{if(!initialReportId||initializedReport.current===initialReportId)return;const report=reports.find(value=>value.id===initialReportId);if(report){initializedReport.current=initialReportId;editReport(report);}},[initialReportId,reports]);
   useEffect(() => {
@@ -168,6 +174,13 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     }
   }
 
+  // Step D (D6). A report of another place opens in that place, exactly as picking it in the project box does.
+  function openFromHistory(report: DailyProjectReport) {
+    if (!project || report.projectId === project.id) { editReport(report); return; }
+    const next = setup?.projects.find((value) => value.id === report.projectId);
+    if (!next) { setError('This report belongs to a project that is no longer available here.'); return; }
+    setReports([]); setMessage(null); setError(null); setProject(next); editReport(report);
+  }
   function editReport(report: DailyProjectReport) {
     const { createdAt: _createdAt, updatedAt: _updatedAt, ...editable } = report;
     setError(null); setMessage(null); setDraft(editable);
@@ -195,14 +208,20 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     setter(value);void Storage.setItem(key,serializeSectionPreference(value));
   }
   async function shareReport(report: DailyProjectReport,includePrices=false) {
-    if (!project) return; setBusy(true); setError(null); setMessage(null);
-    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(project.id, report.workDate),repository.listLinkedQuarryLoads(project.id,report.workDate),repository.listLinkedWasteDumps(project.id, report.workDate),repository.listLinkedFuelFills(project.id,report.workDate),repository.listLinkedWallWork(project.id,report.workDate),repository.listLinkedFoundationActivity(project.id,report.workDate),repository.listLinkedContractProgress(project.id,report.workDate)]); await exportAndShareProjectReport(report, project, loads, quarry, waste, fuel, await reportCompany(),includePrices,wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(includePrices?'PDF with prices created.':'PDF without prices created.'); setPdfChoiceId(null); }
+    if (!project) return;
+    // Step D (D6). A report of another place exports with its own project, never the main project's.
+    const owner = (setup?.projects.find((value) => value.id === report.projectId) ?? project)!;
+    setBusy(true); setError(null); setMessage(null);
+    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareProjectReport(report, owner, loads, quarry, waste, fuel, await reportCompany(),includePrices,wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(includePrices?'PDF with prices created.':'PDF without prices created.'); setPdfChoiceId(null); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not export project report.'); }
     finally { setBusy(false); }
   }
   async function shareReportExcel(report: DailyProjectReport) {
-    if (!project || !setup) return;if(dailyExportingId){exportController.current?.abort();setExportProgress(current=>current?{...current,message:'Cancelling and removing incomplete output'}:current);return;}const controller=new AbortController();exportController.current=controller;setDailyExportingId(report.id);setExportProgress({stage:'preparing',completed:0,total:Math.max(1,report.photos.length),percent:1,message:'Preparing daily report'});setBusy(true); setError(null); setMessage(null);
-    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(project.id, report.workDate),repository.listLinkedQuarryLoads(project.id,report.workDate),repository.listLinkedWasteDumps(project.id, report.workDate),repository.listLinkedFuelFills(project.id,report.workDate),repository.listLinkedWallWork(project.id,report.workDate),repository.listLinkedFoundationActivity(project.id,report.workDate),repository.listLinkedContractProgress(project.id,report.workDate)]); await exportAndShareDailyReportWorkbook(report, project, loads, quarry, waste, fuel, setup.company,{locale:workbookLocale,signal:controller.signal,onProgress:setExportProgress},wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(`Daily report Excel created in ${workbookLocale==='ar'?'Arabic RTL':'English LTR'}.`); }
+    if (!project || !setup) return;
+    // Step D (D6). A report of another place exports with its own project, never the main project's.
+    const owner = (setup?.projects.find((value) => value.id === report.projectId) ?? project)!;
+    if(dailyExportingId){exportController.current?.abort();setExportProgress(current=>current?{...current,message:'Cancelling and removing incomplete output'}:current);return;}const controller=new AbortController();exportController.current=controller;setDailyExportingId(report.id);setExportProgress({stage:'preparing',completed:0,total:Math.max(1,report.photos.length),percent:1,message:'Preparing daily report'});setBusy(true); setError(null); setMessage(null);
+    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareDailyReportWorkbook(report, owner, loads, quarry, waste, fuel, setup.company,{locale:workbookLocale,signal:controller.signal,onProgress:setExportProgress},wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(`Daily report Excel created in ${workbookLocale==='ar'?'Arabic RTL':'English LTR'}.`); }
     catch (cause) { if(cause instanceof Error&&cause.name==='AbortError')setMessage('Daily report Excel export cancelled. No incomplete workbook was kept.');else setError(cause instanceof Error ? cause.message : 'Could not export the daily report Excel workbook.'); }
     finally { if(exportController.current===controller)exportController.current=null;setDailyExportingId(null);setExportProgress(null);setBusy(false); }
   }
@@ -222,24 +241,29 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
   if (draft && project) return <DailyReportEditor setup={setup} project={project} draft={draft} onOpenPdfSettings={onOpenPdfSettings} reports={reports} loadLinks={loadLinks} linkedLoads={linkedLoads} linkedQuarryLoads={linkedQuarryLoads} linkedFuelFills={linkedFuelFills} linkedWasteDumps={linkedWasteDumps} linkedWallWork={linkedWallWork} linkedFoundationActivity={linkedFoundationActivity} includeFoundationSection={includeFoundationSection} onToggleFoundationSection={value=>{setIncludeFoundationSection(value);void Storage.setItem(FOUNDATION_SECTION_PREFERENCE_KEY,serializeFoundationSectionPreference(value));}} contractProgress={contractProgress} includeWallSection={includeWallSection} includeContractSection={includeContractSection} includeContractWholeProject={includeContractWholeProject} onToggleSectionPreference={toggleSectionPreference} busy={busy} error={error} reducedMotion={reducedMotion} onChange={setDraft} onSave={() => void save()} onBack={() => setDraft(null)} onOpenReport={editReport}/>;
   if (project) {
     const familyId=tree.mainIdOf(project.id),inFamily=tree.hasSubProjects(familyId),needsSub=tree.needsSubProject(project.id);
-    const visibleReports=reports.slice(0,historyVisible);
-    const remaining=reports.length-visibleReports.length;
+    const placeName=(id:string)=>id===project.id?MAIN_OWN_RECORDS_LABEL:tree.byId.get(id)?.name??'';
+    const places=wholeProject?[...[...tree.byId.values()].filter(value=>value.parentProjectId===project.id).map(value=>value.id).sort((a,b)=>placeName(a).toLowerCase()<placeName(b).toLowerCase()?-1:1),...(familyReports.some(value=>value.projectId===project.id)?[project.id]:[])]:[];
+    const listed=wholeProject?familyReports.filter(value=>placeFilter==='all'||value.projectId===placeFilter):reports;
+    const visibleReports=listed.slice(0,historyVisible);
+    const remaining=listed.length-visibleReports.length;
     return (
     <ScrollView contentContainerStyle={styles.content}>
       <Header eyebrow="PROJECT REPORTS" title={project.name} onBack={() => { setProject(null); setReports([]); setMessage(null); }} />
-      <IdentityCard project={project} subtitle={`${reports.length} report${reports.length===1?'':'s'} on file`}/>
+      <IdentityCard project={project} subtitle={`${listed.length} report${listed.length===1?'':'s'} on file`}/>
       <WorkbookLanguagePicker locale={workbookLocale} onChange={setWorkbookLocale}/>
       {inFamily?<ProjectPicker previousId={familyId} label="Project" options={setup.projects.filter(value=>tree.mainIdOf(value.id)===familyId).map(value=>({id:value.id,label:value.name,detail:`${value.customerName} · ${value.status}`}))} selectedId={project.id} onSelect={id=>{const next=setup.projects.find(value=>value.id===id);if(next&&next.id!==project.id){setReports([]);setMessage(null);setError(null);setProject(next);}}}/>:null}
       {error ? <Text style={styles.error}>{error}</Text> : null}{message ? <Text style={styles.success}>{message}</Text> : null}
       {needsSub&&project.status === 'active'?<Text style={styles.helper}>{SUB_PROJECT_ISSUE}</Text>:null}
       {project.status === 'active' ? needsSub ? null : <TouchableOpacity style={styles.primary} onPress={() => void openNewReport(project)} accessibilityRole="button"><Text style={styles.primaryText}>Make Daily Report</Text><Text style={styles.primaryHint}>The project is selected automatically · draft autosaves locally</Text></TouchableOpacity> : <><Text style={styles.notice}>This project is completed. Its reports remain available, but a new report cannot be created until the project is reactivated.</Text>{exportHeader.picker}<SectionSwitch value={includeContractSection} onChange={value=>toggleSectionPreference('contract',value)} label="Include Quantity Targets" hint={describeContractSectionPreference(includeContractSection)}/><SectionSwitch value={includeContractWholeProject} disabled={!includeContractSection} onChange={value=>toggleSectionPreference('contractWhole',value)} label="Include whole-project completion" hint={describeContractWholeProjectPreference(includeContractWholeProject)}/><TouchableOpacity style={styles.completionExport} disabled={busy} onPress={()=>void shareCompletion()} accessibilityRole="button"><Text style={styles.completionExportTitle}>{busy?'Creating final PDF…':'Create Full Project PDF'}</Text><Text style={styles.completionExportHint}>Start-to-finish summary, daily timeline, loads, waste, working time, issues, people, equipment, and photos</Text></TouchableOpacity></>}
-      <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Report history</Text><Text style={styles.historyCount}>{reports.length}</Text></View>
+      <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Report history</Text><Text style={styles.historyCount}>{listed.length}</Text></View>
+      {wholeProject?<View style={styles.placeChips}>{[{id:'all',label:'All locations'},...places.map(id=>({id,label:placeName(id)}))].map(chip=><TouchableOpacity key={chip.id} style={[styles.placeChip,placeFilter===chip.id&&styles.placeChipOn]} onPress={()=>{setPlaceFilter(chip.id);setHistoryVisible(HISTORY_PAGE);}} accessibilityRole="button" accessibilityState={{selected:placeFilter===chip.id}}><Text style={[styles.placeChipText,placeFilter===chip.id&&styles.placeChipTextOn]}>{chip.label}</Text></TouchableOpacity>)}</View>:null}
       {visibleReports.length ? <>{visibleReports.map((report) => {
         const exportingThis=dailyExportingId===report.id;
         const choosingPdf=pdfChoiceId===report.id;
         return <View key={report.id} style={styles.reportCard}>
-          <TouchableOpacity onPress={() => editReport(report)} disabled={busy} accessibilityRole="button">
+          <TouchableOpacity onPress={() => openFromHistory(report)} disabled={busy} accessibilityRole="button">
             <View style={styles.reportCardHeader}><Text style={styles.reportCardTitle}>{report.workDate}</Text><Text style={styles.openText}>Open</Text></View>
+            {wholeProject?<Text style={styles.reportPlace}>{placeName(report.projectId)}</Text>:null}
             <Text style={styles.reportDescription} numberOfLines={3}>{report.workDescription||'No work description recorded'}</Text>
             <View style={styles.reportCounts}><Text style={styles.reportCountText}>{report.workers.length} workers</Text><Text style={styles.reportCountText}>{report.drivers.length} drivers</Text><Text style={styles.reportCountText}>{(report.operators??[]).length} operators</Text><Text style={styles.reportCountText}>{report.materials.length} materials</Text><Text style={styles.reportCountText}>{report.photos.length} photos</Text></View>
             <Text style={styles.helper}>Saved {new Date(report.updatedAt).toLocaleString()}</Text>
@@ -767,6 +791,7 @@ const styles = StyleSheet.create({
   projectContext: { backgroundColor: '#202D37', borderRadius: 16, padding: 17, gap: 4 }, projectContextTitle: { color: '#FFF', fontWeight: '900', fontSize: 17 },
   primary: { minHeight:48,backgroundColor: colors.brand, borderRadius: 16, padding: 18, gap: 4 }, primaryText: { color: '#FFF', fontWeight: '900', fontSize: 20 }, primaryHint: { color: '#F7D9D1', fontSize: 13 },
   reportCard: { backgroundColor: colors.surface, borderRadius: 15, padding: 16, gap: 8 }, reportCardHeader:{flexDirection:'row',alignItems:'flex-start',gap:10},reportCardTitle:{flex:1,minWidth:0,color:colors.ink,fontSize:16,fontWeight:'700'}, exportOption:{backgroundColor:colors.surface,borderRadius:15,padding:16,gap:7,overflow:'hidden'},exportHeader:{flexDirection:'row',alignItems:'flex-start',gap:8},exportTitle:{flex:1,minWidth:0,color:colors.ink,fontSize:16,fontWeight:'900'},statusBadge:{flexShrink:0,alignSelf:'flex-start',fontSize:9,fontWeight:'900',letterSpacing:.7,paddingHorizontal:8,paddingVertical:5,borderRadius:10,overflow:'hidden'},ready:{color:colors.success,backgroundColor:'#E5F3EC'},planned:{color:'#8A5B12',backgroundColor:'#FFF3D8'},exportFormat:{color:colors.brandDark,fontSize:12,fontWeight:'900',flexShrink:1}, empty: { borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed', borderRadius: 15, padding: 16, gap: 5 },
+  placeChips:{flexDirection:'row',flexWrap:'wrap',gap:6},placeChip:{borderRadius:999,borderWidth:1,borderColor:'#C9D6E0',backgroundColor:'#EEF3F8',paddingHorizontal:12,paddingVertical:7},placeChipOn:{backgroundColor:colors.navy,borderColor:colors.navy},placeChipText:{color:colors.navy,fontSize:12,fontWeight:'800'},placeChipTextOn:{color:'#FFF'},reportPlace:{color:colors.navy,fontSize:12,fontWeight:'800'},
   historyHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},historyCount:{color:colors.brandDark,backgroundColor:'#FBE9E4',paddingHorizontal:10,paddingVertical:6,borderRadius:13,fontWeight:'700',fontSize:11},
   reportCounts:{flexDirection:'row',flexWrap:'wrap',gap:8},reportCountText:{color:colors.muted,fontSize:11,fontWeight:'600',backgroundColor:'#F5F2EC',paddingHorizontal:8,paddingVertical:4,borderRadius:8},
   openText: { flexShrink:0,color:colors.brandDark,fontWeight:'700',backgroundColor:'#E8F3FB',paddingHorizontal:9,paddingVertical:5,borderRadius:10,overflow:'hidden',fontSize:11 }, reportDescription: { color: colors.ink, fontSize: 14, lineHeight: 20 }, notice: { color: colors.warning, backgroundColor: '#FFF3D8', padding: 13, borderRadius: 11, lineHeight: 19 },

@@ -1,7 +1,9 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
-import {paymentStatus,summarizeMoneyBlock,validateOpeningBalance,validatePayment,type FinancialOverview,type FinancialParty,type FinancialPartyType,type FinancialTarget,type FinancialTargetType,type OpeningBalanceDraft,type PaymentDraft,type PaymentEntry,type ProjectFinancialSummary,type ProjectMoneyBlock,type ProjectFuelCost,type UncostedQuantity} from '../../domain/financials';
+import {paymentStatus,summarizeMoneyBlock,validateOpeningBalance,validatePayment,type FinancialOverview,type FinancialParty,type FinancialPartyType,type FinancialTarget,type FinancialTargetType,type ProjectFinancialLocation,type OpeningBalanceDraft,type PaymentDraft,type PaymentEntry,type ProjectFinancialSummary,type ProjectMoneyBlock,type ProjectFuelCost,type UncostedQuantity} from '../../domain/financials';
 import {planAllocation,planApplyUnallocated,validateAccountPaymentDraft,validateOpeningBalanceCancellation,type AccountLedger,type AccountPayment,type AccountPaymentDraft,type ApplicationMode,type ApplyUnallocatedDraft,type CancelledOpeningBalance,type PaymentMethod} from '../../domain/accountPayments';
 import type {FinancialRepository} from './FinancialRepository';
+import {projectFamily,projectScopeSql,type ProjectScope} from './projectPlace';
+import {MAIN_OWN_RECORDS_LABEL} from '../../domain/projectPlace';
 
 type PaymentRow={id:string;target_type:FinancialTargetType;target_id:string;amount_usd_cents:number;payment_date:string;status:'Active'|'Cancelled';cancellation_reason:string|null;cancelled_at:string|null;created_at:string;account_payment_id?:string|null};
 type AccountPaymentRow={id:string;party_type:FinancialPartyType;party_id:string;party_name:string;amount_usd_cents:number;payment_date:string;method:PaymentMethod;reference:string|null;notes:string|null;application_mode:ApplicationMode;status:'Active'|'Cancelled';cancellation_reason:string|null;cancelled_at:string|null;created_at:string};
@@ -10,7 +12,7 @@ const PAYMENT_COLUMNS=`id,target_type,CASE target_type WHEN 'load' THEN load_id 
 type TargetRow={id:string;type:FinancialTargetType;party_id:string;party_name:string;party_type:FinancialPartyType;reference:string;record_date:string;project_id:string|null;project_name:string|null;project_status:string|null;item_name:string|null;quantity:number|null;unit_symbol:string|null;total_cents:number};
 // One definition of "a load that counts financially", shared by the business-wide overview and the
 // project-scoped rollup so the two can never disagree about which records are included.
-const loadTargetSql=(scopedToProject:boolean)=>`SELECT l.id,'load' type,l.customer_id party_id,l.customer_name party_name,'customer' party_type,l.transaction_number reference,l.confirmed_at record_date,l.project_id,l.project_name,p.status project_status,l.item_name,l.billed_quantity quantity,l.output_unit_symbol unit_symbol,l.final_total_usd_cents total_cents FROM loads l LEFT JOIN projects p ON p.id=l.project_id WHERE l.final_total_usd_cents IS NOT NULL AND l.is_archived=0 AND l.status='Active'${scopedToProject?' AND l.project_id=?':''}`;
+const loadTargetSql=(projectCondition?:string)=>`SELECT l.id,'load' type,l.customer_id party_id,l.customer_name party_name,'customer' party_type,l.transaction_number reference,l.confirmed_at record_date,l.project_id,l.project_name,p.status project_status,l.item_name,l.billed_quantity quantity,l.output_unit_symbol unit_symbol,l.final_total_usd_cents total_cents FROM loads l LEFT JOIN projects p ON p.id=l.project_id WHERE l.final_total_usd_cents IS NOT NULL AND l.is_archived=0 AND l.status='Active'${projectCondition?` AND ${projectCondition}`:''}`;
 const makeId=(prefix:string)=>`${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,10)}`;
 const clean=(value:string)=>value.trim()||null;
 function paymentFromRow(row:PaymentRow):PaymentEntry{return{id:row.id,targetType:row.target_type,targetId:row.target_id,amountUsd:row.amount_usd_cents/100,paymentDate:row.payment_date,status:row.status,cancellationReason:row.cancellation_reason,cancelledAt:row.cancelled_at,createdAt:row.created_at,accountPaymentId:row.account_payment_id??null};}
@@ -21,7 +23,7 @@ export class SqliteFinancialRepository implements FinancialRepository{
     const [customers,suppliers,loads,purchases,fuelDeliveries,openings,paymentRows,accountRows,cancelledRows]=await Promise.all([
       this.db.getAllAsync<{id:string;name:string}>('SELECT id,name FROM customers WHERE merged_into_id IS NULL ORDER BY name COLLATE NOCASE'),
       this.db.getAllAsync<{id:string;name:string}>('SELECT id,name FROM suppliers ORDER BY name COLLATE NOCASE'),
-      this.db.getAllAsync<TargetRow>(loadTargetSql(false)),
+      this.db.getAllAsync<TargetRow>(loadTargetSql()),
       this.db.getAllAsync<TargetRow>(`SELECT id,'quarryPurchase' type,supplier_id party_id,supplier_name party_name,'supplier' party_type,purchase_number reference,confirmed_at record_date,NULL project_id,NULL project_name,NULL project_status,item_name,quantity_cubic_metres quantity,COALESCE(unit_symbol,'m³') unit_symbol,final_total_usd_cents total_cents FROM quarry_purchases WHERE final_total_usd_cents IS NOT NULL AND status='Active'`),
       this.db.getAllAsync<TargetRow>(`SELECT id,'fuelDelivery' type,supplier_id party_id,supplier_name party_name,'supplier' party_type,COALESCE(ticket_number,'Fuel delivery') reference,confirmed_at record_date,NULL project_id,NULL project_name,NULL project_status,'Fuel' item_name,litres quantity,'L' unit_symbol,final_total_usd_cents total_cents FROM fuel_movements WHERE movement_type='delivery' AND supplier_id IS NOT NULL AND final_total_usd_cents IS NOT NULL AND status='Active'`),
       this.db.getAllAsync<TargetRow>(`SELECT id,'openingBalance' type,CASE party_type WHEN 'customer' THEN customer_id ELSE supplier_id END party_id,party_name,party_type,COALESCE(reference,'Opening Balance') reference,as_of_date record_date,NULL project_id,NULL project_name,NULL project_status,NULL item_name,NULL quantity,NULL unit_symbol,original_amount_usd_cents total_cents FROM opening_balances WHERE status='Active'`),
@@ -162,25 +164,49 @@ export class SqliteFinancialRepository implements FinancialRepository{
 
   // Revenue-only, read-only project rollup: company loads billed to the project's customer. Supplier
   // purchases, fuel deliveries and opening balances carry no project and are intentionally absent.
-  async getProjectFinancials(projectId:string):Promise<ProjectFinancialSummary>{
+  /**
+   * Step D (D6). 'own' counts one project's own records, as before. 'family' on a main project with locations counts the main
+   * project and its non-archived locations: each record once, in its own location, and `byLocation` repeats the same rules per
+   * place, so each figure of the whole equals the sum of its places. Any other project is unchanged.
+   */
+  async getProjectFinancials(projectId:string,scope:ProjectScope='own'):Promise<ProjectFinancialSummary>{
+    const family=scope==='family'?await projectFamily(this.db,projectId):null;
+    if(!family?.isWhole)return this.projectSummary(projectId,'own');
+    const whole=await this.projectSummary(projectId,'family');
+    const figures=async(id:string,label:string,isMainOwn:boolean):Promise<ProjectFinancialLocation>=>{
+      const own=await this.projectSummary(id,'own');
+      return{projectId:id,label,isMainOwn,revenue:{...own.revenue,targets:[]},supplierPayables:{...own.supplierPayables,targets:[]},fuel:own.fuel};
+    };
+    const byLocation:ProjectFinancialLocation[]=[];
+    for(const location of family.locations)byLocation.push(await figures(location.id,location.name,false));
+    const mainOwn=await figures(family.main.id,MAIN_OWN_RECORDS_LABEL,true);
+    // R2. The main project's own records are listed only when it has some, and always last.
+    if(mainOwn.revenue.recordCount+mainOwn.revenue.excludedCancelled+mainOwn.revenue.excludedUnpriced+mainOwn.supplierPayables.recordCount+mainOwn.supplierPayables.excludedCancelled+mainOwn.supplierPayables.excludedUnpriced+mainOwn.fuel.fillCount>0)byLocation.push(mainOwn);
+    return{...whole,byLocation,locationLabels:Object.fromEntries([...family.locations.map(location=>[location.id,location.name]),[family.main.id,MAIN_OWN_RECORDS_LABEL]])};
+  }
+
+  private async projectSummary(projectId:string,scope:ProjectScope):Promise<ProjectFinancialSummary>{
+    const at=(column:string)=>projectScopeSql(column,projectId,scope);
+    const loadAt=at('l.project_id'),plainAt=at('project_id');
     const [rows,paymentRows,excluded]=await Promise.all([
-      this.db.getAllAsync<TargetRow>(loadTargetSql(true),projectId),
-      this.db.getAllAsync<PaymentRow>(`SELECT p.id,p.target_type,p.load_id target_id,p.amount_usd_cents,p.payment_date,p.status,p.cancellation_reason,p.cancelled_at,p.created_at FROM payment_entries p JOIN loads l ON l.id=p.load_id WHERE p.target_type='load' AND l.project_id=? AND l.final_total_usd_cents IS NOT NULL AND l.is_archived=0 AND l.status='Active' ORDER BY p.payment_date DESC,p.created_at DESC`,projectId),
-      this.db.getFirstAsync<{cancelled:number;unpriced:number}>(`SELECT (SELECT COUNT(*) FROM loads WHERE project_id=? AND is_archived=0 AND status='Cancelled') cancelled,(SELECT COUNT(*) FROM loads WHERE project_id=? AND is_archived=0 AND status='Active' AND final_total_usd_cents IS NULL) unpriced`,projectId,projectId),
+      this.db.getAllAsync<TargetRow>(loadTargetSql(loadAt.sql),...loadAt.params),
+      this.db.getAllAsync<PaymentRow>(`SELECT p.id,p.target_type,p.load_id target_id,p.amount_usd_cents,p.payment_date,p.status,p.cancellation_reason,p.cancelled_at,p.created_at FROM payment_entries p JOIN loads l ON l.id=p.load_id WHERE p.target_type='load' AND ${loadAt.sql} AND l.final_total_usd_cents IS NOT NULL AND l.is_archived=0 AND l.status='Active' ORDER BY p.payment_date DESC,p.created_at DESC`,...loadAt.params),
+      this.db.getFirstAsync<{cancelled:number;unpriced:number}>(`SELECT (SELECT COUNT(*) FROM loads WHERE ${plainAt.sql} AND is_archived=0 AND status='Cancelled') cancelled,(SELECT COUNT(*) FROM loads WHERE ${plainAt.sql} AND is_archived=0 AND status='Active' AND final_total_usd_cents IS NULL) unpriced`,...plainAt.params,...plainAt.params),
     ]);
     const targets=this.buildTargets(rows,paymentRows.map(paymentFromRow)).sort((a,b)=>b.recordDate.localeCompare(a.recordDate));
     const revenue=summarizeMoneyBlock(targets,{cancelled:excluded?.cancelled??0,unpriced:excluded?.unpriced??0});
-    const [supplierPayables,fuel,uncosted]=await Promise.all([this.projectSupplierPayables(projectId),this.projectFuelCost(projectId),this.projectUncostedQuantities(projectId)]);
+    const [supplierPayables,fuel,uncosted]=await Promise.all([this.projectSupplierPayables(projectId,scope),this.projectFuelCost(projectId,scope),this.projectUncostedQuantities(projectId,scope)]);
     return{projectId,revenue,supplierPayables,fuel,uncosted};
   }
 
   // Supplier loads carry project_id on the record; getOverview() deliberately reports them without a
   // project, so project attribution lives here only and the global Financials screens are unchanged.
-  private async projectSupplierPayables(projectId:string):Promise<ProjectMoneyBlock>{
+  private async projectSupplierPayables(projectId:string,scope:ProjectScope):Promise<ProjectMoneyBlock>{
+    const plainAt=projectScopeSql('project_id',projectId,scope),qAt=projectScopeSql('q.project_id',projectId,scope);
     const [rows,paymentRows,excluded]=await Promise.all([
-      this.db.getAllAsync<TargetRow>(`SELECT id,'quarryPurchase' type,supplier_id party_id,supplier_name party_name,'supplier' party_type,purchase_number reference,confirmed_at record_date,project_id,project_name,NULL project_status,item_name,quantity_cubic_metres quantity,COALESCE(unit_symbol,'m³') unit_symbol,final_total_usd_cents total_cents FROM quarry_purchases WHERE project_id=? AND final_total_usd_cents IS NOT NULL AND status='Active'`,projectId),
-      this.db.getAllAsync<PaymentRow>(`SELECT p.id,p.target_type,p.quarry_purchase_id target_id,p.amount_usd_cents,p.payment_date,p.status,p.cancellation_reason,p.cancelled_at,p.created_at FROM payment_entries p JOIN quarry_purchases q ON q.id=p.quarry_purchase_id WHERE p.target_type='quarryPurchase' AND q.project_id=? AND q.final_total_usd_cents IS NOT NULL AND q.status='Active' ORDER BY p.payment_date DESC,p.created_at DESC`,projectId),
-      this.db.getFirstAsync<{cancelled:number;unpriced:number}>(`SELECT (SELECT COUNT(*) FROM quarry_purchases WHERE project_id=? AND status='Cancelled') cancelled,(SELECT COUNT(*) FROM quarry_purchases WHERE project_id=? AND status='Active' AND final_total_usd_cents IS NULL) unpriced`,projectId,projectId),
+      this.db.getAllAsync<TargetRow>(`SELECT id,'quarryPurchase' type,supplier_id party_id,supplier_name party_name,'supplier' party_type,purchase_number reference,confirmed_at record_date,project_id,project_name,NULL project_status,item_name,quantity_cubic_metres quantity,COALESCE(unit_symbol,'m³') unit_symbol,final_total_usd_cents total_cents FROM quarry_purchases WHERE ${plainAt.sql} AND final_total_usd_cents IS NOT NULL AND status='Active'`,...plainAt.params),
+      this.db.getAllAsync<PaymentRow>(`SELECT p.id,p.target_type,p.quarry_purchase_id target_id,p.amount_usd_cents,p.payment_date,p.status,p.cancellation_reason,p.cancelled_at,p.created_at FROM payment_entries p JOIN quarry_purchases q ON q.id=p.quarry_purchase_id WHERE p.target_type='quarryPurchase' AND ${qAt.sql} AND q.final_total_usd_cents IS NOT NULL AND q.status='Active' ORDER BY p.payment_date DESC,p.created_at DESC`,...qAt.params),
+      this.db.getFirstAsync<{cancelled:number;unpriced:number}>(`SELECT (SELECT COUNT(*) FROM quarry_purchases WHERE ${plainAt.sql} AND status='Cancelled') cancelled,(SELECT COUNT(*) FROM quarry_purchases WHERE ${plainAt.sql} AND status='Active' AND final_total_usd_cents IS NULL) unpriced`,...plainAt.params,...plainAt.params),
     ]);
     const targets=this.buildTargets(rows,paymentRows.map(paymentFromRow)).sort((a,b)=>b.recordDate.localeCompare(a.recordDate));
     return summarizeMoneyBlock(targets,{cancelled:excluded?.cancelled??0,unpriced:excluded?.unpriced??0});
@@ -188,18 +214,20 @@ export class SqliteFinancialRepository implements FinancialRepository{
 
   // Fuel fills are project-linked consumption, not supplier debt: a fuel delivery fills the shared
   // tank and carries no project, so project fuel is reported as cost only (DEC-392).
-  private async projectFuelCost(projectId:string):Promise<ProjectFuelCost>{
-    const row=await this.db.getFirstAsync<{litres:number|null;cost:number|null;unpriced:number|null;fills:number}>(`SELECT COALESCE(SUM(litres),0) litres,COALESCE(SUM(consumption_cost_usd_cents),0) cost,COALESCE(SUM(CASE WHEN consumption_cost_usd_cents IS NULL THEN litres ELSE 0 END),0) unpriced,COUNT(*) fills FROM fuel_movements WHERE project_id=? AND movement_type='fill' AND status='Active'`,projectId);
+  private async projectFuelCost(projectId:string,scope:ProjectScope):Promise<ProjectFuelCost>{
+    const at=projectScopeSql('project_id',projectId,scope);
+    const row=await this.db.getFirstAsync<{litres:number|null;cost:number|null;unpriced:number|null;fills:number}>(`SELECT COALESCE(SUM(litres),0) litres,COALESCE(SUM(consumption_cost_usd_cents),0) cost,COALESCE(SUM(CASE WHEN consumption_cost_usd_cents IS NULL THEN litres ELSE 0 END),0) unpriced,COUNT(*) fills FROM fuel_movements WHERE ${at.sql} AND movement_type='fill' AND status='Active'`,...at.params);
     return{litres:row?.litres??0,costUsd:(row?.cost??0)/100,unpricedLitres:row?.unpriced??0,fillCount:row?.fills??0};
   }
 
   // Recorded quantities that carry no price anywhere in the product (DEC-155). Returned without any
   // money field so they can never be rendered as a zero cost.
-  private async projectUncostedQuantities(projectId:string):Promise<UncostedQuantity[]>{
+  private async projectUncostedQuantities(projectId:string,scope:ProjectScope):Promise<UncostedQuantity[]>{
+    const wallAt=projectScopeSql('w.project_id',projectId,scope),plainAt=projectScopeSql('project_id',projectId,scope);
     const [walls,pavement,waste]=await Promise.all([
-      this.db.getFirstAsync<{concrete:number|null;cement:number|null;sand:number|null;gravel:number|null;stone:number|null}>(`SELECT COALESCE(SUM(c.finished_volume_m3),0) concrete,COALESCE(SUM(c.cement_bags),0) cement,COALESCE(SUM(c.sand_quantity),0) sand,COALESCE(SUM(c.gravel_quantity),0) gravel,COALESCE(SUM(c.stone_quantity),0) stone FROM wall_consumptions c JOIN walls w ON w.id=c.wall_id WHERE w.project_id=?`,projectId),
-      this.db.getFirstAsync<{area:number|null;count:number}>(`SELECT COALESCE(SUM(area_m2),0) area,COUNT(*) count FROM pavement_calculations WHERE project_id=?`,projectId),
-      this.db.getAllAsync<{material:string;dumps:number}>(`SELECT material_type material,COUNT(*) dumps FROM waste_dumps WHERE project_id=? AND status='Active' GROUP BY material_type ORDER BY material_type COLLATE NOCASE`,projectId),
+      this.db.getFirstAsync<{concrete:number|null;cement:number|null;sand:number|null;gravel:number|null;stone:number|null}>(`SELECT COALESCE(SUM(c.finished_volume_m3),0) concrete,COALESCE(SUM(c.cement_bags),0) cement,COALESCE(SUM(c.sand_quantity),0) sand,COALESCE(SUM(c.gravel_quantity),0) gravel,COALESCE(SUM(c.stone_quantity),0) stone FROM wall_consumptions c JOIN walls w ON w.id=c.wall_id WHERE ${wallAt.sql}`,...wallAt.params),
+      this.db.getFirstAsync<{area:number|null;count:number}>(`SELECT COALESCE(SUM(area_m2),0) area,COUNT(*) count FROM pavement_calculations WHERE ${plainAt.sql}`,...plainAt.params),
+      this.db.getAllAsync<{material:string;dumps:number}>(`SELECT material_type material,COUNT(*) dumps FROM waste_dumps WHERE ${plainAt.sql} AND status='Active' GROUP BY material_type ORDER BY material_type COLLATE NOCASE`,...plainAt.params),
     ]);
     const quantities:UncostedQuantity[]=[];
     const wall=(label:string,quantity:number|null|undefined,unit:string)=>{if((quantity??0)>0)quantities.push({source:'Wall materials',label,quantity:Number((quantity??0).toFixed(3)),unit});};

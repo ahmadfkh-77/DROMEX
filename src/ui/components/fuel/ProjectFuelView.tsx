@@ -8,6 +8,9 @@ import {formatLitres,formatMoney} from '../../../domain/fuelFillForm';
 import {colors,radius} from '../../theme';
 import {EmptyState} from '../AppPrimitives';
 import {CollapsibleFilterCard} from '../CollapsibleFilterCard';
+import {LocationFilter} from '../LocationFilter';
+import {inLoadRecordsScope,loadLocationChip,locationFilterLabel,locationFilterOptions} from '../../../domain/projectLoadRecords';
+import type {ProjectFamily} from '../../../domain/projectPlace';
 import {DatePickerField} from '../DatePickerField';
 import {SegmentedChoice} from '../SegmentedChoice';
 import {FuelDayCard,GroupHeader,SectionTitle} from './FuelBatchParts';
@@ -17,14 +20,14 @@ import {FuelDayCard,GroupHeader,SectionTitle} from './FuelBatchParts';
  * counted openly, then its fills one card per day. The project is the only destination here, so the
  * day cards list the fills directly, each with its source tag.
  */
-type Props={projectId:string;projectName:string;projectStatus:string;movements:FuelMovement[];overview:DieselBatchOverview;byEquipment:ReactNode;exportAction?:ReactNode};
+type Props={projectId:string;projectName:string;projectStatus:string;movements:FuelMovement[];overview:DieselBatchOverview;byEquipment:ReactNode;exportAction?:ReactNode;/** Step D (D7). Set only for a main project with locations: its whole family, with the chosen location ('' = all). */family?:ProjectFamily|null;locationId?:string;onLocationChange?:(id:string)=>void};
 type Source='all'|'tank_batch'|'before'|'station';
 
-export function ProjectFuelView({projectId,projectName,projectStatus,movements,overview,byEquipment,exportAction}:Props){
+export function ProjectFuelView({projectId,projectName,projectStatus,movements,overview,byEquipment,exportAction,family,locationId='',onLocationChange}:Props){
   const[source,setSource]=useState<Source>('all'),[fromDate,setFromDate]=useState(''),[toDate,setToDate]=useState(''),[equipmentOpen,setEquipmentOpen]=useState(false);
-  const projectMovements=useMemo(()=>movements.filter(movement=>movement.projectId===projectId),[movements,projectId]);
-  const summary=useMemo(()=>projectFuelSummary(projectId,projectMovements,overview),[overview,projectId,projectMovements]);
-  const rows=useMemo(()=>buildFillRows(projectMovements,overview).filter(row=>(source==='all'||row.source.kind===source)&&(!fromDate||row.day>=fromDate)&&(!toDate||row.day<=toDate)),[fromDate,overview,projectMovements,source,toDate]);
+  const projectMovements=useMemo(()=>family?movements.filter(movement=>inLoadRecordsScope(movement,family,locationId)):movements.filter(movement=>movement.projectId===projectId),[family,locationId,movements,projectId]);
+  const summary=useMemo(()=>projectFuelSummary(family?[family.main.id,...family.locations.map(location=>location.id)]:projectId,projectMovements,overview),[family,overview,projectId,projectMovements]);
+  const rows=useMemo(()=>buildFillRows(projectMovements,overview).map(row=>family?{...row,location:loadLocationChip({projectId:row.destinationId},family)}:row).filter(row=>(source==='all'||row.source.kind===source)&&(!fromDate||row.day>=fromDate)&&(!toDate||row.day<=toDate)),[family,fromDate,overview,projectMovements,source,toDate]);
   const days=groupFillsByDay(rows,{byDestination:false});
   const filtersOn=(source!=='all'?1:0)+(fromDate?1:0)+(toDate?1:0);
 
@@ -35,8 +38,11 @@ export function ProjectFuelView({projectId,projectName,projectStatus,movements,o
       <Text style={styles.projectStatus}>{projectStatus}</Text>
     </View>
 
+    {family&&onLocationChange?<LocationFilter options={locationFilterOptions(family)} selectedId={locationId} onSelect={onLocationChange}/>:null}
+
     <View style={styles.card}>
       <SectionTitle title="Fuel for this project"/>
+      {family?<Text style={styles.meta}>{locationId?locationFilterLabel(family,locationId):'Whole project'}</Text>:null}
       <View style={styles.big}><Text style={styles.bigLabel}>Total fuel</Text><Text style={styles.bigValue}>{formatLitres(summary.totalLitres)}</Text></View>
       <Row label="From tank · batches" value={formatLitres(summary.tankBatchLitres)}/>
       <Row label="From tank · before batches" value={formatLitres(summary.beforeBatchesLitres)}/>

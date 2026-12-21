@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { projectScopeSql, type ProjectScope } from './projectPlace';
 
 import type { ContractDayReport, ContractFinalReport } from '../../domain/contractQuantities';
 import { fuelPriceFromStored, type FuelType } from '../../domain/fuel';
@@ -163,8 +164,9 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     };
   }
 
-  async listReports(projectId: string): Promise<DailyProjectReport[]> {
-    return (await this.db.getAllAsync<ReportRow>('SELECT * FROM daily_project_reports WHERE project_id = ? ORDER BY work_date DESC', projectId)).map(fromRow);
+  async listReports(projectId: string, scope: ProjectScope = 'own'): Promise<DailyProjectReport[]> {
+    const at = projectScopeSql('project_id', projectId, scope);
+    return (await this.db.getAllAsync<ReportRow>(`SELECT * FROM daily_project_reports WHERE ${at.sql} ORDER BY work_date DESC, created_at DESC`, ...at.params)).map(fromRow);
   }
 
   async getReportForDate(projectId: string, workDate: string): Promise<DailyProjectReport | null> {

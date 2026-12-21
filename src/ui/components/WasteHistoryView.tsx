@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {WasteRepository} from '../../data/repositories/WasteRepository';
-import {buildWasteHistory,dumpsText,wasteRangeFor,wasteRangeLabel,type WasteDriverLine,type WasteHistoryRow,type WasteProjectBlock,type WastePreset} from '../../domain/wasteHistory';
+import {buildWasteHistory,dumpsText,wasteFamilyKey,wasteFileProjectPart,wasteRangeFor,wasteRangeLabel,type WasteDriverLine,type WasteHistoryRow,type WasteProjectBlock,type WastePreset} from '../../domain/wasteHistory';
 import {exportAndShareWasteHistory} from '../../services/documentExport';
 import {colors,radius} from '../theme';
 import {AppButton,AppCard,EmptyState,Feedback} from './AppPrimitives';
@@ -10,6 +10,9 @@ import {DatePickerField,todayIso} from './DatePickerField';
 import {SearchableSelect} from './SearchableSelect';
 import {SegmentedChoice} from './SegmentedChoice';
 import {useExportHeader} from './useExportHeader';
+import {useProjectTree} from './ProjectPicker';
+import {familyFromProjects,wholeProjectTitle} from '../../domain/projectPlace';
+import {wholeFamily} from '../../domain/projectLoadRecords';
 
 /**
  * Waste Dump History: every project in one place, grouped by day (newest first, the newest day open), each day showing each
@@ -37,22 +40,29 @@ export function WasteHistoryView({repository,locations,initialLocationKey}:{repo
   const[preset,setPreset]=useState<WastePreset>('week'),[customFrom,setCustomFrom]=useState(''),[customTo,setCustomTo]=useState(''),[scopeKey,setScopeKey]=useState(initialLocationKey??'');
   const[rows,setRows]=useState<WasteHistoryRow[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState<string|null>(null),[message,setMessage]=useState<string|null>(null),[busy,setBusy]=useState(false);
   const[closedDays,setClosedDays]=useState<Record<string,boolean>>({}),[openDays,setOpenDays]=useState<Record<string,boolean>>({});
-  const{picker,resolve}=useExportHeader(scopeKey.startsWith('project:')?scopeKey.slice(8):null);
+  // Step D (D7). A main project with locations is also offered as one whole-project Location choice.
+  const tree=useProjectTree(),treeList=[...tree.byId.values()];
+  const families=treeList.filter(project=>!project.parentProjectId&&treeList.some(other=>other.parentProjectId===project.id)).map(project=>wholeFamily(familyFromProjects(treeList,project.id))).filter(family=>family!=null);
+  const options=[...locations,...families.map(family=>({id:wasteFamilyKey(family!.main.id),label:`${family!.main.name} · all locations`,detail:'Whole project'}))];
+  const family=families.find(value=>wasteFamilyKey(value!.main.id)===scopeKey)??null;
+  const{picker,resolve}=useExportHeader(scopeKey.startsWith('project:')?scopeKey.slice(8):family?family.main.id:null);
   const range=useMemo(()=>wasteRangeFor(preset,todayIso(),{fromDate:customFrom,toDate:customTo}),[preset,customFrom,customTo]);
   const load=useCallback(async()=>{setLoading(true);setError(null);try{setRows(await repository.listWasteHistory(range.fromDate,range.toDate));}catch(cause){setError(cause instanceof Error?cause.message:'Could not load the waste history.');}finally{setLoading(false);}},[range.fromDate,range.toDate,repository]);
   useEffect(()=>{void load();},[load]);
-  const history=useMemo(()=>buildWasteHistory(rows,range,scopeKey||undefined),[rows,range,scopeKey]);
+  const history=useMemo(()=>buildWasteHistory(rows,range,scopeKey||undefined,family),[rows,range,scopeKey,family]);
   // The newest day is open; every other day is closed until tapped. A tap on any day flips it from its default.
   const isOpen=(day:string,index:number)=>index===0?!closedDays[day]:!!openDays[day];
   const toggle=(day:string,index:number)=>{if(index===0)setClosedDays(current=>({...current,[day]:!current[day]}));else setOpenDays(current=>({...current,[day]:!current[day]}));};
   const showAllDrivers=history.periodProjects.length>1;
-  const projectLabel=scopeKey?locations.find(location=>location.id===scopeKey)?.label??'Selected location':'All locations';
+  const projectLabel=family?wholeProjectTitle(family.main.name,family.locations.map(location=>location.name)):scopeKey?locations.find(location=>location.id===scopeKey)?.label??'Selected location':'All locations';
+  // The file name names the project (a location as "Main · Location"); all locations and a company site keep the plain name.
+  const fileProject=family?family.main.name:scopeKey.startsWith('project:')?tree.nameOf(scopeKey.slice(8),locations.find(location=>location.id===scopeKey)?.label??''):null;
   const run=async()=>{
     setBusy(true);setError(null);setMessage(null);
     try{
       const[chosen,identity]=await Promise.all([resolve(),repository.getCompanyIdentity()]);
       const company=chosen?{name:chosen.list.companyName,logoUri:chosen.list.logoUri,contactLine:chosen.list.contactLine}:identity;
-      await exportAndShareWasteHistory({companyName:company.name,logoUri:company.logoUri,contactLine:company.contactLine,generatedAt:new Date().toISOString(),projectLabel,periodLabel:wasteRangeLabel(range),history,includeAllProjectsDriverTotals:showAllDrivers,fileName:`DROMEX-Waste-Dump-History-${range.fromDate.startsWith('0000')?'all':range.fromDate}.pdf`});
+      await exportAndShareWasteHistory({companyName:company.name,logoUri:company.logoUri,contactLine:company.contactLine,generatedAt:new Date().toISOString(),projectLabel,periodLabel:wasteRangeLabel(range),history,includeAllProjectsDriverTotals:showAllDrivers,fileName:`DROMEX-Waste-Dump-History-${wasteFileProjectPart(fileProject)}${range.fromDate.startsWith('0000')?'all':range.fromDate}.pdf`});
       setMessage('Waste Dump History PDF ready to share.');
     }catch(cause){setError(cause instanceof Error?cause.message:'The PDF could not be created.');}
     finally{setBusy(false);}
@@ -61,7 +71,7 @@ export function WasteHistoryView({repository,locations,initialLocationKey}:{repo
     <AppCard title="Waste Dump History" hint="Every number is a count of dumps. Cancelled dumps are not counted.">
       <SegmentedChoice label="Period" options={[{id:'week',label:'This week'},{id:'month',label:'This month'},{id:'custom',label:'Custom'}]} selectedId={preset} onSelect={setPreset} mode="tabs"/>
       {preset==='custom'?<View style={styles.pair}><View style={styles.flex}><DatePickerField label="From" value={customFrom} onChange={setCustomFrom} maxDate={customTo||todayIso()} allowClear placeholder="Any date"/></View><View style={styles.flex}><DatePickerField label="To" value={customTo} onChange={setCustomTo} allowClear placeholder="Any date"/></View></View>:null}
-      <SearchableSelect label="Location" options={locations} selectedId={scopeKey} onSelect={setScopeKey} placeholder="All locations" allowClear/>
+      <SearchableSelect label="Location" options={options} selectedId={scopeKey} onSelect={setScopeKey} placeholder="All locations" allowClear/>
       <Text style={styles.muted}>{wasteRangeLabel(range)} · {projectLabel}</Text>
     </AppCard>
     {error?<Feedback kind="error">{error}</Feedback>:null}{message?<Feedback kind="success">{message}</Feedback>:null}

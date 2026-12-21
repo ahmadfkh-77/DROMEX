@@ -3,7 +3,8 @@ import type { DailyProjectReport, DailyProjectReportDraft, LinkedFoundationActiv
 
 export interface ProjectReportRepository {
   getSetup(): Promise<ProjectReportSetup>;
-  listReports(projectId: string): Promise<DailyProjectReport[]>;
+  /** Step D (D6). 'family' on a main project also lists every non-archived location's reports, newest first; each report carries its own projectId. */
+  listReports(projectId: string, scope?: 'own' | 'family'): Promise<DailyProjectReport[]>;
   getReportForDate(projectId: string, workDate: string): Promise<DailyProjectReport | null>;
   listLinkedLoads(projectId: string, workDate: string): Promise<LinkedProjectLoad[]>;
   listLinkedQuarryLoads(projectId:string,workDate:string):Promise<LinkedQuarryLoad[]>;

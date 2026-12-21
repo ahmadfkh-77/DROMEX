@@ -1,3 +1,5 @@
+import {inLoadRecordsScope} from './projectLoadRecords';
+import type {ProjectFamily} from './projectPlace';
 import {groupQuarryPurchases,purchaseDestination,purchaseDestinationName,type QuarryPurchase} from './quarry';
 
 /**
@@ -12,6 +14,8 @@ export type SupplierLoadFilters={
   status:SupplierLoadStatusFilter;
   /** A destination key from `supplierLoadDestinationKey` ('' = all projects and sites). */
   project:string;
+  /** Step D (D7). With a whole-project choice (`familyProjectKey`): '' = all locations, a location id, or the main project's own records (its id). */
+  location?:string;
   /** A supplier id ('' = all). */
   supplier:string;
   /** A driver name ('' = all). Supplier Delivering loads have no company driver and never match a driver. */
@@ -41,9 +45,14 @@ function optionsOf(loads:QuarryPurchase[],pick:(load:QuarryPurchase)=>SupplierLo
   for(const load of loads){const option=pick(load);if(option&&!map.has(option.id))map.set(option.id,option);}
   return [...map.values()].sort(byLabel);
 }
-export function supplierLoadFilterOptions(loads:QuarryPurchase[]){
+/** Step D (D7). The Project filter choice for a main project's whole family: its own records and every location together. */
+export const familyProjectKey=(mainId:string)=>`family:${mainId}`;
+export const familyOfProjectKey=(key:string,families:readonly ProjectFamily[])=>key.startsWith('family:')?families.find(family=>familyProjectKey(family.main.id)===key)??null:null;
+
+export function supplierLoadFilterOptions(loads:QuarryPurchase[],families:readonly ProjectFamily[]=[]){
+  const wholeOptions=families.filter(family=>loads.some(load=>inLoadRecordsScope(load,family))).map(family=>({id:familyProjectKey(family.main.id),label:`${family.main.name} · all locations`}));
   return {
-    projects:optionsOf(loads,load=>({id:supplierLoadDestinationKey(load),label:destinationLabel(load)})),
+    projects:[...optionsOf(loads,load=>({id:supplierLoadDestinationKey(load),label:destinationLabel(load)})),...wholeOptions].sort(byLabel),
     suppliers:optionsOf(loads,load=>({id:load.supplierId,label:load.supplierName})),
     drivers:optionsOf(loads,load=>{const name=supplierLoadDriver(load);return name?{id:name,label:name}:null;}),
     materials:optionsOf(loads,load=>({id:load.itemName,label:load.itemName})),
@@ -51,12 +60,14 @@ export function supplierLoadFilterOptions(loads:QuarryPurchase[]){
 }
 export const supplierLoadCancelledCount=(loads:QuarryPurchase[])=>loads.filter(load=>load.status==='Cancelled').length;
 
-export function filterSupplierLoads(loads:QuarryPurchase[],filters:SupplierLoadFilters):QuarryPurchase[]{
+export function filterSupplierLoads(loads:QuarryPurchase[],filters:SupplierLoadFilters,families:readonly ProjectFamily[]=[]):QuarryPurchase[]{
+  const whole=familyOfProjectKey(filters.project,families);
   const query=filters.search.trim().toLocaleLowerCase('en-US');
   return loads.filter(load=>{
     if(filters.status==='active'&&load.status==='Cancelled')return false;
     if(filters.status==='cancelled'&&load.status!=='Cancelled')return false;
-    if(filters.project&&supplierLoadDestinationKey(load)!==filters.project)return false;
+    if(whole){if(!inLoadRecordsScope(load,whole,filters.location??''))return false;}
+    else if(filters.project&&supplierLoadDestinationKey(load)!==filters.project)return false;
     if(filters.supplier&&load.supplierId!==filters.supplier)return false;
     if(filters.driver&&supplierLoadDriver(load)!==filters.driver)return false;
     if(filters.material&&load.itemName!==filters.material)return false;

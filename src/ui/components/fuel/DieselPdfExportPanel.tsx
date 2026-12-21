@@ -12,7 +12,7 @@ import {SegmentedChoice} from '../SegmentedChoice';
 import {useExportHeader} from '../useExportHeader';
 
 /** DEC-506. What a Diesel Batch Report covers. Every field is optional: nothing set means everything. */
-export type DieselExportFilter={batchId?:string;projectId?:string;companySiteId?:string;stationId?:string;unassigned?:boolean;fromDate?:string;toDate?:string;supplierId?:string;status?:'open'|'closed'|'cancelled';source?:'tank'|'station'};
+export type DieselExportFilter={batchId?:string;projectId?:string;projectIds?:string[];projectLabel?:string;companySiteId?:string;stationId?:string;unassigned?:boolean;fromDate?:string;toDate?:string;supplierId?:string;status?:'open'|'closed'|'cancelled';source?:'tank'|'station'};
 export type DieselPdfFilterState={supplierId:string;batchId:string;status:'all'|'open'|'closed'|'cancelled';projectId:string;companySiteId:string;stationId:string;source:'all'|'tank'|'station';fromDate:string;toDate:string};
 export const emptyDieselPdfFilters:DieselPdfFilterState={supplierId:'',batchId:'',status:'all',projectId:'',companySiteId:'',stationId:'',source:'all',fromDate:'',toDate:''};
 
