@@ -33,7 +33,7 @@ import type { Principal } from '../auth/principal.ts';
  */
 
 export const DEVICE_CREDENTIAL_VERSION = 'dxc1';
-/** How long a replaced credential still repeats that swap (DEC-604). */
+/** How long a replaced credential still repeats that swap (DEC-712). */
 export const PREVIOUS_CREDENTIAL_SECONDS = 15 * 60;
 
 export const DEVICE_IDLE_EXPIRY_DAYS = 180;
@@ -195,7 +195,7 @@ export function decidePresentation(state: DeviceState, parsed: ParsedDeviceCrede
 
 /**
  * Whether the account a device belongs to may use it now: the active Owner
- * (only the Owner uses the apps, DEC-601), with MFA complete, and no
+ * (only the Owner uses the apps, DEC-709), with MFA complete, and no
  * authenticator replacement, password change, or Owner sign-out-everywhere
  * since the device was registered. A refusal here changes nothing.
  */

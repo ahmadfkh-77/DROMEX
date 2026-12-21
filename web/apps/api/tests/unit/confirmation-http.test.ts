@@ -7,7 +7,7 @@ import type { Principal } from '../../src/auth/principal.ts';
 import { registerRouteAccessGuard } from '../../src/routeAccess.ts';
 import { TEST_BASE_URL, TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN } from '../helpers/auth-settings.ts';
 
-// The Owner's password-and-code confirmation (DEC-497, DEC-593 (2)): both are
+// The Owner's password-and-code confirmation (DEC-497, DEC-701 (2)): both are
 // checked for the signed-in Owner, under the per-account attempt limit, before
 // a sensitive change is allowed for ten minutes.
 

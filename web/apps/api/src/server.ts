@@ -12,6 +12,8 @@ import {
   registerAuthRoutes,
   type AuthRoutesDependencies,
 } from './auth/http.ts';
+import { createLostRecoveryStore } from './auth/lost-recovery.ts';
+import { registerLostRecoveryRoutes } from './auth/lost-recovery-http.ts';
 import { registerConfirmationRoutes, type ConfirmationFactors } from './auth/confirmation-http.ts';
 import { deriveServerKeys } from './auth/derived-keys.ts';
 import { createOwnerConfirmation } from './auth/owner-confirmation.ts';
@@ -192,8 +194,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     throw cause;
   }
   const signInAttempts = createSignInAttemptGate(passwordAttempts);
-  // Recovery and the Owner's confirmation count apart from sign-in (DEC-602,
-  // DEC-603): the same table, each under its own key.
+  // Recovery and the Owner's confirmation count apart from sign-in (DEC-710,
+  // DEC-711): the same table, each under its own key.
   const attemptsFor = (purpose: 'confirmation-attempt' | 'recovery-attempt' | 'recovery-address-attempt') =>
     createPasswordAttemptLimiter(pool, deriveServerKeys(options.auth.secrets, purpose)[0]!, Date.now, {
       onPruneError: (code) => app.log.error({ errorCode: code }, 'password attempt pruning failed'),
@@ -322,6 +324,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     attempts: attemptsFor('confirmation-attempt'),
     audit,
   });
+  const lostRecovery = createLostRecoveryStore(pool, audit);
+  registerLostRecoveryRoutes(app, { auth: authDependencies, store: lostRecovery, confirmation });
   registerAuthRoutes(app, authDependencies);
   registerInvitationRoutes(app, invitations);
   registerAccountRoutes(app, accounts);
@@ -334,6 +338,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerDeviceRoutes(app, {
     auth: authDependencies,
     confirmation,
+    recovery: lostRecovery,
     devices: createDeviceRegistry({
       pool,
       audit,

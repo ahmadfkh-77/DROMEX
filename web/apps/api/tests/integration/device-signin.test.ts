@@ -14,7 +14,7 @@ import {
 import { TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN, settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
 
-// Slice 3 against PostgreSQL (section 26.2, DEC-580, DEC-601): the Owner
+// Slice 3 against PostgreSQL (section 26.2, DEC-580, DEC-709): the Owner
 // registers a device from a fresh sign-in, which then ends; the device
 // credential is replaced on every use, a lost reply is answered again, an
 // old credential revokes the device, and the credential never opens an

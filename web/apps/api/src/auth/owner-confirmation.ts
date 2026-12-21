@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 
 /**
- * The Owner's password-and-code confirmation (DEC-497, DEC-602): which sign-in
+ * The Owner's password-and-code confirmation (DEC-497, DEC-710): which sign-in
  * sessions gave both again in the last ten minutes. The database clock both
  * stamps and judges a row.
  */

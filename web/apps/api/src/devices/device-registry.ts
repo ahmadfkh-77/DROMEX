@@ -17,7 +17,7 @@ import {
 } from './device-credential.ts';
 
 /**
- * The device registry (section 26.2, DEC-580, DEC-601): the only DROMEX path
+ * The device registry (section 26.2, DEC-580, DEC-709): the only DROMEX path
  * into `dromex_device`. It registers the Owner's devices, lists and revokes
  * them for the Owner, and exchanges a device credential for the next one.
  *

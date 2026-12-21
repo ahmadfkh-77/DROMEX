@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createRecoveryAttemptLimit } from '../../src/auth/recovery-attempts.ts';
 
-// DEC-603: recovery counts its password attempts apart from sign-in, per
+// DEC-711: recovery counts its password attempts apart from sign-in, per
 // account and per client address.
 
 function counter(refuse = false) {

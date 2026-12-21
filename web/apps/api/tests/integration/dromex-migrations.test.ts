@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -1189,7 +1189,7 @@ describe('DROMEX migration mechanism', () => {
       'dromex_device',
       'dromex_migration',
       'dromex_owner_bootstrap',
-      // Migration 0013 (DEC-602).
+      // Migration 0013 (DEC-710).
       'dromex_owner_confirmation',
       'dromex_owner_recovery',
       // Migration 0012 (section 26.2).

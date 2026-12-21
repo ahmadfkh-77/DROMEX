@@ -14,7 +14,7 @@ import {
 } from './http.ts';
 
 /**
- * `POST /api/owner/confirmation` (DEC-602): the signed-in Owner gives the
+ * `POST /api/owner/confirmation` (DEC-710): the signed-in Owner gives the
  * password and an authenticator code again. Only an authenticator code counts;
  * recovery codes are never looked at. Attempts are limited per account, apart
  * from sign-in, and the count is cleared only when both are right. Neither

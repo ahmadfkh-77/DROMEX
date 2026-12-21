@@ -103,9 +103,17 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'device_revoked',
   'device_revocation_refused',
   'device_credential_reused',
-  // The Owner's password-and-code confirmation (DEC-602).
+  // The Owner's password-and-code confirmation (DEC-710).
   'owner_confirmed',
   'owner_confirmation_failed',
+  // Server-only Owner recovery when everything is lost (DEC-583, migration 0014).
+  'lost_recovery_started',
+  'lost_recovery_cancelled',
+  'lost_recovery_wait_skipped',
+  'lost_recovery_apply_started',
+  'lost_recovery_applied',
+  'lost_recovery_failed',
+  'lost_recovery_refused',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

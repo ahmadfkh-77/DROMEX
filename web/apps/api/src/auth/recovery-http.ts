@@ -82,7 +82,7 @@ export interface RecoveryRoutesDependencies extends AuthRoutesDependencies {
   recovery: OwnerRecovery;
   audit: SecurityAudit;
   recoveryBackend: RecoveryBackend;
-  /** Recovery's own password attempt limit (DEC-603). */
+  /** Recovery's own password attempt limit (DEC-711). */
   recoveryAttempts: RecoveryAttemptLimit;
 }
 
@@ -433,7 +433,7 @@ async function startReplacement(request: FastifyRequest, reply: FastifyReply, de
   const password = readPassword(request.body);
   if (password === null) return reply.code(401).send(UNAUTHORIZED);
 
-  // DEC-603: this step checks the password again (through Better Auth's
+  // DEC-711: this step checks the password again (through Better Auth's
   // disableTwoFactor), under recovery's own limit, per account and address.
   // The attempt is reserved before the step is claimed, so a refusal here
   // leaves the recovery exactly where it was.

@@ -14,7 +14,7 @@ import type { DeviceRegistry, DeviceView } from '../../src/devices/device-regist
 import { registerRouteAccessGuard } from '../../src/routeAccess.ts';
 import { TEST_BASE_URL, TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN } from '../helpers/auth-settings.ts';
 
-// Slice 3 at the HTTP layer (section 26.2, DEC-580, DEC-593 (3)): a device is
+// Slice 3 at the HTTP layer (section 26.2, DEC-580, DEC-701 (3)): a device is
 // registered only from a fresh, MFA-complete Owner sign-in, which then ends;
 // the device credential reaches exactly one route and nothing else; an Owner
 // sign-in session is never a device credential, and a device credential is
@@ -117,6 +117,7 @@ async function buildApp(
     devices?: DeviceRegistry;
     principal?: Principal;
     logStream?: Writable;
+    recovery?: { open(): Promise<unknown> };
   } = {},
 ) {
   const auth = backend(options.sessionAgeMs ?? 60_000, options.sessionEnd ?? 'gone');
@@ -135,7 +136,7 @@ async function buildApp(
   const app = Fastify({ logger: options.logStream ? { level: 'trace', stream: options.logStream } : false });
   registerRouteAccessGuard(app);
   registerAuthenticationGuard(app, deps);
-  registerDeviceRoutes(app, { auth: deps, devices, confirmation });
+  registerDeviceRoutes(app, { auth: deps, devices, confirmation, ...(options.recovery === undefined ? {} : { recovery: options.recovery as never }) });
   await app.ready();
   apps.push(app);
   return { app, auth, devices, confirmation };
@@ -349,9 +350,20 @@ describe('device routes (section 26.2)', () => {
       const { app, devices } = await buildApp();
       const response = await present(app);
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ credential: NEXT, expiresInSeconds: 180 * 86_400 });
+      expect(response.json()).toEqual({ credential: NEXT, expiresInSeconds: 180 * 86_400, ownerRecovery: null });
       expect(response.headers['cache-control']).toBe('no-store');
       expect(devices.present).toHaveBeenCalledWith(CREDENTIAL, '127.0.0.1');
+    });
+
+    it('tells the device about a pending Owner recovery, and still answers if that lookup fails', async () => {
+      const notice = { state: 'pending', startedAt: '2026-12-21T10:00:00.000Z', notBefore: '2026-12-22T10:00:00.000Z', waitSkipped: false };
+      const shown = await buildApp({ recovery: { open: async () => notice } });
+      expect((await present(shown.app)).json()).toEqual({ credential: NEXT, expiresInSeconds: 180 * 86_400, ownerRecovery: notice });
+
+      const broken = await buildApp({ recovery: { open: async () => { throw new Error('synthetic'); } } });
+      const response = await present(broken.app);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ credential: NEXT, expiresInSeconds: 180 * 86_400, ownerRecovery: null });
     });
 
     it('answers every refusal with one generic response', async () => {

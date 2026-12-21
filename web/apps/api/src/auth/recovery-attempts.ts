@@ -1,7 +1,7 @@
 import type { PasswordAttemptLimiter, PasswordAttemptReservation } from './password-attempts.ts';
 
 /**
- * Recovery's own password attempt limit (DEC-603), apart from sign-in: per
+ * Recovery's own password attempt limit (DEC-711), apart from sign-in: per
  * client address and per account. The address is counted first, so a blocked
  * address adds nothing to the account. Only the account is cleared by a
  * correct password.

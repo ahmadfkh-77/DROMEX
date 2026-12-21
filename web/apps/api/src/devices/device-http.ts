@@ -11,11 +11,12 @@ import {
   type AuthenticatedIdentity,
 } from '../auth/http.ts';
 import type { OwnerConfirmation } from '../auth/owner-confirmation.ts';
+import type { LostRecoveryStore } from '../auth/lost-recovery.ts';
 import { DEVICE_IDLE_EXPIRY_DAYS } from './device-credential.ts';
 import type { DevicePlatform, DeviceRegistry } from './device-registry.ts';
 
 /**
- * Device sign-in over HTTP (section 26.2, DEC-580, DEC-601, DEC-602).
+ * Device sign-in over HTTP (section 26.2, DEC-580, DEC-709, DEC-710).
  * Four routes, and nothing else:
  *
  * 1. `POST /api/owner/devices` (`owner`): from an Owner session that has just
@@ -59,6 +60,8 @@ export interface DeviceRoutesDependencies {
   auth: AuthRoutesDependencies;
   devices: DeviceRegistry;
   confirmation: Pick<OwnerConfirmation, 'isRecent' | 'consume'>;
+  /** A pending server-started Owner recovery is shown to the device as a warning (DEC-583). */
+  recovery?: Pick<LostRecoveryStore, 'open'>;
 }
 
 function addressOf(request: FastifyRequest): string | null {
@@ -226,7 +229,12 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
       try {
         const result = await deps.devices.present(credential, addressOf(request));
         if (!result.ok) return reply.code(401).send(UNAUTHORIZED);
-        return reply.code(200).send({ credential: result.credential, expiresInSeconds: EXPIRES_IN_SECONDS });
+        // A failed lookup never withholds the credential: the warning is advice only.
+        const ownerRecovery = await (deps.recovery?.open() ?? Promise.resolve(null)).catch((error: unknown) => {
+          request.log.warn({ errorName: errorName(error) }, 'reading the lost-recovery warning failed');
+          return null;
+        });
+        return reply.code(200).send({ credential: result.credential, expiresInSeconds: EXPIRES_IN_SECONDS, ownerRecovery });
       } catch (error) {
         request.log.error({ errorName: errorName(error) }, 'exchanging a device credential failed');
         return reply.code(500).send(INTERNAL_ERROR);

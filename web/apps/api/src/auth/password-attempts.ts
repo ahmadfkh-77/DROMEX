@@ -4,7 +4,7 @@ import { parseStoredCount, parseStoredMillis } from './rate-limit-storage.ts';
 
 /**
  * The per-account password attempt limit (section 26.2 of the authentication
- * document, DEC-600): at most 10 password attempts per sign-in name in a
+ * document, DEC-708): at most 10 password attempts per sign-in name in a
  * 15-minute window, across every client address.
  *
  * Four properties shape it.
