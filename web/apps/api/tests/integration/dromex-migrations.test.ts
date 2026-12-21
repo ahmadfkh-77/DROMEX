@@ -1187,6 +1187,7 @@ describe('DROMEX migration mechanism', () => {
       'dromex_audit_event',
       // Migration 0012 (section 26.2).
       'dromex_device',
+      'dromex_lost_recovery',
       'dromex_migration',
       'dromex_owner_bootstrap',
       // Migration 0013 (DEC-710).

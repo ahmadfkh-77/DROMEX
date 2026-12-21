@@ -63,6 +63,7 @@ export type LostRecoveryErrorCode =
   | 'already_open'
   | 'not_pending'
   | 'nothing_to_skip'
+  | 'too_old'
   | 'no_recovery'
   | 'wait_not_over'
   | 'password_rejected'
@@ -79,6 +80,7 @@ const MESSAGES: Record<LostRecoveryErrorCode, string> = {
   already_open: 'An Owner recovery is already open. Nothing was changed.',
   not_pending: 'There is no pending Owner recovery to cancel. Nothing was changed.',
   nothing_to_skip: 'There is no pending or cancelled Owner recovery whose wait can be skipped. Nothing was changed.',
+  too_old: 'The recovery was cancelled more than 7 days ago and cannot be reopened. Start a new one. Nothing was changed.',
   no_recovery: 'There is no open Owner recovery to apply. Nothing was changed.',
   wait_not_over: 'The 24-hour wait is not over. Nothing was changed.',
   password_rejected: 'The new password was refused: it must match twice and meet the password rules. Nothing was changed.',

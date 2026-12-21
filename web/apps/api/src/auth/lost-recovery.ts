@@ -23,6 +23,8 @@ import { securityEvent, type SecurityAudit, type SecurityAuditActor } from './se
  */
 
 export const LOST_RECOVERY_WAIT_HOURS = 24;
+/** A cancelled recovery can be reopened with the wait skipped for this long after the cancel (DEC-714). */
+export const LOST_RECOVERY_REOPEN_DAYS = 7;
 
 export type LostRecoveryState = 'pending' | 'applying' | 'applied' | 'cancelled';
 export type LostRecoveryCancelledBy = 'dashboard' | 'server';
@@ -40,7 +42,7 @@ export type LostRecoveryStartResult =
   | { ok: true; notice: LostRecoveryNotice }
   | { ok: false; error: 'not_eligible' | 'already_open' };
 export type LostRecoveryCancelResult = { ok: true } | { ok: false; error: 'not_eligible' | 'not_pending' };
-export type LostRecoverySkipResult = { ok: true; reopened: boolean } | { ok: false; error: 'not_eligible' | 'nothing_to_skip' };
+export type LostRecoverySkipResult = { ok: true; reopened: boolean } | { ok: false; error: 'not_eligible' | 'nothing_to_skip' | 'too_old' };
 export type LostRecoveryClaim =
   | { kind: 'claimed'; incidentReference: string }
   | { kind: 'none' }
@@ -187,10 +189,12 @@ export function createLostRecoveryStore(pool: Pool, audit: SecurityAudit): LostR
     async skipWait(actor) {
       return settle(pool, async (client): Promise<LostRecoverySkipResult> => {
         if (!(await lockOwner(client, actor.userId))) throw new Outcome({ ok: false as const, error: 'not_eligible' as const });
-        const { rows } = await client.query<{ id: string; state: LostRecoveryState; incident_reference: string }>(
-          `SELECT id::text AS id, state, incident_reference FROM dromex_lost_recovery
+        const { rows } = await client.query<{ id: string; state: LostRecoveryState; incident_reference: string; recent: boolean }>(
+          `SELECT id::text AS id, state, incident_reference,
+                  (cancelled_at IS NOT NULL AND cancelled_at > clock_timestamp() - make_interval(days => $2)) AS recent
+             FROM dromex_lost_recovery
             WHERE user_id = $1 ORDER BY id DESC LIMIT 1 FOR UPDATE`,
-          [actor.userId],
+          [actor.userId, LOST_RECOVERY_REOPEN_DAYS],
         );
         const latest = rows[0];
         // Only the newest recovery, and only one still pending or cancelled.
@@ -198,6 +202,8 @@ export function createLostRecoveryStore(pool: Pool, audit: SecurityAudit): LostR
           throw new Outcome({ ok: false as const, error: 'nothing_to_skip' as const });
         }
         const reopened = latest.state === 'cancelled';
+        // A cancel older than seven days is final: a new recovery has to be started.
+        if (reopened && !latest.recent) throw new Outcome({ ok: false as const, error: 'too_old' as const });
         await client.query(
           `UPDATE dromex_lost_recovery SET state = 'pending', wait_skipped_at = coalesce(wait_skipped_at, clock_timestamp())
             WHERE id = $1`,

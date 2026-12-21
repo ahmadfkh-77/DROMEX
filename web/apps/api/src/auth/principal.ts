@@ -185,3 +185,19 @@ export async function passwordResetInProgress(db: QueryRunner, userId: string): 
   );
   return rows[0]?.busy === true;
 }
+
+/**
+ * Whether a server-started Owner recovery is being applied to this account
+ * right now (DEC-583, DEC-714). While it is, no session begins, so nobody can
+ * sign in between the moment the apply starts and the moment everything is
+ * signed out at its end. A recovery that stops half way keeps the account
+ * closed to sign-in until the command is run again, which is the intent:
+ * business access is blocked then too.
+ */
+export async function lostRecoveryApplying(db: QueryRunner, userId: string): Promise<boolean> {
+  const { rows } = await db.query<{ busy: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM dromex_lost_recovery WHERE user_id = $1 AND state = 'applying') AS busy`,
+    [userId],
+  );
+  return rows[0]?.busy === true;
+}

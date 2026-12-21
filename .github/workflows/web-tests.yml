@@ -34,7 +34,7 @@ jobs:
   web-tests:
     name: Web typecheck, unit and integration tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: web
@@ -159,6 +159,15 @@ jobs:
         run: |
           set -o pipefail
           npm run test:integration --workspace @dromex/api 2>&1 | tee "$RUNNER_TEMP/integration.log"
+
+      # The recovery tests were written after its code (DEC-714). This breaks the
+      # recovery code on purpose, one small change at a time, and requires the
+      # tests to notice each one. It prints mutant names only. It changes
+      # nothing that is kept: every file is put back after each run.
+      - name: Recovery mutation check (database tests must catch deliberate breakage)
+        working-directory: web/apps/api
+        timeout-minutes: 20
+        run: node --experimental-strip-types tests/mutation/lost-recovery-mutants.ts db
 
       # Diagnostic only (CI diagnostics branch): prints test counts, failed test
       # names and any unhandled error as public annotations and a job summary,

@@ -4,7 +4,7 @@ import { twoFactor } from 'better-auth/plugins';
 import type { Pool } from 'pg';
 
 import { hashPassword, verifyPassword } from './hashing.ts';
-import { createPrincipalRepository, passwordResetInProgress } from './principal.ts';
+import { createPrincipalRepository, lostRecoveryApplying, passwordResetInProgress } from './principal.ts';
 import { RATE_LIMIT_PRUNE_INTERVAL_MS, createRateLimitStorage } from './rate-limit-storage.ts';
 import { generateRecoveryCodes } from './recovery-codes.ts';
 
@@ -432,6 +432,8 @@ export function createAuthOptions(input: AuthConfigInput): BetterAuthOptions {
             }
             // DEC-487 (3): no session begins while a password reset is being written.
             if (await passwordResetInProgress(input.database, session.userId)) return false;
+            // DEC-714: nor while a server-started Owner recovery is being applied.
+            if (await lostRecoveryApplying(input.database, session.userId)) return false;
           },
         },
       },

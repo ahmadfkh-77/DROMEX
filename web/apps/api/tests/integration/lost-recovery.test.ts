@@ -27,6 +27,7 @@ import { createTerminalRecoveryIdentity } from '../../src/provisioning/terminal-
 import { recoverOwnerFromTerminal, type OwnerRecoveryTerminal } from '../../src/provisioning/terminal-recovery.ts';
 import { buildServer } from '../../src/server.ts';
 import {
+  cookiePair,
   fixtureAuth,
   migrateAuthSchema,
   provisionSyntheticUser,
@@ -42,7 +43,7 @@ import { TotpSequence } from '../helpers/totp.ts';
 // 0014), against disposable PostgreSQL. The command is never run for real: every
 // run injects a scripted terminal. Every identity is synthetic.
 
-const INCIDENT = 'INC-20261221-01';
+const INCIDENT = 'INC-20000101-01';
 const NEW_PASSWORD = 'a brand new synthetic passphrase 7391';
 
 let database: EphemeralDatabase;
@@ -415,6 +416,47 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
       expect(codeOf((await run('apply', user)).error)).toBe('no_recovery');
     });
 
+    it('refuses every sign-in while an apply is in progress, then leaves nothing signed in (DEC-714)', async () => {
+      const user = await owner();
+      await run('start', user);
+      await ageRecovery(user.id);
+
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let reached!: () => void;
+      const atPasswordWrite = new Promise<void>((resolve) => (reached = resolve));
+      const real = createResetIdentity(settings, pool);
+      const applying = run('apply', user, {}, {
+        passwords: {
+          async writePassword(input) {
+            reached();
+            await gate;
+            return real.writePassword(input);
+          },
+        },
+      });
+
+      await atPasswordWrite;
+      expect((await recoveries(user.id))[0]!.state).toBe('applying');
+
+      // With the old password and a valid authenticator code, the second step would create a session.
+      const auth = fixtureAuth(pool, settings);
+      const first = await auth.api.signInEmail({ body: { email: user.email, password: user.password }, returnHeaders: true });
+      await expect(
+        auth.api.verifyTOTP({
+          body: { code: await user.totp.next(), trustDevice: false },
+          headers: new Headers({ cookie: cookiePair(first.headers, 'two_factor') }),
+          returnHeaders: true,
+        }),
+      ).rejects.toBeTruthy();
+      expect(await sessionCount(user.id)).toBe(0);
+
+      release();
+      expect((await applying).result).toEqual({ status: 'applied' });
+      expect(await sessionCount(user.id)).toBe(0);
+      expect((await recoveries(user.id))[0]!.state).toBe('applied');
+    });
+
     it('can be run again after an interruption: the recovery stays open and access stays blocked', async () => {
       const user = await owner();
       await run('start', user);
@@ -472,6 +514,20 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
       expect((await run('skip', user)).result).toEqual({ status: 'skipped', reopened: true });
       expect((await recoveries(user.id))[0]).toMatchObject({ state: 'pending', skipped: true });
       expect((await run('apply', user)).result).toEqual({ status: 'applied' });
+    });
+
+    it('does not reopen a recovery cancelled more than 7 days ago, but does one cancelled 6 days ago (DEC-714)', async () => {
+      const user = await owner();
+      await run('start', user);
+      await run('cancel', user);
+
+      await pool.query(`UPDATE dromex_lost_recovery SET cancelled_at = cancelled_at - interval '8 days' WHERE user_id = $1`, [user.id]);
+      expect(codeOf((await run('skip', user)).error)).toBe('too_old');
+      expect((await recoveries(user.id))[0]!.state).toBe('cancelled');
+
+      await pool.query(`UPDATE dromex_lost_recovery SET cancelled_at = clock_timestamp() - interval '6 days' WHERE user_id = $1`, [user.id]);
+      expect((await run('skip', user)).result).toEqual({ status: 'skipped', reopened: true });
+      expect((await recoveries(user.id))[0]!.state).toBe('pending');
     });
 
     it('has nothing to skip when there is no recovery, or the newest one is applied', async () => {
