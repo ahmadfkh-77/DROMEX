@@ -27,7 +27,6 @@ import { createTerminalRecoveryIdentity } from '../../src/provisioning/terminal-
 import { recoverOwnerFromTerminal, type OwnerRecoveryTerminal } from '../../src/provisioning/terminal-recovery.ts';
 import { buildServer } from '../../src/server.ts';
 import {
-  cookiePair,
   fixtureAuth,
   migrateAuthSchema,
   provisionSyntheticUser,
@@ -440,16 +439,12 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
         await atPasswordWrite;
         expect((await recoveries(user.id))[0]!.state).toBe('applying');
 
-        // With the old password and a valid authenticator code, the second step would create a session.
+        // Better Auth creates a session even at the password step for an account with an
+        // authenticator, so the refusal comes there: no challenge is issued at all.
         const auth = fixtureAuth(pool, settings);
-        const first = await auth.api.signInEmail({ body: { email: user.email, password: user.password }, returnHeaders: true });
-        await expect(
-          auth.api.verifyTOTP({
-            body: { code: await user.totp.next(), trustDevice: false },
-            headers: new Headers({ cookie: cookiePair(first.headers, 'two_factor') }),
-            returnHeaders: true,
-          }),
-        ).rejects.toBeTruthy();
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          await expect(auth.api.signInEmail({ body: { email: user.email, password: user.password } })).rejects.toBeTruthy();
+        }
         expect(await sessionCount(user.id)).toBe(0);
       } finally {
         release();
