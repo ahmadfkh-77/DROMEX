@@ -3629,8 +3629,10 @@ A command typed on the server only, with no web route (DEC-583):
    Owner cancels on the dashboard with a fresh password and code; apps cannot
    cancel. A command typed on the server can also cancel, as a backup when the
    dashboard cannot be used (DEC-709). A second typed phrase on the server skips
-   the wait, works even after a Cancel, and is audited.
-3. **Complete.** On the server: ends every session and device registration,
+   the wait, works even after a Cancel (for 7 days after the cancel, DEC-714), and
+   is audited.
+3. **Complete.** On the server (no one can sign in while it runs, DEC-714): ends
+   every session and device registration,
    removes the old authenticator, takes a new password, enrols a new
    authenticator and issues new recovery codes.
 
