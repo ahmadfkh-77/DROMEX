@@ -436,22 +436,24 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
         },
       });
 
-      await atPasswordWrite;
-      expect((await recoveries(user.id))[0]!.state).toBe('applying');
+      try {
+        await atPasswordWrite;
+        expect((await recoveries(user.id))[0]!.state).toBe('applying');
 
-      // With the old password and a valid authenticator code, the second step would create a session.
-      const auth = fixtureAuth(pool, settings);
-      const first = await auth.api.signInEmail({ body: { email: user.email, password: user.password }, returnHeaders: true });
-      await expect(
-        auth.api.verifyTOTP({
-          body: { code: await user.totp.next(), trustDevice: false },
-          headers: new Headers({ cookie: cookiePair(first.headers, 'two_factor') }),
-          returnHeaders: true,
-        }),
-      ).rejects.toBeTruthy();
-      expect(await sessionCount(user.id)).toBe(0);
-
-      release();
+        // With the old password and a valid authenticator code, the second step would create a session.
+        const auth = fixtureAuth(pool, settings);
+        const first = await auth.api.signInEmail({ body: { email: user.email, password: user.password }, returnHeaders: true });
+        await expect(
+          auth.api.verifyTOTP({
+            body: { code: await user.totp.next(), trustDevice: false },
+            headers: new Headers({ cookie: cookiePair(first.headers, 'two_factor') }),
+            returnHeaders: true,
+          }),
+        ).rejects.toBeTruthy();
+        expect(await sessionCount(user.id)).toBe(0);
+      } finally {
+        release();
+      }
       expect((await applying).result).toEqual({ status: 'applied' });
       expect(await sessionCount(user.id)).toBe(0);
       expect((await recoveries(user.id))[0]!.state).toBe('applied');
