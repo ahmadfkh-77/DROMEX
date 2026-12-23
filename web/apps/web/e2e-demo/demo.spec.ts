@@ -173,7 +173,7 @@ test('guided demonstration', async ({ browser }) => {
       const r = ownerSession.page;
       const off = await post(r, `/api/owner/accounts/${adminC.id}/disable`, { reason: 'Demonstration: left the company' });
       const on = await post(r, `/api/owner/accounts/${adminC.id}/enable`, { reason: 'Demonstration: came back' });
-      const out = await post(r, `/api/owner/accounts/${adminA.id}/sessions/revoke-all`, { reason: 'Demonstration: lost phone' });
+      const out = await post(r, `/api/owner/accounts/${adminA.id}/sessions/revoke-all`, {});
       need({ disable: [off.status, 200], enable: [on.status, 200], 'sign-out everywhere': [out.status, 200] });
       return {
         observed: `Disable answered ${off.status}, enable ${on.status}, sign-out-everywhere ${out.status}.`,
