@@ -33,7 +33,7 @@ daily reports, equipment, fuel, waste, walls, pavement calculations, finances,
 documents, and backups.
 
 Current source release metadata is version `0.30.0`, Android version code `50`,
-SQLite database version `69` (`DATABASE_VERSION` in
+SQLite database version `74` (`DATABASE_VERSION` in
 `src/data/database/migrations.ts`), package/bundle identifier
 `com.dromex.management`, and Expo SDK 54. The source is on
 `feature/android-receipts-history-pdfs`, which is not yet merged into `main`: it
