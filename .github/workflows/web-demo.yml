@@ -1,0 +1,212 @@
+# DROMEX web DEMONSTRATION on a fake server (not a test, not proof).
+#
+# Builds a throwaway PostgreSQL database, seeds synthetic accounts, starts the
+# real API and the built web app, and drives them in the runner's Chrome while
+# recording screenshots and server-side evidence. Proof stays with the normal
+# web test run. It starts only from a verify/demo-run push or by hand, so it
+# never runs on ordinary pushes.
+#
+# This repository is public and so are these logs. Every account, password and
+# authenticator seed is synthetic and masked. Nothing here reads web/.env,
+# reaches the VPS, deploys, or sends email.
+
+name: Web demo
+
+on:
+  push:
+    branches:
+      - verify/demo-run
+    paths:
+      - 'web/apps/web/e2e-demo/**'
+      - 'web/apps/web/playwright.demo.config.ts'
+      - 'web/apps/api/tests/demo/**'
+      - '.github/workflows/web-demo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-demo:
+    name: Demonstration on a fake server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # DROMEX strict clock gate. A network-less container samples its wall
+      # clock (Date.now) against its monotonic clock (performance.now) every
+      # 500 ms for 150 seconds; drift is the wall time elapsed minus the
+      # monotonic time elapsed. The job fails before any test runs when:
+      #   - any sample-to-sample correction of the drift exceeds 5 ms;
+      #   - the cumulative drift at the end of the run exceeds 5 ms;
+      #   - 5 or more consecutive samples carry a correction of the same sign
+      #     (a recurring pattern or systematic slew rather than noise).
+      # Date.now() has 1 ms resolution, so on a stable clock the drift moves by
+      # less than 1 ms per sample from rounding alone. Only changes larger than
+      # 1 ms count as corrections for the pattern check; the 5 ms limits apply
+      # to every sample. On a Linux runner the container shares the host
+      # kernel clock, so no separate host-versus-container comparison is made.
+      - name: Clock-stability gate (150 s, 500 ms samples, 5 ms limits, pattern check)
+        working-directory: ${{ github.workspace }}
+        run: |
+          docker run --rm -i --network none node:24.20.0-trixie-slim node - <<'EOF'
+          const INTERVAL_MS = 500;
+          const DURATION_MS = 150_000;
+          const CORRECTION_LIMIT_MS = 5;
+          const DRIFT_LIMIT_MS = 5;
+          const RESOLUTION_MS = 1;
+          const PATTERN_RUN_LIMIT = 5;
+          const wall0 = Date.now();
+          const mono0 = performance.now();
+          let samples = 0;
+          let drift = 0;
+          let previousDrift = 0;
+          let maxDrift = 0;
+          let maxCorrection = 0;
+          let overLimit = 0;
+          let runSign = 0;
+          let run = 0;
+          let longestRun = 0;
+          const timer = setInterval(() => {
+            const elapsedMono = performance.now() - mono0;
+            drift = (Date.now() - wall0) - elapsedMono;
+            const correction = drift - previousDrift;
+            const size = Math.abs(correction);
+            if (size > maxCorrection) maxCorrection = size;
+            if (size > CORRECTION_LIMIT_MS) overLimit += 1;
+            const sign = size > RESOLUTION_MS ? Math.sign(correction) : 0;
+            run = sign === 0 ? 0 : sign === runSign ? run + 1 : 1;
+            runSign = sign;
+            if (run > longestRun) longestRun = run;
+            if (Math.abs(drift) > Math.abs(maxDrift)) maxDrift = drift;
+            previousDrift = drift;
+            samples += 1;
+            if (elapsedMono >= DURATION_MS) {
+              clearInterval(timer);
+              const failures = [];
+              if (overLimit > 0) failures.push(`${overLimit} correction(s) over ${CORRECTION_LIMIT_MS} ms`);
+              if (Math.abs(drift) > DRIFT_LIMIT_MS) failures.push(`cumulative drift over ${DRIFT_LIMIT_MS} ms`);
+              if (longestRun >= PATTERN_RUN_LIMIT) failures.push(`recurring same-sign correction run of ${longestRun}`);
+              console.log(`Samples: ${samples}`);
+              console.log(`Cumulative drift at end: ${drift.toFixed(2)} ms (limit ${DRIFT_LIMIT_MS} ms)`);
+              console.log(`Largest drift during run: ${maxDrift.toFixed(2)} ms`);
+              console.log(`Largest single correction: ${maxCorrection.toFixed(2)} ms (limit ${CORRECTION_LIMIT_MS} ms)`);
+              console.log(`Longest same-sign run of corrections over ${RESOLUTION_MS} ms: ${longestRun} (fails at ${PATTERN_RUN_LIMIT})`);
+              console.log(`Result: ${failures.length === 0 ? 'PASS' : `FAIL (${failures.join('; ')})`}`);
+              process.exitCode = failures.length === 0 ? 0 : 1;
+            }
+          }, INTERVAL_MS);
+          EOF
+
+      - name: Set up Node.js 24.20.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Show versions
+        run: |
+          node -v
+          npm -v
+          docker version --format 'Docker client {{.Client.Version}}, server {{.Server.Version}}'
+
+      - name: Pre-pull postgres:18.6-trixie (3 attempts)
+        run: |
+          for attempt in 1 2 3; do
+            if docker pull postgres:18.6-trixie; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 20))
+              echo "Pull attempt $attempt failed; retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Could not pull postgres:18.6-trixie after 3 attempts."
+          exit 1
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      # Runs from the repository root so the path matches; from web/ the same
+      # pathspec would match nothing and always pass.
+      - name: Lockfile guard
+        working-directory: ${{ github.workspace }}
+        run: git diff --exit-code -- web/package-lock.json
+
+      - name: Show browser versions
+        run: |
+          node -v
+          google-chrome --version
+
+      - name: E2E database (disposable PostgreSQL, CI only)
+        id: e2edb
+        run: |
+          set -eu
+          db_password="$(openssl rand -hex 24)"
+          auth_secret="$(openssl rand -hex 32)"
+          db_name="dromex_e2e_$(openssl rand -hex 8)"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$auth_secret"
+          database_url="postgresql://postgres:${db_password}@127.0.0.1:55432/${db_name}"
+          echo "::add-mask::$database_url"
+          docker run -d --name dromex-e2e-db -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB="$db_name" -p 127.0.0.1:55432:5432 postgres:18.6-trixie > /dev/null
+          ready=0
+          for attempt in $(seq 1 60); do
+            if docker exec dromex-e2e-db pg_isready -h 127.0.0.1 -U postgres -d "$db_name" > /dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "The disposable database did not become ready."
+            exit 1
+          fi
+          {
+            echo "DROMEX_E2E=disposable-ci-database"
+            echo "DATABASE_URL=${database_url}"
+            echo "DROMEX_AUTH_SECRETS=1:${auth_secret}"
+            echo "DROMEX_ENVIRONMENT=test"
+            echo "DROMEX_AUTH_BASE_URL=http://127.0.0.1:5174"
+            echo "DROMEX_AUTH_TRUSTED_ORIGINS=http://127.0.0.1:5174"
+          } >> "$GITHUB_ENV"
+
+      - name: Demo accounts and data (disposable database only)
+        working-directory: web/apps/api
+        run: node tests/demo/seed-demo.ts
+
+      - name: Run the guided demonstration (real API, installed Google Chrome)
+        env:
+          DROMEX_PLAYWRIGHT_CHANNEL: chrome
+          DEMO_OUT: ${{ runner.temp }}/demo-output
+        run: |
+          set -o pipefail
+          npx playwright test -c playwright.demo.config.ts 2>&1 | tee "$RUNNER_TEMP/demo.log"
+        working-directory: web/apps/web
+
+      - name: Remove the demo database
+        if: always()
+        run: docker rm -f dromex-e2e-db > /dev/null 2>&1 || true
+
+      # Screenshots and the written report. Fake data only; kept for 7 days.
+      - name: Keep the screenshots and report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dromex-web-demo
+          path: ${{ runner.temp }}/demo-output
+          retention-days: 7
+          if-no-files-found: warn
