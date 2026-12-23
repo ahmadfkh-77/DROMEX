@@ -1,12 +1,10 @@
-import { test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { test, type BrowserContext, type Page } from '@playwright/test';
 
 import { createLostRecoveryStore } from '../../api/src/auth/lost-recovery.ts';
 import { createSecurityAudit } from '../../api/src/auth/security-audit.ts';
 import {
   GENERIC_CREDENTIALS_MESSAGE,
   RATE_LIMITED_MESSAGE,
-  TRUSTED_ORIGIN_HEADER,
-  WEB_ORIGIN,
   account,
   newSession,
   quietForRateLimit,
@@ -34,26 +32,42 @@ const adminB = account('ADMIN_B');
 const adminC = account('ADMIN_C');
 const adminD = account('ADMIN_D');
 
-async function post(request: APIRequestContext, path: string, json: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
-  const response = await request.post(`${WEB_ORIGIN}${path}`, { data: json, headers: TRUSTED_ORIGIN_HEADER });
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await response.json()) as Record<string, unknown>;
-  } catch {
-    /* no body */
-  }
-  return { status: response.status(), body };
+interface Answer {
+  status: number;
+  body: Record<string, unknown>;
 }
 
-async function get(request: APIRequestContext, path: string): Promise<{ status: number; body: Record<string, unknown> }> {
-  const response = await request.get(`${WEB_ORIGIN}${path}`);
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await response.json()) as Record<string, unknown>;
-  } catch {
-    /* no body */
+/**
+ * Sent by the page itself, not by Playwright's request client: the session
+ * cookie is Secure and that client does not send it over plain http, so every
+ * Owner request would look signed out. Chrome does send it on loopback.
+ */
+async function call(page: Page, method: 'GET' | 'POST', path: string, json?: unknown): Promise<Answer> {
+  return page.evaluate(
+    async ({ method: verb, path: target, json: payload }) => {
+      const response = await fetch(target, {
+        method: verb,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: payload === undefined ? undefined : { 'content-type': 'application/json' },
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      return { status: response.status, body };
+    },
+    { method, path, json },
+  );
+}
+
+const post = (page: Page, path: string, json: unknown): Promise<Answer> => call(page, 'POST', path, json);
+const get = (page: Page, path: string): Promise<Answer> => call(page, 'GET', path);
+
+/** Throws, so the step is recorded as failed, unless every answer is the expected one. */
+function need(checks: Record<string, [actual: unknown, expected: unknown]>): void {
+  const wrong = Object.entries(checks).filter(([, [actual, expected]]) => actual !== expected);
+  if (wrong.length > 0) {
+    throw new Error(wrong.map(([name, [actual, expected]]) => `${name}: got ${String(actual)}, expected ${String(expected)}`).join('; '));
   }
-  return { status: response.status(), body };
 }
 
 const bodyText = async (page: Page): Promise<string> => (await page.locator('body').innerText()).replace(/\s+/g, ' ').trim().slice(0, 220);
@@ -70,8 +84,8 @@ test('guided demonstration', async ({ browser }) => {
     // ---- Server health and what the database holds -------------------------------------------
     const anon = await session();
     await step('Server is up and the database has its tables', 'INFO', 'The health and ready checks answer, and the DROMEX tables exist.', async () => {
-      const health = await get(anon.context.request, '/api/session').catch(() => ({ status: 0, body: {} }));
       await anon.page.goto('/sign-in');
+      const health = await get(anon.page, '/api/session');
       return {
         observed: `The sign-in page loaded. A signed-out visit to the session route answered ${health.status}.`,
         page: anon.page,
@@ -121,11 +135,12 @@ test('guided demonstration', async ({ browser }) => {
     await step('An Admin signs in, then is refused every Owner page and route', 'NEW', 'The Admin sees their own account page, and the Owner pages and routes answer "not allowed".', async () => {
       await signIn(adminSession.page, adminA);
       const account_ = await bodyText(adminSession.page);
-      const accounts = await get(adminSession.context.request, '/api/owner/accounts');
-      const devices = await get(adminSession.context.request, '/api/owner/devices');
-      const recovery = await get(adminSession.context.request, '/api/owner/recovery/lost');
+      const accounts = await get(adminSession.page, '/api/owner/accounts');
+      const devices = await get(adminSession.page, '/api/owner/devices');
+      const recovery = await get(adminSession.page, '/api/owner/recovery/lost');
+      need({ accounts: [accounts.status, 403], devices: [devices.status, 403], recovery: [recovery.status, 403] });
       await adminSession.page.goto('/owner/recovery');
-      await adminSession.page.waitForTimeout(1500);
+      await adminSession.page.getByText('This page is for the Owner account only.').waitFor({ timeout: 15_000 });
       return {
         observed: `Owner routes answered: accounts ${accounts.status}, devices ${devices.status}, recovery ${recovery.status}. The Owner recovery page showed: ${await bodyText(adminSession.page)}. Their own page began: ${account_.slice(0, 80)}`,
         page: adminSession.page,
@@ -155,20 +170,22 @@ test('guided demonstration', async ({ browser }) => {
     });
 
     await step('Disable and re-enable an account, and force sign-out', 'NEW', 'The Owner disables Admin C with a reason, enables it again, and ends every session of Admin A.', async () => {
-      const r = ownerSession.context.request;
+      const r = ownerSession.page;
       const off = await post(r, `/api/owner/accounts/${adminC.id}/disable`, { reason: 'Demonstration: left the company' });
       const on = await post(r, `/api/owner/accounts/${adminC.id}/enable`, { reason: 'Demonstration: came back' });
       const out = await post(r, `/api/owner/accounts/${adminA.id}/sessions/revoke-all`, { reason: 'Demonstration: lost phone' });
+      need({ disable: [off.status, 200], enable: [on.status, 200], 'sign-out everywhere': [out.status, 200] });
       return {
         observed: `Disable answered ${off.status}, enable ${on.status}, sign-out-everywhere ${out.status}.`,
-        evidence: () => sql('SELECT status, reason FROM dromex_account_status_change ORDER BY 1 DESC LIMIT 6').catch(() => safeRows('dromex_account_status_change', '1 DESC', 6)),
+        evidence: () => safeRows('dromex_account_status_change', '1 DESC', 6),
       };
     });
 
     await step('The Admin who was signed out everywhere is refused next time', 'NEW', 'Admin A\'s next request fails because their sessions were ended.', async () => {
+      need({ session: [(await get(adminSession.page, '/api/session')).status, 401] });
       await adminSession.page.goto('/account');
       await adminSession.page.waitForTimeout(1500);
-      return { observed: await bodyText(adminSession.page), page: adminSession.page };
+      return { observed: `The session route answered 401. The page showed: ${await bodyText(adminSession.page)}`, page: adminSession.page };
     });
 
     await step('Create accounts, roles and permissions on the dashboard', 'NOT BUILT', 'The Owner creates an account with a generated password and ticks permissions (DEC-573, DEC-702, DEC-707).', async () => ({
@@ -185,7 +202,8 @@ test('guided demonstration', async ({ browser }) => {
       const name = (await pool_().query<{ name: string }>('SELECT name FROM "user" WHERE id = $1', [owner.id])).rows[0]!.name;
       const store = createLostRecoveryStore(pool_(), createSecurityAudit(pool_()));
       const result = await store.start({ userId: owner.id, name }, 'INC-20000101-01');
-      return { observed: `Start answered: ${result.ok ? 'recorded as pending' : result.error}.`, evidence: () => safeRows('dromex_lost_recovery', '1 DESC', 3) };
+      need({ start: [result.ok, true] });
+      return { observed: 'Start answered: recorded as pending.', evidence: () => safeRows('dromex_lost_recovery', '1 DESC', 3) };
     });
 
     await step('Red warning bar on the Owner pages while a recovery is open', 'NEW', 'The Owner account page shows a red bar with a link to the recovery page.', async () => {
@@ -207,7 +225,7 @@ test('guided demonstration', async ({ browser }) => {
       await dialog.getByLabel('Password').fill(owner.password);
       await dialog.getByLabel('Authenticator code').fill(await owner.totp!.next());
       await dialog.getByRole('button', { name: 'Confirm and cancel recovery' }).click();
-      await p.waitForTimeout(2500);
+      await p.getByText('The recovery was cancelled.').waitFor({ timeout: 15_000 });
       return { observed: await bodyText(p), page: p, evidence: () => safeRows('dromex_lost_recovery', '1 DESC', 3) };
     });
 
@@ -219,23 +237,26 @@ test('guided demonstration', async ({ browser }) => {
     let credential = '';
     let deviceId = '';
     await step('Register a device (fresh password and code first)', 'NEW', 'The Owner confirms with password and code, registers a phone, and the device receives its own key. The Owner session then ends.', async () => {
-      const r = ownerSession.context.request;
+      const r = ownerSession.page;
       const confirm = await post(r, '/api/owner/confirmation', { password: owner.password, code: await owner.totp!.next() });
       const reg = await post(r, '/api/owner/devices', { name: 'Demo phone', platform: 'android' });
       credential = String(reg.body['credential'] ?? '');
       deviceId = String(reg.body['deviceId'] ?? '');
+      const ended = await get(r, '/api/session');
+      need({ confirmation: [confirm.status, 200], registration: [reg.status, 201], 'key received': [credential !== '', true], 'Owner session after': [ended.status, 401] });
       return {
-        observed: `Confirmation answered ${confirm.status}; registration answered ${reg.status}. The device key was ${credential === '' ? 'not' : ''} received (not shown).`,
+        observed: `Confirmation answered ${confirm.status}; registration answered ${reg.status}. The device key was received (not shown), and the Owner session then answered ${ended.status}.`,
         evidence: () => safeRows('dromex_device', '1 DESC', 5),
       };
     });
 
     await step('Device swaps its key, and the old key still works for a short window', 'NEW', 'The device exchanges its key for a new one. Repeating the exchange with the old key within 15 minutes returns the same new key (DEC-712).', async () => {
-      const device = anon.context.request;
+      const device = anon.page;
       const first = await post(device, '/api/device/credential', { credential });
       const newKey = String(first.body['credential'] ?? '');
       const again = await post(device, '/api/device/credential', { credential });
       const same = String(again.body['credential'] ?? '') === newKey && newKey !== '';
+      need({ first: [first.status, 200], again: [again.status, 200], 'same new key': [same, true] });
       credential = newKey;
       return {
         observed: `First exchange answered ${first.status}; repeating with the old key answered ${again.status} and ${same ? 'returned the same new key' : 'did NOT return the same new key'}. Old-key refusal after 15 minutes is not waited out here.`,
@@ -244,18 +265,20 @@ test('guided demonstration', async ({ browser }) => {
     });
 
     await step('A device with a wrong key is refused', 'NEW', 'A made-up key is refused with no detail.', async () => {
-      const bad = await post(anon.context.request, '/api/device/credential', { credential: 'not-a-real-key' });
+      const bad = await post(anon.page, '/api/device/credential', { credential: 'not-a-real-key' });
+      need({ 'made-up key': [bad.status, 401] });
       return { observed: `Answered ${bad.status}. Android and Windows handling of a refused key is not built yet (condition on DEC-712).` };
     });
 
     const owner2 = await session();
     await step('Owner signs in again and removes the device', 'NEW', 'After a fresh password and code, the Owner revokes the phone, and its key stops working.', async () => {
       await signIn(owner2.page, owner);
-      const r = owner2.context.request;
+      const r = owner2.page;
       const list = await get(r, '/api/owner/devices');
       const confirm = await post(r, '/api/owner/confirmation', { password: owner.password, code: await owner.totp!.next() });
       const revoke = await post(r, `/api/owner/devices/${deviceId}/revoke`, {});
-      const after = await post(anon.context.request, '/api/device/credential', { credential });
+      const after = await post(anon.page, '/api/device/credential', { credential });
+      need({ list: [list.status, 200], confirmation: [confirm.status, 200], revoke: [revoke.status, 200], 'removed key': [after.status, 401] });
       return {
         observed: `List answered ${list.status}; confirmation ${confirm.status}; revoke ${revoke.status}. The removed device's key then answered ${after.status}.`,
         evidence: () => safeRows('dromex_device', '1 DESC', 5),
@@ -279,8 +302,9 @@ test('guided demonstration', async ({ browser }) => {
         last = await bodyText(burst.page);
         if (last.includes(RATE_LIMITED_MESSAGE)) break;
       }
+      need({ 'limit message shown': [last.includes(RATE_LIMITED_MESSAGE), true] });
       return {
-        observed: last.includes(RATE_LIMITED_MESSAGE) ? `The page showed: "${RATE_LIMITED_MESSAGE}"` : `The limit message was not reached; the page showed: ${last}`,
+        observed: `The page showed: "${RATE_LIMITED_MESSAGE}"`,
         page: burst.page,
         evidence: () => sql('SELECT count(*)::int AS password_attempts_recorded FROM dromex_password_attempt'),
       };
