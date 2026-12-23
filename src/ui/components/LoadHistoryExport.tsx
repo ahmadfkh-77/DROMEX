@@ -21,7 +21,7 @@ import {HeaderCompanyPicker} from './HeaderCompanyPicker';
  * and its locations, carries a Location column and per-location totals (or, with `locationId`, that location only), the file
  * name carries the project, and the remembered Header company is the main project's.
  */
-export function LoadHistoryExport({headers,loads,filters,onOpenCompanySetups,family,locationId=''}:{headers:CompanyHeaderRepository;loads:ConfirmedLoad[];filters:LoadHistoryFilters;onOpenCompanySetups?:()=>void;family?:ProjectFamily|null;locationId?:string}){
+export function LoadHistoryExport({headers,loads,filters,onOpenCompanySetups,family,locationId='',locationIds}:{headers:CompanyHeaderRepository;loads:ConfirmedLoad[];filters:LoadHistoryFilters;onOpenCompanySetups?:()=>void;family?:ProjectFamily|null;locationId?:string;/** DEC-600. The ticked Records locations. */locationIds?:string[]}){
   const[open,setOpen]=useState(false);
   const[kind,setKind]=useState<HeaderCompanyKind>('plant');
   const[custom,setCustom]=useState<HeaderCustomization>(defaultHeaderCustomization);
@@ -32,7 +32,7 @@ export function LoadHistoryExport({headers,loads,filters,onOpenCompanySetups,fam
   useEffect(()=>()=>{mounted.current=false;},[]);
   const exportable=useMemo(()=>exportableLoads(loads),[loads]);
   const projectId=useMemo(()=>loadHistoryHeaderProjectId(exportable,family),[exportable,family]);
-  const whole=useMemo(()=>loadHistoryWhole(exportable,family,locationId),[exportable,family,locationId]);
+  const whole=useMemo(()=>loadHistoryWhole(exportable,family,locationId,locationIds),[exportable,family,locationId,locationIds]);
   const onlyCancelled=loads.length>0&&exportable.length===0;
   const summary=useMemo(()=>loadHistorySummary(filters,exportable.length),[filters,exportable.length]);
 

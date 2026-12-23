@@ -2,7 +2,7 @@ import type { ConfirmedLoad } from './loads';
 import { loadNumberLabel } from './loadNumberSeries';
 import { loadLocalDate } from './loadCorrection';
 import { plantSupplierName } from './loadSupplier';
-import { ALL_LOCATIONS_LABEL, locationFilterLabel, wholeFamily } from './projectLoadRecords';
+import { ALL_LOCATIONS_LABEL, locationFilterLabel, locationsSelectionLabel, wholeFamily } from './projectLoadRecords';
 import { fileSafeName, locationLabel, placeName, splitByLocation, wholeProjectTitle, type ProjectFamily } from './projectPlace';
 
 /**
@@ -151,7 +151,8 @@ export type LoadHistoryWhole = {
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-export function loadHistoryWhole(loads: ConfirmedLoad[], family: ProjectFamily | null | undefined, locationId = ''): LoadHistoryWhole | null {
+/** DEC-600: `tickedIds` are the locations ticked in the Records Location drop-down; with several, the Location tile names them. */
+export function loadHistoryWhole(loads: ConfirmedLoad[], family: ProjectFamily | null | undefined, locationId = '', tickedIds: readonly string[] = []): LoadHistoryWhole | null {
   const whole = wholeFamily(family);
   if (!whole) return null;
   const title = wholeProjectTitle(whole.main, whole.locations.map((location) => location.name));
@@ -168,7 +169,7 @@ export function loadHistoryWhole(loads: ConfirmedLoad[], family: ProjectFamily |
     current.loadCount += total.loadCount;
     combined.set(total.unitSymbol, current);
   }
-  return { title, location: ALL_LOCATIONS_LABEL, filtered: false, sections, combined: [...combined.values()], fileProject: whole.main.name, projectName: whole.main.name };
+  return { title, location: locationId ? ALL_LOCATIONS_LABEL : locationsSelectionLabel(whole, tickedIds).label, filtered: false, sections, combined: [...combined.values()], fileProject: whole.main.name, projectName: whole.main.name };
 }
 
 /** The project whose remembered Header company the export uses: the main project on a whole view, else as before. */

@@ -30,3 +30,17 @@ describe('Records Location drop-down (DEC-600)', () => {
     expect(locationsSelectionLabel(family, ['main'])).toEqual({ label: MAIN_OWN_RECORDS_LABEL, detail: null });
   });
 });
+
+describe('Load History PDF with several locations ticked (DEC-600)', () => {
+  it('names the ticked locations on the Location tile and keeps only their sections', async () => {
+    const { loadHistoryWhole } = await import('../src/domain/loadHistoryPdf');
+    const load = (id: string, projectId: string) => ({ id, projectId, status: 'Active', outputUnitSymbol: 't', billedQuantity: 10 }) as never;
+    const loads = [load('1', 'a'), load('2', 'b'), load('3', 'b')];
+    const whole = loadHistoryWhole(loads, family, '', ['b', 'a'])!;
+    expect(whole.location).toBe('Block A, Block B');
+    expect(whole.sections.map((section) => [section.label, section.totals[0]!.quantity])).toEqual([['Block A', 10], ['Block B', 20]]);
+    expect(whole.combined).toEqual([{ unitSymbol: 't', quantity: 30, loadCount: 3 }]);
+    expect(loadHistoryWhole(loads, family, '')!.location).toBe('All locations');
+    expect(loadHistoryWhole(loads, family, '', ['a', 'b', 'main'])!.location).toBe('All locations');
+  });
+});
