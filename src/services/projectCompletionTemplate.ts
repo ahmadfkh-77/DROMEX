@@ -5,6 +5,9 @@ import {loadNumberLabel} from '../domain/loadNumberSeries';
 import type {ContractFinalReport} from '../domain/contractQuantities';
 import {contractModeBadgeHtml} from './contractModeBadge';
 import type {CompletionPlaces} from '../domain/projectCompletionScope';
+import type {WholePlacedRow,WholeReport} from '../domain/wholeContractReport';
+import type {ContractReportRow} from '../domain/contractReport';
+import type {ContractTrackingMode} from '../domain/contractQuantities';
 
 const e=(value:unknown)=>String(value??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
 const display=(value:string|null|undefined)=>value?.trim()?e(value):'&mdash;';
@@ -14,12 +17,36 @@ const niceDate=(value:string)=>{const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(val
 
 export type ProjectCompletionPhoto={workDate:string;src:string;projectId?:string};
 /** DEC-540. The Quantity Targets table of Section 01; a null report (switch off) or a project without targets prints nothing. */
-export type ProjectCompletionTargets={report:ContractFinalReport|null;includeWholeProject:boolean};
+export type ProjectCompletionTargets={report:ContractFinalReport|null;includeWholeProject:boolean;
+  /** DEC-599. A whole project's targets in the three D5 groups; when set it replaces `report` and no cross-unit percent row is printed. */
+  whole?:WholeReport|null};
 
 const fmtQty=(value:number)=>Number.isInteger(value)?value.toLocaleString('en-US'):value.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
 const pct=(value:number)=>`${value.toFixed(1)}%`;
 
+const MODE:Record<string,ContractTrackingMode>={AUTOMATIC:'automatic','LINKED MANUAL':'linked_manual',MANUAL:'manual'};
+const TARGET_HEAD='<thead><tr><th>Target</th><th class="number">Target qty</th><th class="number">Total used</th><th class="number">Remaining</th><th class="number">% complete</th><th>Status</th></tr></thead>';
+const TARGET_COLS='<colgroup><col style="width:34%"/><col style="width:13%"/><col style="width:13%"/><col style="width:14%"/><col style="width:11%"/><col style="width:15%"/></colgroup>';
+function wholeCells(row:ContractReportRow,noPercent:boolean):string{
+  const over=Math.round((row.used-row.contract)*1e6)/1e6,unit=e(row.unit);
+  const tone=row.tone==='over'?'o':row.tone==='done'?'d':'p';
+  return `<td class="number">${fmtQty(row.contract)} ${unit}</td><td class="number">${fmtQty(row.used)} ${unit}</td><td class="number">${over>0&&row.contract>0?`over ${fmtQty(over)} ${unit}`:`${fmtQty(row.remaining)} ${unit}`}</td><td class="number">${noPercent?'&mdash;':pct(row.percentUsed)}</td><td><span class="status-pill ${tone}">${e(row.status)}</span></td>`;
+}
+/** DEC-599. The whole project's targets, each listed once, in the same three groups as the Quantity Targets report (D5). */
+function contractWholeHtml(whole:WholeReport):string{
+  const badge=(row:WholePlacedRow)=>contractModeBadgeHtml(MODE[row.tracking]);
+  const table=(body:string)=>`<table class="target-table">${TARGET_COLS}${TARGET_HEAD}<tbody>${body}</tbody></table>`;
+  const none='<p class="target-none">None.</p>';
+  const groups=whole.groups.map(group=>`<tr class="target-group"><td dir="auto">${e(group.header.name)} <span class="target-note">&middot; whole project</span></td>${wholeCells(group.header,group.header.noPercent)}</tr>`+group.rows.map(row=>row.rowType==='Unassigned'
+    ?`<tr class="target-loc"><td>Unassigned</td>${wholeCells(row,true)}</tr>`
+    :`<tr class="target-loc"><td dir="auto">${e(row.subName)}${row.otherName?` <span class="target-note">&middot; ${e(row.otherName)}</span>`:''}</td>${wholeCells(row,false)}</tr>`).join('')).join('');
+  const unlinked=whole.unlinked.map(row=>`<tr><td dir="auto">${e(row.name)}${badge(row)}<div class="target-note">${e(row.subName)}</div></td>${wholeCells(row,false)}</tr>`).join('');
+  const own=whole.own.map(row=>`<tr><td dir="auto">${e(row.name)}${badge(row)}</td>${wholeCells(row,false)}</tr>`).join('');
+  return `<div class="subsection"><h3>Quantity targets</h3><div class="target-sub">1 &middot; Whole-project targets</div>${groups?table(groups):none}<div class="target-sub">2 &middot; Location targets not linked to a whole-project target</div>${unlinked?table(unlinked):none}<div class="target-sub">3 &middot; Main project's own targets</div>${own?table(own):none}<p class="target-foot">Groups 2 and 3 are never added into group 1. Figures are final, as of the recorded completion. Quantities are never converted between units.</p></div>`;
+}
+
 function contractFinalHtml(targets:ProjectCompletionTargets|undefined):string{
+  if(targets?.whole)return targets.whole.groups.length||targets.whole.unlinked.length||targets.whole.own.length?contractWholeHtml(targets.whole):'';
   const report=targets?.report;
   if(!report||!report.summary.itemCount)return '';
   const rows=report.targets.map(({item,usage})=>{
@@ -111,6 +138,8 @@ export function buildProjectCompletionHtml(project:ReportProject,reports:DailyPr
   .target-bar{height:1.6mm;background:#E4E8EC;margin-top:.8mm;position:relative}.target-bar i{position:absolute;left:0;top:0;bottom:0;background:#173F67}.target-bar.near i{background:#C98A1A}.target-bar.over i{background:#A61B12}
   .place-chip{display:inline;margin-left:1mm;color:#DCE6F0;font-size:9pt;font-weight:400}.place-chip:before{content:'\\00B7\\00A0'}
   tbody tr.target-whole td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}.target-foot{margin:0;padding:1.5mm 3.5mm;font-size:7.5pt;color:#52606D}
+  .target-sub{padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2}.subsection h3+.target-sub{border-top:none}.target-none{margin:0;padding:1.7mm 3.5mm;color:#6B7681;font-style:italic}
+  tbody tr.target-group td{background:#EAF0F6;font-weight:700;color:#173F67}tbody tr.target-loc td:first-child{padding-left:6mm}
   .status-pill{font-weight:700;white-space:nowrap}.status-pill.d{color:#2F6B3A}.status-pill.p{color:#173F67}.status-pill.o{color:#A61B12}
   </style></head><body>
   <main class="cover"><header class="header"><div class="brand">${logo?`<img class="logo" src="${logo}"/>`:`<div class="company-name">${e(company.name)}</div>`}<div class="company-contact">${display(company.address)}${company.phone?` &middot; ${e(company.phone)}`:''}${company.email?` &middot; ${e(company.email)}`:''}</div></div><div class="report-title"><h1>Project Completion Report</h1><div class="subtitle">${e(project.name)}</div><div class="when">Final record &middot; Completed${places?` &middot; Whole project &middot; ${places.order.filter(id=>id!==project.id).length} location${places.order.filter(id=>id!==project.id).length===1?'':'s'}`:''}</div></div></header><div class="panel"><div class="panel-head">Project</div><div class="project-meta"><div class="meta-item"><span class="field-label">Contractor</span><div class="meta-value">${e(company.name)}</div></div><div class="meta-item"><span class="field-label">Project location</span><div class="meta-value">${e(project.location)}</div></div><div class="meta-item"><span class="field-label">Recorded start</span><div class="meta-value">${start?e(niceDate(start)):'&mdash;'}</div></div><div class="meta-item"><span class="field-label">Recorded completion</span><div class="meta-value">${end?e(niceDate(end)):'&mdash;'}</div></div></div></div><div class="metrics"><div class="metric"><span class="field-label">Daily reports</span><strong>${reports.length}</strong></div><div class="metric"><span class="field-label">Delivered loads</span><strong>${loads.length}</strong></div><div class="metric"><span class="field-label">Waste dumps</span><strong>${waste.length}</strong></div><div class="metric"><span class="field-label">Net hours</span><strong>${(workMinutes/60).toFixed(1)}</strong></div><div class="metric"><span class="field-label">Photos</span><strong>${photos.length}</strong></div><div class="metric"><span class="field-label">Days with issues</span><strong>${issueDays}</strong></div></div>${placesHtml}<div class="cover-note">This report consolidates the project's recorded daily work, labor, equipment, materials, delivered loads, waste movements, site conditions, issues and photographic evidence. Generated ${generated}.</div></main>

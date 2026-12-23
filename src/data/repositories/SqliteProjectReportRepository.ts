@@ -2,6 +2,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { projectScopeSql, type ProjectScope } from './projectPlace';
 
 import type { ContractDayReport, ContractFinalReport } from '../../domain/contractQuantities';
+import type { WholeReport } from '../../domain/wholeContractReport';
+import { buildContractReport } from '../../domain/contractReport';
+import { SqliteWholeTargetRepository } from './SqliteWholeTargetRepository';
 import { fuelPriceFromStored, type FuelType } from '../../domain/fuel';
 import { SqliteContractQuantitiesRepository } from './SqliteContractQuantitiesRepository';
 import type { DailyProjectReport, DailyProjectReportDraft, DailyReportMaterial, LinkedFoundationActivity, LinkedFuelFill, LinkedProjectLoad, LinkedQuarryLoad, LinkedWallWork, LinkedWasteDump, ProjectCompletionLoad, ProjectCompletionWasteDump, ProjectReportSetup, ReportPresenceOption, WorkerSafetyEntry } from '../../domain/projectReports';
@@ -190,6 +193,14 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
 
   async listProjectContractFinal(projectId:string):Promise<ContractFinalReport> {
     return new SqliteContractQuantitiesRepository(this.db).finalReport(projectId);
+  }
+
+  /** DEC-599. Grouped exactly as the Quantity Targets report (D5): archived locations and cancelled targets are left out. No prices. */
+  async listProjectContractWhole(projectId:string):Promise<WholeReport|null> {
+    const view=await new SqliteWholeTargetRepository(this.db).getWholeView(projectId);
+    if(!view.hasSubProjects)return null;
+    const {rows,summary}=await new SqliteContractQuantitiesRepository(this.db).listProject(projectId);
+    return buildContractReport(rows,summary,{name:'',customerName:'',location:''},{includePrices:false,whole:view}).whole??null;
   }
 
   async listLinkedFuelFills(projectId:string,workDate:string):Promise<LinkedFuelFill[]> {

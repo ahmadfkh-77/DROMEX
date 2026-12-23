@@ -238,10 +238,12 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     try {
       const scope = whole ? 'family' as const : 'own' as const;
       const [allReports, loads, waste, contractFinal] = await Promise.all([repository.listReports(project.id, scope), repository.listProjectLoads(project.id, scope), repository.listProjectWasteDumps(project.id, scope), repository.listProjectContractFinal(project.id)]);
+      // DEC-599. A whole project prints every location's targets in the D5 groups, not only the main project's own.
+      const contractWhole = whole && includeContractSection ? await repository.listProjectContractWhole(project.id) : null;
       const mainId = tree.mainIdOf(project.id), mainName = mainId !== project.id ? tree.byId.get(mainId)?.name ?? null : null;
       const places = whole ? completionPlaces(project.id, MAIN_OWN_RECORDS_LABEL, [...locations].sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1).map(value => ({ id: value.id, name: value.name })), [...allReports, ...loads, ...waste].some(value => value.projectId === project.id)) : undefined;
       const fileName = whole ? completionFileName(project, { kind: 'whole' }) : mainName ? completionFileName({ name: tree.byId.get(project.id)?.name ?? project.name }, { kind: 'location', mainName }) : undefined;
-      await exportAndShareProjectCompletion(project, allReports, loads, waste, await reportCompany(), { report: includeContractSection ? contractFinal : null, includeWholeProject: includeContractWholeProject }, { places, fileName });
+      await exportAndShareProjectCompletion(project, allReports, loads, waste, await reportCompany(), { report: includeContractSection ? contractFinal : null, includeWholeProject: includeContractWholeProject, whole: contractWhole }, { places, fileName });
       setMessage('Completed project PDF created and ready to share.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not export the completed project report.'); }
     finally { setBusy(false); }

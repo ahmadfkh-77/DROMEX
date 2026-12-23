@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Completed Project Report - whole-project Quantity Targets mockup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#cfd6dd;font-family:Arial,sans-serif;color:#1F2933;font-size:9pt;line-height:1.35}
+.callout{max-width:210mm;margin:8mm auto 4mm;background:#fff;border:.35mm solid #9FB0C2;padding:4mm 5mm;font-size:9.5pt}
+.callout b{color:#173F67}.callout ul{margin:2mm 0 0;padding-left:5mm}
+.label{max-width:210mm;margin:6mm auto 1.5mm;font-weight:700;color:#173F67;font-size:10pt}
+.page{width:210mm;min-height:200mm;margin:0 auto 6mm;background:#fff;padding:16mm 14mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.sect{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:.8mm solid #C84B31;padding-bottom:3mm;margin-bottom:5mm}
+.sect .k{display:block;color:#52606D;font-size:7pt;font-weight:700;letter-spacing:1px}.sect h2{margin:0;font-size:17pt;color:#173F67}.sect p{margin:0;color:#52606D;font-size:8.5pt}
+.block{border:.35mm solid #9FB0C2;margin:0 0 6mm;background:#fff}
+.bar{background:#173F67;color:#fff;padding:2.7mm 3.5mm;border-bottom:.8mm solid #C84B31;font-size:11.5pt;font-weight:700}
+.subbar{padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-top:.35mm solid #9FB0C2;border-bottom:.35mm solid #9FB0C2}
+.subbar:first-of-type{border-top:none}
+table{width:100%;border-collapse:collapse;font-size:8.2pt}
+th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm}
+td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.main td{background:#EAF0F6;font-weight:700;color:#173F67}
+tr.loc td:first-child{padding-left:6mm}
+.muted{color:#6B7681;font-size:7.5pt}
+.tag{display:inline-block;margin-left:1.5mm;padding:.3mm 1.4mm;border-radius:1mm;background:#1E7B4B;color:#fff;font-size:6pt;font-weight:700}
+.st{font-weight:700}.st.p{color:#173F67}.st.o{color:#A61B12}.st.d{color:#2F6B3A}
+.foot{margin:0;padding:1.5mm 3.5mm;font-size:7.5pt;color:#52606D}
+.new{outline:.6mm dashed #C84B31;outline-offset:1mm}
+</style></head><body>
+<div class="callout"><b>Mockup: Quantity targets in the whole-project Completed Project Report (nothing is built yet).</b>
+Today this block lists only the main project's own target (Temporary Access Road) and leaves out every target of Block A and Block B.
+After the fix, a whole project's report lists every live target once, in the <b>same three groups as the approved Quantity Targets PDF (D5)</b>:
+<ul><li><b>Whole-project targets</b>: the whole-project line, then one indented line per location.</li>
+<li><b>Location targets not linked</b> to a whole-project target, with their location.</li>
+<li><b>Main project's own targets</b>.</li></ul>
+Groups 2 and 3 are never added into group 1, and there is no total across units, as in D5, so the old one-line "Whole project · weighted %" row is <b>not</b> printed for a whole project.
+Archived locations are left out. Figures are final, as of the recorded completion. A single location, or a project without locations, prints exactly as today.
+<br/><br/><b>Figures:</b> Sand Bedding and Access Road are the real test figures; the Asphalt Works split between the locations is illustrative.</div>
+
+<div class="label">Section 01 - Quantity targets block (whole project)</div>
+<div class="page">
+ <div class="sect"><div><span class="k">SECTION 01</span><h2>Operational Summary</h2></div><p>Start-to-finish recorded totals</p></div>
+ <div class="block new"><div class="bar">Quantity targets</div>
+  <div class="subbar">1 · Whole-project targets</div>
+  <table><thead><tr><th style="width:34%">Target</th><th class="num">Target qty</th><th class="num">Total used</th><th class="num">Remaining</th><th class="num">% complete</th><th>Status</th></tr></thead><tbody>
+   <tr class="main"><td>Test Sand Bedding <span class="muted">· whole project</span></td><td class="num">440 m³</td><td class="num">429 m³</td><td class="num">11 m³</td><td class="num">97.5%</td><td class="st p">In progress</td></tr>
+   <tr class="loc"><td>Test Block A</td><td class="num">220 m³</td><td class="num">221 m³</td><td class="num">over 1 m³</td><td class="num">100.5%</td><td class="st o">Over target</td></tr>
+   <tr class="loc"><td>Test Block B</td><td class="num">200 m³</td><td class="num">208 m³</td><td class="num">over 8 m³</td><td class="num">104.0%</td><td class="st o">Over target</td></tr>
+   <tr class="main"><td>Test Asphalt Works <span class="muted">· whole project</span></td><td class="num">2,000 t</td><td class="num">743 t</td><td class="num">1,257 t</td><td class="num">37.2%</td><td class="st p">In progress</td></tr>
+   <tr class="loc"><td>Test Block A</td><td class="num">1,000 t</td><td class="num">393 t</td><td class="num">607 t</td><td class="num">39.3%</td><td class="st p">In progress</td></tr>
+   <tr class="loc"><td>Test Block B</td><td class="num">1,000 t</td><td class="num">350 t</td><td class="num">650 t</td><td class="num">35.0%</td><td class="st p">In progress</td></tr>
+  </tbody></table>
+  <div class="subbar">2 · Location targets not linked to a whole-project target</div>
+  <table><tbody><tr><td colspan="6" class="muted" style="font-style:italic">None.</td></tr></tbody></table>
+  <div class="subbar">3 · Main project's own targets</div>
+  <table><thead><tr><th style="width:34%">Target</th><th class="num">Target qty</th><th class="num">Total used</th><th class="num">Remaining</th><th class="num">% complete</th><th>Status</th></tr></thead><tbody>
+   <tr><td>Test Temporary Access Road <span class="tag">AUTOMATIC</span></td><td class="num">400 t</td><td class="num">308 t</td><td class="num">92 t</td><td class="num">77.0%</td><td class="st p">In progress</td></tr>
+  </tbody></table>
+  <p class="foot">Groups 2 and 3 are never added into group 1. Figures are final, as of the recorded completion. Quantities are never converted between units.</p>
+ </div>
+</div>
+</body></html>
