@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DROMEX Owner dashboard: Recovery status screen (mockup)</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#DDD7CC;color:#17212B;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:center}
+:focus-visible{outline:3px solid #173F67;outline-offset:2px}
+
+/* mockup notes (not part of the website) */
+.intro{background:#082D61;color:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.intro h1{font-size:20px;font-weight:900}
+.intro p{font-size:13px;max-width:1100px}
+.stage{padding:18px 12px 48px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.label{font-size:13px;font-weight:900;max-width:1200px;width:100%}
+.note{font-size:12px;color:#55616C;max-width:1200px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;justify-content:center;width:100%}
+
+/* frames */
+.laptop{width:100%;max-width:1200px;background:#F5F2EC;border:1px solid #17212B;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.phone{width:390px;max-width:100%;background:#F5F2EC;border:1px solid #17212B;border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 14px;background:#fff;border-bottom:1px solid #DDD7CC;font-size:12px;color:#55616C}
+.topbar b{color:#173F67}
+
+/* primitives (same as the approved dashboard mockup) */
+.eyebrow{color:#A63A24;font-size:12px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase}
+h2{font-size:16px;font-weight:900}
+h3{font-size:14px;font-weight:900}
+.help{color:#55616C;font-size:13px}
+.card{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;border:1px solid #E8DED0}
+.btn{min-height:44px;border-radius:12px;padding:10px 14px;font-weight:900;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.primary{background:#C84B31;color:#fff}
+.navyb{background:#173F67;color:#fff}
+.sec{background:#fff;border:1px solid #173F67;color:#173F67}
+.danger{background:#fff;border:1px solid #A3201A;color:#A3201A}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.msg{padding:10px 12px;border-radius:10px;font-weight:700;font-size:13px}
+.ok{background:#E5F3EC;color:#1B5C3B}
+.warn{background:#FFF3D8;color:#714A08}
+.err{background:#FCE8E6;color:#97190F}
+.info{background:#E8EFF6;color:#173F67}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800;white-space:nowrap}
+.pill.on{background:#E5F3EC;color:#1B5C3B}
+.pill.off{background:#FCE8E6;color:#97190F}
+.pill.wait{background:#FFF3D8;color:#714A08}
+input{width:100%;min-width:0;min-height:44px;border:1px solid #7C858E;border-radius:11px;padding:9px 12px;background:#FCFBF8;font-size:14px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:800;min-width:0}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr);flex:1;min-height:520px}
+.side{background:#fff;border-right:1px solid #DDD7CC;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.side .brand{font-weight:900;color:#A63A24;letter-spacing:1px;font-size:13px;margin-bottom:10px;padding:0 6px}
+.side .it{min-height:42px;display:flex;align-items:center;padding:0 12px;border-radius:11px;color:#55616C;font-weight:800;font-size:14px}
+.side .it.on{background:#E8EFF6;color:#173F67;border:1px solid #173F67}
+.side .sep{font-size:11px;font-weight:900;color:#8A949C;letter-spacing:1px;text-transform:uppercase;padding:12px 12px 4px}
+.main{padding:20px 22px 30px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.pbody{flex:1;padding:14px 14px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pnav{display:flex;background:#fff;border-top:1px solid #DDD7CC;min-height:66px}
+.pnav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#55616C}
+.pnav button.on{color:#8E2E1B;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+.phone .btn{width:100%}
+.dl{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:6px 12px;font-size:13px}
+.dl dt{color:#55616C;font-weight:800}
+.dl dd{font-weight:700}
+.phone .dl{grid-template-columns:minmax(0,1fr)}
+.steps{display:flex;flex-direction:column;gap:6px;font-size:13px;padding-left:18px}
+.dialog{background:#fff;border:2px solid #173F67;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:460px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.phone .btnrow{flex-direction:column}
+</style>
+</head>
+<body>
+
+<section class="intro">
+  <span class="eyebrow">Mockup for approval. Not built. No server, no domain, no deploy.</span>
+  <h1>Owner dashboard: Recovery status screen</h1>
+  <p>The "Recovery status" item already in the approved dashboard menu (see owner-dashboard-mockup.html). This screen shows whether a server-started Owner recovery (DEC-583, DEC-713) is open, and lets the Owner cancel it after giving the password and an authenticator code again (DEC-710). All names, times and dates are invented. The screen shows only what the server already returns: the start time, the earliest time it can be applied, and whether the wait was skipped. No incident number, no account name, no address.</p>
+  <p><b>Not on this screen:</b> starting, skipping or applying a recovery (those are typed on the server only), and reopening a cancelled recovery (server only, within 7 days).</p>
+</section>
+
+<main class="stage">
+
+<!-- ================= 1. none open, computer ================= -->
+<p class="label">1. Computer width: no recovery open (the normal state)</p>
+<div class="laptop">
+  <div class="topbar"><span><b>DROMEX Owner</b> · dashboard.example (address not set)</span><span>Signed in 09:14 · session ends in 25 min</span></div>
+  <div class="cols">
+    <nav class="side">
+      <div class="brand">DROMEX</div>
+      <div class="it">Overview</div><div class="it">Devices</div><div class="it">Accounts</div><div class="it">Activity log</div>
+      <div class="sep">Settings</div>
+      <div class="it">Owner security</div><div class="it on">Recovery status</div><div class="it">Backups</div>
+    </nav>
+    <div class="main">
+      <div><span class="eyebrow">Recovery status</span><h2>Owner account recovery</h2></div>
+      <div class="card">
+        <div><span class="pill on">No recovery open</span></div>
+        <p>No Owner recovery is waiting or running. Your password, authenticator and sessions are unchanged.</p>
+        <p class="help">A recovery is started only by a command typed on the server, for the case where the password, the authenticator and the recovery codes are all lost. If one is ever started, this page and every registered device show a warning, and you have 24 hours to cancel it here.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 2. pending, computer + phone ================= -->
+<p class="label">2. A recovery is waiting (24-hour wait running): computer and phone</p>
+<div class="row">
+  <div class="laptop" style="max-width:760px">
+    <div class="topbar"><span><b>DROMEX Owner</b></span><span>Signed in 09:14</span></div>
+    <div class="cols" style="grid-template-columns:150px minmax(0,1fr)">
+      <nav class="side">
+        <div class="brand">DROMEX</div>
+        <div class="it">Overview</div><div class="it">Devices</div><div class="it">Accounts</div><div class="it">Activity log</div>
+        <div class="sep">Settings</div>
+        <div class="it">Owner security</div><div class="it on">Recovery status</div><div class="it">Backups</div>
+      </nav>
+      <div class="main">
+        <div><span class="eyebrow">Recovery status</span><h2>Owner account recovery</h2></div>
+        <div class="msg err">An Owner recovery was started on the server. If you did not start it, cancel it now.</div>
+        <div class="card">
+          <div><span class="pill wait">Waiting</span></div>
+          <dl class="dl">
+            <dt>Started</dt><dd>21 Dec 2026, 10:05 (server time)</dd>
+            <dt>Earliest it can be applied</dt><dd>22 Dec 2026, 10:05, in 23 h 10 min</dd>
+            <dt>Wait skipped on the server</dt><dd>No</dd>
+          </dl>
+          <h3>What happens if you do nothing</h3>
+          <ol class="steps">
+            <li>After the wait, the person with server access can apply it.</li>
+            <li>Your password is replaced, your authenticator and recovery codes are removed, and every sign-in and device is signed out.</li>
+            <li>You then run the terminal recovery once on the server to set a new authenticator and recovery codes.</li>
+          </ol>
+          <div class="btnrow"><button class="btn danger">Cancel this recovery</button></div>
+          <p class="help">Cancelling needs your password and an authenticator code again. It stops this recovery. It does not change your password or sessions.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone">
+    <div class="topbar"><span><b>DROMEX Owner</b></span><span>09:14</span></div>
+    <div class="pbody">
+      <div><span class="eyebrow">Recovery status</span><h2>Owner account recovery</h2></div>
+      <div class="msg err">An Owner recovery was started on the server. If you did not start it, cancel it now.</div>
+      <div class="card">
+        <div><span class="pill wait">Waiting</span></div>
+        <dl class="dl">
+          <dt>Started</dt><dd>21 Dec 2026, 10:05</dd>
+          <dt>Earliest it can be applied</dt><dd>22 Dec 2026, 10:05 (in 23 h 10 min)</dd>
+          <dt>Wait skipped on the server</dt><dd>No</dd>
+        </dl>
+        <button class="btn danger">Cancel this recovery</button>
+        <p class="help">Needs your password and an authenticator code again.</p>
+      </div>
+    </div>
+    <nav class="pnav"><button>Overview</button><button>Devices</button><button>Activity</button><button class="on">Settings</button></nav>
+  </div>
+</div>
+
+<!-- ================= 3. wait skipped ================= -->
+<p class="label">3. The wait was skipped on the server (can be applied right now): stronger warning</p>
+<div class="row">
+  <div class="card" style="max-width:760px;width:100%">
+    <div class="msg err">The 24-hour wait was removed on the server. This recovery can be applied at any moment.</div>
+    <div><span class="pill off">Can be applied now</span></div>
+    <dl class="dl">
+      <dt>Started</dt><dd>21 Dec 2026, 10:05 (server time)</dd>
+      <dt>Earliest it can be applied</dt><dd>Now</dd>
+      <dt>Wait skipped on the server</dt><dd>Yes</dd>
+    </dl>
+    <div class="btnrow"><button class="btn danger">Cancel this recovery</button></div>
+    <p class="help">Skipping the wait is a server command the Owner or whoever has server access can type. If you did not ask for it, cancel now, then change your password.</p>
+  </div>
+</div>
+
+<!-- ================= 4. cancel dialog ================= -->
+<p class="label">4. Cancel: asks for the password and an authenticator code again (computer and phone)</p>
+<div class="row">
+  <div class="dialog" role="dialog" aria-label="Cancel recovery">
+    <h2>Cancel this recovery?</h2>
+    <p class="help">Enter your password and the code from your authenticator app. A recovery code is not accepted here.</p>
+    <label class="f">Password<input type="password" value="••••••••••••" aria-label="Password" readonly></label>
+    <label class="f">Authenticator code<input inputmode="numeric" value="123456" aria-label="Authenticator code" readonly></label>
+    <div class="btnrow"><button class="btn primary">Confirm and cancel recovery</button><button class="btn sec">Keep it, go back</button></div>
+    <p class="help">The confirmation lasts 10 minutes and is used up by this one cancel.</p>
+  </div>
+  <div class="phone" style="min-height:0">
+    <div class="pbody">
+      <div class="dialog" style="border:0;padding:0">
+        <h2>Cancel this recovery?</h2>
+        <p class="help">Enter your password and the code from your authenticator app. A recovery code is not accepted here.</p>
+        <label class="f">Password<input type="password" value="••••••••••••" aria-label="Password" readonly></label>
+        <label class="f">Authenticator code<input inputmode="numeric" value="123456" aria-label="Authenticator code" readonly></label>
+        <button class="btn primary">Confirm and cancel recovery</button>
+        <button class="btn sec">Keep it, go back</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 5. results and errors ================= -->
+<p class="label">5. What the Owner sees after trying to cancel</p>
+<div class="row" style="align-items:stretch">
+  <div class="card" style="flex:1 1 320px;max-width:380px">
+    <h3>Cancelled</h3>
+    <div class="msg ok">The recovery was cancelled. Nothing was changed: your password, authenticator and sessions are as before.</div>
+    <div><span class="pill off">Cancelled</span></div>
+    <dl class="dl"><dt>Cancelled</dt><dd>21 Dec 2026, 12:30, from the dashboard</dd></dl>
+    <p class="help">A server command can reopen a cancelled recovery for 7 days. After that a new one must be started, with its own 24-hour wait. If you did not expect this, change your password.</p>
+  </div>
+  <div class="card" style="flex:1 1 320px;max-width:380px">
+    <h3>Wrong password or code</h3>
+    <div class="msg err">The password or the code was not accepted. Nothing was cancelled. You can try again.</div>
+    <p class="help">The message does not say which one was wrong.</p>
+    <h3>Too many tries</h3>
+    <div class="msg err">Too many attempts. Wait 15 minutes, then try again. You can also cancel with a command on the server.</div>
+  </div>
+  <div class="card" style="flex:1 1 320px;max-width:380px">
+    <h3>Already running</h3>
+    <div class="msg err">This recovery is already being applied and can no longer be cancelled. Sign-in is closed until it finishes.</div>
+    <div><span class="pill wait">Applying</span></div>
+    <p class="help">While it is applied nobody can sign in. When it finishes, every session and device is signed out.</p>
+    <h3>Not waiting any more</h3>
+    <div class="msg warn">There is nothing to cancel. The recovery was already cancelled or finished. The page has been refreshed.</div>
+  </div>
+</div>
+
+<!-- ================= 6. applied ================= -->
+<p class="label">6. After a recovery was applied (shown to the Owner after signing in again, with the new password and the new authenticator)</p>
+<div class="row">
+  <div class="card" style="max-width:760px;width:100%">
+    <div><span class="pill on">Applied</span></div>
+    <dl class="dl">
+      <dt>Started</dt><dd>21 Dec 2026, 10:05</dd>
+      <dt>Applied</dt><dd>22 Dec 2026, 10:20</dd>
+    </dl>
+    <div class="msg info">Your password was replaced and every device was signed out. Each device must be added again from Devices.</div>
+    <p class="help">This history entry stays here. It is not an open recovery, and nothing can be cancelled.</p>
+  </div>
+</div>
+
+<p class="note">States not shown because they cannot reach this screen: while a recovery is applied nobody can sign in (DEC-714), and after the apply the old session is gone. If the status cannot be loaded, the page says "Could not load the recovery status. Try again." and never shows "No recovery open".</p>
+
+<p class="label">Open questions for the Owner</p>
+<ol class="note" style="padding-left:18px;display:flex;flex-direction:column;gap:4px">
+  <li>Should a warning bar also show on every dashboard page (not only this one) while a recovery is open? The mockup assumes yes: a red bar at the top with a link to this page.</li>
+  <li>Should the page show a history list (cancelled and applied recoveries), or only the current one? The mockup shows only the current or latest one.</li>
+  <li>The device warning in the Android and Windows apps is not part of this mockup. It is a separate, later change.</li>
+</ol>
+
+</main>
+</body>
+</html>
