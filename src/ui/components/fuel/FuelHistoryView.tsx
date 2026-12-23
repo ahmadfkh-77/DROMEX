@@ -3,7 +3,7 @@ import {StyleSheet,Text,View} from 'react-native';
 
 import type {FuelMovement} from '../../../domain/fuel';
 import type {DieselBatchOverview} from '../../../domain/fuelBatches';
-import {buildHistoryDays,historySummary} from '../../../domain/fuelBatchViews';
+import {buildHistoryDays,historySummary,type DayFillRow} from '../../../domain/fuelBatchViews';
 import {formatLitres} from '../../../domain/fuelFillForm';
 import {colors,radius} from '../../theme';
 import {EmptyState} from '../AppPrimitives';
@@ -14,10 +14,10 @@ import {FuelDayCard,SectionTitle} from './FuelBatchParts';
  * one card per day holding that day's deliveries, dip readings and fills, newest first. Every record opens
  * when tapped, so it can still be corrected or cancelled. Cancelled records stay visible, struck through.
  */
-type Props={movements:FuelMovement[];hasAnyRecord:boolean;overview:DieselBatchOverview;tankLitres:number;tankKnown:boolean;dateLabel:string;onSelect:(movement:FuelMovement)=>void};
+type Props={movements:FuelMovement[];hasAnyRecord:boolean;overview:DieselBatchOverview;tankLitres:number;tankKnown:boolean;dateLabel:string;onSelect:(movement:FuelMovement)=>void;/** DEC-600. Set on a whole-project history: each fill's location chip. */place?:(row:DayFillRow)=>{label:string;index:number}|null};
 
-export function FuelHistoryView({movements,hasAnyRecord,overview,tankLitres,tankKnown,dateLabel,onSelect}:Props){
-  const days=useMemo(()=>buildHistoryDays(movements,overview),[movements,overview]);
+export function FuelHistoryView({movements,hasAnyRecord,overview,tankLitres,tankKnown,dateLabel,onSelect,place}:Props){
+  const days=useMemo(()=>{const built=buildHistoryDays(movements,overview);return place?built.map(day=>({...day,fills:day.fills.map(group=>({...group,rows:group.rows.map(row=>({...row,location:place(row)}))}))})):built;},[movements,overview,place]);
   const summary=historySummary(movements,tankLitres);
   const byId=useMemo(()=>new Map(movements.map(movement=>[movement.id,movement])),[movements]);
   const open=(id:string)=>{const movement=byId.get(id);if(movement)onSelect(movement);};

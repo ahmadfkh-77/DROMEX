@@ -45,3 +45,29 @@ export function locationFilterLabel(family: ProjectFamily, locationId: string): 
 export function loadRecordsCountLine(count: number, family: ProjectFamily, locationId: string): string {
   return `${count} company load${count === 1 ? '' : 's'} · ${locationId ? locationFilterLabel(family, locationId) : ALL_LOCATIONS_LABEL.toLowerCase()}`;
 }
+
+/**
+ * DEC-600. The tick-box Location drop-down of the Records screens (Load History, Fuel history). The ticked choices are
+ * location ids and, for "Main project's own records", the main project's id. Nothing ticked means every location, and so
+ * does every box ticked: both are kept as []. Ids not in the family are dropped. The order is the family's (own records last).
+ */
+export function normalizeLocationIds(family: ProjectFamily, ids: readonly string[]): string[] {
+  const all = [...family.locations.map((location) => location.id), family.main.id];
+  const kept = all.filter((id) => ids.includes(id));
+  return kept.length === all.length ? [] : kept;
+}
+
+/** True when the record belongs to the family and, with locations ticked, to one of them. Matched by project id only. */
+export function inLocationsScope(record: { projectId?: string | null }, family: ProjectFamily, ids: readonly string[]): boolean {
+  const chosen = normalizeLocationIds(family, ids);
+  if (!chosen.length) return inLoadRecordsScope(record, family);
+  return Boolean(record.projectId) && chosen.includes(record.projectId!);
+}
+
+/** What the closed drop-down shows: "All locations", one location, or the ticked names joined, with "2 of 3 locations". */
+export function locationsSelectionLabel(family: ProjectFamily, ids: readonly string[]): { label: string; detail: string | null } {
+  const chosen = normalizeLocationIds(family, ids);
+  if (!chosen.length) return { label: ALL_LOCATIONS_LABEL, detail: null };
+  const label = chosen.map((id) => locationLabel(id, family) ?? '').filter(Boolean).join(', ');
+  return { label, detail: chosen.length > 1 ? `${chosen.length} of ${family.locations.length + 1} locations` : null };
+}

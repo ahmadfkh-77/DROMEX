@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Load History and Fuel history - All locations filter mockup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E9E4DA;font-family:Arial,Helvetica,sans-serif;color:#1F2933}
+.callout{max-width:1180px;margin:18px auto 10px;background:#fff;border:1px solid #C9C2B4;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.5}
+.callout b{color:#173F67}.callout ul{margin:6px 0 0;padding-left:20px}
+.row{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin:10px auto 30px;max-width:1220px}
+.col{width:380px}
+.cap{font-weight:800;color:#173F67;font-size:14px;margin:0 0 6px}
+.cap small{display:block;font-weight:400;color:#52606D;font-size:12px;margin-top:2px}
+.phone{background:#F6F2EA;border:1px solid #CFC7B8;border-radius:22px;padding:14px 12px 18px;min-height:760px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.hdr{display:flex;align-items:center;gap:10px;margin:2px 2px 8px}
+.back{background:#fff;border-radius:10px;padding:8px 10px;font-weight:800;font-size:12px}
+.hdr .k{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1px}
+.hdr h1{margin:0;font-size:20px;color:#1F2933}
+.fc{border-radius:14px;overflow:hidden;background:#FFF8EE;border:1px solid #E6D8C3;margin-bottom:10px}
+.fc-top{background:#C84B31;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.fc-top b{font-size:15px}.fc-top small{display:block;font-size:11px;opacity:.9;margin-top:2px}
+.fc-body{padding:10px 12px 12px}
+.clear{color:#C84B31;font-weight:800;font-size:12px;text-align:right;margin-bottom:6px}
+.lbl{font-size:13px;font-weight:800;margin:10px 0 5px}
+.sel{background:#fff;border:1px solid #DDD3C2;border-radius:10px;padding:10px 12px;font-size:13px;display:flex;justify-content:space-between}
+.sel b{font-weight:800}.sel small{display:block;color:#52606D;font-size:11px;font-weight:400}
+.choices{display:flex;flex-wrap:wrap;gap:6px}
+.choice{padding:10px 12px;border-radius:8px;background:#EEEAE2;color:#52606D;font-weight:800;font-size:12px}
+.choice.on{background:#173F67;color:#F6F2EA}
+.seg{display:flex;background:#E8E1D4;border-radius:10px;padding:3px;gap:3px;margin-bottom:6px}
+.seg div{flex:1;text-align:center;padding:8px 4px;border-radius:8px;font-size:12px;font-weight:800;color:#52606D}
+.seg .on{background:#173F67;color:#fff}
+.picker{background:#fff;border-radius:14px;border:1px solid #DDD3C2;padding:12px}
+.picker .k{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1px}
+.picker h2{margin:2px 0 10px;font-size:20px}
+.search{border:2px solid #E3A33A;border-radius:10px;padding:9px 12px;color:#9AA5B1;font-size:13px;margin-bottom:10px}
+.opt{background:#F6F2EA;border-radius:10px;padding:10px 12px;margin-bottom:6px;font-weight:800;font-size:13px}
+.opt small{display:block;font-weight:400;color:#52606D;font-size:11px;margin-top:2px}
+.new{outline:3px dashed #C84B31;outline-offset:2px;position:relative}
+.tag{position:absolute;right:8px;top:-9px;background:#C84B31;color:#fff;font-size:9px;font-weight:900;padding:2px 6px;border-radius:5px;letter-spacing:.5px}
+.grp{background:#173F67;color:#fff;border-radius:12px;padding:11px 12px;margin:8px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.grp b{font-size:14px}.grp small{display:block;font-size:10px;opacity:.85}
+.cnt{background:#C84B31;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:900}
+.card{background:#fff;border:1px solid #E3DACB;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:12px}
+.card .top{display:flex;justify-content:space-between;font-weight:800;font-size:13px}
+.card .meta{color:#52606D;margin-top:3px}
+.chip{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:900;margin-top:6px}
+.c1{background:#E5F3EC;color:#2F6B3A}.c2{background:#FFF4DC;color:#8A5300}.own{background:#F3E3DD;color:#9C3B24}
+.tick{display:inline-flex;width:20px;height:20px;border-radius:5px;border:2px solid #9FB0C2;background:#fff;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:900;flex:none}.tick.on{background:#173F67;border-color:#173F67}.trow{display:flex;align-items:center;gap:10px;background:#F6F2EA;border-radius:10px;padding:11px 12px;margin-bottom:6px;font-weight:800;font-size:13px}.trow small{display:block;font-weight:400;color:#52606D;font-size:11px}.trow.all{background:#EAF0F6}.done{background:#C84B31;color:#fff;text-align:center;border-radius:10px;padding:12px;font-weight:900;margin-top:10px}.row4{max-width:1620px}
+.note{font-size:11px;color:#52606D;margin-top:6px;font-style:italic}
+</style></head><body>
+
+<div class="callout"><b>Mockup: an "All locations" choice in Load History and Fuel history, opened from Records (nothing is built yet).</b>
+Today, picking a main project there shows only its own records, and each location is a separate entry in the list.
+<ul>
+<li>The <b>Project</b> list gains one choice per main project with locations: <b>"Test Sample Towers – all locations · Whole project"</b>, the same as Supplier Loads and Waste Dump History already have (DEC-595). The existing entries stay, so the main project alone and each single location can still be picked.</li>
+<li>Picking it shows the main project's own records <b>plus every non-archived location</b>, matched by project id. Each record carries its <b>location label</b>, and a <b>Location drop-down with tick boxes</b> appears under the Project choice: tick one location, several, or none for all. "Main project's own records" is listed last (DEC-591 answer 3).</li>
+<li>This reuses the whole-project view that already opens from a project's own screen (Step D, D3 and D7), so the rows and location labels look exactly as there. Clear filters returns to today's list. Filtering is view-only and changes no record.</li>
+</ul>
+<b>Figures:</b> 200 loads = Main 56 + Block A 76 + Block B 68 from the test data (archived Block Z left out). The fuel records are illustrative.</div>
+
+<div class="row row4">
+ <div class="col"><p class="cap">1 · Load History: the Project list<small>Records → Load History → Find receipts and loads → Project</small></p>
+  <div class="phone"><div class="picker"><span class="k">CHOOSE FROM SAVED RECORDS</span><h2>Project</h2><div class="search">Search…</div>
+   <div class="opt">None</div>
+   <div class="opt">Test Old Yard (completed)</div>
+   <div class="opt">Test Plain Road (no sub-projects)</div>
+   <div class="opt new"><span class="tag">NEW</span>Test Sample Towers – all locations<small>Whole project · 2 locations</small></div>
+   <div class="opt">Test Sample Towers</div>
+   <div class="opt">Test Sample Towers · Test Block A</div>
+   <div class="opt">Test Sample Towers · Test Block B</div>
+   <div class="opt">Test Sample Towers · Test Block Z (archived)</div>
+  </div><p class="note">The Fuel history Project list gains the same choice.</p></div></div>
+
+ <div class="col"><p class="cap">2 · Load History after picking it<small>Every load of the whole project, each with its location</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">RECORDS</span><h1>Load History</h1></div></div>
+   <div class="fc"><div class="fc-top"><div><b>Find receipts and loads</b><small>200 matching loads · All locations</small></div><b>×</b></div>
+    <div class="fc-body"><div class="clear">Clear filters</div>
+     <div class="seg"><div class="on">Under project</div><div>Under customer</div></div>
+     <div class="seg"><div class="on">All</div><div>Active</div><div>Cancelled (25)</div></div>
+     <div class="lbl">Project</div><div class="sel"><span><b>Test Sample Towers – all locations</b><small>Whole project</small></span><span>⌄</span></div>
+     <div class="new" style="margin-top:10px"><span class="tag">NEW</span><div class="lbl" style="margin-top:0">Location</div><div class="sel"><span><b>All locations</b><small>Nothing ticked shows every location</small></span><span>⌄</span></div></div>
+     <div class="lbl">Customer</div><div class="sel"><span>All customers</span><span>⌄</span></div>
+    </div></div>
+   <div class="grp"><div><b>Test Sample Towers – all locations</b><small>Project receipts</small></div><span class="cnt">200</span></div>
+   <div class="card"><div class="top"><span>LOAD-00132</span><span>1.000 trips</span></div><div class="meta">19 Dec 2026 · Test Fill Material · Test Cedar Developers</div><span class="chip c1">Test Block A</span></div>
+   <div class="card"><div class="top"><span>LOAD-00200</span><span>8.000 m³</span></div><div class="meta">19 Dec 2026 · Test Sand · Test Cedar Developers</div><span class="chip c2">Test Block B</span></div>
+   <div class="card"><div class="top"><span>LOAD-00041</span><span>17.000 t</span></div><div class="meta">17 Oct 2026 · Test Asphalt Base · Test Cedar Developers</div><span class="chip own">Main project's own records</span></div>
+  </div></div>
+
+ <div class="col"><p class="cap">3 · Fuel history after picking it<small>Records → Fuel Ledger → History → Filter fuel history</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">DAILY OPERATIONS · FUEL</span><h1>Fuel Management</h1></div></div>
+   <div class="fc"><div class="fc-top"><div><b>Filter fuel history</b><small>Whole project · 2 of 3 locations · 58 matching records</small></div><b>×</b></div>
+    <div class="fc-body"><div class="clear">Clear filters</div>
+     <div class="lbl" style="margin-top:0">Project</div><div class="sel"><span><b>Test Sample Towers – all locations</b><small>Whole project</small></span><span>⌄</span></div>
+     <div class="new" style="margin-top:10px"><span class="tag">NEW</span><div class="lbl" style="margin-top:0">Location</div><div class="sel"><span><b>Test Block A, Test Block B</b><small>2 of 3 locations</small></span><span>⌄</span></div></div>
+     <div class="lbl">Equipment</div><div class="sel"><span>All equipment</span><span>⌄</span></div>
+     <div class="lbl">Movement type</div><div class="choices"><span class="choice on">All</span><span class="choice">Purchases</span><span class="choice">Equipment Fills</span><span class="choice">Gauge Readings</span></div>
+    </div></div>
+   <div class="card"><div class="top"><span>Test Excavator 320 · Machine</span><span>64 L</span></div><div class="meta">Sat 19 Dec 2026 · Diesel · Equipment fill</div><span class="chip c2">Test Block B</span></div>
+   <div class="card"><div class="top"><span>T 100001 · Truck</span><span>80 L</span></div><div class="meta">Fri 18 Dec 2026 · Diesel · Equipment fill</div><span class="chip c1">Test Block A</span></div>
+   <p class="note">Purchases and gauge readings belong to the tank, not to a project, so they are hidden while a whole project is picked, as they are today when any project is picked.</p>
+  </div></div>
+ <div class="col"><p class="cap">4 · The Location drop-down, open<small>Tick one, several or all; Done closes it</small></p>
+  <div class="phone"><div class="picker new"><span class="tag">NEW</span><span class="k">TEST SAMPLE TOWERS – ALL LOCATIONS</span><h2>Location</h2>
+   <div class="trow all"><span class="tick">✓</span><span>All locations<small>Clears the ticks below</small></span></div>
+   <div class="trow"><span class="tick on">✓</span><span>Test Block A<small>76 loads</small></span></div>
+   <div class="trow"><span class="tick on">✓</span><span>Test Block B<small>68 loads</small></span></div>
+   <div class="trow"><span class="tick">✓</span><span>Main project's own records<small>56 loads</small></span></div>
+   <div class="done">Done · 2 selected</div>
+  </div>
+  <p class="note">Nothing ticked, or every box ticked, means all locations. "Main project's own records" stays last. Long lists get a search box at the top, like the other drop-downs. Counts follow the other filters already chosen.</p></div></div>
+</div>
+</body></html>

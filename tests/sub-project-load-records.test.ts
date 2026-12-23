@@ -239,13 +239,16 @@ describe('screen wiring (static: no React Native renderer in the test stack)',()
     expect(app).toMatch(/<LoadHistoryScreen [^\n]*initialProjectFamily=\{loadFamily\?\.isWhole\?loadFamily:null\}/);
     expect(app).toContain('familyFromProjects(projectList,searchTarget.projectId)');
     expect(app).toMatch(/<LoadHistoryScreen [^\n]*initialProjectId=\{projectName\?searchTarget\?\.projectId\?\?'':''\}/);
-    expect(screen).toContain('if(family){if(!inLoadRecordsScope(load,family,locationFilter))return false;}else if(projectFilter&&(projectIdFilter?load.projectId!==projectIdFilter:');
+    expect(screen).toContain('if(family){if(!inLoadRecordsScope(load,family))return false;}else if(projectFilter&&(projectIdFilter?load.projectId!==projectIdFilter:');
+    // DEC-600: the location is applied in a second step; opened from a project it is still the one-choice filter.
+    expect(screen).toContain('pickedWhole?inLocationsScope(load,family,locationIds):inLoadRecordsScope(load,family,locationFilter)');
   });
   it('shows a wrapping location chip on each row and a Location filter, and hands both to the export',()=>{
     expect(screen).toContain('<LocationChip label={chip.label} index={chip.index}/>');
     expect(screen).toContain('locationFilterOptions(family)');
     expect(screen).toMatch(/locationChoices:\{flexDirection:'row',flexWrap:'wrap'/);
-    expect(screen).toContain('family={family} locationId={locationFilter}');
+    expect(screen).toContain('family={family} locationId={exportLocationId}');
+    expect(screen).toContain('return ids.length===1?ids[0]!:\'\';})():locationFilter;');
     expect(exporter).toContain('loadHistoryHeaderProjectId(exportable,family)');
     expect(exporter).toContain('loadHistoryFileName(filters,generatedAt,whole?.fileProject)');
   });
