@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getSession, signOut } from './api.ts';
 import { sessionOutcome, signOutOutcome, type FailureKey } from './machine.ts';
 import { SIGNIN_STRINGS as T } from './strings.ts';
+import { RecoveryBanner } from '../recovery-status/RecoveryBanner.tsx';
 
 /**
  * The minimal account and security page (SI-1a). It shows only what
@@ -72,6 +73,8 @@ export function AccountPage() {
     state.kind === 'signedOut' ? T.signedOutTitle : state.kind === 'ended' ? T.endedTitle : T.accountTitle;
 
   return (
+    <>
+    {state.kind === 'active' && state.isOwner && <RecoveryBanner />}
     <main className="shell">
       <span className="banner" data-testid="environment-banner">
         Development preview
@@ -141,5 +144,6 @@ export function AccountPage() {
 
       <p className="note">{T.guidance}</p>
     </main>
+    </>
   );
 }

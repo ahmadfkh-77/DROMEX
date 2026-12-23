@@ -7,6 +7,7 @@ import { ResetPasswordPage } from './password-reset/ResetPasswordPage.tsx';
 import { AccountPage as SessionAccountPage } from './signin/AccountPage.tsx';
 import { LostAuthenticatorPage } from './recovery/LostAuthenticatorPage.tsx';
 import { OwnerRecoveryPage } from './recovery/OwnerRecoveryPage.tsx';
+import { RecoveryStatusPage } from './recovery-status/RecoveryStatusPage.tsx';
 import { SignInPage } from './signin/SignInPage.tsx';
 
 const STYLES = `
@@ -130,6 +131,7 @@ const PAGES: Record<string, ComponentType> = {
   '/reset-password': ResetPasswordPage,
   '/lost-authenticator': LostAuthenticatorPage,
   '/recover-authenticator': OwnerRecoveryPage,
+  '/owner/recovery': RecoveryStatusPage,
 };
 
 /** Owner account management (checkpoint 4E): the list and one account per path. */

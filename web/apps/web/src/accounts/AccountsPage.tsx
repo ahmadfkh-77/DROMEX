@@ -17,6 +17,7 @@ import {
 import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog.tsx';
 import { BackIcon, ChevronIcon, StateIcon } from './icons.tsx';
 import { ACCOUNT_STYLES } from './styles.ts';
+import { RecoveryBanner } from '../recovery-status/RecoveryBanner.tsx';
 import { DELIVERY_LABEL, ERRORS, STATE_HINT, STATE_LABEL, T, UNAVAILABLE } from './strings.ts';
 
 /**
@@ -133,6 +134,7 @@ export function AccountsPage() {
   return (
     <>
       <style>{ACCOUNT_STYLES}</style>
+      {session.kind === 'owner' && <RecoveryBanner />}
       <main className="accounts">
         <span className="banner" data-testid="environment-banner">
           Development preview

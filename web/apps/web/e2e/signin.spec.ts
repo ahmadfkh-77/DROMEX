@@ -49,6 +49,7 @@ async function stubApi(page: Page, responses: Stubs): Promise<Captured[]> {
 const SIGN_IN = '/api/auth/sign-in/email';
 const VERIFY = '/api/auth/two-factor/verify-totp';
 const SESSION = '/api/session';
+const RECOVERY_STATUS = '/api/owner/recovery/lost';
 const SIGN_OUT = '/api/auth/sign-out';
 
 const MFA: Stub = { body: { mfaRequired: true } };
@@ -290,7 +291,8 @@ test.describe('code step', () => {
     await expect(page).toHaveURL(`${baseURL}/account`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
     await expect(page.getByText('Synthetic Owner')).toBeVisible();
-    expect(paths(captured)).toEqual([SIGN_IN, VERIFY, SESSION]);
+    // The Owner's page also reads the recovery status for its warning bar (DEC-713); nothing else.
+    expect(paths(captured).filter((path) => path !== RECOVERY_STATUS)).toEqual([SIGN_IN, VERIFY, SESSION]);
     expect(await storageIsEmpty(page)).toBe(true);
     const everything = [...seen.requests.map((request) => request.url()), ...seen.console, page.url()].join('\n');
     for (const secret of [PASSWORD, CODE]) expect(everything).not.toContain(secret);
@@ -339,7 +341,7 @@ test.describe('account page', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('You are signed out');
     await expect(page.getByText('Synthetic Owner')).toHaveCount(0);
-    expect(paths(captured)).toEqual([SESSION, SIGN_OUT]);
+    expect(paths(captured).filter((path) => path !== RECOVERY_STATUS)).toEqual([SESSION, SIGN_OUT]);
     await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/sign-in');
   });
 
