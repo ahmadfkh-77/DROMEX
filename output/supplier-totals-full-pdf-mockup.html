@@ -1,0 +1,213 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Totals</title><style>
+    @page{size:A4;margin:12mm 11mm 16mm;@bottom-left{content:"DROMEX S.A.R.L · Totals · Al-Nour Trading & Supplies · Export only, no records changed";font-size:7.5pt;color:#5A6570}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7.5pt;color:#5A6570}}
+    @media screen{body{max-width:210mm;margin:0 auto;padding:12mm}}
+    
+    *{box-sizing:border-box}
+    body{font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#1F2933;font-size:9pt;line-height:1.35}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:.8mm solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+    .logo{max-width:40mm;max-height:18mm;object-fit:contain;display:block;margin-bottom:1.5mm}
+    h1{font-size:20pt;color:#173F67;margin:0;text-align:right;font-weight:700}
+    .head-right{text-align:right}
+    .subtitle{color:#1F2933;font-size:11pt;font-weight:700;margin-top:1mm}
+    .when{color:#52606D;font-size:8.5pt;margin-top:1mm}
+    .meta{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .note-plain{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .contact{font-size:8pt;color:#52606D;margin-top:.5mm;overflow-wrap:anywhere}
+    .tiles{display:flex;border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .tile{flex:1;padding:2.8mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .tile:last-child{border-right:none}
+    .tile b{display:block;font-size:14pt;color:#173F67;margin-top:.5mm;font-variant-numeric:tabular-nums}
+    .figure-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+    .contents{border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .contents h3{margin:0;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .contents ol{list-style:none;margin:0;padding:0}
+    .contents li{display:flex;align-items:baseline;gap:3mm;padding:1.9mm 3.5mm;border-top:.2mm solid #D5DDE5}
+    .contents li:first-child{border-top:none}
+    .contents-index{flex:0 0 6mm;font-weight:700;color:#173F67}
+    .contents-name{flex:1;font-weight:700}
+    .contents-figures{text-align:right;color:#3E4C59}
+    .block{border:.35mm solid #9FB0C2;margin:0 0 6mm;background:#FFFFFF}
+    .block-bar{display:flex;align-items:baseline;gap:3mm;background:#173F67;color:#FFFFFF;padding:2.7mm 3.5mm;border-bottom:.8mm solid #C84B31;break-after:avoid;break-inside:avoid}
+    .block-index{flex:0 0 auto;font-weight:700;font-size:11pt}
+    .block-name{flex:1;font-size:11.5pt;font-weight:700}
+    .block-figures{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1mm 4mm;font-size:8.5pt;color:#DCE6F0}
+    .block-body{padding:3mm 3.5mm 4mm}
+    .table-block .block-body{padding:0}
+    .pill{display:inline-block;white-space:nowrap}
+    .contents .pill{margin-left:2mm}
+    .figures{display:flex;flex-wrap:wrap;border:.35mm solid #9FB0C2;margin:1mm 0 3mm;break-inside:avoid;break-after:avoid;width:fit-content;max-width:100%}
+    .figure{display:flex;align-items:stretch;border-right:.35mm solid #9FB0C2}
+    .figure:last-child{border-right:none}
+    .figure.side{flex-direction:column;justify-content:center;min-width:30mm;padding:2mm 3mm}
+    .figure-unit{display:flex;align-items:center;padding:2mm 3mm;border-right:.35mm solid #9FB0C2;font-weight:700;color:#173F67;font-size:10pt}
+    .figure-cell{padding:2mm 3mm;min-width:26mm;border-right:.35mm solid #9FB0C2}
+    .figure-cell:last-child{border-right:none}
+    .figure-cell b,.figure.side b{display:block;font-size:11.5pt;color:#173F67;font-variant-numeric:tabular-nums}
+    .spaced{margin-top:1.5mm}
+    .sub{font-size:8.5pt;color:#173F67;margin:4mm 0 1mm;text-transform:uppercase;letter-spacing:.5px;break-after:avoid}
+    .lead{margin:0 0 2mm;color:#3E4C59}
+    table{width:100%;border-collapse:collapse}
+    thead{display:table-header-group}
+    tr{break-inside:avoid}
+    th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm;vertical-align:bottom}
+    td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top;overflow-wrap:anywhere}
+    tbody tr:nth-child(even) td{background:#F5F7FA}
+    tbody tr.group-row td{background:#EAF0F6;font-weight:700;color:#1F2933;padding-top:2mm}
+    tbody tr.total-row td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}
+    tbody tr.sub-row td{background:#FFFFFF;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#173F67;border-top:.35mm solid #9FB0C2;padding-top:2mm}
+    tr.bar-row th{padding:0;border:none;font-weight:400;text-align:left}
+    td.indent{padding-left:5mm}
+    .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .nowrap{white-space:nowrap}
+    .wrap{white-space:normal}
+    .muted{color:#6B7681;font-size:7.5pt;font-weight:400}
+    .missing{color:#6B7681;font-style:italic;font-weight:400}
+    .empty{margin:0;color:#6B7681;font-style:italic}
+    .panel{border:.35mm solid #9FB0C2;margin:0 0 5mm;background:#FFFFFF}
+    .panel-head{display:flex;justify-content:space-between;gap:3mm;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .panel-head span{font-weight:400;text-transform:none;letter-spacing:0;color:#3E4C59}
+    .keys{display:flex;flex-wrap:wrap}
+    .keys div{flex:1 1 30%;min-width:0;padding:2.4mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .keys div:last-child{border-right:none}
+    .keys b{display:block;font-size:9pt;color:#1F2933;overflow-wrap:anywhere}
+    .block-body .note{padding:2mm 3.5mm;margin:0}
+    .notes{color:#52606D;font-size:7.5pt;margin-top:5mm}
+    .notes h4{margin:0;color:#173F67;text-transform:uppercase;letter-spacing:.5px;font-size:7.5pt}
+    .notes ol{margin:1mm 0 0;padding-left:4mm}
+    .notes li{margin:.4mm 0}
+    body{font-size:8.5pt}
+    bdi{unicode-bidi:isolate}
+    .brand{font-size:11pt;font-weight:700;color:#173F67;overflow-wrap:anywhere}
+    .head-right{min-width:0}.subtitle{overflow-wrap:anywhere}
+    .grid{table-layout:fixed}
+    .missing{color:#8A6D1D;font-style:italic;white-space:nowrap}.missing.wrap{white-space:normal;font-size:6.5pt}.num.wr{white-space:normal}.num .muted{white-space:normal}th.num{white-space:normal}
+    .ln{font-weight:700;color:#173F67}
+    .note{font-size:7.5pt;color:#52606D;margin:2mm 0 0}.empty{border:.35mm dashed #9FB0C2;padding:5mm;text-align:center}
+  </style></head><body>
+  <div class="head"><div><div class="brand"><bdi dir="auto">DROMEX S.A.R.L</bdi></div><div class="contact"><bdi dir="auto">Kfour-Nabatieh</bdi></div></div>
+    <div class="head-right"><h1>Totals</h1><div class="subtitle"><bdi dir="auto">Al-Nour Trading &amp; Supplies</bdi></div><div class="when">19 Oct 2026, 10:30</div></div></div>
+  <div class="panel keys"><div><span class="figure-label">Period</span><b><bdi dir="auto">3 Sep 2026 – 29 Sep 2026</bdi></b></div><div><span class="figure-label">Prices</span><b><bdi dir="auto">Not shown</bdi></b></div></div>
+  <div class="panel"><div class="panel-head">Received from this supplier <span>24 loads · 14 materials</span></div>
+    <table class="grid"><colgroup><col style="width:48%"/><col style="width:12%"/><col style="width:14%"/><col style="width:26%"/></colgroup><thead><tr><th>Material</th><th>Unit</th><th class="num">Loads</th><th class="num">Quantity</th></tr></thead><tbody><tr class="group-row"><td colspan="4"><bdi dir="auto">Aggregates</bdi></td></tr><tr><td class="indent"><bdi dir="auto">Base course</bdi></td><td>t</td><td class="num">1</td><td class="num">22 t</td></tr><tr><td class="indent"><bdi dir="auto">Crushed stone 1/2</bdi></td><td>t</td><td class="num">1</td><td class="num">20 t</td></tr><tr><td class="indent"><bdi dir="auto">Fill material</bdi></td><td>m³</td><td class="num">1</td><td class="num">40 m³</td></tr><tr><td class="indent"><bdi dir="auto">Gravel 3/4</bdi></td><td>t</td><td class="num">1</td><td class="num">21 t</td></tr><tr><td class="indent"><bdi dir="auto">Rock</bdi></td><td>m³</td><td class="num">1</td><td class="num">14 m³</td></tr><tr><td class="indent"><bdi dir="auto">Sand</bdi></td><td>m³</td><td class="num">1</td><td class="num">12 m³</td></tr><tr class="group-row"><td colspan="4"><bdi dir="auto">Cement</bdi></td></tr><tr><td class="indent"><bdi dir="auto">Cement bags</bdi></td><td>bag</td><td class="num">1</td><td class="num">200 bag</td></tr><tr class="group-row"><td colspan="4"><bdi dir="auto">Paint</bdi></td></tr><tr><td class="indent"><bdi dir="auto">Road marking paint</bdi></td><td>L</td><td class="num">1</td><td class="num">120 L</td></tr><tr class="group-row"><td colspan="4"><bdi dir="auto">Pipes</bdi></td></tr><tr><td class="indent"><bdi dir="auto">Concrete pipe 600 mm</bdi></td><td>pc</td><td class="num">1</td><td class="num">12 pc</td></tr><tr><td class="indent"><bdi dir="auto">Manhole cover</bdi></td><td>pc</td><td class="num">1</td><td class="num">18 pc</td></tr><tr><td class="indent"><bdi dir="auto">PVC pipe 110 mm</bdi></td><td>pc</td><td class="num">1</td><td class="num">60 pc</td></tr><tr class="group-row"><td colspan="4"><bdi dir="auto">Steel</bdi></td></tr><tr><td class="indent"><bdi dir="auto">Binding wire</bdi></td><td>kg</td><td class="num">1</td><td class="num">45 kg</td></tr><tr><td class="indent"><bdi dir="auto">Rebar 16 mm</bdi></td><td>kg</td><td class="num">1</td><td class="num">860 kg</td></tr><tr><td class="indent"><bdi dir="auto">Steel mesh</bdi></td><td>pc</td><td class="num">1</td><td class="num">24 pc</td></tr><tr class="total-row"><td colspan="2">Total loads</td><td class="num">24</td><td class="num muted">each unit on its own</td></tr></tbody></table></div><section class="block table-block"><div class="block-body"><table class="grid"><colgroup><col style="width:10%"/><col style="width:13%"/><col style="width:17%"/><col style="width:25%"/><col style="width:11%"/><col style="width:12%"/><col style="width:12%"/></colgroup><thead><tr class="bar-row"><th colspan="7"><div class="block-bar"><span class="block-index">1</span><span class="block-name"><bdi dir="auto">Ain Qana - Jbaa · Project</bdi></span><span class="block-figures">14 loads · 14 materials</span></div></th></tr><tr><th>Load</th><th>Date, time</th><th>Material</th><th>Driver · truck</th><th>Ticket</th><th class="num">Quantity</th><th>Status</th></tr></thead><tbody><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00021</bdi></span></td>
+      <td>3 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Base course</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4401</bdi></td>
+      <td class="num">22 t</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00022</bdi></span></td>
+      <td>4 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Gravel 3/4</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4402</bdi></td>
+      <td class="num">21 t</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00023</bdi></span></td>
+      <td>5 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Crushed stone 1/2</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4403</bdi></td>
+      <td class="num">20 t</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00024</bdi></span></td>
+      <td>6 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Sand</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4404</bdi></td>
+      <td class="num">12 m³</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00025</bdi></span></td>
+      <td>7 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Fill material</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4405</bdi></td>
+      <td class="num">40 m³</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00026</bdi></span></td>
+      <td>8 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Rock</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4406</bdi></td>
+      <td class="num">14 m³</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00027</bdi></span></td>
+      <td>9 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Cement bags</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4407</bdi></td>
+      <td class="num">200 bag</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00028</bdi></span></td>
+      <td>10 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Rebar 16 mm</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4408</bdi></td>
+      <td class="num">860 kg</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00029</bdi></span></td>
+      <td>11 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Steel mesh</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4409</bdi></td>
+      <td class="num">24 pc</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00030</bdi></span></td>
+      <td>12 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Binding wire</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4410</bdi></td>
+      <td class="num">45 kg</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00031</bdi></span></td>
+      <td>13 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">PVC pipe 110 mm</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4411</bdi></td>
+      <td class="num">60 pc</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00032</bdi></span></td>
+      <td>14 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Concrete pipe 600 mm</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4412</bdi></td>
+      <td class="num">12 pc</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00033</bdi></span></td>
+      <td>15 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Manhole cover</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4413</bdi></td>
+      <td class="num">18 pc</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00034</bdi></span></td>
+      <td>16 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Road marking paint</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4414</bdi></td>
+      <td class="num">120 L</td>
+      <td><b>Active</b></td></tr></tbody></table></div></section><section class="block table-block"><div class="block-body"><table class="grid"><colgroup><col style="width:62%"/><col style="width:16%"/><col style="width:22%"/></colgroup><thead><tr class="bar-row"><th colspan="3"><div class="block-bar"><span class="block-index">1</span><span class="block-name"><bdi dir="auto">Ain Qana - Jbaa · Project</bdi></span><span class="block-figures">Totals by material</span></div></th></tr><tr><th>Material</th><th class="num">Loads</th><th class="num">Quantity</th></tr></thead><tbody><tr><td><bdi dir="auto">Base course</bdi></td><td class="num">1</td><td class="num">22 t</td></tr><tr><td><bdi dir="auto">Gravel 3/4</bdi></td><td class="num">1</td><td class="num">21 t</td></tr><tr><td><bdi dir="auto">Crushed stone 1/2</bdi></td><td class="num">1</td><td class="num">20 t</td></tr><tr><td><bdi dir="auto">Sand</bdi></td><td class="num">1</td><td class="num">12 m³</td></tr><tr><td><bdi dir="auto">Fill material</bdi></td><td class="num">1</td><td class="num">40 m³</td></tr><tr><td><bdi dir="auto">Rock</bdi></td><td class="num">1</td><td class="num">14 m³</td></tr><tr><td><bdi dir="auto">Cement bags</bdi></td><td class="num">1</td><td class="num">200 bag</td></tr><tr><td><bdi dir="auto">Rebar 16 mm</bdi></td><td class="num">1</td><td class="num">860 kg</td></tr><tr><td><bdi dir="auto">Steel mesh</bdi></td><td class="num">1</td><td class="num">24 pc</td></tr><tr><td><bdi dir="auto">Binding wire</bdi></td><td class="num">1</td><td class="num">45 kg</td></tr><tr><td><bdi dir="auto">PVC pipe 110 mm</bdi></td><td class="num">1</td><td class="num">60 pc</td></tr><tr><td><bdi dir="auto">Concrete pipe 600 mm</bdi></td><td class="num">1</td><td class="num">12 pc</td></tr><tr><td><bdi dir="auto">Manhole cover</bdi></td><td class="num">1</td><td class="num">18 pc</td></tr><tr><td><bdi dir="auto">Road marking paint</bdi></td><td class="num">1</td><td class="num">120 L</td></tr></tbody></table></div></section><section class="block table-block"><div class="block-body"><table class="grid"><colgroup><col style="width:10%"/><col style="width:13%"/><col style="width:17%"/><col style="width:25%"/><col style="width:11%"/><col style="width:12%"/><col style="width:12%"/></colgroup><thead><tr class="bar-row"><th colspan="7"><div class="block-bar"><span class="block-index">2</span><span class="block-name"><bdi dir="auto">Yard B · Company site</bdi></span><span class="block-figures">10 loads · 10 materials</span></div></th></tr><tr><th>Load</th><th>Date, time</th><th>Material</th><th>Driver · truck</th><th>Ticket</th><th class="num">Quantity</th><th>Status</th></tr></thead><tbody><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00035</bdi></span></td>
+      <td>3 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Base course</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4415</bdi></td>
+      <td class="num">22 t</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00036</bdi></span></td>
+      <td>4 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Gravel 3/4</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4416</bdi></td>
+      <td class="num">21 t</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00037</bdi></span></td>
+      <td>5 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Crushed stone 1/2</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4417</bdi></td>
+      <td class="num">20 t</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00038</bdi></span></td>
+      <td>6 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Sand</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4418</bdi></td>
+      <td class="num">12 m³</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00039</bdi></span></td>
+      <td>7 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Fill material</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4419</bdi></td>
+      <td class="num">40 m³</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00040</bdi></span></td>
+      <td>8 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Rock</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4420</bdi></td>
+      <td class="num">14 m³</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00041</bdi></span></td>
+      <td>9 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Cement bags</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4421</bdi></td>
+      <td class="num">200 bag</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00042</bdi></span></td>
+      <td>10 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Rebar 16 mm</bdi></td><td><bdi dir="auto">Supplier delivering</bdi></td><td><bdi dir="auto">4422</bdi></td>
+      <td class="num">860 kg</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00043</bdi></span></td>
+      <td>11 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Steel mesh</bdi></td><td><bdi dir="auto">Walid Khoury · B 551200</bdi></td><td><bdi dir="auto">4423</bdi></td>
+      <td class="num">24 pc</td>
+      <td><b>Active</b></td></tr><tr>
+      <td><span class="ln"><bdi dir="auto">SUP-<wbr>00044</bdi></span></td>
+      <td>12 Sep 2026<div class="muted">09:10</div></td>
+      <td><bdi dir="auto">Binding wire</bdi></td><td><bdi dir="auto">Ali Kazem · B 884211</bdi></td><td><bdi dir="auto">4424</bdi></td>
+      <td class="num">45 kg</td>
+      <td><b>Active</b></td></tr></tbody></table></div></section><section class="block table-block"><div class="block-body"><table class="grid"><colgroup><col style="width:62%"/><col style="width:16%"/><col style="width:22%"/></colgroup><thead><tr class="bar-row"><th colspan="3"><div class="block-bar"><span class="block-index">2</span><span class="block-name"><bdi dir="auto">Yard B · Company site</bdi></span><span class="block-figures">Totals by material</span></div></th></tr><tr><th>Material</th><th class="num">Loads</th><th class="num">Quantity</th></tr></thead><tbody><tr><td><bdi dir="auto">Base course</bdi></td><td class="num">1</td><td class="num">22 t</td></tr><tr><td><bdi dir="auto">Gravel 3/4</bdi></td><td class="num">1</td><td class="num">21 t</td></tr><tr><td><bdi dir="auto">Crushed stone 1/2</bdi></td><td class="num">1</td><td class="num">20 t</td></tr><tr><td><bdi dir="auto">Sand</bdi></td><td class="num">1</td><td class="num">12 m³</td></tr><tr><td><bdi dir="auto">Fill material</bdi></td><td class="num">1</td><td class="num">40 m³</td></tr><tr><td><bdi dir="auto">Rock</bdi></td><td class="num">1</td><td class="num">14 m³</td></tr><tr><td><bdi dir="auto">Cement bags</bdi></td><td class="num">1</td><td class="num">200 bag</td></tr><tr><td><bdi dir="auto">Rebar 16 mm</bdi></td><td class="num">1</td><td class="num">860 kg</td></tr><tr><td><bdi dir="auto">Steel mesh</bdi></td><td class="num">1</td><td class="num">24 pc</td></tr><tr><td><bdi dir="auto">Binding wire</bdi></td><td class="num">1</td><td class="num">45 kg</td></tr></tbody></table></div></section>
+  <div class="notes"><h4>Notes</h4><ol><li>Quantities are added only to the same unit; different units are never added together. Litres are never added to tons or m³.</li><li>Cancelled loads are not included.</li><li>This PDF is an export only: it changes no record.</li></ol></div>
+  </body></html>

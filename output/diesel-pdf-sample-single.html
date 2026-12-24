@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Diesel-Batch-Report-DSL-2026-00001</title><style>
+@page{size:A4;margin:18mm 14mm 16mm;@top-left{content:"DROMEX · Diesel Batch Report · DSL-2026-00001";font-size:8pt;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:8pt;color:#555}@bottom-left{content:"DROMEX · Diesel Batch Report · DSL-2026-00001";font-size:8pt;color:#555}}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans","Noto Sans Arabic",Arial,sans-serif;color:#111;font-size:9.5pt;line-height:1.35}
+bdi{unicode-bidi:isolate}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.wrap{white-space:normal}
+.top{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid #173F67;padding-bottom:8px}
+.brand{font-size:17pt;font-weight:800;letter-spacing:.08em;color:#173F67}.brand small{display:block;font-size:8.5pt;font-weight:600;letter-spacing:.03em;color:#C84B31;margin-top:2px}.logo{max-height:16mm;max-width:34mm;display:block;margin-bottom:4px}
+.title{text-align:right}.title h1{margin:0;font-size:14pt}.title p{margin:2px 0 0;font-size:9pt;color:#333}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;margin:10px 0 6px;font-size:8.8pt}.meta div{display:flex;gap:8px}.meta b{min-width:92px;color:#444;font-weight:600}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #999;margin:10px 0 4px}.summary div{padding:7px 8px;border-left:1px solid #999}.summary div:first-child{border-left:0}.summary .k{font-size:7.5pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#444}.summary .v{font-size:13pt;font-weight:800}.summary .shade{background:#E9EEF4}
+.note{font-size:8pt;color:#444;margin:2px 0 0}.alert{border:1.5px solid #B3261E;color:#B3261E;font-weight:700;padding:6px 8px;margin-top:8px}
+.band{font-size:10pt;font-weight:800;letter-spacing:.06em;color:#fff;background:#173F67;padding:5px 8px;margin:14px 0 0;break-after:avoid}
+.dest{break-inside:auto}.dest h3{font-size:10pt;margin:8px 0 0;padding:6px 6px 4px;border-bottom:1.5px solid #173F67;break-after:avoid;overflow-wrap:anywhere}.dest h3 .type{font-size:7.5pt;color:#444;letter-spacing:.06em;margin-right:6px}
+table.grid{width:100%;border-collapse:collapse;table-layout:fixed}table.grid thead{display:table-header-group}table.grid tr{break-inside:avoid}
+table.grid th{font-size:7.5pt;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#333;text-align:left;padding:5px 6px;border-bottom:1px solid #777;background:#F2F3F5}table.grid th.num{text-align:right}
+table.grid td{padding:5px 6px;border-bottom:1px solid #DDD;vertical-align:top;overflow-wrap:anywhere}
+.c-date{width:22%}.c-type{width:10%}.c-src{width:26%}.c-l{width:12%}.priced .c-date{width:17%}.priced .c-type{width:9%}.priced .c-src{width:21%}.priced .c-l{width:10%}.c-p{width:10%}.c-c{width:15%}
+tr.daytotal td{font-weight:700;background:#F5F5F5;border-bottom:1px solid #999}tr.desttotal td{font-weight:800;border-top:1.5px solid #111;border-bottom:0;padding-top:7px}
+.final{break-before:page}table.totals{width:100%;border-collapse:collapse;margin-top:8px}table.totals td,table.totals th{padding:6px 8px;border-bottom:1px solid #DDD;text-align:left;vertical-align:top;overflow-wrap:anywhere}table.totals th{font-size:7.5pt;text-transform:uppercase;letter-spacing:.04em;color:#333;background:#F2F3F5}table.totals .strong td{border-top:2px solid #111;font-weight:800}
+.adj{border:1px solid #A07A1E;background:#FFF8E6;padding:7px 9px;margin-top:10px;font-size:8.8pt}.adj b{display:block}.empty{border:1px dashed #999;padding:14px;margin-top:14px;text-align:center}
+</style></head><body>
+<header class="top"><div><div class="brand">DROMEX<small>Construction &amp; Plant Management</small></div></div><div class="title"><h1>Diesel Batch Report</h1><p>DSL-2026-00001 · Invoice 55821</p></div></header>
+<div class="meta"><div><b>Batch</b><span><bdi dir="auto">DSL-2026-00001</bdi></span></div><div><b>Exported</b><span><bdi dir="auto">Sat 3 Oct 2026, 18:42</bdi></span></div><div><b>Project filter</b><span><bdi dir="auto">All projects</bdi></span></div><div><b>Site filter</b><span><bdi dir="auto">All sites</bdi></span></div><div><b>Station filter</b><span><bdi dir="auto">All stations</bdi></span></div><div><b>Date range</b><span><bdi dir="auto">All dates</bdi></span></div><div><b>Prices</b><span><bdi dir="auto">Excluded</bdi></span></div></div>
+<div class="summary"><div><div class="k">Delivered</div><div class="v">1,000 L</div></div><div><div class="k">Filled</div><div class="v">980 L</div></div><div><div class="k">Adjustments</div><div class="v">−20 L</div></div><div class="shade"><div class="k">Remaining</div><div class="v">0 L</div></div></div>
+
+
+<section><h2 class="band">PROJECTS</h2>
+    <div class="dest"><h3><span class="type">PROJECT</span><bdi dir="auto">Marjayoun Water Tank Foundations</bdi></h3>
+    <table class="grid"><thead><tr><th class="c-date">Date</th><th>Equipment</th><th class="c-type">Type</th><th class="c-src">Source</th><th class="num c-l">Litres</th></tr></thead><tbody><tr><td>Fri 2 Oct 2026 · 08:05</td><td><bdi dir="auto">Wheel Loader CAT 966H</bdi></td><td>Machine</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">110 L</td></tr>
+      <tr class="daytotal"><td colspan="4">Day total · Fri 2 Oct 2026</td><td class="num">110 L</td></tr>
+      <tr class="desttotal"><td colspan="4">Project total</td><td class="num">110 L</td></tr>
+    </tbody></table></div>
+    <div class="dest"><h3><span class="type">PROJECT</span><bdi dir="auto">مشروع إعادة تأهيل طريق حاصبيا – مرجعيون، المرحلة الثانية</bdi></h3>
+    <table class="grid"><thead><tr><th class="c-date">Date</th><th>Equipment</th><th class="c-type">Type</th><th class="c-src">Source</th><th class="num c-l">Litres</th></tr></thead><tbody><tr><td>Sat 3 Oct 2026 · 07:40</td><td><bdi dir="auto">Excavator CAT 320</bdi></td><td>Machine</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">130 L</td></tr><tr><td>Sat 3 Oct 2026 · 12:00</td><td><bdi dir="auto">Excavator CAT 320</bdi></td><td>Machine</td><td><bdi dir="auto">Tank · DSL-2026-00001 + DSL-2026-00002 · Split</bdi></td><td class="num">340 L</td></tr>
+      <tr class="daytotal"><td colspan="4">Day total · Sat 3 Oct 2026</td><td class="num">470 L</td></tr><tr><td>Thu 1 Oct 2026 · 09:10</td><td><bdi dir="auto">Excavator CAT 320</bdi></td><td>Machine</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">150 L</td></tr><tr><td>Thu 1 Oct 2026 · 10:45</td><td><bdi dir="auto">72-118</bdi></td><td>Truck</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">90 L</td></tr>
+      <tr class="daytotal"><td colspan="4">Day total · Thu 1 Oct 2026</td><td class="num">240 L</td></tr>
+      <tr class="desttotal"><td colspan="4">Project total</td><td class="num">710 L</td></tr>
+    </tbody></table></div></section><section><h2 class="band">COMPANY SITES</h2>
+    <div class="dest"><h3><span class="type">SITE</span><bdi dir="auto">Main Yard</bdi></h3>
+    <table class="grid"><thead><tr><th class="c-date">Date</th><th>Equipment</th><th class="c-type">Type</th><th class="c-src">Source</th><th class="num c-l">Litres</th></tr></thead><tbody><tr><td>Thu 1 Oct 2026 · 16:20</td><td><bdi dir="auto">Generator Perkins 60 kVA</bdi></td><td>Machine</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">40 L</td></tr>
+      <tr class="daytotal"><td colspan="4">Day total · Thu 1 Oct 2026</td><td class="num">40 L</td></tr>
+      <tr class="desttotal"><td colspan="4">Site total</td><td class="num">40 L</td></tr>
+    </tbody></table></div>
+    <div class="dest"><h3><span class="type">SITE</span><bdi dir="auto">Quarry Gate – North Stockpile and Crusher Area</bdi></h3>
+    <table class="grid"><thead><tr><th class="c-date">Date</th><th>Equipment</th><th class="c-type">Type</th><th class="c-src">Source</th><th class="num c-l">Litres</th></tr></thead><tbody><tr><td>Sat 3 Oct 2026 · 11:15</td><td><bdi dir="auto">72-118</bdi></td><td>Truck</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">70 L</td></tr>
+      <tr class="daytotal"><td colspan="4">Day total · Sat 3 Oct 2026</td><td class="num">70 L</td></tr>
+      <tr class="desttotal"><td colspan="4">Site total</td><td class="num">70 L</td></tr>
+    </tbody></table></div></section><section><h2 class="band">UNASSIGNED</h2>
+    <div class="dest"><h3><span class="type">UNASSIGNED</span><bdi dir="auto">Unassigned</bdi></h3>
+    <table class="grid"><thead><tr><th class="c-date">Date</th><th>Equipment</th><th class="c-type">Type</th><th class="c-src">Source</th><th class="num c-l">Litres</th></tr></thead><tbody><tr><td>Fri 2 Oct 2026 · 15:30</td><td><bdi dir="auto">Roller BOMAG BW 213</bdi></td><td>Machine</td><td><bdi dir="auto">Tank · DSL-2026-00001</bdi></td><td class="num">50 L</td></tr>
+      <tr class="daytotal"><td colspan="4">Day total · Fri 2 Oct 2026</td><td class="num">50 L</td></tr>
+      <tr class="desttotal"><td colspan="4">Unassigned total</td><td class="num">50 L</td></tr>
+    </tbody></table></div></section>
+<section class="final"><h2 class="band">BATCH TOTALS</h2>
+<table class="totals"><thead><tr><th>Batch</th><th>Delivered</th><th class="num">Filled</th><th class="num">Adjustments</th><th class="num">Remaining</th><th>Status</th></tr></thead><tbody><tr><td><b>DSL-2026-00001</b><br/><bdi dir="auto">Invoice 55821 · Al-Nour Fuel Co. · Thu 1 Oct 2026</bdi></td><td class="num">1,000 L</td><td class="num">980 L</td><td class="num">−20 L</td><td class="num"><b>0 L</b></td><td>Closed</td></tr></tbody></table>
+<table class="totals"><tbody><tr class="strong"><td>Diesel in tank now</td><td class="num">940 L</td></tr><tr><td>Overfill Alert</td><td class="num">None</td></tr></tbody></table>
+<h2 class="band">TOTALS BY DESTINATION</h2><table class="totals"><tbody><tr><td><bdi dir="auto">Marjayoun Water Tank Foundations (Project)</bdi></td><td class="num">110 L</td></tr><tr><td><bdi dir="auto">مشروع إعادة تأهيل طريق حاصبيا – مرجعيون، المرحلة الثانية (Project)</bdi></td><td class="num">710 L</td></tr><tr><td><bdi dir="auto">Main Yard (Site)</bdi></td><td class="num">40 L</td></tr><tr><td><bdi dir="auto">Quarry Gate – North Stockpile and Crusher Area (Site)</bdi></td><td class="num">70 L</td></tr><tr><td><bdi dir="auto">Unassigned (Unassigned)</bdi></td><td class="num">50 L</td></tr><tr class="strong"><td><bdi dir="auto">Total filled</bdi></td><td class="num">980 L</td></tr></tbody></table>
+<div class="adj"><b>Dip adjustment · Sat 3 Oct 2026 · DSL-2026-00001</b>Calculated remaining 560 L · Dip reading 540 L · Adjustment −20 L</div>
+</section></body></html>

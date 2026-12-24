@@ -1,0 +1,179 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Records and More pages - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1200px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;font-size:14px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1200px;margin:0 auto 26px}
+.col{width:340px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}
+.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:690px;overflow:hidden;position:relative}
+.scroll{padding:16px 14px 70px;height:100%;overflow:auto}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:54px;background:#fff;border-top:1px solid #DDD7CC;display:flex}
+.tabs div{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#65717D}
+.tabs .on{color:#C84B31;border-top:3px solid #C84B31}
+.eyebrow{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.3px}
+h2.title{font-size:28px;font-weight:900;margin:2px 0 0}
+.intro{color:#65717D;font-size:12px;line-height:1.4;margin:4px 0 0}
+.heading{display:flex;gap:10px;align-items:flex-start;margin-bottom:14px}
+.heading>div{flex:1}
+.sbtn{width:62px;height:50px;border-radius:13px;background:#173F67;color:#fff;font-size:9px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sbtn b{font-size:20px;line-height:20px}
+.sfield{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #173F67;border-radius:13px;padding:11px 12px;color:#65717D;font-size:13px;margin:12px 0 14px}
+.sfield b{color:#173F67;font-size:18px}
+
+/* section cards (today) */
+.sec{border-radius:16px;margin-bottom:11px;overflow:hidden;border:1px solid #DDD7CC;background:#fff}
+.sh{display:flex;align-items:center;gap:11px;padding:13px 13px;color:#fff}
+.sh .mk{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.2);font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.sh .tx{flex:1;min-width:0}
+.sh .tx b{display:block;font-size:15px;font-weight:900}
+.sh .tx i{display:block;font-style:normal;font-size:11px;opacity:.9;line-height:1.3;margin-top:1px}
+.sh .ch{font-size:22px;font-weight:900;opacity:.9}
+.navy{background:#173F67}.orange{background:#C84B31}.cream{background:#FFF8ED;color:#17212B}.cream .mk{background:#173F67;color:#fff}
+.teal{background:#087F8C}.green{background:#287A55}
+.act{display:flex;gap:10px;padding:11px 13px;border-top:1px solid #EEE9DF;align-items:flex-start;background:#fff;color:#17212B}
+.act .n{width:22px;height:22px;border-radius:7px;background:#F5F2EC;color:#173F67;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.act b{display:block;font-size:13px}.act i{display:block;font-style:normal;color:#65717D;font-size:11px;line-height:1.35;margin-top:1px}
+.act .go{margin-left:auto;color:#C84B31;font-weight:900;font-size:20px;align-self:center}
+.cnt{background:rgba(255,255,255,.22);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:900;flex:none}
+.cream .cnt{background:#173F67;color:#fff}
+.badge{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;font-size:10px;font-weight:900;padding:0 6px;margin-left:5px;vertical-align:1px}
+
+/* quick tiles (new) */
+.sub{font-size:10px;font-weight:900;letter-spacing:1.2px;color:#65717D;margin:2px 2px 8px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+.tile{border-radius:14px;padding:12px;background:#fff;border:1px solid #DDD7CC;border-left:5px solid #C84B31;min-height:62px}
+.tile.n{border-left-color:#173F67}.tile.t{border-left-color:#087F8C}.tile.g{border-left-color:#287A55}
+.tile b{display:block;font-size:13px}.tile i{display:block;font-style:normal;color:#65717D;font-size:11px;margin-top:2px}
+.tile .badge{margin-left:0;margin-top:3px}
+.note{font-size:12px;color:#65717D;line-height:1.4;margin:0 0 6px}
+</style></head><body>
+
+<div class="callout"><b>Mockup - the Records page and the More page (nothing is built yet).</b> These are the two hub pages opened from the bottom bar. The Home page is not touched. The colourful look, rounded cards, numbered markers and <b>closed-by-default expandable labels</b> all stay; what changes is how the pages are organised.
+<br><b>What is wrong today (from the code in <code>WorkspaceHubScreen.tsx</code>):</b>
+<ul>
+<li><b>Records hides Stock and Bitumen</b> (and Daily Reports); they only exist on Home, so Records is not really "all records".</li>
+<li><b>Item Catalog is listed twice</b> (Records and More), and "Totals", "Company Load Totals" and "Invoices &amp; Bills" are filed under "Finance and Corrections", so you have to guess where they are.</li>
+<li><b>Operational Records mixes everything</b>: 8 unrelated items in one list (Load History next to Quick Text and a calculator).</li>
+<li><b>More has a section with one item</b> ("Reports and Exports" holds only Reports Center) and a 9-item Setup list that mixes company details, printer, backup and cloud.</li>
+<li>The labels are all closed, so nothing tells you what is inside or how many items; the Search button is a tiny square; the pages begin with a long sentence instead of the things you use most.</li></ul>
+<b>What the proposal does:</b>
+<ul>
+<li><b>Quick access tiles</b> at the top for the four things used most (and, on More, the ones that need attention: draft and attention counts).</li>
+<li><b>A full-width Search field</b> instead of the small button.</li>
+<li><b>Sections grouped by what you are looking for</b>, each showing an <b>item count</b>; each item appears in exactly one place.</li>
+<li>Every item that exists today still exists, nothing is removed; Stock, Bitumen and Daily Reports are added to Records.</li></ul></div>
+
+<!-- ===== RECORDS ===== -->
+<div class="row">
+<div class="col"><div class="cap">1. Records today <span>(approximation of the current screen)</span></div>
+<div class="phone"><div class="scroll">
+  <div class="heading"><div><div class="eyebrow">FIND AND REVIEW</div><h2 class="title">Records</h2><p class="intro">Open a colored label to find related operational or business records.</p></div><div class="sbtn"><b>⌕</b>Search</div></div>
+  <div class="sec"><div class="sh navy"><span class="mk">01</span><span class="tx"><b>Operational Records</b><i>Loads, plans, quantities, movements, and saved field documents.</i></span><span class="ch">⌄</span></div>
+    <div class="act"><span class="n">01</span><span><b>Load History</b><i>Confirmed receipts, authorizations, signatures, and payment state.</i></span></div>
+    <div class="act"><span class="n">02</span><span><b>Project Schedule</b><i>Today, weekly, and three-week plans across projects.</i></span></div>
+    <div class="act"><span class="n">03</span><span><b>Asphalt Pavement Calculator</b><i>Choose kg/m² and calculate compacted thickness…</i></span></div>
+    <div class="act"><span class="n">04</span><span><b>Wall Construction</b><i>Calculate project walls and record concrete…</i></span></div>
+    <div class="act"><span class="n">05</span><span><b>Waste Dump History</b><i>Driver counters, individual dumps…</i></span></div>
+    <div class="act"><span class="n">06</span><span><b>Suppliers</b><i>Incoming material, suppliers, trucks…</i></span></div>
+    <div class="act"><span class="n">07</span><span><b>Fuel Ledger</b><i>Gauge readings, deliveries, fills…</i></span></div>
+    <div class="act"><span class="n">08</span><span><b>Quick Text</b><i>Saved company notices and printable documents.</i></span></div></div>
+  <div class="sec"><div class="sh orange"><span class="mk">02</span><span class="tx"><b>Business Directory</b><i>Projects, customers, people, equipment, and materials.</i></span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh cream"><span class="mk">03</span><span class="tx"><b>Finance and Corrections</b><i>Balances, payments, and controlled record corrections.</i></span><span class="ch">›</span></div></div>
+</div><div class="tabs"><div>Home</div><div class="on">Records</div><div>More</div></div></div></div>
+
+<div class="col"><div class="cap">2. Records proposed, closed <span>(how it opens)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="scroll">
+  <div class="eyebrow">FIND AND REVIEW</div><h2 class="title">Records</h2>
+  <div class="sfield"><b>⌕</b> Search loads, plates, people, projects…</div>
+  <div class="sub">MOST USED</div>
+  <div class="tiles">
+    <div class="tile"><b>Load History</b><i>Confirmed loads and PDFs</i></div>
+    <div class="tile n"><b>Customers</b><i>Profiles and balances</i></div>
+    <div class="tile t"><b>Projects</b><i>Active and completed</i></div>
+    <div class="tile g"><b>Totals</b><i>All materials, all projects</i></div></div>
+  <div class="sub">BROWSE BY TOPIC</div>
+  <div class="sec"><div class="sh navy"><span class="mk">01</span><span class="tx"><b>Loads &amp; deliveries</b><i>Company loads, supplier loads, waste dumps.</i></span><span class="cnt">5</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh teal"><span class="mk">02</span><span class="tx"><b>Stock &amp; fuel</b><i>Fuel, bitumen and any item you stock.</i></span><span class="cnt">3</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh orange"><span class="mk">03</span><span class="tx"><b>Projects &amp; field work</b><i>Schedules, daily reports, walls, pavement.</i></span><span class="cnt">6</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh cream"><span class="mk">04</span><span class="tx"><b>Directory</b><i>Customers, people, equipment, catalog.</i></span><span class="cnt">3</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh green"><span class="mk">05</span><span class="tx"><b>Money &amp; documents</b><i>Payments, invoices and bills, totals.</i></span><span class="cnt">4</span><span class="ch">›</span></div></div>
+</div><div class="tabs"><div>Home</div><div class="on">Records</div><div>More</div></div></div></div>
+
+<div class="col"><div class="cap">3. Records proposed, one label open <span>(Loads &amp; deliveries)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="scroll">
+  <div class="eyebrow">FIND AND REVIEW</div><h2 class="title">Records</h2>
+  <div class="sfield"><b>⌕</b> Search loads, plates, people, projects…</div>
+  <div class="sec"><div class="sh navy"><span class="mk">01</span><span class="tx"><b>Loads &amp; deliveries</b><i>Company loads, supplier loads, waste dumps.</i></span><span class="cnt">5</span><span class="ch">⌄</span></div>
+    <div class="act"><span class="n">1</span><span><b>Load History</b><i>Confirmed loads, documents, signatures, payment state.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">2</span><span><b>Suppliers</b><i>Incoming material, trucks, photos, payments.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">3</span><span><b>Waste Dump History</b><i>Driver counters, dumps, cancellations.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">4</span><span><b>Company Load Totals</b><i>By number series, item and project, with a PDF.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">5</span><span><b>Correct Confirmed Loads</b><i>Fix allowed values, identity stays.</i></span><span class="go">›</span></div></div>
+  <div class="sec"><div class="sh teal"><span class="mk">02</span><span class="tx"><b>Stock &amp; fuel</b><i>Fuel, bitumen and any item you stock.</i></span><span class="cnt">3</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh orange"><span class="mk">03</span><span class="tx"><b>Projects &amp; field work</b><i>Schedules, daily reports, walls, pavement.</i></span><span class="cnt">6</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh cream"><span class="mk">04</span><span class="tx"><b>Directory</b><i>Customers, people, equipment, catalog.</i></span><span class="cnt">3</span><span class="ch">›</span></div></div>
+</div><div class="tabs"><div>Home</div><div class="on">Records</div><div>More</div></div></div></div>
+</div>
+
+<div class="callout"><b>Where every Records item goes:</b>
+<br><b>Loads &amp; deliveries (5):</b> Load History · Suppliers · Waste Dump History · Company Load Totals · Correct Confirmed Loads.
+<br><b>Stock &amp; fuel (3):</b> Fuel Ledger · Bitumen Tracking · Stock <i>(added; they are only on Home today)</i>.
+<br><b>Projects &amp; field work (6):</b> Projects · Project Schedule · Daily project reports <i>(added)</i> · Asphalt Pavement Calculator · Wall Construction · Quick Text.
+<br><b>Directory (3):</b> Customers · People &amp; Equipment · Item Catalog.
+<br><b>Money &amp; documents (4):</b> Payments &amp; Balances · Invoices &amp; Bills · Totals · Reports Center <i>(shortcut, also on More)</i>.</div>
+
+<!-- ===== MORE ===== -->
+<div class="row">
+<div class="col"><div class="cap">4. More today <span>(approximation)</span></div>
+<div class="phone"><div class="scroll">
+  <div class="heading"><div><div class="eyebrow">REPORTS, SETUP, AND TOOLS</div><h2 class="title">More</h2><p class="intro">Open a label to find reports, configuration, and application tools.</p></div><div class="sbtn"><b>⌕</b>Search</div></div>
+  <div class="sec"><div class="sh orange"><span class="mk">01</span><span class="tx"><b>Reports and Exports</b><i>Project reports, PDFs, Excel workbooks, and analysis.</i></span><span class="ch">⌄</span></div>
+    <div class="act"><span class="n">01</span><span><b>Reports Center</b><i>Daily reports, completed-project PDFs, and Excel workbooks.</i></span></div></div>
+  <div class="sec"><div class="sh navy"><span class="mk">02</span><span class="tx"><b>Setup</b><i>Configure company records, printing, security, and data protection.</i></span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh cream"><span class="mk">03</span><span class="tx"><b>Application Tools</b><i>Search, drafts, and records needing attention.</i></span><span class="ch">›</span></div></div>
+  <p class="note">Setup holds 9 items: Item Catalog, Units, Bluetooth Printer, Company &amp; VAT, PDF Settings, Business documents, Load number series, Backup &amp; Restore, Account &amp; Cloud.</p>
+</div><div class="tabs"><div>Home</div><div>Records</div><div class="on">More</div></div></div></div>
+
+<div class="col"><div class="cap">5. More proposed, closed <span class="tag">NEW</span></div>
+<div class="phone"><div class="scroll">
+  <div class="eyebrow">REPORTS, SETUP, AND TOOLS</div><h2 class="title">More</h2>
+  <div class="sfield"><b>⌕</b> Search the whole app…</div>
+  <div class="sub">NEEDS YOUR ATTENTION</div>
+  <div class="tiles">
+    <div class="tile"><b>Needs Attention</b><i>Blocked, unpriced, missing</i><span class="badge">12</span></div>
+    <div class="tile n"><b>Draft Center</b><i>Unfinished receipts, reports</i><span class="badge">3</span></div>
+    <div class="tile t"><b>Reports Center</b><i>PDFs and Excel workbooks</i></div>
+    <div class="tile g"><b>Backup &amp; Restore</b><i>Encrypted full backup</i></div></div>
+  <div class="sub">SETTINGS</div>
+  <div class="sec"><div class="sh navy"><span class="mk">01</span><span class="tx"><b>Company &amp; documents</b><i>Identity, VAT, PDF headers, numbering.</i></span><span class="cnt">4</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh orange"><span class="mk">02</span><span class="tx"><b>Catalog &amp; units</b><i>Items, categories, units and conversions.</i></span><span class="cnt">2</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh teal"><span class="mk">03</span><span class="tx"><b>Devices &amp; data</b><i>Printer, backup, account and cloud.</i></span><span class="cnt">3</span><span class="ch">›</span></div></div>
+</div><div class="tabs"><div>Home</div><div>Records</div><div class="on">More</div></div></div></div>
+
+<div class="col"><div class="cap">6. More proposed, one label open <span>(Company &amp; documents)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="scroll">
+  <div class="eyebrow">REPORTS, SETUP, AND TOOLS</div><h2 class="title">More</h2>
+  <div class="sfield"><b>⌕</b> Search the whole app…</div>
+  <div class="sec"><div class="sh navy"><span class="mk">01</span><span class="tx"><b>Company &amp; documents</b><i>Identity, VAT, PDF headers, numbering.</i></span><span class="cnt">4</span><span class="ch">⌄</span></div>
+    <div class="act"><span class="n">1</span><span><b>Company &amp; VAT</b><i>Identity, logo, contact details, footer, tax.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">2</span><span><b>Business documents</b><i>Details, numbering and signers for invoices and bills.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">3</span><span><b>Load number series</b><i>How company loads are numbered, by item.</i></span><span class="go">›</span></div>
+    <div class="act"><span class="n">4</span><span><b>PDF Settings</b><i>Ministry, consulting agency and custom headers.</i></span><span class="go">›</span></div></div>
+  <div class="sec"><div class="sh orange"><span class="mk">02</span><span class="tx"><b>Catalog &amp; units</b><i>Items, categories, units and conversions.</i></span><span class="cnt">2</span><span class="ch">›</span></div></div>
+  <div class="sec"><div class="sh teal"><span class="mk">03</span><span class="tx"><b>Devices &amp; data</b><i>Printer, backup, account and cloud.</i></span><span class="cnt">3</span><span class="ch">›</span></div></div>
+  <div class="sub" style="margin-top:14px">ALSO HERE</div>
+  <div class="sec"><div class="act" style="border-top:none"><span class="n">⌕</span><span><b>Global Search</b><i>Projects, loads, plates, people, documents.</i></span><span class="go">›</span></div></div>
+</div><div class="tabs"><div>Home</div><div>Records</div><div class="on">More</div></div></div></div>
+</div>
+
+<div class="callout"><b>Where every More item goes:</b>
+<br><b>Quick tiles:</b> Needs Attention (with its count) · Draft Center (with its count) · Reports Center · Backup &amp; Restore.
+<br><b>Company &amp; documents (4):</b> Company &amp; VAT · Business documents · Load number series · PDF Settings.
+<br><b>Catalog &amp; units (2):</b> Item Catalog · Units &amp; Conversions.
+<br><b>Devices &amp; data (3):</b> Bluetooth Printer · Backup &amp; Restore · Account &amp; Cloud.
+<br><b>Also here:</b> Global Search. The tiles repeat Backup and Reports as shortcuts only; nothing is removed from where it lives.
+<br><br><b>Open question for you:</b> the counts on Needs Attention and Draft Center would be read from the same data Home already uses. Do you want the quick tiles on both pages, or only the grouped labels?</div>
+</body></html>

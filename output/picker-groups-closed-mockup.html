@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"/>
+<title>Saved-record picker: headings start closed (mockup)</title>
+<style>
+  body{margin:0;background:#E4E0D8;font-family:Arial,sans-serif;color:#17212B;padding:16px}
+  .note{max-width:820px;margin:0 auto 14px;font-size:13px;color:#3C4854}
+  .row{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+  .phone{width:360px;height:700px;background:#F5F2EC;border-radius:26px;border:8px solid #222;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .status{height:28px;background:#F5F2EC;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:12px;font-weight:700;flex:0 0 auto}
+  /* Proposed: sheet content starts below the Android status bar (same fix as the Active Project bar) */
+  .header{padding:14px 20px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex:0 0 auto}
+  .eyebrow{color:#C84B31;font-size:10px;letter-spacing:1.2px;font-weight:900}
+  .title{font-size:21px;font-weight:900}
+  .close{padding:10px 12px;background:#fff;border-radius:10px;font-weight:700;font-size:14px}
+  .search{margin:0 20px;border:1px solid #D9D4CB;border-radius:12px;padding:11px 13px;background:#fff;color:#89939B;font-size:14px;flex:0 0 auto}
+  .list{padding:14px 20px 0;display:flex;flex-direction:column;gap:10px;flex:1;overflow:hidden}
+  .group{border:1px solid #A9C2D2;border-radius:15px;overflow:hidden;background:#EAF2F6;flex:0 0 auto}
+  .gh{min-height:60px;background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff}
+  .gh .copy{flex:1}
+  .gh .eb{color:#F2A184;font-size:10px;letter-spacing:1px;font-weight:600}
+  .gh .nm{font-size:16px;font-weight:700;margin-top:2px}
+  .cnt{min-width:26px;text-align:center;color:#173F67;background:#F3B09A;padding:3px 7px;border-radius:14px;font-weight:600;font-size:13px}
+  .mark{width:22px;text-align:center;font-size:22px;color:#fff}
+  .dot{width:9px;height:9px;border-radius:50%;background:#F2A184;display:inline-block;margin-left:4px;vertical-align:middle}
+  .open .opts{padding:9px;display:flex;flex-direction:column;gap:8px}
+  .opt{min-height:44px;background:#fff;border:1px solid #D7E2E8;border-radius:11px;padding:10px 13px;font-size:14px;font-weight:700}
+  .opt.sel{border-color:#C84B31;background:#FBE9E4}
+  .bottom{height:56px;flex:0 0 auto;background:#000;opacity:.85;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;letter-spacing:2px}
+  .cap{font-size:12px;font-weight:700;margin:0 0 6px;text-align:center}
+</style></head>
+<body>
+<div class="note"><b>Mockup, not built.</b> Every heading starts closed (name and count stay visible). A heading with the selected record shows a small orange dot, and stays closed. While searching, matching groups open and the rest hide; clearing the search closes them again. The header sits below the Android status bar, and the list ends above the phone's navigation buttons.</div>
+<div class="row">
+
+  <div>
+    <div class="cap">1. Closed (nothing selected)</div>
+    <div class="phone">
+      <div class="status"><span>13:36</span><span>100%</span></div>
+      <div class="header"><div><div class="eyebrow">CHOOSE FROM SAVED RECORDS</div><div class="title">Driver / Operator</div></div><div class="close">Close</div></div>
+      <div class="search">Search name or group…</div>
+      <div class="list">
+        <div class="group"><div class="gh"><div class="copy"><div class="eb">USED TODAY</div><div class="nm">Used today</div></div><span class="cnt">2</span><span class="mark">+</span></div></div>
+        <div class="group"><div class="gh"><div class="copy"><div class="eb">OUTGOING</div><div class="nm">OutGoing Drivers</div></div><span class="cnt">4</span><span class="mark">+</span></div></div>
+        <div class="group"><div class="gh"><div class="copy"><div class="eb">GROUP</div><div class="nm">No group</div></div><span class="cnt">3</span><span class="mark">+</span></div></div>
+      </div>
+      <div class="bottom">NAVIGATION BUTTONS</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="cap">2. A record is selected (its heading shows the dot, still closed)</div>
+    <div class="phone">
+      <div class="status"><span>13:36</span><span>100%</span></div>
+      <div class="header"><div><div class="eyebrow">CHOOSE FROM SAVED RECORDS</div><div class="title">Driver / Operator</div></div><div class="close">Close</div></div>
+      <div class="search">Search name or group…</div>
+      <div class="list">
+        <div class="group"><div class="gh"><div class="copy"><div class="eb">USED TODAY</div><div class="nm">Used today</div></div><span class="cnt">2</span><span class="mark">+</span></div></div>
+        <div class="group"><div class="gh"><div class="copy"><div class="eb">OUTGOING</div><div class="nm">OutGoing Drivers <span class="dot"></span></div></div><span class="cnt">4</span><span class="mark">+</span></div></div>
+        <div class="group"><div class="gh"><div class="copy"><div class="eb">GROUP</div><div class="nm">No group</div></div><span class="cnt">3</span><span class="mark">+</span></div></div>
+      </div>
+      <div class="bottom">NAVIGATION BUTTONS</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="cap">3. Searching "ali" (matches open, the rest hide)</div>
+    <div class="phone">
+      <div class="status"><span>13:36</span><span>100%</span></div>
+      <div class="header"><div><div class="eyebrow">CHOOSE FROM SAVED RECORDS</div><div class="title">Driver / Operator</div></div><div class="close">Close</div></div>
+      <div class="search">ali</div>
+      <div class="list">
+        <div class="group open"><div class="gh"><div class="copy"><div class="eb">OUTGOING</div><div class="nm">OutGoing Drivers</div></div><span class="cnt">1</span><span class="mark">×</span></div>
+          <div class="opts"><div class="opt">Ali kazem</div></div></div>
+      </div>
+      <div class="bottom">NAVIGATION BUTTONS</div>
+    </div>
+  </div>
+
+</div>
+</body></html>

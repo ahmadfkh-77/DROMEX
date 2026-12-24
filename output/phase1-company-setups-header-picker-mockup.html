@@ -1,0 +1,155 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phase 1 mockup - Company setups and Header company picker</title><style>
+:root{--brand:#C84B31;--brandDark:#8E2E1B;--navy:#173F67;--cream:#FFF8ED;--bg:#F5F2EC;--ink:#17212B;--muted:#65717D;--line:#DDD7CC;--ok:#287A55;--warn:#9A6512;--danger:#B3261E}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#E4DED2;color:var(--ink);margin:0;padding:24px}
+h1{font-size:20px;color:var(--navy);margin:0 0 6px}p.note{color:#4F5B66;font-size:13px;max-width:980px;margin:0 0 20px;line-height:1.5}
+.boards{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.board{width:380px}.cap{font-size:11px;font-weight:900;letter-spacing:1.2px;color:var(--brand);margin:0 0 4px}.capt{font-size:13px;color:#4F5B66;margin:0 0 10px;line-height:1.4;min-height:36px}
+.phone{background:var(--bg);width:380px;border-radius:26px;border:8px solid #17212B;padding:20px 20px 28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 6px 22px rgba(0,0,0,.22)}
+.hdr{display:flex;gap:14px;align-items:center}.back{background:#fff;border-radius:10px;min-height:48px;min-width:56px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.eyebrow{color:var(--brand);font-size:11px;font-weight:900;letter-spacing:1.4px}.title{font-size:26px;font-weight:900;color:var(--ink);line-height:1.1}
+.helper{color:var(--muted);font-size:13px;line-height:1.45}
+.card{background:#fff;border-radius:16px;padding:17px;display:flex;flex-direction:column;gap:12px}.card.navy{background:var(--navy);color:var(--cream)}.card.navy .helper{color:#D8E4ED}.card.cream{background:#FFF8ED;border:1px solid #E8DED0}
+.ct{font-size:16px;font-weight:900}
+.field label{display:block;font-size:13px;font-weight:800;margin-bottom:5px}.input{min-height:46px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px;font-size:14px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.input.ph{color:#89939B}.input.multi{min-height:70px;align-items:flex-start}.chev{color:var(--muted);font-weight:900}
+.btn{min-height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:10px 14px;text-align:center}
+.btn.p{background:var(--brand);color:#fff}.btn.n{background:var(--navy);color:#fff}.btn.s{background:#fff;border:1px solid var(--navy);color:var(--navy)}.btn.d{background:#fff;border:1px solid var(--danger);color:var(--danger)}.btn.off{opacity:.4}
+.badge{font-size:9px;font-weight:900;letter-spacing:.7px;border-radius:10px;padding:5px 8px;background:#EEEAE3;color:var(--muted);white-space:nowrap}.badge.ok{background:#E5F3EC;color:var(--ok)}.badge.warn{background:#FFF3D8;color:var(--warn)}.badge.brand{background:#FBE9E4;color:var(--brandDark)}
+.row{display:flex;gap:10px;align-items:flex-start}.row .grow{flex:1;min-width:0}
+.hubcard{border-radius:19px;padding:20px;color:var(--cream);display:flex;flex-direction:column;gap:2px}.hubcard.plant{background:var(--brand)}.hubcard.proj{background:var(--navy)}
+.hubcard .mk{width:38px;height:32px;border-radius:9px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:900}
+.hubcard .ey{font-size:11px;font-weight:900;letter-spacing:1.3px;margin-top:10px;opacity:.85}.hubcard .tt{font-size:21px;font-weight:900;margin-top:3px}.hubcard .ht{font-size:12px;opacity:.85;margin-top:4px;line-height:1.4}
+.hubcard .ft{display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22);font-weight:900;font-size:13px}
+.logo{border:1px dashed var(--line);border-radius:12px;min-height:92px;display:flex;align-items:center;justify-content:center;gap:10px;background:#FCFBF8}.mono{width:38px;height:38px;border-radius:19px;background:var(--navy);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:21px}
+.sigprev{height:70px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center}
+.seg{display:flex;gap:8px}.seg .opt{flex:1;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:70px}.seg .opt.sel{background:var(--navy);border-color:var(--navy);color:#fff}.seg .opt b{display:block;font-size:14px}.seg .opt small{display:block;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.35}.seg .opt.sel small{color:#D8E4ED}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.box{width:24px;height:24px;border-radius:7px;border:2px solid var(--navy);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:14px;flex-shrink:0}.box.on{background:var(--navy)}
+.fb{border-radius:12px;padding:12px;font-size:13px;font-weight:700;line-height:1.4}.fb.w{background:#FFF3D8;color:#6B4A0E;border:1px solid #E3C681}.fb.e{background:#FCE8E6;color:var(--danger)}.fb.ok{background:#E5F3EC;color:var(--ok)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.doc{background:#fff;border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:6px;padding:12px;font-size:11px;line-height:1.45}
+.doc .nm{font-size:15px;font-weight:900;color:var(--navy)}.doc .kv{display:flex;justify-content:space-between;gap:6px;margin-top:2px}.doc .kv span{color:#5A6570}.doc hr{border:0;border-top:1px dashed #9AA3AB;margin:7px 0}
+.lock{font-size:12px;color:var(--muted);line-height:1.45}
+.spec{background:#fff;border-radius:12px;padding:14px;font-size:12.5px;line-height:1.5;max-width:380px}.spec h3{margin:0 0 6px;font-size:13px;color:var(--navy)}.spec li{margin-bottom:3px}
+</style></head><body>
+<h1>Phase 1 mockup: Company setups and the Header company picker</h1>
+<p class="note">Mockup only, not the app. It uses the app's real tokens (orange #C84B31, navy #173F67, cream backgrounds, 16 px cards, 48 px buttons, standard header with Back, orange eyebrow and large title) and the existing Company profile layout from Settings. Load numbers are shown in the real format the app generates (<b>ASP-00001</b>, then the Transaction line <b>20261009-A-00127</b>). The picker is one component, shown identically wherever an export offers it. Nothing here changes a record, a customer, a payment or a number.</p>
+<div class="boards">
+
+<!-- BOARD 1 -->
+<div class="board"><p class="cap">BOARD 1 · SETTINGS</p><p class="capt">Company Settings now opens two company setups. The first one is the existing profile, so nothing you saved is lost.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">SETTINGS</div><div class="title">Company setups</div></div></div>
+<div class="helper">Two companies can head your documents. Choose which one prints on each PDF when you export.</div>
+<div class="hubcard plant"><div class="row"><div class="mk">01</div><div class="grow"></div><span class="badge" style="background:rgba(255,255,255,.2);color:#fff">COMPLETE</span></div>
+<div class="ey">PLANT COMPANY</div><div class="tt">DROMEX Asphalt Co.</div><div class="ht">Your main company. Everything in and out is recorded under it, and it makes the receipts.</div><div class="ft"><span>Open Plant Company</span><span>›</span></div></div>
+<div class="hubcard proj"><div class="row"><div class="mk">02</div><div class="grow"></div><span class="badge" style="background:rgba(255,255,255,.2);color:#fff">NOT SET UP</span></div>
+<div class="ey">PROJECT COMPANY</div><div class="tt">Project owner</div><div class="ht">The project owner, linked to one of your existing customers. It does not make receipts.</div><div class="ft"><span>Set up Project Company</span><span>›</span></div></div>
+<div class="card cream"><div class="ct">Tax and VAT</div><div class="helper">VAT percentage and the DEMO record switch stay in the Plant Company screen, exactly where they are today.</div></div>
+</div></div>
+
+<!-- BOARD 2 -->
+<div class="board"><p class="cap">BOARD 2 · PLANT COMPANY</p><p class="capt">Today's Company profile, plus the new fields: registration number, signer name and title (from the signer), and the default signer.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">COMPANY SETUPS</div><div class="title">Plant Company</div></div></div>
+<div class="card navy"><div class="ct">Your business identity</div><div class="helper">Prints on receipts, authorizations and the PDFs that use this header.</div><div style="border-top:1px solid #6F8FA9;padding-top:10px"><div style="font-size:9px;font-weight:900;letter-spacing:1.1px;color:#F2A184">HEADER PROFILE</div><div style="font-size:18px;font-weight:900;color:var(--cream)">DROMEX Asphalt Co.</div></div></div>
+<div class="card"><div class="ct">Company identity</div>
+<div class="field"><label>Company name *</label><div class="input">DROMEX Asphalt Co.</div></div>
+<div class="logo"><div class="mono">D</div><div class="helper">Company logo<br><b style="color:var(--ok)">READY</b></div></div>
+<div class="row"><div class="grow"><div class="btn s">Replace Logo</div></div><div class="grow"><div class="btn d">Remove Logo</div></div></div></div>
+<div class="card"><div class="ct">Contact details</div>
+<div class="field"><label>Address</label><div class="input multi">Beirut industrial zone</div></div>
+<div class="field"><label>Phone</label><div class="input">+961 1 234 567</div></div>
+<div class="field"><label>Email</label><div class="input">office@dromex.example</div></div></div>
+<div class="card"><div class="ct">Registration and footer</div>
+<div class="field"><label>Tax / VAT registration number</label><div class="input">1234567-001</div></div>
+<div class="field"><label>Company registration number <span class="badge brand">NEW</span></label><div class="input ph">e.g. 55821</div></div>
+<div class="field"><label>Footer text</label><div class="input multi">Thank you for your business</div></div></div>
+<div class="card"><div class="ct">Default signer <span class="badge brand">NEW</span></div>
+<div class="helper">Chosen from Authorized signers. Their name, title and saved signature print on documents under this header. No second signature is stored here.</div>
+<div class="field"><label>Signer</label><div class="input">M. Fakih · Owner <span class="chev">▾</span></div></div>
+<div class="sigprev"><svg width="140" height="50" viewBox="0 0 140 50"><path d="M6 36 C 20 4, 34 4, 40 30 S 62 44, 74 18 S 100 8, 134 30" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+<div class="helper">Manage signers in Document settings › Authorized signers.</div></div>
+<div class="btn p">Save Plant Company</div>
+</div></div>
+
+<!-- BOARD 3 -->
+<div class="board"><p class="cap">BOARD 3 · PROJECT COMPANY</p><p class="capt">Pick one of your existing customers. The link only adds header details to it. It never changes, moves or renames that customer or any of its records.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">COMPANY SETUPS</div><div class="title">Project Company</div></div></div>
+<div class="card"><div class="ct">Which customer is it?</div>
+<div class="field"><label>Customer *</label><div class="input">Al Amal Contracting <span class="chev">▾</span></div></div>
+<div class="helper">The same searchable customer picker used on Make Receipt. 128 loads, 3 projects and 14 payments stay exactly as they are.</div>
+<div class="fb ok">Linked to the customer record. Renaming the customer later never breaks the link.</div></div>
+<div class="card"><div class="ct">Header details</div>
+<div class="helper">Used only when you choose Project Company as the header on a PDF.</div>
+<div class="logo"><div class="mono" style="background:var(--brand)">A</div><div class="helper">Company logo<br><b style="color:var(--muted)">OPTIONAL</b></div></div>
+<div class="btn s">Choose Logo</div>
+<div class="field"><label>Address</label><div class="input multi">Zahle, Bekaa</div></div>
+<div class="field"><label>Phone</label><div class="input">+961 8 555 123</div></div>
+<div class="field"><label>Email</label><div class="input ph">Optional</div></div>
+<div class="field"><label>Tax / VAT registration number</label><div class="input ph">Optional</div></div>
+<div class="field"><label>Company registration number</label><div class="input ph">Optional</div></div>
+<div class="field"><label>Footer text</label><div class="input multi ph">Optional</div></div></div>
+<div class="card"><div class="ct">Default signer</div>
+<div class="field"><label>Signer</label><div class="input ph">Choose a saved signer <span class="chev">▾</span></div></div>
+<div class="helper">Optional. With no signer, the signature area is simply left off this header.</div></div>
+<div class="btn p">Save Project Company</div>
+<div class="btn d">Remove Project Company Setup</div>
+<div class="lock">Removing the setup only deletes the header details. The customer and all records stay untouched.</div>
+</div></div>
+
+<!-- BOARD 4 -->
+<div class="board"><p class="cap">BOARD 4 · THE HEADER COMPANY PICKER</p><p class="capt">One reusable component. This is exactly how it looks on every export screen. It only changes the PDF header and signature.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">EXPORT</div><div class="title">Project Totals PDF</div></div></div>
+<div class="card"><div class="ct">Header company</div>
+<div class="helper">Its name, logo, contact details and signature go on this PDF. Records and numbers do not change. Remembered for this project.</div>
+<div class="seg"><div class="opt sel"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="opt"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="chk"><div class="box on">✓</div><div class="helper" style="color:var(--ink);font-weight:700">Use for every export in this project</div></div>
+<div class="doc"><div class="nm">DROMEX Asphalt Co.</div><div>Beirut industrial zone · +961 1 234 567</div><div>Tax / VAT 1234567-001</div><hr><div class="kv"><span>Header preview</span><b>Load No. ASP-00001</b></div><div class="kv"><span>Transaction</span><b>20261009-A-00127</b></div></div></div>
+<div class="btn p">Create PDF</div>
+<div class="lock">Same component, same wording and same two choices on every export. Choosing here changes nothing in your records.</div>
+</div></div>
+
+<!-- BOARD 5 -->
+<div class="board"><p class="cap">BOARD 5 · PROJECT COMPANY SELECTED</p><p class="capt">Choosing the other company swaps the header and signature only. The load number and totals below stay identical.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">EXPORT</div><div class="title">Project Totals PDF</div></div></div>
+<div class="card"><div class="ct">Header company</div>
+<div class="helper">Its name, logo, contact details and signature go on this PDF. Records and numbers do not change. Remembered for this project.</div>
+<div class="seg"><div class="opt"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="opt sel"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="chk"><div class="box">&nbsp;</div><div class="helper" style="color:var(--ink);font-weight:700">Use for every export in this project</div></div>
+<div class="doc" style="border-top-color:var(--navy)"><div class="nm">Al Amal Contracting</div><div>Zahle, Bekaa · +961 8 555 123</div><hr><div class="kv"><span>Header preview</span><b>Load No. ASP-00001</b></div><div class="kv"><span>Transaction</span><b>20261009-A-00127</b></div></div></div>
+<div class="btn p">Create PDF</div>
+<div class="fb w">Choose "Use for every export in this project" to save this as the default. Otherwise it applies to this PDF only.</div>
+</div></div>
+
+<!-- BOARD 6 -->
+<div class="board"><p class="cap">BOARD 6 · EMPTY AND WARNING STATES</p><p class="capt">What the picker shows when Project Company is not ready, or its linked customer was archived.</p>
+<div class="phone">
+<div class="card"><div class="ct">Header company</div>
+<div class="helper">Its name, logo, contact details and signature go on this PDF. Records and numbers do not change. Remembered for this project.</div>
+<div class="seg"><div class="opt sel"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="opt" style="opacity:.55;border-style:dashed"><b>Project Company</b><small>Not set up yet</small></div></div>
+<div class="empty"><div class="ct" style="font-size:14px">Project Company is not set up</div><div class="helper">Set it up in Settings › Company setups to use it as a header.</div><div class="btn s">Open Company setups</div></div></div>
+<div class="card"><div class="ct">Header company</div>
+<div class="seg"><div class="opt"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="opt sel"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="fb w">The linked customer is archived. The header still prints from the saved details. Records are unaffected.</div></div>
+<div class="card"><div class="ct">Plant Company</div>
+<div class="fb e">The default signer was disabled in Authorized signers. Choose another signer or leave the signature off.</div>
+<div class="btn n">Choose Another Signer</div></div>
+<div class="card"><div class="ct">Saving</div><div class="btn p" style="opacity:.7">Saving…</div><div class="helper">Buttons disable while saving. Autosave is not used on setup screens.</div></div>
+</div></div>
+
+<!-- SPEC -->
+<div class="board"><p class="cap">WHAT THIS PHASE STORES</p>
+<div class="spec"><h3>Data in plain language</h3><ul>
+<li>One new migration (51), additive and forward-only.</li>
+<li>A new <b>company_profiles</b> table with two rows: Plant (seeded from your current Company profile) and Project.</li>
+<li>The Project row stores the chosen customer's <b>id</b> only as a link. Nothing is written to the customer table or to any load, payment or project.</li>
+<li>If the customer is renamed, the header uses the saved header details and the link follows the id. If archived, a warning shows and the header still prints.</li>
+<li>Each project can remember its default header (plant or project). No stored choice means Plant Company.</li>
+<li>The signer is a link to an Authorized signer. No second signature is stored.</li>
+<li>Old receipts keep the header snapshot they were printed with.</li>
+</ul></div></div>
+
+</div></body></html>

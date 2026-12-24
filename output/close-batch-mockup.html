@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Close a batch by hand - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:900px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.col{width:390px;max-width:100%}.cap{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.batch{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}.bh{display:flex;justify-content:space-between;gap:10px;padding:12px 14px}.bn{font-size:16px;font-weight:700;color:var(--navy)}.bs{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}.chip.use{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.wait{background:var(--amberbg);border-color:#e8cf95;color:var(--amber)}
+.bb{padding:0 14px 12px}.fig{display:flex;gap:16px;font-size:13px;margin-bottom:8px}.fig b{display:block;font-size:16px;color:var(--navy)}
+.btn{display:block;width:100%;min-height:48px;border-radius:14px;border:0;background:var(--orange);color:#fff;font:700 15px inherit;margin-top:8px}.btn.sec{background:#fff;border:2px solid var(--navy);color:var(--navy)}.btn.warn{background:#fff;border:2px solid var(--orange);color:var(--orange)}
+.sheet{background:#fff;border:2px solid var(--orange);border-radius:18px;padding:14px}.sheet h3{margin:0 0 4px;color:var(--navy);font-size:17px}.sheet p{margin:0 0 10px;color:var(--muted);font-size:13px}
+.left{background:var(--amberbg);border:1px solid #e8cf95;border-radius:12px;padding:10px 12px;margin-bottom:10px;color:var(--amber);font-weight:700}
+label{display:block;font-size:12px;font-weight:700;color:var(--navy);margin:8px 0 4px}.field{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:46px}.ph{color:#9aa3ac}
+.note{background:#EEF2F7;border-radius:12px;padding:10px 12px;font-size:12px;color:var(--navy);margin-top:10px}
+.line{border-top:1px solid var(--line);padding:8px 14px;font-size:12px;color:var(--muted)}.line b{color:var(--ink)}
+.chip.done{background:#E8EAED;border-color:#c9ced4;color:#4a5560}
+</style></head><body>
+<div class="top"><h1>Close a batch by hand</h1><p>One button, the same on Bitumen, Diesel and every Stock item. You close the batch yourself, even if a little is left. The leftover is saved with your reason, so nothing disappears. Choose a type to see its words.</p>
+<div class="tabs" id="tabs"><button aria-pressed="true" data-t="bit">Bitumen</button><button aria-pressed="false" data-t="die">Diesel</button><button aria-pressed="false" data-t="stk">Stock (Cement)</button></div></div>
+<div class="stage">
+<div class="col"><p class="cap">1 · The batch in use</p><div class="phone"><div class="ptitle" data-k="title"></div>
+<div class="batch"><div class="bh"><div><div class="bn" data-k="b1"></div><div class="bs" data-k="b1s"></div></div><span class="chip use">Open · In use</span></div>
+<div class="bb"><div class="fig"><div><b data-k="del"></b>Delivered</div><div><b data-k="used"></b>Used</div><div><b data-k="rem"></b>Left</div></div>
+<button class="btn sec">Edit</button><button class="btn warn">Close this batch</button></div></div>
+<div class="batch"><div class="bh"><div><div class="bn" data-k="b2"></div><div class="bs" data-k="b2s"></div></div><span class="chip wait">Open · Waiting</span></div>
+<div class="bb"><button class="btn">Use this batch first</button><button class="btn warn">Close this batch</button></div></div></div></div>
+
+<div class="col"><p class="cap">2 · Press "Close this batch"</p><div class="phone"><div class="ptitle" data-k="b1"></div>
+<div class="sheet"><h3>Close this batch?</h3><p>It will show Closed and no more will be taken from it.</p>
+<div class="left" data-k="leftover"></div>
+<label>Date closed *</label><div class="field">17 Oct 2026 ▾ <span class="ph">(calendar)</span></div>
+<label>Reason *</label><div class="field"><span class="ph">For example: tank changed, new delivery started</span></div>
+<div class="note" data-k="next"></div>
+<button class="btn">Close batch</button><button class="btn sec">Cancel</button></div></div></div>
+
+<div class="col"><p class="cap">3 · After closing</p><div class="phone"><div class="ptitle" data-k="title"></div>
+<div class="batch"><div class="bh"><div><div class="bn" data-k="b1"></div><div class="bs" data-k="b1s"></div></div><span class="chip done">Closed</span></div>
+<div class="bb"><div class="fig"><div><b data-k="del"></b>Delivered</div><div><b data-k="used2"></b>Used</div><div><b data-k="rem0"></b>Left</div></div>
+<div class="left" data-k="leftrec"></div></div>
+<div class="line"><b>17 Oct 2026</b> · Closed by hand with <span data-k="lo"></span> left · "Tank changed"</div>
+<div class="bb" style="padding-top:8px"><button class="btn sec">Reopen this batch</button></div></div>
+<div class="batch"><div class="bh"><div><div class="bn" data-k="b2"></div><div class="bs" data-k="b2s"></div></div><span class="chip use">Open · In use</span></div></div></div></div>
+</div>
+<script>
+const D={
+bit:{title:'Bitumen batches',b1:'Batch BIT-002',b1s:'Arrived 3 Oct 2026 · Supplier A',b2:'Batch BIT-003',b2s:'Arrived 15 Oct 2026 · Supplier A',del:'20,000 kg',used:'19,880 kg',used2:'19,880 kg',rem:'120 kg',rem0:'0 kg',leftover:'120 kg are left in this batch',leftrec:'120 kg left over, closed by hand',lo:'120 kg',next:'Next in use: BIT-003 (the next open batch). Or press "Use this batch first" on another one later.'},
+die:{title:'Diesel batches',b1:'Batch DSL-007',b1s:'Arrived 3 Oct 2026 · Tank',b2:'Batch DSL-008',b2s:'Arrived 15 Oct 2026 · Tank',del:'5,000 L',used:'4,940 L',used2:'4,940 L',rem:'60 L',rem0:'0 L',leftover:'60 L are left in this batch',leftrec:'60 L left over, closed by hand',lo:'60 L',next:'Next in use: DSL-008 (the next open batch). Fills after today take from it.'},
+stk:{title:'Cement · batches',b1:'Batch CEM-004',b1s:'Arrived 3 Oct 2026 · Supplier B',b2:'Batch CEM-005',b2s:'Arrived 15 Oct 2026 · Supplier B',del:'6,000 kg',used:'5,850 kg',used2:'5,850 kg',rem:'150 kg',rem0:'0 kg',leftover:'150 kg are left in this batch',leftrec:'150 kg left over, closed by hand',lo:'150 kg',next:'Next in use: CEM-005 (the next open batch). Loads after today take from it.'}};
+function show(t){document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=D[t][e.dataset.k]});document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
+document.getElementById('tabs').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};show('bit');
+</script></body></html>

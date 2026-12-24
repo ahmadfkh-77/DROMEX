@@ -1,0 +1,96 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supplier Totals PDF - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;color:#1F2933;font-size:8.5pt;line-height:1.4;background:#E4E1DA;margin:0;padding:8mm}
+.callout{max-width:210mm;margin:0 auto 6mm;background:#FFF3D8;border-left:4px solid #C84B31;padding:3mm 4mm;font-size:9.5pt}
+.callout li{margin:1mm 0}
+.label{max-width:210mm;margin:8mm auto 2mm;font-weight:700;color:#173F67;font-size:11pt}.label span{font-weight:400;color:#5A6570}
+.page{background:#fff;max-width:210mm;min-height:297mm;margin:0 auto 4mm;padding:14mm 14mm 18mm;box-shadow:0 1px 6px rgba(0,0,0,.25);position:relative}
+:root{--navy:#173F67;--or:#C84B31;--grp:#EAF0F6;--soft:#F5F7FA;--line:#D5DDE5;--cell:#9FB0C2}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm}
+.logo{display:inline-block;width:26mm;height:13mm;background:var(--navy);color:#E9803A;font:700 13pt Georgia,serif;text-align:center;line-height:13mm}
+.co{font-weight:700;margin-top:1.5mm;font-size:9.5pt}.contact{font-size:8pt;color:#52606D}
+h1{margin:0;font-size:20pt;color:var(--navy);text-align:right;font-weight:700}
+.who{text-align:right;font-size:12pt;font-weight:800;margin-top:1mm}
+.sub{text-align:right;color:#52606D;font-size:8.5pt;margin-top:1mm}
+.rule{border:none;border-top:.8mm solid var(--or);margin:4mm 0 3mm}
+table{width:100%;border-collapse:collapse}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.muted{color:#6B7681;font-size:7.5pt}
+.box{border:.35mm solid var(--cell);margin:0 0 5mm;background:#fff}
+.meta{display:flex;flex-wrap:wrap}.meta div{flex:1 1 25%;padding:2.4mm 3.5mm;border-right:.35mm solid var(--cell)}.meta div:last-child{border-right:none}
+.meta small,.fig small{display:block;font-size:6.8pt;letter-spacing:.7px;color:#52606D;text-transform:uppercase;font-weight:700}
+.meta b{font-size:9pt;color:#1F2933}
+.boxh{padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:var(--navy);background:var(--grp);border-bottom:.35mm solid var(--cell);display:flex;justify-content:space-between}
+.boxh span{font-weight:400;text-transform:none;letter-spacing:0;color:#3E4C59}
+.fig{display:flex;flex-wrap:wrap}.fig div{flex:1 1 20%;padding:2.6mm 3.5mm;border-right:.35mm solid var(--cell)}.fig div:last-child{border-right:none}
+.fig b{font-size:13pt;color:var(--navy)}.fig i{font-style:normal;color:#52606D;font-size:7.5pt;display:block}
+.bar{display:flex;align-items:baseline;gap:3mm;background:var(--navy);color:#fff;padding:2.7mm 3.5mm;border-bottom:.8mm solid var(--or)}
+.bar .n{font-weight:700;font-size:11pt}.bar .t{flex:1;font-weight:700;font-size:11.5pt}.bar .r{font-size:8.5pt;color:#DCE6F0}
+.body{padding:2mm 3.5mm 3.5mm}
+h3{font-size:8.5pt;color:var(--navy);margin:3mm 0 1mm;text-transform:uppercase;letter-spacing:.5px}
+th{text-align:left;font-size:7pt;color:var(--navy);font-weight:700;padding:1.5mm 1.5mm;border-bottom:.45mm solid var(--navy);vertical-align:bottom}
+td{padding:1.6mm 1.5mm;border-bottom:.2mm solid var(--line);vertical-align:top}
+tbody tr:nth-child(even):not(.tot) td{background:var(--soft)}
+tr.tot td{font-weight:700;color:var(--navy);background:var(--soft);border-top:.45mm solid var(--navy);border-bottom:none}
+.ln{font-weight:700;color:var(--navy)}
+.pfoot{position:absolute;left:14mm;right:14mm;bottom:8mm;display:flex;justify-content:space-between;color:#6B7681;font-size:7.5pt;border-top:.3mm solid var(--cell);padding-top:2mm}
+.run{display:flex;justify-content:space-between;color:#52606D;font-size:7.5pt;border-bottom:.3mm solid var(--cell);padding-bottom:2mm;margin-bottom:5mm}
+.notes{color:#52606D;font-size:7.5pt;margin-top:5mm}.notes h4{margin:0;color:var(--navy);text-transform:uppercase;letter-spacing:.5px;font-size:7.5pt}.notes ol{margin:1mm 0 0;padding-left:4mm}
+</style></head><body>
+
+<div class="callout"><b>Mockup - the supplier "Totals" PDF in the new look (nothing is built yet).</b> The same family as the Company Totals PDF you approved (treatment 1), applied to what one supplier delivered. Same content, same order; only the styling and a few clarity changes:
+<ul>
+<li><b>Header:</b> your logo and company on the left, <b>Totals</b> with the supplier's name in bold on the right, a thin orange rule. The filters (Period, Materials, Destinations, Prices) become one bordered row of labelled cells instead of loose text.</li>
+<li><b>"Received from this supplier"</b> is its own box: one cell per material with its quantity and number of loads (it was a row of rounded pills).</li>
+<li><b>One box per destination</b> (project or company site) with the navy bar and orange rule, the loads table inside, and the <b>totals per material as Total rows</b> under the loads (they were pills). The destination name is in the bar's table header, so it repeats on every page.</li>
+<li><b>Diesel</b> keeps its own box and its own litres (never added to tons or m³), with a Total row.</li>
+<li><b>Notes</b> at the end as a numbered list; <b>Page x of y</b> and a running title on every page. Square corners, no number badges, no pills. Figures and rules are unchanged: units are never mixed, unpriced shows as Unpriced, cancelled loads are left out.</li></ul>
+Sample: Al-Nour Quarry, 3 destinations' worth of data (two shown), diesel on page 2.</div>
+
+<div class="label">Page 1</div>
+<div class="page">
+  <div class="head"><div><span class="logo">DROMEX</span><div class="co">DROMEX S.A.R.L</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div><div><h1>Totals</h1><div class="who">Al-Nour Quarry</div><div class="sub">19 Oct 2026 · 10:30</div></div></div>
+  <hr class="rule">
+  <div class="box meta"><div><small>Period</small><b>3 Sep 2026 – 29 Sep 2026</b></div><div><small>Materials</small><b>All materials</b></div><div><small>Destinations</small><b>All destinations</b></div><div><small>Prices</small><b>Not shown</b></div></div>
+
+  <div class="box"><div class="boxh">Received from this supplier <span>4 loads</span></div>
+   <div class="fig"><div><small>Base course</small><b>81 t</b><i>3 loads</i></div><div><small>Sand</small><b>12 m³</b><i>1 load</i></div></div></div>
+
+  <div class="box"><table>
+   <thead><tr><td colspan="7" style="padding:0;border:none"><div class="bar"><span class="n">1</span><span class="t">Ain Qana - Jbaa <span style="font-weight:400;font-size:8.5pt;color:#DCE6F0">· Project</span></span><span class="r">3 loads</span></div></td></tr>
+   <tr><th style="width:15%">Load</th><th style="width:13%">Date, time</th><th style="width:14%">Material</th><th style="width:22%">Driver · truck</th><th style="width:9%">Ticket</th><th class="num" style="width:11%">Quantity</th><th style="width:16%">Status</th></tr></thead>
+   <tbody>
+    <tr><td><span class="ln">SUP-00021</span></td><td>3 Sep 2026<div class="muted">09:10</div></td><td>Base course</td><td>Supplier delivering</td><td>4471</td><td class="num">20 t</td><td><b>Active</b></td></tr>
+    <tr><td><span class="ln">SUP-00022</span></td><td>5 Sep 2026<div class="muted">11:40</div></td><td>Sand</td><td>Mahmoud doughman<div class="muted">M358645</div></td><td>4480</td><td class="num">12 m³</td><td><b>Active</b></td></tr>
+    <tr><td><span class="ln">SUP-00027</span></td><td>17 Sep 2026<div class="muted">08:25</div></td><td>Base course</td><td>Supplier delivering<div class="muted">T-1</div></td><td>Not recorded</td><td class="num">21 t</td><td><b>Corrected</b><div class="muted">Quantity changed</div></td></tr>
+    <tr class="tot"><td colspan="5">Total · Base course · 2 loads</td><td class="num">41 t</td><td></td></tr>
+    <tr class="tot"><td colspan="5">Total · Sand · 1 load</td><td class="num">12 m³</td><td></td></tr>
+   </tbody></table></div>
+
+  <div class="box"><table>
+   <thead><tr><td colspan="7" style="padding:0;border:none"><div class="bar"><span class="n">2</span><span class="t">Yard B <span style="font-weight:400;font-size:8.5pt;color:#DCE6F0">· Company site</span></span><span class="r">1 load</span></div></td></tr>
+   <tr><th style="width:15%">Load</th><th style="width:13%">Date, time</th><th style="width:14%">Material</th><th style="width:22%">Driver · truck</th><th style="width:9%">Ticket</th><th class="num" style="width:11%">Quantity</th><th style="width:16%">Status</th></tr></thead>
+   <tbody>
+    <tr><td><span class="ln">SUP-00031</span></td><td>29 Sep 2026<div class="muted">13:05</div></td><td>Base course</td><td>Supplier delivering</td><td>4502</td><td class="num">40 t</td><td><b>Active</b></td></tr>
+    <tr class="tot"><td colspan="5">Total · Base course · 1 load</td><td class="num">40 t</td><td></td></tr>
+   </tbody></table></div>
+  <div class="pfoot"><span>DROMEX S.A.R.L · Totals · Al-Nour Quarry</span><span>Page 1 of 2</span></div>
+</div>
+
+<div class="label">Page 2</div>
+<div class="page" style="min-height:150mm">
+  <div class="run"><span><b>DROMEX S.A.R.L</b> · Totals · Al-Nour Quarry</span><span>19 Oct 2026 · 10:30</span></div>
+  <div class="box"><table>
+   <thead><tr><td colspan="4" style="padding:0;border:none"><div class="bar"><span class="n">D</span><span class="t">Diesel delivered <span style="font-weight:400;font-size:8.5pt;color:#DCE6F0">· litres only</span></span><span class="r">2 batches</span></div></td></tr>
+   <tr><th style="width:28%">Date</th><th style="width:30%">Batch</th><th style="width:24%">Invoice</th><th class="num" style="width:18%">Litres</th></tr></thead>
+   <tbody>
+    <tr><td>3 Sep 2026</td><td><span class="ln">DSL-2026-00004</span></td><td>9981</td><td class="num">2,000 L</td></tr>
+    <tr><td>21 Sep 2026</td><td><span class="ln">DSL-2026-00007</span></td><td>Not recorded</td><td class="num">1,500 L</td></tr>
+    <tr class="tot"><td colspan="3">Total diesel</td><td class="num">3,500 L</td></tr>
+   </tbody></table></div>
+  <div class="notes"><b>Notes</b><ol><li>Quantities are added only to the same unit; different units are never added together. Litres are never added to tons or m³.</li><li>Cancelled loads are not included.</li><li>This PDF is an export only: it changes no record.</li></ol></div>
+  <div class="pfoot"><span>DROMEX S.A.R.L · Totals · Al-Nour Quarry</span><span>Page 2 of 2</span></div>
+</div>
+
+<div class="callout" style="margin-top:6mm"><b>With prices on,</b> the loads table gains <b>Price</b> and <b>Total</b> columns, each destination box ends with its amount, "Unpriced" is shown for a load with no price (never $0), and the page goes landscape if the table needs the width, as today. <b>A steel supplier</b> also gets the Pieces, Length per bar and Meters columns and the "Steel summary" box, in the same style. Tell me what to change, or approve it and I will plan the build.</div>
+</body></html>

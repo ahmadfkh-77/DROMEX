@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waste history and diesel colours - mockup</title>
+<style>
+:root{--orange:#C84B31;--teal:#087F8C;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--cream2:#F5F2EC;--line:#E4DED3;--muted:#65717D;--tealsoft:#DDF7F5;--amber:#9A6200;--amber-bg:#FFF4DC;--amber-line:#F1CF83;--red:#B3261E}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+body.bw .stage{filter:grayscale(1)}
+.top{max-width:1200px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0;color:var(--muted);max-width:860px}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
+.tabs button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.tabs .bwbtn{border-color:#555;color:#333;margin-left:auto}.tabs .bwbtn[aria-pressed=true]{background:#333;color:#fff}
+.stage{max-width:1200px;margin:0 auto;padding:16px;display:flex;gap:26px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+[data-g][hidden]{display:none!important}
+.cap{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--cream2);border-radius:30px;border:8px solid #1b1b1f;padding:16px 14px 24px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:22px;font-weight:800;color:var(--ink);margin:2px 0 10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.chip{min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;display:inline-flex;align-items:center;font-weight:700;font-size:13px}.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.field{min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600;margin-bottom:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}.tile b{display:block;font-size:22px;color:var(--navy)}.tile small{color:var(--muted);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.day{background:#fff;border:1px solid #E8DED0;border-radius:16px;margin:10px 0;overflow:hidden}
+.dayhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;cursor:default}
+.dayhead .d{font-weight:800;font-size:15px}.dayhead .t{color:var(--muted);font-size:13px}.dayhead .t b{color:var(--navy);font-size:17px}
+.mark{width:26px;height:26px;border-radius:8px;background:var(--cream2);display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);margin-left:8px}
+.body{border-top:1px solid #E8DED0;padding:4px 14px 10px}
+.proj{padding:10px 0 4px;border-top:1px solid #F0E9DC}.proj:first-child{border-top:0}
+.pname{color:var(--orange);font-weight:800;font-size:15px}.psite{color:var(--orange);font-weight:700;font-size:13px}
+.tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin-right:6px;font-style:normal}
+.drv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dotted #E4DED3;font-size:14px}.drv span:last-child{font-weight:800;font-variant-numeric:tabular-nums}
+.ptotal{display:flex;justify-content:space-between;padding:6px 0 2px;font-weight:800;color:var(--navy)}
+.card{background:#fff;border:1px solid #E8DED0;border-radius:16px;padding:14px;margin:10px 0}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.grand{display:flex;justify-content:space-between;background:var(--navy);color:#fff;border-radius:12px;padding:10px 12px;font-weight:800;margin-top:8px}
+.note{font-size:12px;color:var(--muted)}
+.pg{width:720px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.22);padding:26px 28px 16px;font-family:Arial,sans-serif;font-size:11px;color:#17212B;margin-bottom:14px}
+.pg .head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #C84B31;padding-bottom:8px}.pg .head b{font-size:13px;color:#173F67}.pg h1{margin:0;font-size:20px;color:#173F67;text-align:right}.pg .small{color:#5A6570;font-size:10px}
+.band{background:#173F67;color:#FFF8ED;font-weight:800;letter-spacing:.06em;padding:5px 8px;margin:12px 0 0;font-size:10.5px}
+.key{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 2px;font-size:10px;color:#444;border:1px solid #E3DBCD;border-radius:6px;padding:5px 8px;background:#FBF9F4}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+.pg table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:3px}.pg th{text-align:left;color:#173F67;font-size:8.5px;border-bottom:1.5px solid #173F67;padding:4px 5px;text-transform:uppercase;letter-spacing:.04em}.pg td{padding:4px 5px;border-bottom:1px solid #EAE3D7;vertical-align:top}.pg .num{text-align:right;font-variant-numeric:tabular-nums}
+.pg tr.tot td{font-weight:800;border-top:1.5px solid #17212B;background:#F5F5F5}.pg tr.sub td{font-weight:800;color:#173F67;background:#EAF1F6}
+.pg .dayline{display:flex;justify-content:space-between;margin:12px 0 2px;padding:5px 8px;background:#F5F2EC;border-left:4px solid #173F67;font-weight:800}
+.pg .pn{color:#C84B31;font-weight:800;font-size:12px}.pg .sn{color:#C84B31;font-weight:700;font-size:11px}.pg .ty{font-size:8px;letter-spacing:.08em;color:#444;font-style:normal;font-weight:700;margin-right:5px}
+.pg h3{margin:9px 0 0;padding:5px 4px 3px;border-bottom:1.5px solid #173F67;font-size:11.5px}
+.foot{display:flex;justify-content:space-between;color:#5A6570;font-size:9px;margin-top:12px;border-top:1px solid #ddd;padding-top:4px}
+.side{max-width:360px}.box{background:#fff;border:1px solid #e4ded3;border-radius:14px;padding:14px;margin-bottom:12px}.box h3{margin:0 0 6px;font-size:14px;color:var(--navy)}.box ul{margin:6px 0 0 18px;padding:0}
+.ask{background:#FDECEA;border:1px solid #F3B4AE;border-radius:14px;padding:14px;margin-bottom:12px}.ask h3{margin:0 0 6px;color:#B42318;font-size:14px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.sw span{padding:4px 10px;border-radius:8px;color:#fff;font-weight:800;font-size:12px}
+</style></head><body>
+<div class="top"><h1>Waste history and diesel colours - mockup</h1>
+<p>Updated: no colour key and no symbol; project and site names share one colour; the diesel PDF shows several projects and sites. Drawn from your description (I could not see boards 12 and 13); assumptions are listed on tab 6. Totals are <b>counts of dumps</b> (a waste dump has no quantity or unit). The site line is the <b>project's own location</b>. Nothing is built.</p>
+<div class="tabs"><button aria-pressed="true" data-t="a">1 Waste history by day</button><button aria-pressed="false" data-t="b">2 Period totals per driver</button><button aria-pressed="false" data-t="c">3 Waste history PDF</button><button aria-pressed="false" data-t="d">4 Diesel report PDF</button><button aria-pressed="false" data-t="e">5 Diesel screen</button><button aria-pressed="false" data-t="f">6 Colours and questions</button><button class="bwbtn" id="bw" aria-pressed="false">Show in black and white</button></div></div>
+
+<div class="stage" data-g="a"><div><p class="cap">Waste Dump Tracking › History</p><div class="phone"><div class="eyebrow">PROJECT OPERATIONS</div><div class="ptitle">Waste dump history</div>
+<div class="field">All projects<small>▾</small></div>
+<div class="chips"><span class="chip on">This week</span><span class="chip">This month</span><span class="chip">Custom range</span></div>
+<div class="row2"><div class="tile"><small>Dumps</small><b>29</b></div><div class="tile"><small>Days</small><b>3</b></div></div>
+<p class="note" style="margin:8px 4px">Mon 5 Oct – Sun 11 Oct 2026 · newest day first · cancelled dumps are not counted</p>
+<div class="day"><div class="dayhead"><span class="d">Mon 12 Oct 2026<span class="mark">−</span></span><span class="t">Day total <b>14</b></span></div><div class="body">
+<div class="proj"><div class="pname">Zebdine - Choukine Road</div><div class="psite"><span class="tag">SITE</span>Nabatieh</div><div class="drv"><span>Ali kazem</span><span>5 dumps</span></div><div class="drv"><span>Mohamad mohsen</span><span>3 dumps</span></div><div class="ptotal"><span>Project total</span><span>8</span></div></div>
+<div class="proj"><div class="pname">Ain Qana - Jbaa</div><div class="psite"><span class="tag">SITE</span>Ain Qana</div><div class="drv"><span>Mahmoud doughman</span><span>4 dumps</span></div><div class="drv"><span>Ali kazem</span><span>2 dumps</span></div><div class="ptotal"><span>Project total</span><span>6</span></div></div></div></div>
+<div class="day"><div class="dayhead"><span class="d">Sat 10 Oct 2026<span class="mark">+</span></span><span class="t">Day total <b>9</b></span></div></div>
+<div class="day"><div class="dayhead"><span class="d">Fri 9 Oct 2026<span class="mark">+</span></span><span class="t">Day total <b>6</b></span></div></div>
+<p class="note" style="margin:8px 4px">Tap a day to open or close it. The newest day opens first. A dump with no driver is listed under "No driver".</p></div></div>
+<div class="side"><div class="box"><h3>What changes in the screen</h3><ul><li>One group per day, newest first, with the day total on the right.</li><li>Inside a day: each project with its location under it, both in orange, then each driver's dumps and the project total (navy).</li><li>History now covers all projects at once, with a project filter; today it is one project at a time.</li></ul></div><div class="box"><h3>Unchanged</h3><ul><li>The one-tap +1 counters and the dump detail screen.</li><li>Cancelled dumps stay visible there, marked, and never count.</li></ul></div></div></div>
+
+<div class="stage" data-g="b" hidden><div><p class="cap">Bottom of the same screen</p><div class="phone"><div class="eyebrow">PROJECT OPERATIONS</div><div class="ptitle">Waste dump history</div>
+<div class="card"><h3>Period totals per driver</h3><p class="note" style="margin:0 0 6px">Mon 5 Oct – Sun 11 Oct 2026 · dumps in each project</p>
+<div class="proj"><div class="pname">Zebdine - Choukine Road</div><div class="psite"><span class="tag">SITE</span>Nabatieh</div><div class="drv"><span>Ali kazem</span><span>12</span></div><div class="drv"><span>Mohamad mohsen</span><span>9</span></div><div class="ptotal"><span>Project total</span><span>21</span></div></div>
+<div class="proj"><div class="pname">Ain Qana - Jbaa</div><div class="psite"><span class="tag">SITE</span>Ain Qana</div><div class="drv"><span>Mahmoud doughman</span><span>4</span></div><div class="drv"><span>Ali kazem</span><span>2</span></div><div class="ptotal"><span>Project total</span><span>6</span></div></div>
+<div class="proj"><div class="pname">Zrariyeh</div><div class="psite"><span class="tag">SITE</span>Zrariyeh</div><div class="drv"><span>Mahmoud doughman</span><span>2</span></div><div class="ptotal"><span>Project total</span><span>2</span></div></div>
+<div class="grand"><span>All projects, all drivers</span><span>29 dumps</span></div></div>
+<div class="card"><h3>Each driver, all projects</h3><div class="drv"><span>Ali kazem</span><span>14</span></div><div class="drv"><span>Mohamad mohsen</span><span>9</span></div><div class="drv"><span>Mahmoud doughman</span><span>6</span></div><p class="note" style="margin:6px 0 0">14 + 9 + 6 = 29. Optional card; say if you do not want it.</p></div></div></div>
+<div class="side"><div class="box"><h3>Same numbers, checked</h3><ul><li>Day totals 14 + 9 + 6 = 29.</li><li>Project totals 21 + 6 + 2 = 29.</li><li>The card follows the date filter (this week, this month or a custom range).</li></ul></div></div></div>
+
+<div class="stage" data-g="c" hidden><div><p class="cap">Waste dump history PDF · new export, A4</p><div class="pg">
+<div class="head"><div><b>DROMEX S.A.R.L.</b><br><span class="small">Kfour-Nabatieh · +9613062293</span></div><div><h1>Waste Dump History</h1><span class="small">Mon 5 Oct – Sun 11 Oct 2026 · exported Mon 12 Oct 2026, 14:51</span></div></div>
+<div class="dayline"><span>Mon 12 Oct 2026</span><span>Day total · 14 dumps</span></div>
+<div style="margin:6px 0 0"><span class="ty">PROJECT</span><span class="pn">Zebdine - Choukine Road</span><br><span class="ty" style="margin-left:0">SITE</span><span class="sn">Nabatieh</span></div>
+<table><colgroup><col style="width:60%"/><col style="width:40%"/></colgroup><thead><tr><th>Driver</th><th class="num">Dumps</th></tr></thead><tbody><tr><td>Ali kazem</td><td class="num">5</td></tr><tr><td>Mohamad mohsen</td><td class="num">3</td></tr><tr class="sub"><td>Project total</td><td class="num">8</td></tr></tbody></table>
+<div style="margin:8px 0 0"><span class="ty">PROJECT</span><span class="pn">Ain Qana - Jbaa</span><br><span class="ty">SITE</span><span class="sn">Ain Qana</span></div>
+<table><colgroup><col style="width:60%"/><col style="width:40%"/></colgroup><thead><tr><th>Driver</th><th class="num">Dumps</th></tr></thead><tbody><tr><td>Mahmoud doughman</td><td class="num">4</td></tr><tr><td>Ali kazem</td><td class="num">2</td></tr><tr class="sub"><td>Project total</td><td class="num">6</td></tr></tbody></table>
+<div class="dayline"><span>Sat 10 Oct 2026</span><span>Day total · 9 dumps</span></div><p class="small" style="margin:2px 0">… the same layout for each day …</p>
+<div class="band">PERIOD TOTALS PER DRIVER</div>
+<div style="margin:6px 0 0"><span class="ty">PROJECT</span><span class="pn">Zebdine - Choukine Road</span> · <span class="ty">SITE</span><span class="sn">Nabatieh</span></div>
+<table><colgroup><col style="width:60%"/><col style="width:40%"/></colgroup><thead><tr><th>Driver</th><th class="num">Dumps</th></tr></thead><tbody><tr><td>Ali kazem</td><td class="num">12</td></tr><tr><td>Mohamad mohsen</td><td class="num">9</td></tr><tr class="sub"><td>Project total</td><td class="num">21</td></tr></tbody></table>
+<table style="margin-top:8px"><colgroup><col style="width:60%"/><col style="width:40%"/></colgroup><tbody><tr class="tot"><td>All projects, all drivers</td><td class="num">29 dumps</td></tr></tbody></table>
+<p class="small" style="margin:6px 0 0">Cancelled dumps are not included. Export only, no records changed.</p>
+<div class="foot"><span>DROMEX S.A.R.L. · Waste Dump History</span><span>Page 1 of 2</span></div></div></div>
+<div class="side"><div class="box"><h3>Same grouping as the screen</h3><ul><li>Day, project (with its site), driver, project total, then the period totals per driver.</li><li>Column widths come from the content (the shared rule), headings repeat on every page.</li><li>It follows the date filter of the screen.</li></ul></div></div></div>
+
+<div class="stage" data-g="d" hidden><div><p class="cap">Diesel Batch Report PDF · project and site in one colour, several of each</p><div class="pg">
+<div class="head"><div><b>DROMEX S.A.R.L.</b><br><span class="small">Kfour-Nabatieh · +9613062293</span></div><div><h1>Diesel Batch Report</h1><span class="small">DSL-2026-00001 · Invoice not recorded</span></div></div>
+<div class="band">SUPPLIER DIESEL DELIVERIES</div>
+<h3><span class="ty">SUPPLIER</span><b style="color:#173F67">Khayat Al Sabouri</b></h3>
+<table><colgroup><col style="width:34%"/><col style="width:26%"/><col style="width:20%"/><col style="width:20%"/></colgroup><thead><tr><th>Date</th><th>Batch</th><th>Invoice</th><th class="num">Litres</th></tr></thead><tbody><tr><td>Wed 7 Oct 2026</td><td><b style="color:#173F67">DSL-2026-00001</b> (opening stock)</td><td>not recorded</td><td class="num">3303 L</td></tr><tr class="tot"><td colspan="3">Supplier total · 1 batch</td><td class="num">3303 L</td></tr></tbody></table>
+<div class="band">PROJECTS</div>
+<h3><span class="ty">PROJECT</span><span class="pn" style="font-size:12px">Ain Qana - Jbaa</span></h3><table><colgroup><col style="width:30%"/><col style="width:22%"/><col style="width:14%"/><col style="width:22%"/><col style="width:12%"/></colgroup><thead><tr><th>Date</th><th>Equipment</th><th>Type</th><th>Source</th><th class="num">Litres</th></tr></thead><tbody><tr><td>Mon 12 Oct 2026 · 10:40</td><td>M319355</td><td>Truck</td><td>Tank · DSL-2026-00001</td><td class="num">20 L</td></tr><tr><td>Mon 12 Oct 2026 · 10:41</td><td>Bobcat</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">72 L</td></tr><tr class="tot"><td colspan="4">Project total</td><td class="num">92 L</td></tr></tbody></table>
+<h3><span class="ty">PROJECT</span><span class="pn" style="font-size:12px">Zebdine - Choukine Road</span></h3><table><colgroup><col style="width:30%"/><col style="width:22%"/><col style="width:14%"/><col style="width:22%"/><col style="width:12%"/></colgroup><thead><tr><th>Date</th><th>Equipment</th><th>Type</th><th>Source</th><th class="num">Litres</th></tr></thead><tbody><tr><td>Mon 12 Oct 2026 · 10:37</td><td>Excavator</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">80 L</td></tr><tr><td>Mon 12 Oct 2026 · 10:38</td><td>M355965</td><td>Truck</td><td>Tank · DSL-2026-00001</td><td class="num">37 L</td></tr><tr><td>Sat 10 Oct 2026 · 08:54</td><td>Excavator</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">75 L</td></tr><tr class="tot"><td colspan="4">Project total</td><td class="num">192 L</td></tr></tbody></table>
+<h3><span class="ty">PROJECT</span><span class="pn" style="font-size:12px">Zrariyeh</span></h3><table><colgroup><col style="width:30%"/><col style="width:22%"/><col style="width:14%"/><col style="width:22%"/><col style="width:12%"/></colgroup><thead><tr><th>Date</th><th>Equipment</th><th>Type</th><th>Source</th><th class="num">Litres</th></tr></thead><tbody><tr><td>Thu 8 Oct 2026 · 08:11</td><td>Site Gallons</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">85 L</td></tr><tr><td>Thu 8 Oct 2026 · 11:24</td><td>M355965</td><td>Truck</td><td>Tank · DSL-2026-00001</td><td class="num">100 L</td></tr><tr class="tot"><td colspan="4">Project total</td><td class="num">185 L</td></tr></tbody></table>
+<div class="band">COMPANY SITES</div>
+<h3><span class="ty">SITE</span><span class="sn" style="font-size:12px">Yard B</span></h3><table><colgroup><col style="width:30%"/><col style="width:22%"/><col style="width:14%"/><col style="width:22%"/><col style="width:12%"/></colgroup><thead><tr><th>Date</th><th>Equipment</th><th>Type</th><th>Source</th><th class="num">Litres</th></tr></thead><tbody><tr><td>Sat 10 Oct 2026 · 08:54</td><td>Excavator</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">75 L</td></tr><tr class="tot"><td colspan="4">Site total</td><td class="num">75 L</td></tr></tbody></table>
+<h3><span class="ty">SITE</span><span class="sn" style="font-size:12px">Crusher Site</span></h3><table><colgroup><col style="width:30%"/><col style="width:22%"/><col style="width:14%"/><col style="width:22%"/><col style="width:12%"/></colgroup><thead><tr><th>Date</th><th>Equipment</th><th>Type</th><th>Source</th><th class="num">Litres</th></tr></thead><tbody><tr><td>Fri 9 Oct 2026 · 09:55</td><td>Excavator</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">60 L</td></tr><tr><td>Fri 9 Oct 2026 · 10:45</td><td>Grader</td><td>Machine</td><td>Tank · DSL-2026-00001</td><td class="num">150 L</td></tr><tr class="tot"><td colspan="4">Site total</td><td class="num">210 L</td></tr></tbody></table>
+<div class="band" style="margin-top:12px">BATCH TOTALS</div>
+<table><colgroup><col style="width:40%"/><col style="width:15%"/><col style="width:15%"/><col style="width:15%"/><col style="width:15%"/></colgroup><thead><tr><th>Batch</th><th class="num">Delivered</th><th class="num">Filled</th><th class="num">Adj.</th><th class="num">Remaining</th></tr></thead><tbody><tr><td><b style="color:#173F67">DSL-2026-00001</b><br><span class="small">Khayat Al Sabouri · Wed 7 Oct 2026</span></td><td class="num">3,303 L</td><td class="num">3,006 L</td><td class="num">0 L</td><td class="num">297 L</td></tr></tbody></table>
+<div class="foot"><span>DROMEX S.A.R.L. · Diesel Batch Report · DSL-2026-00001</span><span>Page 1 of 3</span></div></div></div>
+<div class="side"><div class="box"><h3>Rules shown here</h3><ul><li>Project names and site names are the same orange, with no symbol.</li><li>A site is its own destination, listed under COMPANY SITES, never inside a project.</li><li>The words PROJECT and SITE stay beside each name, so black and white still tells them apart. Press "Show in black and white" above.</li><li>Batch and supplier titles, totals and headings stay navy or black. No colour key.</li></ul></div></div></div>
+
+<div class="stage" data-g="e" hidden><div><p class="cap">Diesel batch screen (same colours)</p><div class="phone"><div class="eyebrow">FUEL</div><div class="ptitle">DSL-2026-00001</div>
+<div class="day"><div class="dayhead"><span class="d">Mon 12 Oct 2026</span><span class="t">Day total <b>209 L</b></span></div><div class="body">
+<div class="proj"><div style="color:var(--navy);font-size:11px;font-weight:900;letter-spacing:.08em">PROJECT</div><div class="pname">Ain Qana - Jbaa</div><div class="drv"><span>M319355 · Truck</span><span>20 L</span></div><div class="drv"><span>Bobcat · Machine</span><span>72 L</span></div><div class="ptotal"><span>Project total</span><span>92 L</span></div></div>
+<div class="proj"><div style="color:var(--navy);font-size:11px;font-weight:900;letter-spacing:.08em">SITE</div><div class="pname" style="font-size:15px">Yard B</div><div class="drv"><span>Excavator · Machine</span><span>75 L</span></div><div class="ptotal"><span>Site total</span><span>75 L</span></div></div></div></div>
+<p class="note" style="margin:8px 4px">Project and site names share one colour, with no symbol; the words PROJECT and SITE stay above each name. A site is its own destination, not part of a project.</p></div></div></div>
+
+<div class="stage" data-g="f" hidden><div style="max-width:700px">
+<div class="box"><h3>Colours (existing theme tokens)</h3><div class="sw"><span style="background:#C84B31">Project and site names · colors.brand #C84B31</span><span style="background:#173F67">Titles and totals · colors.navy #173F67</span></div><p class="note">No new colour is needed. Project and site are told apart by the words PROJECT and SITE next to each name. Contrast of orange on white: 4.7:1.</p></div>
+<div class="ask"><h3>Assumptions I made, please correct</h3><ol style="margin:6px 0 0 18px;padding:0"><li>Totals are <b>counts of dumps</b>, not m³ (the record has no quantity or unit).</li><li>The site line is the <b>project's location</b>; the alternative is the free-text dump location.</li><li>Days are <b>collapsed</b> with the newest day open; the alternative is all open.</li><li>Weeks run <b>Monday to Sunday</b>.</li><li>"Period totals per driver" has an extra card "Each driver, all projects" (optional).</li><li>A dump with no driver is listed under "No driver".</li></ol></div>
+<div class="box"><h3>Not changing</h3><ul><li>Totals, filters and cancelled-record rules; the Daily Report and Project Completion dump lists; no database change.</li></ul></div></div></div>
+
+<script>
+const tabs=[...document.querySelectorAll('.tabs button[data-t]')];
+tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-g]').forEach(g=>g.hidden=g.dataset.g!==b.dataset.t);}));
+const bw=document.getElementById('bw');bw.addEventListener('click',()=>{const on=bw.getAttribute('aria-pressed')!=='true';bw.setAttribute('aria-pressed',on);document.body.classList.toggle('bw',on);});
+</script></body></html>

@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Company Totals customer filter mockup</title><style>
+*{box-sizing:border-box}body{font-family:Arial,'Noto Naskh Arabic',sans-serif;background:#ECE7DD;color:#17212B;margin:0;padding:24px}
+h1{font-size:18px;color:#173F67;margin:0 0 4px}p.note{color:#5A6570;margin:0 0 16px;max-width:1000px;font-size:13px}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}.cap{font-size:11px;font-weight:700;color:#C84B31;margin:0 0 6px;text-transform:uppercase;letter-spacing:.4px}
+.phone{width:360px;background:#F7F4EE;border:8px solid #17212B;border-radius:28px;padding:14px 12px 18px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:13px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.back{width:30px;height:30px;border-radius:15px;background:#fff;border:1px solid #D9D2C3;display:flex;align-items:center;justify-content:center}.top h2{margin:0;font-size:17px;color:#173F67;flex:1}
+.filter{background:#fff;border:1px solid #D9D2C3;border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.cp{font-size:10px;font-weight:700;color:#5A6570;text-transform:uppercase}.filter b{display:block;font-size:13px}.chev{color:#C84B31;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.chip{background:#EEF3F8;color:#173F67;border-radius:12px;padding:3px 10px;font-size:11.5px;font-weight:700}.chip i{font-style:normal;color:#C84B31;margin-left:4px}
+.card{background:#fff;border:1px solid #D9D2C3;border-radius:16px;margin-bottom:10px;overflow:hidden}.ch{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}.ch b{font-size:14px}
+.pm{width:28px;height:28px;border-radius:14px;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.fig{display:flex;gap:8px;padding:0 12px 10px;flex-wrap:wrap}.fc{background:#EEF3F8;border-radius:10px;padding:6px 10px;min-width:100px}.fc span{display:block;font-size:9.5px;font-weight:700;color:#173F67;text-transform:uppercase}.fc b{font-size:15px}.fc.u{background:#F6F0E6}.fc.u span{color:#6E4B1F}
+.src{border-top:1px solid #EEE8DC;padding:8px 12px;display:flex;justify-content:space-between;font-size:12px}.src span{color:#5A6570}
+.sheet{background:#fff;border:1px solid #D9D2C3;border-radius:16px;padding:12px;margin:0}.sheet h3{margin:0 0 8px;color:#173F67;font-size:15px}
+.fld{border:1px solid #D9D2C3;border-radius:10px;padding:8px 10px;margin-bottom:8px}.fld span{display:block;font-size:10px;font-weight:700;color:#5A6570;text-transform:uppercase}.fld b{font-size:13px}
+.search{border:1px solid #173F67;border-radius:10px;padding:8px 10px;margin-bottom:6px;color:#5A6570}
+.opt{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #EEE8DC}.cb{width:20px;height:20px;border-radius:5px;border:2px solid #9AA3AB;flex:0 0 20px;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.cb.on{background:#C84B31;border-color:#C84B31}.opt small{color:#5A6570;display:block;font-size:11px}.opt.sp{background:#FFF8E5}
+.btn{background:#C84B31;color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:700;margin-top:8px}.quiet{border:1px solid #173F67;color:#173F67;border-radius:12px;padding:9px;text-align:center;font-weight:700;margin-top:6px;background:#fff}
+.mut{color:#5A6570;font-size:11.5px}
+</style></head><body>
+<h1>(c) Company Totals with the customer filter (mockup, not the app)</h1>
+<p class="note">The customer filter sits with the existing filters under <b>Covering</b>, closed by default. Several customers can be ticked. <b>No customer / Internal</b> is its own option, so those loads stay reachable. With none ticked, the screen behaves exactly as today. Totals, drill-down, and the PDF/Excel export all follow it, and the export lists the chosen customers in its filter line. The same control is added to Company Load Totals, and to Project Totals only for projects that have loads for more than one customer (a project has exactly one customer, so otherwise it is hidden). Units are never mixed.</p>
+<div class="row">
+
+<div><div class="cap">1 · Filters open: pick customers</div>
+<div class="phone"><div class="top"><div class="back">‹</div><h2>Company Totals</h2></div>
+<div class="filter"><div><span class="cp">Covering</span><b>1 Sep 2026 – 5 Oct 2026</b></div><span class="chev">Filters ▴</span></div>
+<div class="sheet"><h3>Customer</h3>
+<div class="search">Search customers…</div>
+<div class="opt"><div class="cb on">✓</div><div><b>Al Amal Contracting</b><small>3 projects · 5 loads</small></div></div>
+<div class="opt"><div class="cb on">✓</div><div><b>شركة النور للمقاولات</b><small>1 project · 2 loads</small></div></div>
+<div class="opt"><div class="cb"></div><div><b>Beirut Builders</b><small>2 projects · 9 loads</small></div></div>
+<div class="opt sp"><div class="cb"></div><div><b>No customer / Internal</b><small>Own company projects and loads with no customer</small></div></div>
+<div class="mut" style="margin:8px 0 2px">2 selected · works together with the date range, project, item, series and status filters.</div>
+<div class="btn">Apply</div><div class="quiet">Clear customers</div></div></div></div>
+
+<div><div class="cap">2 · Filter applied</div>
+<div class="phone"><div class="top"><div class="back">‹</div><h2>Company Totals</h2></div>
+<div class="filter"><div><span class="cp">Covering</span><b>1 Sep 2026 – 5 Oct 2026</b></div><span class="chev">Filters ▾ 1 active</span></div>
+<div class="chips"><span class="chip">Customers: Al Amal Contracting, شركة النور <i>×</i></span></div>
+<div class="card"><div class="ch"><b>Asphalt, Base Course</b><div class="pm">+</div></div><div class="fig"><div class="fc"><span>Delivered</span><b>54.500 t</b></div><div class="fc u"><span>Used</span><b>Not recorded</b></div></div></div>
+<div class="card"><div class="ch"><b>Asphalt, Binder</b><div class="pm">+</div></div><div class="fig"><div class="fc"><span>Delivered</span><b>20.000 t</b></div></div></div>
+<div class="card"><div class="ch"><b>Sand</b><div class="pm">+</div></div><div class="fig"><div class="fc"><span>Delivered</span><b>12.000 m³</b></div></div></div>
+<div class="mut">Supplier deliveries are hidden while a customer is chosen: they are not delivered to a customer.</div>
+<div class="quiet" style="margin-top:10px">Export PDF</div></div></div>
+
+<div><div class="cap">3 · Drill-down follows the filter</div>
+<div class="phone"><div class="top"><div class="back">‹</div><h2>Asphalt, Base Course</h2></div>
+<div class="chips"><span class="chip">Customers: Al Amal Contracting, شركة النور</span></div>
+<div class="card"><div class="fig" style="padding-top:10px"><div class="fc"><span>Delivered</span><b>54.500 t</b></div></div>
+<div class="src"><b>Highway Link</b><span>36.500 t · 2 loads</span></div><div class="src"><b>Retaining Wall B</b><span>18.000 t · 1 load</span></div></div>
+<div class="mut">Material → Project → Company loads → original record. Same pattern as today.</div>
+<div class="card" style="margin-top:10px;padding:10px 12px"><b>PDF filter line</b><div class="mut" style="margin-top:4px">1 Sep 2026 to 5 Oct 2026 · Customers: Al Amal Contracting, شركة النور للمقاولات · Without prices</div></div>
+</div></div>
+</div></body></html>

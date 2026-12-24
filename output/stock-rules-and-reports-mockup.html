@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stock usage rules and reports - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC;--red:#B3261E;--redbg:#FBE9E7}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:1000px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}.card .hint{font-size:12px;color:var(--muted);margin:-4px 0 8px}
+.lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 3px}.field{border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;background:#fff;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}.field.hot{border:2px solid var(--orange)}
+.seg{display:flex;gap:6px}.seg span{flex:1;text-align:center;border:1px solid var(--navy);border-radius:12px;min-height:44px;padding:11px 4px;font-weight:600;color:var(--navy);background:#fff;font-size:13px}.seg span.on{background:var(--navy);color:#fff}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.row.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
+.btn{display:block;text-align:center;background:var(--orange);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:13px;margin-top:10px}.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}.chip.g{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.a{background:var(--amberbg);border-color:#E8CB8A;color:var(--amber)}.chip.r{background:var(--redbg);border-color:#EBB5B0;color:var(--red)}
+.tank{background:var(--navy);color:var(--cream);border-radius:16px;padding:14px 16px;margin-bottom:10px}.tank small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#D5E4EF;font-weight:700}.tank b{font-size:26px;font-weight:900}.tank span{font-size:12px;color:#D5E4EF;display:block}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item b{color:var(--navy)}.item .r{text-align:right}
+.split{margin:4px 0 0;padding:6px 8px;border-radius:10px;background:var(--cream);border:1px solid var(--line);font-size:12px}.split div{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
+.bar{height:8px;border-radius:99px;background:#E4E8EE;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--green)}
+.warn{background:var(--amberbg);border:1px solid #E8CB8A;color:var(--amber);border-radius:12px;padding:9px 11px;font-size:12px;font-weight:600;margin-bottom:10px}.warn b{display:block;margin-bottom:2px}
+.ok{background:var(--greenbg);border:1px solid #9fd2b3;color:var(--green);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:600;margin:0 0 10px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 12px;margin-bottom:6px;background:#fff}.pick.sel{border:2px solid var(--orange);background:var(--cream)}
+.calico{color:var(--navy);font-size:18px;line-height:1}.cal{background:#fff;border:2px solid var(--navy);border-radius:16px;padding:12px;margin-bottom:10px}.cal .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:800;color:var(--navy)}.cal .mh i{font-style:normal;border:1px solid var(--line);border-radius:10px;width:36px;height:36px;display:flex;align-items:center;justify-content:center}.cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal .g b{font-size:10px;color:var(--muted);padding:4px 0}.cal .g span{padding:9px 0;border-radius:10px;font-size:13px}.cal .g span.off{color:#b9b3a8}.cal .g span.mid{background:#FBE6DF}.cal .g span.end{background:var(--orange);color:#fff;font-weight:800}.cal .acts{display:flex;gap:8px;margin-top:8px}.cal .acts div{flex:1;text-align:center;border-radius:12px;padding:11px;font-weight:700;border:1px solid var(--navy);color:var(--navy)}.cal .acts div.go{background:var(--orange);border-color:var(--orange);color:#fff}.sheet{background:#fff;border:2px solid var(--navy);border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 -6px 20px rgba(20,38,58,.18)}
+.note{width:390px;max-width:100%;font-size:13px;background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}.note .q{margin-top:8px;background:var(--amberbg);border:1px solid #E8CB8A;border-radius:10px;padding:8px 10px;color:var(--amber);font-weight:600;font-size:12px}
+.paper{width:430px;max-width:100%;background:#fff;border:1px solid #bbb;padding:22px 22px 26px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:11.5px}.paper h2{margin:0;font-size:17px;color:var(--navy)}.paper .sub{color:var(--muted);font-size:11px;margin:2px 0 10px}.paper .hdr{display:flex;justify-content:space-between;border-bottom:2px solid var(--navy);padding-bottom:8px;margin-bottom:10px}.paper .co{font-weight:800;color:var(--navy)}
+.paper .tiles{display:flex;gap:6px;margin:8px 0}.paper .tiles div{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center}.paper .tiles b{display:block;font-size:14px;color:var(--navy)}
+.paper table{width:100%;border-collapse:collapse;margin:6px 0 10px}.paper th,.paper td{padding:4px 5px;border-bottom:1px solid #e6e1d8;text-align:right}.paper th:first-child,.paper td:first-child{text-align:left}.paper th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.paper h4{margin:10px 0 2px;font-size:12px;color:var(--navy)}.paper .foot{margin-top:10px;font-size:10px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px;display:flex;justify-content:space-between}
+</style></head><body>
+<div class="top"><h1>Stock: usage rules and reports</h1>
+<p>Two additions to the Stock page you already have. <b>Usage rules</b> take stock out for you from confirmed loads (for example 7 cement bags per m³ of ready-mix), and <b>reports</b> give a PDF per item or for all Stock. Names and numbers are examples only. Nothing is built from this yet.</p>
+<div class="tabs" role="group" aria-label="Screens">
+<button aria-pressed="true" data-t="r1">1 Stock list</button>
+<button aria-pressed="false" data-t="r2">2 New rule</button>
+<button aria-pressed="false" data-t="r3">3 Add materials</button>
+<button aria-pressed="false" data-t="r4">4 Item page after loads</button>
+<button aria-pressed="false" data-t="r5">5 Correct, adjust, history</button>
+<button aria-pressed="false" data-t="r6">6 Shortage and attention</button>
+<button aria-pressed="false" data-t="r7">7 Export PDF</button>
+<button aria-pressed="false" data-t="r8">8 The PDFs</button></div></div>
+
+<div class="stage" id="r1">
+<div><div class="cap">Stock list, with rules</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="card"><div class="item"><div><b>Bitumen</b><div class="muted">unchanged</div></div><span class="muted">›</span></div>
+<div class="item"><div><b>Fuel</b><div class="muted">unchanged</div></div><span class="muted">›</span></div>
+<div class="item"><div><b>Cement</b><div class="muted">2 open batches · 7 bags per m³ of Ready-mix C30</div></div><span class="chip g">312 bags</span></div>
+<div class="item"><div><b>Sand</b><div class="muted">2 open batches · 0.45 t per m³ of Ready-mix C30</div></div><span class="chip g">38.7 t</span></div>
+<div class="item"><div><b>Gravel</b><div class="muted">2 open batches · 0.80 t per m³ of Ready-mix C30</div></div><span class="chip g">60.8 t</span></div>
+<div class="item"><div><b>Engine oil</b><div class="muted">1 open batch · inventory only</div></div><span class="chip g">17 gal</span></div></div>
+<div class="btn">+ Add</div><div class="btn alt">Usage rules</div><div class="btn alt">Stock report (PDF)</div></div></div>
+<div><div class="cap">Usage rules</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Usage rules</div>
+<div class="card"><h3>Ready-mix concrete C30</h3><div class="muted">Per 1 m³ delivered · counting loads from 15 Oct 2026</div>
+<div class="item"><span>Cement</span><b>7 bags</b></div><div class="item"><span>Sand</span><b>0.45 t</b></div><div class="item"><span>Gravel</span><b>0.80 t</b></div>
+<span class="chip g">On</span> <span class="muted">3 loads counted so far</span></div>
+<div class="card"><div class="muted">Engine oil has no rule, so it stays inventory only.</div></div>
+<div class="btn">+ New rule</div></div></div>
+<div class="note"><b>What is new here</b><ul><li>An item with a rule says so under its name; an item without one says "inventory only".</li><li>Usage rules sit one tap away, and the PDF button is on the list.</li><li>Bitumen and Fuel are untouched.</li></ul></div></div>
+
+<div class="stage" id="r2" hidden>
+<div><div class="cap">New rule, step 1: the load</div><div class="phone"><div class="eyebrow">Usage rules</div><div class="ptitle">New rule</div>
+<div class="card"><span class="lbl" style="margin-top:0">When this item is delivered (from the Catalog)</span><div class="field hot">Ready-mix concrete C30 ▾</div>
+<span class="lbl">Rule is per</span><div class="field"><span>1</span><span class="muted">m³ <i>(the item's unit)</i></span></div>
+<span class="lbl">Count loads from</span><div class="field"><span>15 Oct 2026</span><span class="calico">&#9638;</span></div>
+<div class="muted" style="margin-top:6px">Picked on the calendar. Loads confirmed before this day are never touched.</div></div>
+<div class="card"><h3>Materials used</h3><div class="muted">None added yet. Pick them from your Stock items.</div><div class="btn alt">+ Add material</div></div>
+<div class="btn" style="opacity:.5">Save rule</div></div></div>
+<div><div class="cap">Which items can a rule watch?</div><div class="phone"><div class="eyebrow">Usage rules</div><div class="ptitle">Choose the load item</div>
+<div class="card"><span class="lbl" style="margin-top:0">Search</span><div class="field">mix</div>
+<div class="pick sel"><div><b>Ready-mix concrete C30</b><div class="muted">unit m³ · used on receipts</div></div><span class="chip g">Selected</span></div>
+<div class="pick"><div><b>Ready-mix concrete C25</b><div class="muted">unit m³ · used on receipts</div></div></div>
+<div class="pick"><div><b>Asphalt Mix – Base</b><div class="muted">unit t · Bitumen already uses this</div></div><span class="chip a">Bitumen</span></div></div></div></div>
+<div class="note"><b>Step 1</b><ul><li>The rule is attached to a load item you already sell on receipts, such as a concrete type. One rule per item.</li><li>The "per" quantity is in that item's unit, so it matches how loads are counted (m³ here).</li><li>Items that Bitumen already watches are marked, so one load never takes from two systems by accident.</li></ul>
+<div class="q">Decision for you: one rule per concrete type (C25 and C30 each get their own), as drawn here?</div></div></div>
+
+<div class="stage" id="r3" hidden>
+<div><div class="cap">Add materials from your Stock</div><div class="phone"><div class="eyebrow">Usage rules</div><div class="ptitle">Add material</div>
+<div class="card"><span class="lbl" style="margin-top:0">Material (a Stock item)</span><div class="field">ce</div>
+<div class="pick sel"><div><b>Cement</b><div class="muted">unit: bags · on hand 410</div></div><span class="chip g">Selected</span></div>
+<div class="pick"><div><b>Cement, white</b><div class="muted">unit: bags · on hand 20</div></div></div>
+<div class="btn alt">+ Add to Stock first (not in the list)</div>
+<span class="lbl">Amount per 1 m³ of Ready-mix C30</span><div class="field hot">7 <span class="muted">bags</span></div>
+<div class="muted" style="margin-top:4px">The unit comes from the Stock item.</div>
+<div class="btn">Add to rule</div></div></div></div>
+<div><div class="cap">The rule with all three</div><div class="phone"><div class="eyebrow">Usage rules</div><div class="ptitle">Ready-mix concrete C30</div>
+<div class="card"><h3>Materials per 1 m³</h3>
+<div class="item"><span><b>Cement</b></span><span><span class="chip g">7 bags</span> <span class="muted">Edit</span></span></div>
+<div class="item"><span><b>Sand</b></span><span><span class="chip g">0.45 t</span> <span class="muted">Edit</span></span></div>
+<div class="item"><span><b>Gravel</b></span><span><span class="chip g">0.80 t</span> <span class="muted">Edit</span></span></div>
+<div class="btn alt">+ Add material</div></div>
+<div class="card"><h3>Check with a quantity</h3><span class="lbl" style="margin-top:0">Example load</span><div class="field">8 m³</div>
+<div class="row"><span>Cement</span><b>56 bags</b></div><div class="row"><span>Sand</span><b>3.6 t</b></div><div class="row"><span>Gravel</span><b>6.4 t</b></div></div>
+<div class="btn">Save rule</div></div></div>
+<div class="note"><b>Step 2</b><ul><li>Materials are only picked from your Stock items. A missing material is added to Stock first, then chosen.</li><li>You enter how much of each goes into 1 m³; the unit is fixed by the Stock item.</li><li>A live check shows what an example load would use.</li><li>A rule with no materials cannot be saved.</li></ul></div></div>
+
+<div class="stage" id="r4" hidden>
+<div><div class="cap">Cement page: what is left and where it went</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Cement</div>
+<div class="tank"><small>On hand</small><b>312 bags</b><span>Rule: 7 bags per m³ of Ready-mix C30</span></div>
+<div class="card"><h3>Batches, oldest used first</h3>
+<div class="item"><div><b>CEM-0001</b><div class="muted">received 3 Oct · 300 bags</div><div class="bar"><i style="width:0%"></i></div></div><div class="r"><span class="chip">closed</span><div class="muted">0 left</div></div></div>
+<div class="item"><div><b>CEM-0002</b><div class="muted">received 12 Oct · 350 bags</div><div class="bar"><i style="width:89%"></i></div></div><div class="r"><span class="chip g">in use</span><div class="muted">312 left</div></div></div></div>
+<div class="card"><h3>Usage rule</h3><div class="row"><span>Ready-mix concrete C30</span><b>7 bags / m³</b></div><div class="btn alt">Edit rule</div></div></div></div>
+<div><div class="cap">Uses recorded, by load and by hand</div><div class="phone"><div class="eyebrow">Cement</div><div class="ptitle">Uses recorded</div>
+<div class="card"><h3>16 Oct 2026</h3>
+<div class="item"><div><b>Load 0413</b> <span class="chip a">From a load</span><div class="muted">6 m³ × 7 bags per m³</div><div class="split"><div><span>CEM-0001</span><b>4</b></div><div><span>CEM-0002</span><b>38</b></div></div></div><b>−42</b></div>
+<div class="item"><div><b>Load 0412</b> <span class="chip a">From a load</span><div class="muted">8 m³ × 7 bags per m³</div><div class="split"><div><span>CEM-0001</span><b>56</b></div></div></div><b>−56</b></div>
+<div class="item"><div><b>Used by hand</b> <span class="chip">By hand</span><div class="muted">Wall panels, east yard</div><div class="split"><div><span>CEM-0002</span><b>10</b></div></div></div><b>−10</b></div>
+<div class="row tot"><span>Total used today</span><b>108 bags</b></div></div></div></div>
+<div class="note"><b>After loads are confirmed</b><ul><li>Each confirmed load of the rule's item takes its materials out for you, oldest batch first, carrying on into the next batch (Load 0413 above).</li><li>Every row says where it came from: a load, with the rate used, or by hand.</li><li>A cancelled load puts its materials back; corrected loads add or remove the difference.</li><li>Counting happens whenever Stock is opened, so nothing changes in Make Receipt.</li></ul></div></div>
+
+<div class="stage" id="r5" hidden>
+<div><div class="cap">Real amount differs from the rule</div><div class="phone"><div class="eyebrow">Cement · Load 0412</div><div class="ptitle">Adjust the amount</div>
+<div class="card"><div class="row"><span>By the rule</span><b>56 bags</b></div><span class="lbl">Cement actually used</span><div class="field hot">55 <span class="muted">bags</span></div>
+<span class="lbl">Reason *</span><div class="field">Counted the empty bags</div>
+<div class="muted" style="margin-top:6px">Changes this load only, and shows as adjusted. The rule is not changed.</div><div class="btn">Save adjustment</div></div>
+<div class="card"><h3>History of this load's cement</h3><div class="row"><span>16 Oct · by the rule</span><b>−56</b></div><div class="row"><span>16 Oct · adjusted (counted the empty bags)</span><b>+1</b></div><div class="row tot"><span>Net</span><b>−55 bags</b></div></div></div></div>
+<div><div class="cap">Changing a rule later</div><div class="phone"><div class="eyebrow">Usage rules</div><div class="ptitle">Cement in C30</div>
+<div class="card"><span class="lbl" style="margin-top:0">Cement per 1 m³</span><div class="field hot">6.5 <span class="muted">bags</span></div>
+<span class="lbl">Applies to loads from</span><div class="field"><span>2 Nov 2026</span><span class="calico">&#9638;</span></div><div class="btn">Save rule</div></div>
+<div class="card"><h3>Rule history</h3><div class="row"><span>from 15 Oct 2026</span><b>7 bags / m³</b></div><div class="row"><span>from 2 Nov 2026</span><b>6.5 bags / m³</b></div>
+<div class="muted">Picked on the calendar. Loads already counted keep the rate they were counted with.</div></div></div></div>
+<div class="note"><b>Nothing is rewritten</b><ul><li>An adjustment is a separate line with a reason, never an edit of the original.</li><li>A rule change starts from the date you choose; earlier loads keep their rate.</li><li>If a load is later corrected to 9 m³, only the difference (1 m³ of materials) is added.</li></ul></div></div>
+
+<div class="stage" id="r6" hidden>
+<div><div class="cap">When stock is not enough</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="warn"><b>Needs attention · 2</b>The loads below were made. Nothing was blocked.</div>
+<div class="card"><div class="item"><div><b>Cement</b><div class="muted">Load 0415 · 8 m³ needs 56 bags</div></div><span class="chip r">Short by 31</span></div>
+<div class="muted" style="margin-bottom:8px">25 bags were on hand and were taken. The rest is counted when you record a delivery.</div>
+<div class="item"><div><b>Sand</b><div class="muted">Load 0416 · counted in tons, the rule is per m³</div></div><span class="chip a">Not counted</span></div>
+<div class="muted">Add a conversion for this item, or use sand by hand.</div></div>
+<div class="card"><div class="item"><div><b>Gravel</b><div class="muted">2 open batches · rule on</div></div><span class="chip g">60.8 t</span></div></div></div></div>
+<div><div class="cap">After a delivery arrives</div><div class="phone"><div class="eyebrow">Cement</div><div class="ptitle">Add batch</div>
+<div class="ok">Batch CEM-0003 saved. 31 bags were counted for Load 0415 from it.</div>
+<div class="tank"><small>On hand</small><b>269 bags</b><span>300 received − 31 short from Load 0415</span></div>
+<div class="card"><div class="row"><span>Load 0415</span><span class="chip g">Fully counted</span></div><div class="split"><div><span>CEM-0002 (before)</span><b>25</b></div><div><span>CEM-0003</span><b>31</b></div></div></div></div></div>
+<div class="note"><b>Never blocks a load</b><ul><li>A load is always allowed. If stock is short, what exists is taken and the shortage is shown, then filled automatically when a delivery arrives.</li><li>A load that cannot be counted (a different unit from the rule) is listed, not guessed.</li><li>Stock can show a negative figure only in this attention list, never in the totals.</li></ul></div></div>
+
+<div class="stage" id="r7" hidden>
+<div><div class="cap">Stock report, whole list</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock report (PDF)</div>
+<div class="card"><h3>Export PDF</h3><div class="hint">One page per item, or a summary of everything.</div>
+<span class="lbl" style="margin-top:0">What</span><div class="seg"><span class="on">All items</span><span>One item</span></div>
+<span class="lbl">From</span><div class="field"><span>10 Oct 2026</span><span class="calico">&#9638;</span></div><span class="lbl">To</span><div class="field"><span>16 Oct 2026</span><span class="calico">&#9638;</span></div>
+<span class="lbl">Prices in the PDF</span><div class="seg"><span class="on">Without prices</span><span>With prices</span></div>
+<span class="lbl">Header company</span><div class="field"><span>Plant Company</span><span>▾</span></div>
+<div class="btn">Export PDF</div></div></div></div>
+<div><div class="cap">One item: Cement</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Cement</div>
+<div class="card"><h3>Export PDF</h3><div class="hint">A report of this item: batches, uses and what is left.</div>
+<span class="lbl" style="margin-top:0">Period</span><div class="seg"><span>Today</span><span>This week</span><span class="on">Custom</span></div>
+<span class="lbl">From</span><div class="field"><span>10 Oct 2026</span><span class="calico">&#9638;</span></div><span class="lbl">To</span><div class="field"><span>16 Oct 2026</span><span class="calico">&#9638;</span></div>
+<span class="lbl">Prices in the PDF</span><div class="seg"><span class="on">Without prices</span><span>With prices</span></div>
+<div class="btn alt">Export PDF</div></div></div></div>
+<div><div class="cap">Tapping a date opens the calendar</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Pick the dates</div><div class="cal"><div class="mh"><i>&#8249;</i><span>October 2026</span><i>&#8250;</i></div><div class="g"><b>S</b><b>M</b><b>T</b><b>W</b><b>T</b><b>F</b><b>S</b><span></span><span></span><span></span><span></span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="end">10</span><span class="mid">11</span><span class="mid">12</span><span class="mid">13</span><span class="mid">14</span><span class="mid">15</span><span class="end">16</span><span class="off">17</span><span class="off">18</span><span class="off">19</span><span class="off">20</span><span class="off">21</span><span class="off">22</span><span class="off">23</span><span class="off">24</span><span class="off">25</span><span class="off">26</span><span class="off">27</span><span class="off">28</span><span class="off">29</span><span class="off">30</span><span class="off">31</span></div><div class="muted" style="margin-top:8px">From 10 Oct, to 16 Oct. Days after today cannot be chosen. Pick the same day twice for a single day.</div><div class="acts"><div>Cancel</div><div class="go">Use these dates</div></div></div></div></div>
+<div class="note"><b>Same pattern as the diesel and bitumen reports</b><ul><li>From and To are picked on the calendar, the same picker the other screens use (no typing). A single day is both dates the same.</li><li>Without prices is the default; with prices adds price and amount columns, and VAT only where a batch has it.</li><li>The Header company picker works as on the other PDFs.</li><li>Cancelled batches and uses are listed as cancelled and never counted.</li></ul></div></div>
+
+<div class="stage" id="r8" hidden>
+<div><div class="cap">Item report: Cement</div><div class="paper"><div class="hdr"><div><div class="co">Plant Company</div><div class="sub">Stock Report · Cement</div></div><div class="sub" style="text-align:right">10 Oct – 16 Oct 2026<br>Prices excluded</div></div>
+<div class="tiles"><div><span>Received</span><b>650 bags</b></div><div><span>Used</span><b>338 bags</b></div><div><span>On hand</span><b>312 bags</b></div></div>
+<h4>Batches</h4><table><tr><th>Batch</th><th>Received</th><th>Supplier</th><th>Qty</th><th>Used</th><th>Left</th></tr>
+<tr><td>CEM-0001</td><td>3 Oct</td><td>Al Salam</td><td>300</td><td>300</td><td>0</td></tr><tr><td>CEM-0002</td><td>12 Oct</td><td>Al Salam</td><td>350</td><td>38</td><td>312</td></tr></table>
+<h4>Uses</h4><table><tr><th>Date</th><th>Source</th><th>Batch</th><th>Qty</th></tr>
+<tr><td>16 Oct</td><td>Load 0413 · 6 m³ × 7</td><td>CEM-0001 / 0002</td><td>42</td></tr><tr><td>16 Oct</td><td>Load 0412 · 8 m³ × 7 (adjusted 55)</td><td>CEM-0001</td><td>55</td></tr><tr><td>16 Oct</td><td>By hand · Wall panels</td><td>CEM-0002</td><td>10</td></tr></table>
+<div class="foot"><span>Rule: 7 bags per m³ of Ready-mix C30</span><span>Page 1 of 1</span></div></div></div>
+<div><div class="cap">Summary of all Stock</div><div class="paper"><div class="hdr"><div><div class="co">Plant Company</div><div class="sub">Stock Summary</div></div><div class="sub" style="text-align:right">10 Oct – 16 Oct 2026<br>Prices excluded</div></div>
+<table><tr><th>Item</th><th>Unit</th><th>Received</th><th>Used</th><th>On hand</th><th>Open batches</th></tr>
+<tr><td>Cement</td><td>bags</td><td>650</td><td>338</td><td>312</td><td>1</td></tr><tr><td>Sand</td><td>t</td><td>70.0</td><td>31.3</td><td>38.7</td><td>1</td></tr><tr><td>Gravel</td><td>t</td><td>100.0</td><td>39.2</td><td>60.8</td><td>2</td></tr><tr><td>Engine oil</td><td>gal</td><td>20</td><td>3</td><td>17</td><td>1</td></tr></table>
+<div class="sub">Each unit is shown on its own. Bags, tons and gallons are never added together.</div>
+<h4>Needs attention</h4><div class="sub">Cement · Load 0415 short by 31 bags (filled when CEM-0003 arrived).</div>
+<div class="foot"><span>Bitumen and Fuel have their own reports</span><span>Page 1 of 1</span></div></div></div>
+<div class="note"><b>The PDFs</b><ul><li>An item report: totals, batches and every use with its source, including the rule and any adjustment.</li><li>A summary: one line per item, each unit separate.</li><li>With prices, price and amount columns appear, and VAT only where a batch has it.</li><li>Bitumen and Fuel keep their own reports.</li></ul>
+<div class="q">Question: do you also want an Excel workbook like the Supplier reports, or is the PDF enough for now?</div></div></div>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create sheet: before and after - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC;--teal:#1F6F78;--tealbg:#E3F1F2;--plum:#6B4A8A;--plumbg:#EFE8F5}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:1000px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}.cap.bad{color:var(--amber)}.cap.good{color:var(--green)}
+.phone{width:390px;max-width:100%;background:#8c9aa6;border-radius:30px;border:8px solid #1b1b1f;padding:0;box-shadow:0 14px 34px rgba(20,38,58,.25);overflow:hidden;height:760px;display:flex;flex-direction:column;justify-content:flex-end}
+.dim{flex:1;background:rgba(8,27,45,.55)}
+.sheet{background:var(--bg);border-radius:26px 26px 0 0;padding:14px 14px 18px;display:flex;flex-direction:column;gap:11px;max-height:92%;overflow:hidden}
+.handle{width:48px;height:5px;border-radius:3px;background:#C6BFB4;align-self:center}
+.head{display:flex;gap:10px;align-items:flex-start}.head .t{flex:1}.eyebrow{font-size:10px;font-weight:900;letter-spacing:.14em;color:var(--orange)}.title{font-size:23px;font-weight:900;color:var(--ink);margin-top:2px}.hint{font-size:11px;color:var(--muted);line-height:1.35;margin-top:3px}
+.close{width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--navy);flex:none}
+.ctx{background:var(--navy);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;color:#fff}.ctx small{display:block;font-size:10px;font-weight:900;letter-spacing:.12em;color:#D5E4EF}.ctx b{font-size:17px}.ctx span.h{display:block;font-size:11px;color:#D5E4EF}.ctx .chg{margin-left:auto;font-weight:800;font-size:13px;white-space:nowrap}
+.list{display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.act{display:flex;align-items:center;gap:12px;border-radius:15px;padding:12px 14px;min-height:60px}.act .n{font-weight:900;font-size:15px;min-width:26px}.act .tt{flex:1}.act b{display:block;font-size:15px}.act small{font-size:11px;opacity:.85}.act .ar{font-size:22px}
+.act.o{background:var(--orange);color:#fff}.act.nv{background:var(--navy);color:#fff}.act.cr{background:#fff;color:var(--ink);border:1px solid var(--line)}.act.cr .n{color:var(--orange)}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 12px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--navy)}
+.ctxbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 12px}.ctxbar .nm{flex:1;min-width:0}.ctxbar small{display:block;font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--muted)}.ctxbar b{color:var(--navy);font-size:15px}.ctxbar .chg{color:var(--orange);font-weight:800;font-size:13px}
+.sec{font-size:11px;font-weight:900;letter-spacing:.12em;color:var(--muted);margin:2px 2px -2px;display:flex;align-items:center;gap:8px}.sec i{flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:11px 12px;min-height:84px;display:flex;flex-direction:column;gap:6px;position:relative}
+.tile .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800}
+.tile b{font-size:14px;color:var(--ink);line-height:1.2}.tile small{font-size:11px;color:var(--muted);line-height:1.25}
+.g-orange .ic{background:#FBE6DF;color:var(--orange)}.g-navy .ic{background:#E1EAF3;color:var(--navy)}.g-teal .ic{background:var(--tealbg);color:var(--teal)}.g-plum .ic{background:var(--plumbg);color:var(--plum)}
+.tile.primary{grid-column:1 / -1;flex-direction:row;align-items:center;min-height:66px;border:2px solid var(--orange);background:var(--cream)}.tile.primary .tt{flex:1}
+.tag{position:absolute;top:8px;right:8px;font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px;background:var(--amberbg);color:var(--amber);border:1px solid #E8CB8A}
+.tile.off{opacity:.55}
+.recent{display:flex;gap:8px;overflow:hidden}
+.note{width:390px;max-width:100%;font-size:13px;background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
+.note.bad{border-color:var(--amber)}.note.good{border-color:var(--green)}
+.plus{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--orange);color:#fff;font-size:30px;font-weight:700;margin:14px auto 12px;box-shadow:0 6px 16px rgba(200,75,49,.4)}
+.home{flex:1;background:var(--bg);padding:14px;display:flex;flex-direction:column}.home .bar{margin-top:auto;display:flex;justify-content:space-around;align-items:center;background:#fff;border-radius:16px;padding:8px;color:var(--muted);font-size:12px}
+</style></head><body>
+<div class="top"><h1>The Create (+) screen: before and after</h1>
+<p>"Before" is exactly what the app shows today, taken from the code. "After" is the proposal. Both are the sheet that opens from the + button and asks what you are recording. Examples only, nothing is built.</p>
+<div class="tabs" role="group" aria-label="Screens">
+<button aria-pressed="true" data-t="b1">1 Before and after</button>
+<button aria-pressed="false" data-t="b2">2 After: no active project</button>
+<button aria-pressed="false" data-t="b3">3 After: the + button</button></div></div>
+
+<div class="stage" id="b1">
+<div><div class="cap bad">Before (today)</div><div class="phone"><div class="dim"></div><div class="sheet"><div class="handle"></div>
+<div class="head"><div class="t"><div class="eyebrow">CREATE</div><div class="title">What are you recording?</div><div class="hint">Choose one clear field action. DROMEX keeps the same project context where applicable.</div></div><div class="close">×</div></div>
+<div class="ctx"><div><small>ACTIVE PROJECT</small><b>Hassan Villa</b><span class="h">Hassan Contracting · Beirut</span></div><div class="chg">Change ›</div></div>
+<div class="list">
+<div class="act o"><span class="n">01</span><span class="tt"><b>Make Receipt</b><small>Create an outgoing load and its documents.</small></span><span class="ar">›</span></div>
+<div class="act nv"><span class="n">02</span><span class="tt"><b>Daily Report</b><small>Record today's work, people, materials, and photos.</small></span><span class="ar">›</span></div>
+<div class="act cr"><span class="n">03</span><span class="tt"><b>Scheduled Work</b><small>Add planned work under a project.</small></span><span class="ar">›</span></div>
+<div class="act nv"><span class="n">04</span><span class="tt"><b>Waste Dump</b><small>Use driver counters or record a one-off dump.</small></span><span class="ar">›</span></div>
+<div class="act cr"><span class="n">05</span><span class="tt"><b>Supplier Load</b><small>Record externally supplied items and cost.</small></span><span class="ar">›</span></div>
+<div class="act nv"><span class="n">06</span><span class="tt"><b>Fuel Delivery</b><small>Record fuel arriving into the tank.</small></span><span class="ar">›</span></div>
+<div class="act cr"><span class="n">07</span><span class="tt"><b>Equipment Fill</b><small>Record fuel issued to equipment and a project.</small></span><span class="ar">›</span></div></div>
+</div></div></div>
+<div><div class="cap good">After (proposed)</div><div class="phone"><div class="dim"></div><div class="sheet"><div class="handle"></div>
+<div class="head"><div class="t"><div class="eyebrow">CREATE</div><div class="title">What are you recording?</div></div><div class="close">×</div></div>
+<div class="ctxbar"><div class="nm"><small>PROJECT</small><b>Hassan Villa</b></div><div class="chg">Change</div></div>
+<div class="grid">
+<div class="tile primary g-orange"><div class="ic">▤</div><div class="tt"><b>Make Receipt</b><small>An outgoing load and its documents</small></div><span style="color:var(--orange);font-weight:900;font-size:20px">›</span></div>
+</div>
+<div class="sec">SITE WORK<i></i></div>
+<div class="grid">
+<div class="tile g-navy"><div class="ic">✎</div><b>Daily Report</b><small>Today's work, people, photos</small></div>
+<div class="tile g-navy"><div class="ic">☰</div><b>Scheduled Work</b><small>Plan work under a project</small></div>
+<div class="tile g-navy"><div class="ic">⇩</div><b>Waste Dump</b><small>Driver counters or one-off</small></div>
+<div class="tile g-navy"><div class="ic">!</div><b>Project Issue</b><small>A blocker or follow-up</small></div></div>
+<div class="sec">MATERIAL AND FUEL<i></i></div>
+<div class="grid">
+<div class="tile g-teal"><div class="ic">⛟</div><b>Supplier Load</b><small>Items from a supplier, with cost</small></div>
+<div class="tile g-teal"><div class="ic">⛽</div><b>Fuel Delivery</b><small>Fuel into the tank</small></div>
+<div class="tile g-teal"><div class="ic">⚙</div><b>Equipment Fill</b><small>Fuel to equipment</small></div>
+<div class="tile g-plum"><div class="ic">◎</div><b>Site Photo</b><small>Add to this project</small></div></div>
+</div></div></div>
+<div class="note good"><b>What changes</b><ul><li>Ten stacked cards that all look alike become three short groups: Make Receipt on top, then Site work, then Material and fuel.</li><li>Two columns of tiles with an icon, so the whole list is visible without scrolling much.</li><li>Colour now means a group, not just a stripe pattern. The numbers 01 to 10 go away.</li><li>The long sentence under the title and the big project card are replaced by one slim project line.</li><li>Nothing is removed: all ten actions are still there.</li></ul></div></div>
+
+<div class="stage" id="b2" hidden>
+<div><div class="cap good">After: no active project</div><div class="phone"><div class="dim"></div><div class="sheet"><div class="handle"></div>
+<div class="head"><div class="t"><div class="eyebrow">CREATE</div><div class="title">What are you recording?</div></div><div class="close">×</div></div>
+<div class="ctxbar"><div class="nm"><small>PROJECT</small><b style="color:var(--muted)">None chosen</b></div><div class="chg">Choose</div></div>
+<div class="grid"><div class="tile primary g-orange"><div class="ic">▤</div><div class="tt"><b>Make Receipt</b><small>An outgoing load and its documents</small></div><span style="color:var(--orange);font-weight:900;font-size:20px">›</span></div></div>
+<div class="sec">SITE WORK<i></i></div>
+<div class="grid">
+<div class="tile g-navy"><span class="tag">Needs project</span><div class="ic">✎</div><b>Daily Report</b><small>Today's work, people, photos</small></div>
+<div class="tile g-navy"><span class="tag">Needs project</span><div class="ic">☰</div><b>Scheduled Work</b><small>Plan work under a project</small></div>
+<div class="tile g-navy"><div class="ic">⇩</div><b>Waste Dump</b><small>Pick a location next</small></div>
+<div class="tile g-navy"><span class="tag">Needs project</span><div class="ic">!</div><b>Project Issue</b><small>A blocker or follow-up</small></div></div>
+<div class="sec">MATERIAL AND FUEL<i></i></div>
+<div class="grid">
+<div class="tile g-teal"><div class="ic">⛟</div><b>Supplier Load</b><small>Items from a supplier, with cost</small></div>
+<div class="tile g-teal"><div class="ic">⛽</div><b>Fuel Delivery</b><small>Fuel into the tank</small></div>
+<div class="tile g-teal"><div class="ic">⚙</div><b>Equipment Fill</b><small>Fuel to equipment</small></div>
+<div class="tile g-plum"><span class="tag">Needs project</span><div class="ic">◎</div><b>Site Photo</b><small>Add to a project</small></div></div>
+</div></div></div>
+<div class="note good"><b>No project chosen</b><ul><li>Tiles that need a project say so with a small label, instead of waiting until you try to save.</li><li>Tapping one asks you to choose the project first, then continues straight into it.</li><li>Waste Dump and Supplier Load do not need a project, because they can use a company site or no destination.</li></ul>
+<div style="margin-top:8px"><b>Open question:</b> which actions truly need a project today? I based the labels on the current screens, so please correct me.</div></div></div>
+
+<div class="stage" id="b3" hidden>
+<div><div class="cap bad">Before: the + button on Home</div><div class="phone"><div class="home"><div style="font-weight:800;color:var(--navy);font-size:18px">Home</div><div class="muted" style="color:var(--muted);font-size:12px;margin-top:4px">Command center</div><div style="flex:1"></div><div class="plus">+</div><div class="bar"><span>Home</span><span>Projects</span><span>Records</span><span>More</span></div></div></div></div>
+<div><div class="cap good">After: same button, clearer label</div><div class="phone"><div class="home"><div style="font-weight:800;color:var(--navy);font-size:18px">Home</div><div class="muted" style="color:var(--muted);font-size:12px;margin-top:4px">Command center</div><div style="flex:1"></div><div style="display:flex;justify-content:center;margin:14px 0 12px"><div class="pill" style="background:var(--orange);color:#fff;border-color:var(--orange);padding:12px 20px;font-size:15px;box-shadow:0 6px 16px rgba(200,75,49,.4)">+ Create</div></div><div class="bar"><span>Home</span><span>Projects</span><span>Records</span><span>More</span></div></div></div></div>
+<div class="note"><b>The button</b><ul><li>A round + with no words becomes a labelled + Create pill, so it is clear what it does.</li><li>It opens the same sheet.</li><li>Optional: this is a small change and can be left out if you prefer the round + button.</li></ul></div></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

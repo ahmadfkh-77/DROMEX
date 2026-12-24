@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Steel on supplier loads - Step 1 mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#14263A;--cream:#FFF8ED;--cream2:#F5F2EC;--white:#fff;--line:#E4DED3;--muted:#6B7280;--green:#1E7B45;--green-bg:#E7F4EC;--amber:#9A6200;--amber-bg:#FFF4DC;--amber-line:#F1CF83}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0;color:var(--muted);max-width:780px}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+[data-g][hidden]{display:none!important}
+.phone{width:390px;max-width:100%;background:var(--cream);border-radius:30px;border:8px solid #1b1b1f;padding:16px 14px 24px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}
+.ptitle{font-size:21px;font-weight:700;color:var(--navy);margin:2px 0 12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.step{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);margin-bottom:8px}
+.sn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px}
+.lbl{font-size:13px;font-weight:600;margin:8px 0 4px}.opt{font-weight:500;color:var(--muted);font-size:12px}
+.field{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600}
+.field.ph{color:#9aa0a8;font-weight:500}.field small{color:var(--muted);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{border:1.5px solid var(--navy);border-radius:14px;padding:12px;margin-bottom:10px;background:#FBFCFE}
+.item h4{margin:0 0 6px;font-size:14px;color:var(--navy);display:flex;justify-content:space-between;gap:8px}
+.item h4 span{font-size:12px;color:var(--muted);font-weight:600}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.tot b{font-variant-numeric:tabular-nums}
+.big{background:var(--navy);color:#FFF8ED;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}
+.big b{font-size:24px}.big small{color:#C9D6E6;display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.btn{min-height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;margin-top:8px;border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn.p{background:var(--orange);border-color:var(--orange);color:#fff}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber)}
+.chip.g{background:var(--green-bg);border-color:#9fd2b3;color:var(--green)}
+.grp{border-left:3px solid var(--orange);padding-left:10px;margin:6px 0 10px;font-size:12px;color:var(--muted)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1.5px solid var(--ink)}
+.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}.tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.sub td{font-weight:700;background:var(--cream2)}.tbl tr.grand td{font-weight:700;background:var(--navy);color:#fff;border:0}
+.tbl th.n{text-align:right}
+.page{width:620px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:26px 28px 20px;color:#111;min-height:760px}
+.page h2{margin:0;font-size:20px;color:var(--navy)}.page .meta{display:flex;justify-content:space-between;color:#555;font-size:12px;margin:2px 0 12px;border-bottom:2px solid var(--orange);padding-bottom:8px}
+.blk{margin:12px 0 4px;background:var(--navy);color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;display:flex;justify-content:space-between;font-size:13px}
+.foot{display:flex;justify-content:space-between;color:#777;font-size:11px;margin-top:22px;border-top:1px solid #ddd;padding-top:6px}
+.flow{width:100%;max-width:1200px;background:#fff;border-radius:16px;padding:12px;border:1px solid var(--line);overflow:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:8px 4px}.legend i{display:inline-block;width:26px;height:12px;border-radius:4px;vertical-align:middle;margin-right:6px}
+</style></head><body>
+<div class="top"><h1>Steel on supplier loads - Step 1 mockup</h1>
+<p>Step 1 = type pieces and weight yourself, with totals per item and one grand total. Step 2 (calculator) is shown only as dashed boxes in the flowchart. Example: supplier delivery note 0117, 10 Oct 2026. Because the supplier wrote only a total of 460 kg, the example splits it as 270 kg (12 mm) and 190 kg (10 mm). The earlier delivery of 3 Oct is a sample to show multi-load totals.</p>
+<div class="tabs" role="group"><button aria-pressed="true" data-t="entry">1 Record a delivery</button><button aria-pressed="false" data-t="detail">2 Delivery detail and list</button><button aria-pressed="false" data-t="totals">3 Supplier totals</button><button aria-pressed="false" data-t="pdf">4 Supplier PDF</button><button aria-pressed="false" data-t="flow">5 Flowchart</button><button aria-pressed="false" data-t="calc">6 Calculation details</button></div></div>
+
+<div class="stage" data-g="entry">
+<div><p class="cap">Supplier Loads › Record delivery (steel item)</p><div class="phone">
+<div class="eyebrow">SUPPLIER LOADS</div><div class="ptitle">Record delivery</div>
+<div class="card"><div class="step"><span class="sn">1</span>Supplier and destination</div>
+<div class="lbl">Supplier</div><div class="field">Al Hadid Steel Trading<small>▾</small></div>
+<div class="lbl">Project</div><div class="field">Highway Link<small>▾</small></div>
+<div class="lbl">Date</div><div class="field">10 Oct 2026</div>
+<div class="lbl">Supplier ticket / note no. <span class="opt">optional</span></div><div class="field">0117</div></div>
+<div class="card"><div class="step"><span class="sn">2</span>Items on this delivery note</div>
+<div class="grp">Items below are saved as separate records linked as one delivery (Delivery 0117).</div>
+<div class="item"><h4>Rebar 12 mm <span>unit: kg</span></h4><div class="row2"><div><div class="lbl">Pieces <span class="opt">optional</span></div><div class="field">50<small>pcs</small></div></div><div><div class="lbl">Weight <span class="opt">optional</span></div><div class="field">270<small>kg</small></div></div></div><div class="note">Saved exactly as typed. Weight in kg is the quantity used for totals.</div></div>
+<div class="item"><h4>Rebar 10 mm <span>unit: kg</span></h4><div class="row2"><div><div class="lbl">Pieces</div><div class="field">50<small>pcs</small></div></div><div><div class="lbl">Weight</div><div class="field">190<small>kg</small></div></div></div></div>
+<div class="item" style="border-color:var(--line)"><h4>Steel pipe <span>normal item · unit: piece</span></h4><div class="row2"><div><div class="lbl">Quantity</div><div class="field">1<small>pc</small></div></div><div><div class="lbl">Weight</div><div class="field ph">no weight</div></div></div><div class="note">A pipe is a normal item. It has no calculator and never counts in the steel kg total.</div></div>
+<div class="btn">+ Add another item to this delivery</div>
+<div class="big"><div><small>Steel weight, this delivery</small><span style="font-size:12px;color:#C9D6E6">2 steel items · 100 pcs</span></div><b>460 kg</b></div></div>
+<div class="card"><div class="step"><span class="sn">3</span>Delivery and price</div>
+<div class="lbl">Delivered by</div><div class="field">Supplier Delivering<small>▾</small></div>
+<div class="lbl">Price <span class="opt">optional</span></div><div class="field ph">No price · saved as <span class="chip" style="margin-left:6px">Unpriced</span></div></div>
+<div class="btn p">Confirm 3 records</div></div></div>
+<div style="max-width:360px"><p class="cap">What changes in the form</p><div class="card"><b>New</b><ul style="margin:6px 0 0 18px;padding:0"><li>Pieces and weight side by side on a steel item.</li><li>Several items per delivery note, linked in one group.</li><li>Live delivery total in kg (steel only).</li></ul></div><div class="card"><b>Unchanged</b><ul style="margin:6px 0 0 18px;padding:0"><li>Price, VAT, driver or Supplier Delivering, ticket, photos, notes.</li><li>Counters, correction history, cancellation.</li><li>Old loads: no pieces, shown exactly as before.</li></ul></div><div class="card"><b>Step 2 adds</b> a <i>Rebar calculator</i> button on each steel item with "Use calculated weight". It is not in this step.</div></div></div>
+
+<div class="stage" data-g="detail" hidden>
+<div><p class="cap">Supplier Loads list</p><div class="phone"><div class="eyebrow">SUPPLIER LOADS</div><div class="ptitle">Al Hadid Steel Trading</div>
+<div class="card"><div style="display:flex;justify-content:space-between"><b>Delivery 0117 · 10 Oct 2026</b><span class="chip">Unpriced</span></div><div class="note">Highway Link · Supplier delivering</div>
+<table class="tbl" style="margin-top:6px"><tr><th>Item</th><th class="n">Pcs</th><th class="n">Weight</th></tr><tr><td>Rebar 12 mm</td><td class="n">50</td><td class="n">270 kg</td></tr><tr><td>Rebar 10 mm</td><td class="n">50</td><td class="n">190 kg</td></tr><tr><td>Steel pipe</td><td class="n">1</td><td class="n">—</td></tr><tr class="sub"><td colspan="2">Steel total</td><td class="n">460 kg</td></tr></table></div>
+<div class="card"><div style="display:flex;justify-content:space-between"><b>Delivery 0112 · 3 Oct 2026</b><span class="chip g">Priced</span></div><div class="note">Highway Link · Our driver</div>
+<table class="tbl" style="margin-top:6px"><tr><th>Item</th><th class="n">Pcs</th><th class="n">Weight</th></tr><tr><td>Rebar 12 mm</td><td class="n">100</td><td class="n">540 kg</td></tr><tr class="sub"><td colspan="2">Steel total</td><td class="n">540 kg</td></tr></table></div>
+<div class="card"><b>Old load · 20 Sep 2026</b><div class="note">Gravel 3/4 · 22 t · no pieces column. Shown exactly as before.</div></div></div></div>
+<div><p class="cap">Load detail (one record of the delivery)</p><div class="phone"><div class="eyebrow">LOAD DETAIL</div><div class="ptitle">Rebar 12 mm</div>
+<div class="card"><div class="tot" style="border:0"><span>Supplier</span><b>Al Hadid Steel Trading</b></div><div class="tot"><span>Delivery</span><b>0117 · 3 items</b></div><div class="tot"><span>Pieces</span><b>50 pcs</b></div><div class="tot"><span>Weight (quantity)</span><b>270 kg</b></div><div class="tot"><span>Price</span><b><span class="chip">Unpriced</span></b></div></div>
+<div class="card"><b>Same delivery</b><table class="tbl" style="margin-top:6px"><tr><td>Rebar 10 mm</td><td class="n">50 pcs</td><td class="n">190 kg</td></tr><tr><td>Steel pipe</td><td class="n">1 pc</td><td class="n">—</td></tr><tr class="sub"><td>Steel in delivery</td><td class="n"></td><td class="n">460 kg</td></tr></table></div>
+<div class="btn">Correct load (with reason)</div><div class="btn">Cancel load</div></div></div></div>
+
+<div class="stage" data-g="totals" hidden><div><p class="cap">Supplier totals · 1 Oct – 10 Oct 2026 · Project Highway Link</p><div class="phone"><div class="eyebrow">SUPPLIER TOTALS</div><div class="ptitle">Al Hadid Steel Trading</div>
+<div class="card"><div class="step">Per steel item</div>
+<table class="tbl"><tr><th>Item</th><th class="n">Pieces</th><th class="n">Weight</th></tr><tr><td>Rebar 10 mm<div class="note">1 delivery</div></td><td class="n">50</td><td class="n">190 kg</td></tr><tr><td>Rebar 12 mm<div class="note">2 deliveries</div></td><td class="n">150</td><td class="n">810 kg</td></tr></table>
+<div class="big"><div><small>Total steel, all items</small><span style="font-size:12px;color:#C9D6E6">kg only · pieces not added</span></div><b>1,000 kg</b></div></div>
+<div class="card"><div class="step">Other items (own unit)</div><table class="tbl"><tr><td>Steel pipe</td><td class="n">1 pc</td></tr></table><div class="note">Not steel weight, so not in the kg total.</div></div>
+<div class="card" style="background:var(--amber-bg);border-color:var(--amber-line)"><b>Cancelled loads are left out</b><div class="note">The filters (supplier, project or site, dates) decide what is counted. A steel item recorded in tons would get its own total, never mixed into kg.</div></div></div></div>
+<div style="max-width:340px"><p class="cap">Rules shown here</p><div class="card"><ul style="margin:0 0 0 18px;padding:0"><li>Weight adds only to weight.</li><li>Pieces add only to pieces, per item.</li><li>The weight you typed is the quantity used.</li><li>A load with no weight counts pieces but adds 0 kg and says "no weight".</li></ul></div></div></div>
+
+<style>
+.apdf{width:700px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:28px 30px 18px;color:#17212B;font-family:Arial,sans-serif;font-size:11.5px;line-height:1.35}
+.apdf .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #C84B31;padding-bottom:10px;margin-bottom:10px}
+.apdf .logo{width:96px;height:38px;border:1px dashed #bbb;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#999;font-size:10px;margin-bottom:5px}
+.apdf .brand{font-size:15px;font-weight:700;color:#173F67}.apdf .contact{font-size:10.5px;color:#444;margin-top:2px}
+.apdf h1{font-size:24px;color:#173F67;margin:0;text-align:right}.apdf .hr{text-align:right}.apdf .who{font-size:16px;font-weight:800;margin-top:3px}.apdf .when{color:#5A6570;font-size:11px;margin-top:3px}
+.apdf .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin:0 0 12px}.apdf .meta div{display:flex;gap:8px}.apdf .meta b{min-width:70px;color:#5A6570}
+.apdf h2.sum{font-size:13px;color:#173F67;margin:0 0 5px}
+.apdf .pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.apdf .pill{border:1px solid #CFC5B3;border-radius:14px;padding:2px 9px;font-size:11px;background:#FBF9F4}.apdf .pill.strong{background:#EAF1F6;border-color:#173F67;font-weight:700}
+.apdf .block{border:1px solid #CFC5B3;border-radius:9px;margin:0 0 14px;overflow:hidden}
+.apdf .bar{display:flex;align-items:center;gap:10px;background:#173F67;color:#FFF8ED;padding:7px 12px}.apdf .bi{width:22px;height:22px;border-radius:5px;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.apdf .bn{flex:1;font-size:14px;font-weight:700}.apdf .bc{font-size:11px;color:#E8DED0}.apdf .bb{padding:6px 9px 9px}
+.apdf table{width:100%;border-collapse:collapse;table-layout:fixed}.apdf th{text-align:left;color:#173F67;font-size:9.5px;border-bottom:1.5px solid #173F67;padding:4px 4px;vertical-align:bottom}
+.apdf td{padding:4px 4px;border-bottom:1px solid #EAE3D7;vertical-align:top;overflow-wrap:anywhere}.apdf tbody tr:nth-child(even) td{background:#FAF8F4}
+.apdf .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.apdf th.num{text-align:right}.apdf .muted{color:#5A6570;font-size:9.5px}.apdf .miss{color:#8A6D1D;font-style:italic}.apdf .ln{font-weight:700;color:#173F67}
+.apdf tr.total td{font-weight:800;border-top:1.5px solid #17212B;background:#F5F5F5}
+.apdf .note{font-size:10px;color:#5A6570;margin:6px 0 0}
+.apdf .foot{display:flex;justify-content:space-between;font-size:9.5px;color:#5A6570;margin-top:14px;border-top:1px solid #ddd;padding-top:5px}
+.tagnew{display:inline-block;background:#FFF4DC;border:1px solid #F1CF83;color:#9A6200;border-radius:6px;font-size:10px;font-weight:700;padding:0 6px;margin-left:6px}
+</style>
+<div class="stage" data-g="pdf" hidden><div><p class="cap" style="width:auto">Supplier export PDF · same layout as today (A4). New parts are tagged NEW</p>
+<div class="apdf">
+<div class="head"><div><div class="logo">logo</div><div class="brand">DROMEX S.A.R.L.</div><div class="contact">Beirut, Lebanon · +961 1 234 567 · info@dromex.example · Tax/VAT: 1234567-001</div></div>
+<div class="hr"><h1>Totals</h1><div class="who">Al Hadid Steel Trading</div><div class="when">10 Oct 2026, 16:30</div></div></div>
+<div class="meta"><div><b>Period</b><span>1 Oct 2026 – 10 Oct 2026</span></div><div><b>Project</b><span>Highway Link</span></div><div><b>Items</b><span>All items</span></div><div><b>Status</b><span>Active loads</span></div></div>
+<h2 class="sum">Received from this supplier · 4 loads</h2>
+<div class="pills"><span class="pill strong">Rebar 12 mm · 810 kg · 150 pcs · 2</span><span class="pill strong">Rebar 10 mm · 190 kg · 50 pcs · 1</span><span class="pill strong">Steel pipe · 1 pc · 1</span><span class="pill strong" style="background:#173F67;color:#fff">Total steel, all items · 1,000 kg <span class="tagnew">NEW</span></span></div>
+<div style="height:12px"></div>
+<div class="block"><div class="bar"><span class="bi">1</span><span class="bn">Project: Highway Link</span><span class="bc">4 loads</span></div><div class="bb">
+<table><colgroup><col style="width:15%"/><col style="width:12%"/><col style="width:15%"/><col style="width:17%"/><col style="width:9%"/><col style="width:8%"/><col style="width:12%"/><col style="width:12%"/></colgroup>
+<thead><tr><th>Load</th><th>Date, time</th><th>Material</th><th>Driver · truck</th><th>Ticket</th><th class="num">Pieces<span class="tagnew">NEW</span></th><th class="num">Quantity</th><th>Status</th></tr></thead><tbody>
+<tr><td><span class="ln">SL-000212</span></td><td>3 Oct 2026<div class="muted">07:50</div></td><td>Rebar 12 mm</td><td>K. Nasr<div class="muted">445566</div></td><td>0112</td><td class="num">100</td><td class="num">540 kg</td><td><b>Active</b></td></tr>
+<tr><td><span class="ln">SL-000218</span></td><td>10 Oct 2026<div class="muted">08:30</div></td><td>Rebar 12 mm</td><td>Supplier delivering<div class="muted">Plate 778899</div></td><td>0117</td><td class="num">50</td><td class="num">270 kg</td><td><b>Active</b></td></tr>
+<tr><td><span class="ln">SL-000219</span></td><td>10 Oct 2026<div class="muted">08:30</div></td><td>Rebar 10 mm</td><td>Supplier delivering<div class="muted">Plate 778899</div></td><td>0117</td><td class="num">50</td><td class="num">190 kg</td><td><b>Active</b></td></tr>
+<tr><td><span class="ln">SL-000220</span></td><td>10 Oct 2026<div class="muted">08:30</div></td><td>Steel pipe</td><td>Supplier delivering<div class="muted">Plate 778899</div></td><td>0117</td><td class="num"><span class="miss">—</span></td><td class="num">1 pc</td><td><b>Active</b></td></tr></tbody></table>
+<div class="pills"><span class="pill">Rebar 12 mm · 810 kg · 2 loads</span><span class="pill">Rebar 10 mm · 190 kg · 1 load</span><span class="pill">Steel pipe · 1 pc · 1 load</span></div>
+<p class="note">Delivery 0117 (10 Oct 2026): SL-000218, SL-000219 and SL-000220 are one delivery note.</p></div></div>
+<div class="block"><div class="bar"><span class="bi">S</span><span class="bn">Steel summary · weight in kg <span class="tagnew">NEW</span></span><span class="bc">3 steel loads</span></div><div class="bb">
+<table><colgroup><col style="width:40%"/><col style="width:20%"/><col style="width:20%"/><col style="width:20%"/></colgroup>
+<thead><tr><th>Steel item</th><th class="num">Loads</th><th class="num">Pieces</th><th class="num">Weight kg</th></tr></thead><tbody>
+<tr><td>Rebar 10 mm</td><td class="num">1</td><td class="num">50</td><td class="num">190.0</td></tr>
+<tr><td>Rebar 12 mm</td><td class="num">2</td><td class="num">150</td><td class="num">810.0</td></tr>
+<tr class="total"><td>Total steel, all items</td><td class="num">3</td><td class="num">200</td><td class="num">1,000.0</td></tr></tbody></table>
+<p class="note">Weight is added to weight only. Pieces are shown beside it and never added to kg. Steel pipe has no weight and is not in the steel total. Cancelled loads are not included.</p></div></div>
+<div class="foot"><span>DROMEX S.A.R.L. · Totals · Al Hadid Steel Trading · Export only, no records changed</span><span>Page 1 of 1</span></div>
+</div></div></div>
+
+<div class="stage" data-g="flow" hidden><div class="flow">
+<svg viewBox="0 0 1180 640" width="100%" font-family="Noto Sans, system-ui, sans-serif" font-size="13">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#173F67"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9A6200"/></marker></defs>
+<g stroke="#173F67" stroke-width="1.6" fill="none" marker-end="url(#a)"><path d="M590 52V80"/><path d="M590 130V158"/><path d="M590 206V234"/><path d="M590 282V310"/><path d="M590 358V386"/><path d="M590 434V462"/><path d="M590 510V538"/></g>
+<g fill="#FFF8ED" stroke="#173F67" stroke-width="1.6">
+<rect x="470" y="10" width="240" height="42" rx="21" fill="#C84B31" stroke="#C84B31"/><rect x="450" y="80" width="280" height="50" rx="12"/><rect x="450" y="158" width="280" height="48" rx="12"/><path d="M590 234L710 258L590 282L470 258Z" fill="#fff"/><rect x="450" y="310" width="280" height="48" rx="12"/><rect x="450" y="386" width="280" height="48" rx="12"/><rect x="450" y="462" width="280" height="48" rx="12"/><rect x="470" y="538" width="240" height="46" rx="23" fill="#1E7B45" stroke="#1E7B45"/></g>
+<g text-anchor="middle" fill="#14263A" font-weight="600"><text x="590" y="36" fill="#fff">Supplier Loads › Record delivery</text><text x="590" y="110">Pick supplier, project / site, date, note no.</text>
+<text x="590" y="188">Add an item (Rebar 12 mm, pipe…)</text><text x="590" y="262" font-size="12">Steel item?</text>
+<text x="590" y="338">Type pieces + weight (kg) yourself</text><text x="590" y="414">+ another item? Same delivery group</text><text x="590" y="490">Price optional · VAT · delivered by</text><text x="590" y="566" fill="#fff">Confirm: one record per item, linked</text></g>
+<g font-size="12" fill="#14263A"><text x="722" y="252" font-weight="700">Yes</text><text x="440" y="250" font-weight="700">No</text></g>
+<path d="M470 258H150V310" stroke="#173F67" stroke-width="1.6" fill="none" marker-end="url(#a)"/><rect x="30" y="310" width="240" height="64" rx="12" fill="#fff" stroke="#173F67" stroke-width="1.6"/><text x="150" y="336" text-anchor="middle" font-weight="600" fill="#14263A">Normal item</text><text x="150" y="356" text-anchor="middle" fill="#6B7280" font-size="12">Quantity + unit as today</text>
+<path d="M150 374V412H450" stroke="#173F67" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<g stroke="#9A6200" stroke-width="1.6" stroke-dasharray="6 5" fill="none" marker-end="url(#b)"><path d="M730 334H820"/><path d="M1000 380V400"/><path d="M1000 460V478"/><path d="M820 520H730"/></g>
+<g fill="#FFF4DC" stroke="#9A6200" stroke-width="1.6" stroke-dasharray="6 5"><rect x="820" y="296" width="320" height="76" rx="12"/><rect x="820" y="400" width="320" height="60" rx="12"/><rect x="820" y="478" width="320" height="72" rx="12"/></g>
+<g fill="#14263A"><text x="980" y="322" text-anchor="middle" font-weight="700">STEP 2 · Rebar calculator</text><text x="980" y="342" text-anchor="middle" font-size="12">diameter · length · pieces → kg/m, m, kg</text><text x="980" y="360" text-anchor="middle" font-size="12">density 7,850 kg/m³ in one place</text>
+<text x="980" y="425" text-anchor="middle" font-weight="600">Suggested weight (never auto-overwrites)</text><text x="980" y="445" text-anchor="middle" font-size="12">button "Use calculated weight"</text>
+<text x="980" y="504" text-anchor="middle" font-weight="600">Calculated 451.2 vs entered 460</text><text x="980" y="524" text-anchor="middle" font-size="12">difference 8.8 kg (1.9%), both saved</text><text x="980" y="540" text-anchor="middle" font-size="12">entered weight is the quantity</text></g>
+<text x="930" y="590" fill="#9A6200" font-size="12">Dashed = Step 2, not in this build</text>
+<g transform="translate(20,420)"><rect width="250" height="190" rx="12" fill="#fff" stroke="#173F67" stroke-width="1.6"/><text x="125" y="26" text-anchor="middle" font-weight="700" fill="#173F67">Where totals come from</text>
+<g font-size="12" fill="#14263A"><text x="14" y="52">• Active records only (cancelled out)</text><text x="14" y="72">• Filters: supplier, project/site, dates</text><text x="14" y="92">• Per item: pieces + kg</text><text x="14" y="112">• Grand total: kg of steel items only</text><text x="14" y="132">• Other units: separate line, never mixed</text><text x="14" y="152">• Shown on screen, PDF and Excel alike</text><text x="14" y="172">• Old loads unchanged, no pieces</text></g></g>
+</svg>
+<div class="legend"><span><i style="background:#FFF8ED;border:1.6px solid #173F67"></i>Step 1 (this mockup)</span><span><i style="background:#FFF4DC;border:1.6px dashed #9A6200"></i>Step 2 (later)</span></div></div></div>
+
+<div class="stage" data-g="calc" hidden><div style="width:100%;max-width:1150px">
+<p class="cap" style="width:auto">Calculation flowchart with every formula and your note 0117 (Step 2 calculator; Step 1 stores the typed result)</p>
+<style>
+.cf{display:flex;flex-direction:column;align-items:center;gap:0}
+.cb{width:100%;max-width:1000px;background:#fff;border:1.6px solid var(--navy);border-radius:14px;padding:12px 16px}
+.cb.d{background:var(--amber-bg);border:1.6px dashed var(--amber)}.cb.g{background:var(--green-bg);border-color:var(--green)}.cb.n{background:var(--navy);color:#fff}
+.cb h4{margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--navy)}.cb.n h4{color:#C9D6E6}.cb.d h4{color:var(--amber)}
+.ar{height:26px;width:2px;background:var(--navy);position:relative;margin:0 auto}.ar:after{content:"";position:absolute;bottom:-1px;left:-5px;border:6px solid transparent;border-top:8px solid var(--navy);border-bottom:0}
+.fm{font-family:ui-monospace,Consolas,monospace;background:var(--cream2);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:12.5px;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.cb .tbl td,.cb .tbl th{font-size:12px}
+</style>
+<div class="cf">
+<div class="cb"><h4>A · Constants (one place only, editable in settings)</h4>
+<div class="fm">Density ρ = 7,850 kg/m³ (default, shown on the calculator screen)</div>
+<div class="fm">Diameter list (editable): 8, 10, 12, 14, 16, 18, 20, 25, 32 mm · Length quick choices: 6 m, 12 m, or any typed length</div></div><div class="ar"></div>
+<div class="cb d"><h4>B · One line per diameter (inputs)</h4><div class="cols"><div>diameter d (mm) · length per bar L (m) · pieces N</div><div>Example 12 mm: d = 12, L = 6, N = 50<br>Example 10 mm: d = 10, L = 6, N = 50</div></div></div><div class="ar"></div>
+<div class="cb d"><h4>C · Per line calculation (full precision, no rounding in between)</h4>
+<div class="fm">1) Area (mm²) = π / 4 × d²</div><div class="fm">2) kg per meter = Area (mm²) ÷ 1,000,000 × ρ = (π / 4 × d² ÷ 1,000,000) × 7,850 &nbsp;&nbsp; (shortcut d² ÷ 162 is only a check, not used)</div><div class="fm">3) Total meters = N × L</div><div class="fm">4) Weight (kg) = Total meters × kg per meter</div>
+<table class="tbl" style="margin-top:8px"><tr><th>Line</th><th class="n">Area mm²</th><th class="n">kg/m</th><th class="n">Meters</th><th class="n">Weight kg</th></tr>
+<tr><td>12 mm × 6 m × 50 pcs</td><td class="n">113.097</td><td class="n">0.8878</td><td class="n">300</td><td class="n">266.3</td></tr>
+<tr><td>10 mm × 6 m × 50 pcs</td><td class="n">78.540</td><td class="n">0.6166</td><td class="n">300</td><td class="n">185.0</td></tr>
+<tr class="sub"><td>Delivery total (calculated)</td><td class="n"></td><td class="n"></td><td class="n">600</td><td class="n">451.3</td></tr></table>
+<div class="note">Shown on screen: kg/m to 3 decimals (0.888 and 0.617), meters, weight to 1 decimal. Stored at full precision (266.344 and 184.968), so totals never drift.</div></div><div class="ar"></div>
+<div class="cb d" style="border-color:#B42318;background:#FDECEA"><h4 style="color:#B42318">Rounding difference to confirm</h4>Your note shows 266.3 + 184.9 = 451.2. Those came from cutting the decimals (184.968 cut gives 184.9). Normal rounding gives 185.0 and a total of 451.3. Using the rounded kg/m (0.888 and 0.617) would give 451.5. My proposal is full precision, rounded only for display: <b>451.3 kg</b>. The difference line below then reads 8.7 kg, not 8.8. Please confirm.</div><div class="ar"></div>
+<div class="cb"><h4>D · The weight that counts (the quantity)</h4><div class="cols"><div><b>You typed a weight</b> (for example 460 kg)<div class="fm">quantity = typed weight, saved exactly as typed</div><div class="fm">difference = typed − calculated = 460 − 451.312 = 8.688 kg</div><div class="fm">percent = difference ÷ calculated × 100 = 1.9%</div></div><div><b>You typed nothing</b><div class="fm">quantity = calculated weight (451.312 kg)</div><b style="display:block;margin-top:8px">Rules</b>"Use calculated weight" is the only thing that fills the field. A typed weight is never overwritten. If d, L or N change after that, a prompt asks "Calculated weight changed, update?". Both numbers are saved.</div></div></div><div class="ar"></div>
+<div class="cb"><h4>E · Split of the typed weight across the items (Step 1 stores one weight per item)</h4>The supplier wrote 460 kg for the whole note. Per-diameter records need a weight each, so you either type one weight per diameter, or the calculator proposes the split in proportion to the calculated weights:
+<div class="fm">12 mm share = 266.344 ÷ 451.312 = 59.0% · 10 mm share = 184.968 ÷ 451.312 = 41.0%</div><div class="fm">If you keep the supplier total 460: 12 mm = 271.5 kg, 10 mm = 188.5 kg (it is only a proposal, you can edit each)</div></div><div class="ar"></div>
+<div class="cb"><h4>F · Totals (screen, PDF, Excel)</h4><div class="cols"><div><div class="fm">Per item: pieces = Σ N · weight = Σ quantity (kg)</div><div class="fm">Grand total steel = Σ weight of all steel items, in kg only</div><div class="fm">Pieces never added to kg, t or m³</div></div><div><div class="fm">Counted: Active loads only, inside the selected supplier, project or site and dates</div><div class="fm">Not counted: cancelled loads</div><div class="fm">Item in tons: its own total, unless a conversion rule exists</div></div></div>
+<table class="tbl" style="margin-top:8px"><tr><th>Example with your two loads (typed weights)</th><th class="n">Pieces</th><th class="n">Weight kg</th></tr><tr><td>Rebar 12 mm: 100 + 50 pcs, 540 + 270 kg</td><td class="n">150</td><td class="n">810</td></tr><tr><td>Rebar 10 mm: 50 pcs, 190 kg</td><td class="n">50</td><td class="n">190</td></tr><tr class="grand"><td>Total steel, all items</td><td class="n">200</td><td class="n">1,000 kg</td></tr></table>
+<table class="tbl" style="margin-top:8px"><tr><th>Same note, calculated weights only (nothing typed)</th><th class="n">Pieces</th><th class="n">Weight kg</th></tr><tr><td>Rebar 12 mm</td><td class="n">50</td><td class="n">266.3</td></tr><tr><td>Rebar 10 mm</td><td class="n">50</td><td class="n">185.0</td></tr><tr class="sub"><td>Total steel, all items</td><td class="n">100</td><td class="n">451.3 kg</td></tr></table></div><div class="ar"></div>
+<div class="cb g"><h4 style="color:var(--green)">G · Stored per record</h4>pieces · length per bar · diameter · calculated kg · typed kg · quantity used (kg) · delivery group id · price (optional, Unpriced when empty) · full correction history. Old loads: none of these, unchanged.</div>
+</div></div></div>
+<script>
+const tabs=[...document.querySelectorAll('.tabs button')];
+tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-g]').forEach(g=>g.hidden=g.dataset.g!==b.dataset.t);}));
+</script></body></html>

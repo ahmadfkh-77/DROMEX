@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPM Phase 1 - WBS editor mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#C84B31;--orange-dark:#9F3622;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--cream2:#F5F2EC;
+  --white:#FFFFFF;--line:#DDD7CC;--muted:#5C6773;
+  --amber:#8A5300;--amber-bg:#FFF4DC;--amber-line:#EFC979;
+  --red:#A61B12;--red-bg:#FDECEA;--red-line:#F0ABA4;
+  --green:#17693B;--green-bg:#E6F4EA;--green-line:#A9D8B8;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{max-width:1320px;margin:0 auto;padding:22px 16px 6px}
+.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}
+.top p{margin:0 0 6px;color:var(--muted);max-width:860px}
+.stamp{display:inline-block;margin:6px 0 0;padding:4px 10px;border-radius:999px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);font-size:12px;font-weight:800}
+.stage{max-width:1320px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.phone-wrap{width:375px;max-width:100%}
+.caption{font-weight:800;color:var(--navy);margin:0 0 3px;font-size:13px}
+.sub{font-size:12px;color:var(--muted);margin:0 0 8px;min-height:32px}
+.phone{width:100%;background:var(--cream2);border-radius:28px;box-shadow:0 10px 30px rgba(20,38,58,.18);overflow:hidden;border:6px solid #1C2530}
+.body{padding:16px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;gap:12px}
+.back{background:#fff;border-radius:12px;min-height:44px;padding:0 14px;display:flex;align-items:center;font-weight:800;border:1px solid var(--line)}
+.eyebrow{font-size:11px;font-weight:900;letter-spacing:.14em;color:var(--orange);text-transform:uppercase;margin:0}
+.title{font-size:26px;font-weight:900;margin:0;line-height:1.1;color:var(--navy)}
+.helper{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:16px;font-weight:900}
+.card.navy{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.card.navy .helper{color:#C9D6E6}
+.card.cream{background:var(--cream);}
+.hero-line{border-top:1px solid #6F8FA9;padding-top:10px;display:flex;justify-content:space-between;gap:10px;font-weight:900}
+.hero-line span:last-child{color:#F2A184}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.metric b{display:block;font-size:22px;color:var(--navy)}
+.metric small{font-size:12px;color:var(--muted);font-weight:700}
+.metric.accent b{color:var(--orange)}
+.tabs{display:flex;gap:6px}
+.tabs span{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:var(--muted)}
+.tabs span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#E3DDD0;border-radius:13px;padding:4px;gap:4px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font-weight:900;color:var(--muted);font-size:14px}
+.seg span.on{background:var(--navy);color:#fff}
+.seg.three{grid-template-columns:1fr 1fr 1fr}
+.btn{min-height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:0 14px;text-align:center;flex-direction:column;line-height:1.15}
+.btn small{font-size:11px;font-weight:600;opacity:.85}
+.btn-primary{background:var(--orange);color:#fff}
+.btn-navy{background:var(--navy);color:#fff}
+.btn-out{border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn-danger{border:1.5px solid var(--red);color:var(--red);background:#fff}
+.btn-dis{opacity:.4}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.task{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.task.blocked{border-color:var(--red-line);background:#FFFBFA}
+.task.done{background:#F6FAF6;border-color:var(--green-line)}
+.tt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tproj{font-size:11px;font-weight:900;letter-spacing:.08em;color:var(--orange);text-transform:uppercase}
+.ttitle{font-size:16px;font-weight:900;margin-top:1px}
+.status{font-size:11px;font-weight:900;padding:4px 9px;border-radius:999px;white-space:nowrap;background:#E8EDF3;color:var(--navy)}
+.status.blocked{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.status.done{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.status.prog{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.meta{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;font-weight:800;border-radius:8px;padding:3px 8px;background:#E8EDF3;color:var(--navy);white-space:nowrap}
+.chip.code{background:var(--navy);color:#fff;font-variant-numeric:tabular-nums}
+.chip.ung{background:#ECE7DD;color:#5C6773}
+.chip.ms{background:var(--orange);color:#fff}
+.chip.calc{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.chip.typed{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts span{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--navy);color:var(--navy);background:#fff;display:flex;align-items:center;font-size:12px;font-weight:900}
+.flabel{font-size:13px;font-weight:800;margin:0 0 5px}
+.opt{font-weight:500;color:var(--muted)}
+.input,.select{min-height:48px;border:1px solid #CFC8BB;border-radius:11px;background:#FFFDF9;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.input.err{border:2px solid var(--red)}
+.input.ro{background:#F1EDE4;color:#5C6773}
+.ph{color:#80868D}
+.chev{color:var(--navy);font-weight:900}
+.fld{display:flex;flex-direction:column}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pri{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pri span{min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--muted)}
+.pri span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.days span{min-height:46px;border-radius:10px;border:1.5px solid var(--navy);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--navy);line-height:1.1}
+.days span small{font-size:9px;font-weight:700}
+.days span.on{background:var(--navy);color:#fff}
+.days span.off{border-color:var(--line);color:#8A929B;background:#F1EDE4}
+.grp{background:var(--navy);color:#fff;border-radius:14px;min-height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:15px}
+.grp small{font-weight:600;color:#C9D6E6;font-size:12px;display:block}
+.grp.open{border-radius:14px 14px 0 0}
+.grp-body{background:var(--cream);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:14px;display:flex;flex-direction:column;gap:12px;margin-top:-12px}
+.note{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.n-amber{background:var(--amber-bg);border:1px solid var(--amber-line);color:#5E3A00}
+.n-green{background:var(--green-bg);border:1px solid var(--green-line);color:#0F4627}
+.n-quiet{background:#EEF2F6;border:1px solid #D3DDE7;color:#24384D}
+.n-err{background:var(--red-bg);border:1px solid var(--red-line);color:var(--red);font-weight:700}
+.empty{border:2px dashed #CFC8BB;border-radius:16px;padding:22px 16px;text-align:center;color:var(--muted);background:#FFFDF9}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.tree{display:flex;flex-direction:column;gap:8px}
+.node{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;gap:10px}
+.node .nm{flex:1;min-width:0}
+.node .nm b{display:block;font-size:15px}
+.node .nm small{color:var(--muted);font-size:12px}
+.node.l2{margin-left:18px}.node.l3{margin-left:36px}.node.l4{margin-left:54px}
+.node.sel{border:2px solid var(--orange)}
+.node.ung{background:#F8F5EE;border-style:dashed}
+.node .cnt{font-size:12px;font-weight:900;color:var(--navy);background:#E8EDF3;border-radius:999px;padding:3px 9px}
+.kebab{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);font-size:18px;background:#fff;flex:none}
+.sheet-bg{background:rgba(8,27,45,.55);padding-top:70px}
+.sheet{background:var(--cream2);border-radius:24px 24px 0 0;padding:18px 16px 26px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{margin:0;font-size:20px;font-weight:900;color:var(--navy)}
+.prev{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.prev b{font-size:17px;color:var(--navy)}
+.opt-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:52px}
+.opt-row .t{flex:1;min-width:0}.opt-row .t b{display:block;font-size:14px}.opt-row .t small{color:var(--muted);font-size:12px}
+.opt-row.sel{border:1.5px solid var(--navy)}
+.calc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.calc .eq{font-size:15px;font-weight:900;color:var(--navy)}
+.calc .fr{display:flex;justify-content:space-between;font-size:13px}
+.calc .fr span:first-child{color:var(--muted)}
+.hol{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #EEE9DF}
+.hol:first-of-type{border-top:0}
+.hol .d{min-width:62px;text-align:center;background:#E8EDF3;border-radius:10px;padding:5px 4px;color:var(--navy);font-weight:900;font-size:12px;line-height:1.15}
+.hol .d b{display:block;font-size:18px}
+.hol .t{flex:1;min-width:0}.hol .t b{display:block;font-size:14px}.hol .t small{color:var(--muted);font-size:12px}
+.tag{font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.tag.off{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.tag.work{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.review{max-width:1320px;margin:6px auto 30px;padding:0 16px}
+.review .card{max-width:860px;margin:0 auto}
+.review ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.cal{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cal.def{border-color:var(--navy)}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ch b{font-size:16px}
+.mini{display:flex;gap:4px}
+.mini i{flex:1;height:22px;border-radius:6px;background:var(--navy);color:#fff;font-style:normal;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.mini i.off{background:#E3DDD0;color:#8A929B}
+.skel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px}
+.skel i{display:block;height:12px;border-radius:6px;background:#E8E2D6}
+.skel i.w1{width:38%}.skel i.w2{width:82%}.skel i.w3{width:60%}.skel i.big{height:20px;width:70%}
+.loading-txt{text-align:center;color:var(--muted);font-weight:700;font-size:13px;padding:6px 0}
+.btn.busy{background:var(--navy);color:#fff;opacity:.6}
+</style></head><body>
+<div class="top">
+<h1>EPM Phase 1 · 2 of 4 · WBS editor</h1>
+<p>Opened from <b>Edit Structure</b>. Groups get automatic codes (1, 1.1, 1.1.1) and can go four levels deep (DEC-549). Moving or reordering renumbers the codes only; no record's stored identity changes. Mock data only; nothing here is built.</p>
+<span class="stamp">MOCKUP · awaiting Owner approval · DEC-549 · OQ-177 closed</span>
+</div>
+<div class="stage">
+
+<div class="phone-wrap"><p class="caption">A · Edit Structure</p><p class="sub">One list of groups. Tap … on a group for its actions.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Edit structure</p><h2 class="title">Work breakdown</h2></div>
+<p class="helper">Codes are automatic and follow the order below. Up to 4 levels. Only groups hold activities.</p>
+<div class="card navy"><h3>Aley Road Rehabilitation</h3><div class="hero-line"><span>5 groups</span><span>3 activities placed · 2 Ungrouped</span></div></div>
+<div class="tree">
+<div class="node"><span class="chip code">1</span><div class="nm"><b>Site preparation</b><small>2 sub-groups</small></div><span class="kebab">…</span></div>
+<div class="node l2"><span class="chip code">1.1</span><div class="nm"><b>Clearing</b><small>1 activity</small></div><span class="kebab">…</span></div>
+<div class="node l2 sel"><span class="chip code">1.2</span><div class="nm"><b>Excavation</b><small>1 activity</small></div><span class="kebab">…</span></div>
+<div class="card" style="margin-left:18px;padding:12px"><div class="acts"><span>Rename</span><span>+ Sub-group</span><span>▲ Up</span><span>▼ Down</span><span>Move to…</span></div>
+<div class="btn btn-danger btn-dis">Delete Group<small>Has 1 activity: move it out first</small></div></div>
+<div class="node"><span class="chip code">2</span><div class="nm"><b>Drainage</b><small>no activities</small></div><span class="kebab">…</span></div>
+<div class="node"><span class="chip code">3</span><div class="nm"><b>Handover</b><small>1 milestone</small></div><span class="kebab">…</span></div>
+</div>
+<div class="btn btn-primary">+ Add Group</div>
+<div class="btn btn-out">Done</div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">B · Add group</p><p class="sub">The new code is shown before saving. Parent is optional (top level).</p>
+<div class="phone"><div class="sheet-bg"><div class="sheet">
+<h2>Add group</h2>
+<div class="fld"><p class="flabel">Group name *</p><div class="input">Pipe laying</div></div>
+<div class="fld"><p class="flabel">Inside group <span class="opt">(leave empty for top level)</span></p><div class="select"><span>2 · Drainage</span><span class="chev">⌄</span></div></div>
+<div class="fld"><p class="flabel">Note <span class="opt">optional</span></p><div class="input"><span class="ph">e.g. 600 mm reinforced concrete pipe</span></div></div>
+<div class="prev"><span>It will be coded</span><b class="num">2.1</b></div>
+<p class="helper">Level 2 of 4. Adding a group below it later is still possible.</p>
+<div class="btn btn-navy">Add Group</div><div class="btn btn-out">Cancel</div>
+</div></div></div></div>
+
+<div class="phone-wrap"><p class="caption">C · Move group</p><p class="sub">Parents that would make the outline deeper than 4 levels are disabled, with the reason.</p>
+<div class="phone"><div class="sheet-bg"><div class="sheet">
+<h2>Move “Excavation” to…</h2>
+<p class="helper">1.2 Excavation has no sub-groups. Choose where it goes; the codes renumber on their own.</p>
+<div class="opt-row sel"><div class="t"><b>Top level</b><small>Would become 4</small></div><span class="chev">✓</span></div>
+<div class="opt-row"><div class="t"><b>2 · Drainage</b><small>Would become 2.1</small></div></div>
+<div class="opt-row"><div class="t"><b>3 · Handover</b><small>Would become 3.1</small></div></div>
+<div class="opt-row"><div class="t"><b>1.1 · Clearing</b><small>Would become 1.1.1</small></div></div>
+<div class="opt-row" style="opacity:.45"><div class="t"><b>1.2 · Excavation</b><small>Not available: a group cannot go inside itself</small></div></div>
+<div class="opt-row" style="opacity:.45"><div class="t"><b>1.1.1.1 · Trench shoring (example)</b><small>Not available: level 4 is the deepest, nothing fits inside</small></div></div>
+<div class="note n-quiet">Moving a group never changes the tasks inside it or their stored identity. Moving is allowed only while the project is active.</div>
+<div class="btn btn-navy">Move Here</div><div class="btn btn-out">Cancel</div>
+</div></div></div></div>
+
+<div class="phone-wrap"><p class="caption">D · Level 4 reached, and deleting an empty group</p><p class="sub">Depth is stopped with a clear message; a group with nothing in it can be deleted.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Edit structure</p><h2 class="title">Work breakdown</h2></div>
+<div class="tree">
+<div class="node l4"><span class="chip code">1.1.1.1</span><div class="nm"><b>Trench shoring</b><small>level 4 · deepest allowed</small></div><span class="kebab">…</span></div>
+</div>
+<div class="note n-err">Level 4 is the deepest. Choose a group at level 3 or higher to put this inside.</div>
+<div class="card"><h3>Delete group 2 · Drainage?</h3>
+<p class="helper">It has no activities and no sub-groups. Later groups renumber: 3 Handover becomes 2. Nothing else changes.</p>
+<div class="btn btn-danger">Delete Group</div><div class="btn btn-out">Keep Group</div></div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">E · Saving, and a read-only project</p><p class="sub">Repeat taps are disabled while a change is saved. A completed project cannot be edited.</p>
+<div class="phone"><div class="sheet-bg"><div class="sheet">
+<h2>Add group</h2>
+<div class="fld"><p class="flabel">Group name *</p><div class="input">Pipe laying</div></div>
+<div class="prev"><span>It will be coded</span><b class="num">2.1</b></div>
+<div class="btn busy">Adding group…</div><div class="btn btn-out btn-dis">Cancel</div>
+</div></div></div></div>
+
+<div class="phone-wrap"><p class="caption">F · Empty list, error, and completed project</p><p class="sub">No groups yet; a name left blank; the editor of a completed project.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Edit structure</p><h2 class="title">Work breakdown</h2></div>
+<div class="empty"><b>No groups yet</b>Add the first group to start the outline. Existing tasks stay under Ungrouped.</div>
+<div class="fld"><p class="flabel">Group name *</p><div class="input err"><span class="ph">Enter a name</span></div></div>
+<div class="note n-err">Group name is required.</div>
+<div class="note n-amber">This project is completed. Its structure remains visible; reactivate the project to change it.</div>
+<div class="btn btn-primary btn-dis">+ Add Group</div>
+</div></div></div>
+
+</div>
+<div class="review"><div class="card"><h3>Please confirm when reviewing</h3><ol>
+<li>OQ-177 (closed): a group holding activities or sub-groups cannot be deleted (disabled, with the reason, in A). An empty group can (D).</li>
+<li>Moving a group is allowed only while the project is active; a completed project's structure is read-only.</li>
+<li>Reorder uses ▲ / ▼ buttons, not drag, so it works with one thumb on site.</li>
+</ol></div></div>
+</body></html>

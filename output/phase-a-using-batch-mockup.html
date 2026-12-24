@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phase A: Using batch (diesel) - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:860px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.batch{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.bh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px}.bn{font-size:16px;font-weight:700;color:var(--navy)}.bs{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}
+.chip.use{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.wait{background:var(--amberbg);border-color:#F1CF83;color:var(--amber)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line)}.nums div{padding:9px 14px;border-left:1px solid var(--line)}.nums div:first-child{border-left:0}.nums small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}.nums b{font-size:16px;font-variant-numeric:tabular-nums}
+.act{padding:10px 14px;border-top:1px solid var(--line);background:#FBF9F4}.btn{min-height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;border:1.5px solid var(--navy);color:var(--navy);background:#fff;text-align:center;padding:0 14px}
+.btn.p{background:var(--orange);border-color:var(--orange);color:#fff}.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}.lbl{font-size:13px;font-weight:600;margin:8px 0 4px}.field{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600}
+.step{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);margin-bottom:6px}.sn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px}
+.sheet{background:#fff;border-radius:20px;border:1px solid var(--line);padding:16px}.sheet h3{margin:0 0 6px;color:var(--navy);font-size:17px}.sheet p{margin:6px 0;font-size:13px}.box{background:#EEF2F7;border:1px solid #C7D3E2;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}
+.side{width:340px;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}.side h3{margin:0 0 6px;color:var(--navy);font-size:15px}.side li{margin:5px 0}.sm{font-size:12px;color:var(--muted)}
+</style></head><body>
+<div class="top"><h1>Phase A: "Using batch" for diesel - mockup</h1>
+<p>Example: the first batch DSL-2026-00001 has 297 L left. A new batch DSL-2026-00002 of 2,000 L has just arrived. Today the fills keep drawing from the oldest batch until it is empty. With this change you can choose the new batch as the one in use. The screens, cards and colours are the ones you already have.</p>
+<div class="tabs" role="group"><button aria-pressed="true" data-t="a">1 Batches, before</button><button aria-pressed="false" data-t="b">2 Choose the using batch</button><button aria-pressed="false" data-t="c">3 Batches, after</button><button aria-pressed="false" data-t="d">4 Fill form</button></div></div>
+
+<div class="stage" data-g="a"><div><p class="cap">Fuel › Batches (today)</p><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Diesel batches</div>
+<div class="batch"><div class="bh"><div><div class="bn">DSL-2026-00001</div><div class="bs">Khayat Al Sabouri · Wed 7 Oct 2026</div></div><span class="chip use">Open · In use</span></div><div class="nums"><div><small>Delivered</small><b>3,303 L</b></div><div><small>Filled</small><b>3,006 L</b></div><div><small>Remaining</small><b>297 L</b></div></div></div>
+<div class="batch"><div class="bh"><div><div class="bn">DSL-2026-00002</div><div class="bs">Khayat Al Sabouri · Mon 12 Oct 2026</div></div><span class="chip wait">Open · Waiting</span></div><div class="nums"><div><small>Delivered</small><b>2,000 L</b></div><div><small>Filled</small><b>0 L</b></div><div><small>Remaining</small><b>2,000 L</b></div></div></div>
+<p class="hint">Today the oldest batch is always "In use". There is no way to move to the new one until the old one is empty.</p></div></div></div>
+
+<div class="stage" data-g="b" hidden><div><p class="cap">New button on a waiting batch</p><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Diesel batches</div>
+<div class="batch"><div class="bh"><div><div class="bn">DSL-2026-00001</div><div class="bs">Khayat Al Sabouri · Wed 7 Oct 2026</div></div><span class="chip use">Open · In use</span></div><div class="nums"><div><small>Delivered</small><b>3,303 L</b></div><div><small>Filled</small><b>3,006 L</b></div><div><small>Remaining</small><b>297 L</b></div></div></div>
+<div class="batch"><div class="bh"><div><div class="bn">DSL-2026-00002</div><div class="bs">Khayat Al Sabouri · Mon 12 Oct 2026</div></div><span class="chip wait">Open · Waiting</span></div><div class="nums"><div><small>Delivered</small><b>2,000 L</b></div><div><small>Filled</small><b>0 L</b></div><div><small>Remaining</small><b>2,000 L</b></div></div><div class="act"><div class="btn p">Use this batch first</div></div></div></div></div>
+<div><p class="cap">Confirmation</p><div class="phone"><div class="sheet"><h3>Use DSL-2026-00002 first?</h3><p>New diesel fills will draw from this batch first.</p>
+<div class="box"><b>DSL-2026-00001</b> keeps its <b>297 L</b>. It is used only when the batch in use runs out, or if you pick it for a fill.</div>
+<p class="sm">Fills already recorded do not change. You can switch back at any time.</p><div class="btn p" style="margin-top:10px">Yes, use DSL-2026-00002 first</div><div class="btn" style="margin-top:8px">Cancel</div></div></div></div></div>
+
+<div class="stage" data-g="c" hidden><div><p class="cap">After choosing</p><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Diesel batches</div>
+<div class="batch"><div class="bh"><div><div class="bn">DSL-2026-00002</div><div class="bs">Khayat Al Sabouri · Mon 12 Oct 2026</div></div><span class="chip use">Open · Using now</span></div><div class="nums"><div><small>Delivered</small><b>2,000 L</b></div><div><small>Filled</small><b>0 L</b></div><div><small>Remaining</small><b>2,000 L</b></div></div><div class="act"><div class="btn">Go back to oldest first</div></div></div>
+<div class="batch"><div class="bh"><div><div class="bn">DSL-2026-00001</div><div class="bs">Khayat Al Sabouri · Wed 7 Oct 2026</div></div><span class="chip wait">Open · Waiting</span></div><div class="nums"><div><small>Delivered</small><b>3,303 L</b></div><div><small>Filled</small><b>3,006 L</b></div><div><small>Remaining</small><b>297 L</b></div></div></div>
+<p class="hint">The batch in use is shown first. When it runs out, fills continue from the oldest open batch, as they do now.</p></div></div></div>
+
+<div class="stage" data-g="d" hidden><div><p class="cap">Fuel › Record a fill</p><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Record fill</div>
+<div class="card"><div class="step"><span class="sn">2</span>Batch</div><div class="lbl">Batch *</div><div class="field">DSL-2026-00002 · 2,000 L left<small>▾</small></div><div class="hint">Using batch. Pick another batch only if this fill should come from it.</div>
+<div class="lbl">Options in the list</div><div class="box" style="margin:0">DSL-2026-00002 · 2,000 L left <span class="chip use">Using now</span><br>DSL-2026-00001 · 297 L left</div></div>
+<p class="hint">Today this selector starts on the oldest batch. It would now start on the batch in use.</p></div></div></div>
+
+<div class="stage"><div class="side"><h3>How it works</h3><ul>
+<li>One new button on an open, waiting batch: <b>Use this batch first</b>, with a confirmation.</li>
+<li>The batch in use shows <b>Open · Using now</b>. The Batch selector in the fill form starts on it.</li>
+<li>Only <b>new fills</b> are affected. Fills already recorded, and all history, stay exactly as they are.</li>
+<li>When the batch in use is empty, closed or cancelled, fills fall back to the oldest open batch automatically, as today.</li>
+<li>"Go back to oldest first" clears the choice.</li>
+<li>Station fills and dip readings are not affected.</li>
+<li>Needs one small additive database change (migration 57): one nullable field on the diesel batch settings. No existing data is changed, and the backup format carries it automatically.</li>
+<li>Bitumen will reuse the same idea later.</li>
+</ul></div></div>
+<script>document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.stage[data-g]').forEach(s=>s.hidden=s.dataset.g!==b.dataset.t);});</script>
+</body></html>

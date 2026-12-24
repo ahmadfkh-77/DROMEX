@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8"/>
+<title>Company Daily Report - thin vertical column lines (mockup)</title>
+<style>
+  body{font-family:Arial,sans-serif;color:#1F2933;font-size:9pt;line-height:1.35;background:#e9edf2;margin:0;padding:12mm}
+  .page{background:#fff;width:186mm;margin:0 auto;padding:6mm 5mm;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .note{max-width:186mm;margin:0 auto 6mm;font-size:9pt;color:#3E4C59}
+  .mat{border:.3mm solid #9FB0C2;margin:0 0 4mm}
+  .mat-head{display:flex;justify-content:space-between;background:#DBE6F1;color:#173F67;font-weight:700;padding:1.8mm 2.5mm}
+  .mat-figures{font-weight:400;text-align:right}
+  .sub-head{background:#EAF0F6;font-weight:700;padding:1.2mm 2.5mm;border-top:.2mm solid #9FB0C2;border-bottom:.2mm solid #9FB0C2}
+  table.rec{margin:0;table-layout:fixed;width:100%;border-collapse:collapse}
+  th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm;vertical-align:bottom}
+  td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top;overflow-wrap:anywhere}
+  tbody tr:nth-child(even) td{background:#F5F7FA}
+  tbody tr.total-row td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* PROPOSED: thin vertical divider between every column, so the columns read as equal cells */
+  table.rec.cols th,table.rec.cols td{border-right:.2mm solid #B8C4D1}
+  table.rec.cols th:last-child,table.rec.cols td:last-child{border-right:none}
+  .block-body{padding:3mm 3.5mm 0}
+</style></head>
+<body>
+<div class="note">
+  <b>Mockup, not applied.</b> Left: today's look (horizontal rules only). Right: proposed thin vertical lines between columns, same widths. Same widths in every table, as the current template already does.
+</div>
+
+<div class="page" style="margin-bottom:8mm">
+  <div style="font-weight:700;color:#173F67;margin-bottom:2mm">A. Current</div>
+  <div class="mat"><div class="mat-head"><span>Excavated materials (TLoad)</span><span class="mat-figures">Supplier loads 15 TLoad · 3 loads</span></div>
+  <div class="block-body" style="padding:0">
+  <table class="rec">
+    <colgroup><col style="width:9%"/><col style="width:17%"/><col style="width:14%"/><col style="width:17%"/><col style="width:11%"/><col style="width:10%"/><col style="width:12%"/><col style="width:5%"/><col style="width:5%"/></colgroup>
+    <thead><tr><th>Time</th><th>Load no.</th><th>Customer</th><th>Supplier</th><th class="num">Quantity</th><th>Truck</th><th>Driver</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+      <tr><td>19:28</td><td>SUP-20261217-0I5O-00350</td><td>-</td><td>Amin zaitoun</td><td class="num">4 TLoad</td><td>M333299</td><td>Ali kazem</td><td class="num">As a whole</td><td class="num">$0.00</td></tr>
+      <tr><td>19:29</td><td>SUP-20261217-0I5O-00351</td><td>-</td><td>Amin zaitoun</td><td class="num">7 TLoad</td><td>M358645</td><td>Bou Hussien</td><td class="num">$0.00</td><td class="num">$0.00</td></tr>
+      <tr><td>19:39</td><td>SUP-20261217-0I5O-00352</td><td>-</td><td>Amin zaitoun</td><td class="num">4 TLoad</td><td>M355965</td><td>Mohamad mohsen</td><td class="num">As a whole</td><td class="num">$0.00</td></tr>
+      <tr class="total-row"><td colspan="4">Total excavated materials, supplier loads</td><td class="num">15 TLoad</td><td></td><td></td><td></td><td class="num">$0.00</td></tr>
+    </tbody>
+  </table></div></div>
+</div>
+
+<div class="page">
+  <div style="font-weight:700;color:#173F67;margin-bottom:2mm">B. Proposed: thin vertical column lines</div>
+  <div class="mat"><div class="mat-head"><span>Excavated materials (TLoad)</span><span class="mat-figures">Supplier loads 15 TLoad · 3 loads</span></div>
+  <div class="block-body" style="padding:0">
+  <table class="rec cols">
+    <colgroup><col style="width:9%"/><col style="width:17%"/><col style="width:14%"/><col style="width:17%"/><col style="width:11%"/><col style="width:10%"/><col style="width:12%"/><col style="width:5%"/><col style="width:5%"/></colgroup>
+    <thead><tr><th>Time</th><th>Load no.</th><th>Customer</th><th>Supplier</th><th class="num">Quantity</th><th>Truck</th><th>Driver</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+      <tr><td>19:28</td><td>SUP-20261217-0I5O-00350</td><td>-</td><td>Amin zaitoun</td><td class="num">4 TLoad</td><td>M333299</td><td>Ali kazem</td><td class="num">As a whole</td><td class="num">$0.00</td></tr>
+      <tr><td>19:29</td><td>SUP-20261217-0I5O-00351</td><td>-</td><td>Amin zaitoun</td><td class="num">7 TLoad</td><td>M358645</td><td>Bou Hussien</td><td class="num">$0.00</td><td class="num">$0.00</td></tr>
+      <tr><td>19:39</td><td>SUP-20261217-0I5O-00352</td><td>-</td><td>Amin zaitoun</td><td class="num">4 TLoad</td><td>M355965</td><td>Mohamad mohsen</td><td class="num">As a whole</td><td class="num">$0.00</td></tr>
+      <tr class="total-row"><td colspan="4">Total excavated materials, supplier loads</td><td class="num">15 TLoad</td><td></td><td></td><td></td><td class="num">$0.00</td></tr>
+    </tbody>
+  </table></div></div>
+</div>
+</body></html>

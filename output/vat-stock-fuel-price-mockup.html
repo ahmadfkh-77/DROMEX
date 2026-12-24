@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VAT, Stock batches and fuel price - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:900px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 3px}.field{border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;background:#fff;font-size:15px}.field.hot{border:2px solid var(--orange)}
+.seg{display:flex;gap:6px}.seg span{flex:1;text-align:center;border:1px solid var(--navy);border-radius:12px;min-height:44px;padding:11px 6px;font-weight:600;color:var(--navy);background:#fff}.seg span.on{background:var(--navy);color:#fff}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.row.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
+.btn{display:block;text-align:center;background:var(--orange);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:13px;margin-top:10px}.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy)}.chip.g{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.a{background:var(--amberbg);border-color:#E8CB8A;color:var(--amber)}
+.tank{background:var(--navy);color:var(--cream);border-radius:16px;padding:14px 16px;margin-bottom:10px}.tank small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#D5E4EF;font-weight:700}.tank b{font-size:26px;font-weight:900}.tank span{font-size:12px;color:#D5E4EF;display:block}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item b{color:var(--navy)}
+.warn{background:var(--amberbg);border:1px solid #E8CB8A;color:var(--amber);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:8px}
+.note{width:390px;max-width:100%;font-size:13px;color:var(--ink);background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
+</style></head><body>
+<div class="top"><h1>VAT, Stock batches and fuel price</h1>
+<p>Four screens for approval. Nothing is built from the VAT or Stock parts yet. The 5-decimal fuel price is already coded and is shown in tab 1.</p>
+<div class="tabs" role="group" aria-label="Screens">
+<button aria-pressed="true" data-t="t1">1 Fuel price</button>
+<button aria-pressed="false" data-t="t2">2 VAT on a batch</button>
+<button aria-pressed="false" data-t="t3">3 VAT per account</button>
+<button aria-pressed="false" data-t="t4">4 Stock and Add batch</button>
+<button aria-pressed="false" data-t="t5">5 Stock rules</button>
+<button aria-pressed="false" data-t="t6">6 Materials and typed weight</button></div></div>
+
+<div class="stage" id="t1">
+<div><div class="cap">Set the fuel price</div><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Current fuel price per litre</div>
+<div class="tank"><small>Current diesel price</small><b>$1.4355 / L</b><span>Stored exactly. Old prices such as $1.44 stay as they are.</span></div>
+<div class="card"><h3>New price</h3><span class="lbl">New USD price per litre *</span><div class="field hot">1.43550</div><div class="muted" style="margin-top:4px">Up to 5 digits after the point.</div><div class="btn">Save price</div></div></div></div>
+<div><div class="cap">Record a purchase</div><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Record fuel purchase</div>
+<div class="card"><span class="lbl">Litres</span><div class="field">20,000</div><span class="lbl">USD price per litre</span><div class="field hot">1.43550</div>
+<span class="lbl">VAT</span><div class="seg"><span class="on">No VAT</span><span>VAT 11%</span></div>
+<div class="row" style="margin-top:8px"><span>Subtotal (20,000 × 1.4355)</span><b>$28,710.00</b></div><div class="row"><span>VAT</span><b>not applied</b></div><div class="row tot"><span>Total</span><b>$28,710.00</b></div></div></div></div>
+<div class="note"><b>How it works</b><ul><li>The price keeps 5 decimals. Only the money total is rounded to cents.</li><li>Displays show 1.44 for old prices and 1.4355 for new ones (padding zeros are hidden).</li><li>No data is rewritten, so old backups restore normally.</li></ul></div></div>
+
+<div class="stage" id="t2" hidden>
+<div><div class="cap">New batch: VAT is a choice</div><div class="phone"><div class="eyebrow">Add batch</div><div class="ptitle">Receive a delivery</div>
+<div class="card"><span class="lbl">Item</span><div class="field">Diesel</div><span class="lbl">Supplier</span><div class="field">Al Noor Fuel</div><span class="lbl">Quantity</span><div class="field">20,000 L</div><span class="lbl">Price per litre</span><div class="field">1.43550</div>
+<span class="lbl">VAT (optional)</span><div class="seg"><span class="on">No VAT</span><span>Add VAT</span></div><div class="muted" style="margin-top:4px">Nothing is added unless you choose it.</div></div></div></div>
+<div><div class="cap">Choosing Add VAT</div><div class="phone"><div class="eyebrow">Add batch</div><div class="ptitle">Receive a delivery</div>
+<div class="card"><span class="lbl">VAT (optional)</span><div class="seg"><span>No VAT</span><span class="on">Add VAT</span></div>
+<span class="lbl">VAT rate for this batch</span><div class="field hot">11 %</div><div class="muted" style="margin-top:4px">Starts from the supplier's account VAT. You can change it for this batch only.</div>
+<div class="row" style="margin-top:8px"><span>Subtotal</span><b>$28,710.00</b></div><div class="row"><span>VAT 11%</span><b>$3,158.10</b></div><div class="row tot"><span>Total</span><b>$31,868.10</b></div></div></div></div>
+<div class="note"><b>Applies to</b><ul><li>Fuel purchases and the new Stock batches.</li><li>Bitumen already works this way and stays as it is.</li><li>Past records keep the VAT they were saved with. Nothing is recalculated.</li></ul></div></div>
+
+<div class="stage" id="t3" hidden>
+<div><div class="cap">Customer account</div><div class="phone"><div class="eyebrow">Customers</div><div class="ptitle">Hassan Contracting</div>
+<div class="card"><h3>Account VAT</h3><div class="seg"><span class="on">No VAT</span><span>VAT %</span></div><span class="lbl">VAT % (when on)</span><div class="field">0 %</div>
+<div class="muted" style="margin-top:6px">New loads and invoices for this account use this setting. You can change it per load when you make it.</div><div class="btn">Save</div></div>
+<div class="card"><h3>Make Receipt for this account</h3><div class="row"><span>Subtotal</span><b>$1,200.00</b></div><div class="row"><span>VAT</span><b>none</b></div><div class="row tot"><span>Total</span><b>$1,200.00</b></div></div></div></div>
+<div><div class="cap">Supplier account</div><div class="phone"><div class="eyebrow">Suppliers</div><div class="ptitle">Al Noor Fuel</div>
+<div class="card"><h3>Account VAT</h3><div class="seg"><span>No VAT</span><span class="on">VAT %</span></div><span class="lbl">VAT % (when on)</span><div class="field hot">11 %</div>
+<div class="muted" style="margin-top:6px">Supplier loads and batches start from this. Each one can still be set to No VAT.</div><div class="btn">Save</div></div></div></div>
+<div class="note"><b>What changes</b><ul><li>Today the Company Settings VAT % is added to company loads and fuel purchases automatically. After this, VAT is on only where the account or the record says so.</li><li>The Company Settings VAT % becomes the starting suggestion, not an automatic charge.</li><li>Records already saved keep their VAT. Nothing is silently rewritten.</li><li>Reports and Finance read the VAT saved on each record, so they match.</li></ul>
+<div class="warn">Open question: should existing accounts start as No VAT, or as the current company rate?</div></div></div>
+
+<div class="stage" id="t4" hidden>
+<div><div class="cap">Home: Stock</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="card"><div class="item"><div><b>Bitumen</b><div class="muted">Batches in kg (unchanged)</div></div><span class="chip g">48,200 kg</span></div>
+<div class="item"><div><b>Fuel</b><div class="muted">Diesel batches (unchanged)</div></div><span class="chip g">12,400 L</span></div>
+<div class="item"><div><b>Cement</b><div class="muted">Used per m³ of ready-mix</div></div><span class="chip g">310 bags</span></div>
+<div class="item"><div><b>Engine oil</b><div class="muted">Inventory only</div></div><span class="chip">36 gal</span></div></div>
+<div class="btn">+ Add batch</div></div></div>
+<div><div class="cap">+ Add batch</div><div class="phone"><div class="eyebrow">Add batch</div><div class="ptitle">Receive stock</div>
+<div class="card"><span class="lbl">Item (from your Catalog)</span><div class="field hot">Engine oil ▾</div><span class="lbl">Supplier</span><div class="field">Gulf Lubricants</div><span class="lbl">Quantity</span><div class="field">20 gal</div><span class="lbl">Price (optional)</span><div class="field">18.50 per gal</div>
+<span class="lbl">VAT (optional)</span><div class="seg"><span class="on">No VAT</span><span>Add VAT</span></div><span class="lbl">Invoice no.</span><div class="field">INV-5521</div><div class="btn">Save batch</div></div></div></div>
+<div class="note"><b>Notes</b><ul><li>The unit comes from the item in the Catalog, so you never type it again.</li><li>Bitumen and Fuel keep their own screens exactly as built.</li><li>If an item has no rule it is a plain inventory: deliveries add, you record use by hand.</li></ul></div></div>
+
+<div class="stage" id="t5" hidden>
+<div><div class="cap">Usage rule: per quantity</div><div class="phone"><div class="eyebrow">Cement</div><div class="ptitle">How is it used?</div>
+<div class="card"><div class="seg"><span>Inventory only</span><span class="on">Per quantity</span></div>
+<span class="lbl">When this item is delivered</span><div class="field">Ready-mix concrete</div><span class="lbl">Cement used per 1 m³</span><div class="field hot">7 bags</div><span class="lbl">Count loads from</span><div class="field">15 Oct 2026</div>
+<div class="muted" style="margin-top:6px">Change the number any time. It applies to future loads. Past use keeps the rate it had.</div><div class="btn">Save rule</div></div></div></div>
+<div><div class="cap">Rule history and low stock</div><div class="phone"><div class="eyebrow">Cement</div><div class="ptitle">Cement stock</div>
+<div class="tank"><small>On hand</small><b>310 bags</b><span>Oldest batch used first</span></div>
+<div class="card"><h3>Rule history</h3><div class="row"><span>from 15 Oct 2026</span><b>7 bags / m³</b></div><div class="row"><span>from 02 Nov 2026</span><b>6.5 bags / m³</b></div></div>
+<div class="card"><h3>Used today</h3><div class="row"><span>Load 0412 · 8 m³</span><b>−52 bags</b></div><div class="row"><span>Load 0413 · 6 m³</span><b>−39 bags</b></div><div class="warn">If use exceeds stock, a shortage warning shows. The load is never blocked.</div></div></div></div>
+<div class="note"><b>Notes</b><ul><li>One load can use several items (cement, sand, gravel).</li><li>Each use row stores the rate that applied, so editing a rule never changes old stock.</li></ul></div></div>
+<div class="stage" id="t6" hidden>
+<div><div class="cap">Rule: materials from your list</div><div class="phone"><div class="eyebrow">Concrete C30</div><div class="ptitle">Materials per 1 m³</div>
+<div class="card"><div class="item"><div><b>Cement</b><div class="muted">from your material list</div></div><span class="chip g">7 bags</span></div>
+<div class="item"><div><b>Sand</b><div class="muted">from your material list</div></div><span class="chip g">0.45 t</span></div>
+<div class="item"><div><b>Gravel</b><div class="muted">from your material list</div></div><span class="chip g">0.80 t</span></div>
+<div class="item"><div><b>Admixture</b><div class="muted">not included in this rule</div></div><span class="chip">Add</span></div></div>
+<div class="card"><span class="lbl">Add a material to this rule</span><div class="field hot">Choose from material list ▾</div>
+<div class="btn alt">+ Add material (not in the list yet)</div><div class="muted" style="margin-top:6px">Opens the Catalog form. When you save it, you come back here with it selected.</div></div>
+<div class="btn">Save rule</div></div></div>
+<div><div class="cap">Typing the weight yourself</div><div class="phone"><div class="eyebrow">Cement</div><div class="ptitle">Record use</div>
+<div class="card"><div class="seg"><span>From rule</span><span class="on">Type the amount</span></div>
+<span class="lbl">Material</span><div class="field">Cement ▾</div><span class="lbl">Amount used</span><div class="field hot">55 bags</div><span class="lbl">Date</span><div class="field">15 Oct 2026</div><span class="lbl">Note (optional)</span><div class="field">Wall panels, east yard</div>
+<div class="row" style="margin-top:8px"><span>Taken from</span><b>Batch CEM-0003 (oldest)</b></div><div class="row"><span>Remaining after</span><b>255 bags</b></div><div class="btn">Save use</div></div></div></div>
+<div class="note"><b>How it works</b><ul><li>Materials are only picked from the Catalog list. Add one on the spot with the Add material button.</li><li>A tracked material deducts from its oldest batch, whether calculated by the rule or typed.</li><li>A material that is not tracked as stock is recorded but deducts nothing.</li><li>Typing an amount never edits the rule.</li></ul></div></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

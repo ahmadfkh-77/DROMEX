@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Daily report - each dump listed - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--line:#D9D5CE;--muted:#65717D;--amber:#9A6200;--amber-bg:#FFF4DC;--amber-line:#F1CF83;--green:#287A55}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1200px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0;color:var(--muted);max-width:820px}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1200px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+[data-g][hidden]{display:none!important}
+.cap{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.pg{width:760px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.22);padding:34px 36px 20px;font-family:Arial,sans-serif;font-size:11px;color:#17212b;margin-bottom:18px}
+.pg h2{font-size:15px;margin:16px 0 8px;padding-bottom:3px;border-bottom:2px solid #c84b31}
+.pg .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #c84b31;padding-bottom:8px}.pg .hd b{font-size:14px;color:#173F67}.pg .hd h1{margin:0;font-size:22px;color:#173F67;text-align:right}.pg .hd small{color:#65717d}
+.two{display:grid;grid-template-columns:200px 1fr;gap:10px}
+.card{padding:10px;background:#fff8ed;border:1px solid #e3d6c2;border-left:3px solid #173f67}.card strong{display:block;font-size:22px;line-height:1}.card b{display:block;font-size:10px;letter-spacing:.3px;margin-top:6px;color:#173f67}.card small{display:block;color:#65717d;font-size:10px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:10.5px;table-layout:fixed}th{background:#e7eef5;color:#173f67;text-align:left;font-size:10px}th,td{border:1px solid #d9d5ce;padding:5px 6px;vertical-align:top}
+.n{text-align:right;font-variant-numeric:tabular-nums}th.n{text-align:right}tbody tr:nth-child(even) td{background:#FAF8F4}
+.sub{margin:12px 0 4px;font-size:11.5px;font-weight:700;color:#173f67}
+.new{display:inline-block;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);border-radius:6px;font-size:10px;font-weight:700;padding:0 6px;margin-left:6px}
+.foot{display:flex;justify-content:space-between;color:#65717d;font-size:9.5px;border-top:1px solid #d9d5ce;margin-top:14px;padding-top:5px}
+.side{max-width:340px}.box{background:#fff;border:1px solid #e4ded3;border-radius:14px;padding:14px;margin-bottom:12px}.box h3{margin:0 0 6px;font-size:14px;color:var(--navy)}.box ul{margin:6px 0 0 18px;padding:0}
+.ask{background:#FDECEA;border:1px solid #F3B4AE;border-radius:14px;padding:14px;margin-bottom:12px}.ask h3{margin:0 0 6px;color:#B42318;font-size:14px}
+.cont{color:#65717d;font-style:italic;font-size:10px;margin:6px 0 0}
+.miss{color:#8a6d1d;font-style:italic}
+</style></head><body>
+<div class="top"><h1>Daily report: every dump listed - mockup</h1>
+<p>Today the Daily Report PDF shows only a count per material and location. This adds a line for each dump, keeping the existing summary. Example: Highway Link, 10 Oct 2026, 12 dumps by 3 trucks. Nothing is built yet.</p>
+<div class="tabs"><button aria-pressed="true" data-t="a">1 Today vs new</button><button aria-pressed="false" data-t="b">2 A long day (30 dumps)</button><button aria-pressed="false" data-t="c">3 Choices for you</button></div></div>
+
+<div class="stage" data-g="a">
+<div><p class="cap">Today · Waste dumps completed</p><div class="pg" style="min-height:0">
+<h2>Waste dumps completed</h2><div class="two"><div class="card"><strong>12</strong><b>TOTAL DUMPS</b><small>Total completed dumps: 12</small></div>
+<table><thead><tr><th>Material</th><th>Dump location</th><th class="n" style="width:60px">Dumps</th></tr></thead><tbody><tr><td>Excavation soil</td><td>Quarry pit A</td><td class="n">9</td></tr><tr><td>Demolition debris</td><td>Landfill, Aley</td><td class="n">3</td></tr></tbody></table></div>
+<p class="cont">No time, truck or driver per dump. You cannot tell which truck made which dump.</p></div></div>
+
+<div><p class="cap">New · same summary, then a line for each dump</p><div class="pg">
+<div class="hd"><div><b>DROMEX S.A.R.L.</b><br><small>Daily Report · Highway Link · Friday 10 Oct 2026</small></div><div><h1>Daily Report</h1></div></div>
+<h2>Waste dumps completed</h2>
+<div class="two"><div class="card"><strong>12</strong><b>TOTAL DUMPS</b><small>3 trucks · 07:42 to 14:55</small></div>
+<table><thead><tr><th>Material</th><th>Dump location</th><th class="n" style="width:60px">Dumps</th></tr></thead><tbody><tr><td>Excavation soil</td><td>Quarry pit A</td><td class="n">9</td></tr><tr><td>Demolition debris</td><td>Landfill, Aley</td><td class="n">3</td></tr></tbody></table></div>
+<div class="sub">Dumps by truck<span class="new">NEW</span></div>
+<table><thead><tr><th>Truck plate</th><th>Driver</th><th class="n" style="width:60px">Dumps</th><th>First</th><th>Last</th></tr></thead><tbody><tr><td>B 884211</td><td>Walid Khoury</td><td class="n">5</td><td>07:42</td><td>14:55</td></tr><tr><td>112233</td><td>R. Haddad</td><td class="n">4</td><td>08:10</td><td>13:20</td></tr><tr><td>445566</td><td>K. Nasr</td><td class="n">3</td><td>09:05</td><td>12:40</td></tr></tbody></table>
+<div class="sub">Each dump, in time order<span class="new">NEW</span></div>
+<table><colgroup><col style="width:7%"/><col style="width:10%"/><col style="width:25%"/><col style="width:22%"/><col style="width:16%"/><col style="width:20%"/></colgroup><thead><tr><th class="n">No.</th><th>Time</th><th>Material</th><th>Dump location</th><th>Truck plate</th><th>Driver</th></tr></thead><tbody id="t12"></tbody></table>
+<div class="foot"><span>DROMEX S.A.R.L. · Daily Report · Highway Link · 10 Oct 2026</span><span>Page 3 of 4</span></div></div></div></div>
+
+<div class="stage" data-g="b" hidden><div><p class="cap">A busy day · the list continues, headings repeat</p>
+<div class="pg" id="p1"></div><div class="pg" id="p2"></div></div>
+<div class="side"><div class="box"><h3>How a long list behaves</h3><ul><li>The column headings repeat at the top of every page.</li><li>A row never splits across two pages.</li><li>Numbering continues (No. 15, 16, …) so a count is easy to check.</li><li>Cancelled dumps are not listed or counted.</li></ul></div></div></div>
+
+<div class="stage" data-g="c" hidden><div class="side" style="max-width:640px">
+<div class="ask"><h3>Please choose</h3><b>1. Details per dump.</b> My suggestion (all already recorded): No., Time, Material, Dump location, Truck plate, Driver. Add <b>Notes</b> (the free note typed on a dump)? It makes a row taller but a note is often the reason for a special dump.<br><br><b>2. Summary above the list.</b> I kept the count card and the Material/Location table and added "Dumps by truck". Remove either?<br><br><b>3. Where.</b> The Daily Report PDF and the project completion report both show dumps; I suggest the same list in both. Excel already has one row per dump, so it needs no change.</div></div>
+<div class="side"><div class="box"><h3>What stays the same</h3><ul><li>Active dumps only; cancelled ones stay out.</li><li>The date and project filters.</li><li>Dumps recorded for another date or project never appear.</li><li>Records are not changed: this is a PDF layout only. No migration.</li></ul></div></div></div>
+
+<script>
+const rows=[[ '07:42','Excavation soil','Quarry pit A','B 884211','Walid Khoury'],['08:10','Excavation soil','Quarry pit A','112233','R. Haddad'],['08:35','Excavation soil','Quarry pit A','B 884211','Walid Khoury'],['09:05','Demolition debris','Landfill, Aley','445566','K. Nasr'],['09:30','Excavation soil','Quarry pit A','112233','R. Haddad'],['10:12','Excavation soil','Quarry pit A','B 884211','Walid Khoury'],['10:48','Demolition debris','Landfill, Aley','445566','K. Nasr'],['11:20','Excavation soil','Quarry pit A','112233','R. Haddad'],['12:40','Demolition debris','Landfill, Aley','445566','K. Nasr'],['13:20','Excavation soil','Quarry pit A','112233','R. Haddad'],['14:05','Excavation soil','Quarry pit A','B 884211','Walid Khoury'],['14:55','Excavation soil','Quarry pit A','B 884211','Walid Khoury']];
+const tr=(r,i)=>`<tr><td class="n">${i+1}</td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]||'<span class="miss">Not recorded</span>'}</td></tr>`;
+document.getElementById('t12').innerHTML=rows.map(tr).join('');
+const head='<thead><tr><th class="n">No.</th><th>Time</th><th>Material</th><th>Dump location</th><th>Truck plate</th><th>Driver</th></tr></thead>';
+const cols='<colgroup><col style="width:7%"/><col style="width:10%"/><col style="width:25%"/><col style="width:22%"/><col style="width:16%"/><col style="width:20%"/></colgroup>';
+const many=[];for(let i=0;i<30;i++){const r=rows[i%12].slice();const h=7+Math.floor(i*0.45),m=(i*13)%60;r[0]=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');if(i===17)r[4]='';many.push(r);}
+const page=(from,to,n,first)=>`${first?'<div class="hd"><div><b>DROMEX S.A.R.L.</b><br><small>Daily Report · Highway Link · Friday 10 Oct 2026</small></div><div><h1>Daily Report</h1></div></div><h2>Waste dumps completed</h2><div class="two"><div class="card"><strong>30</strong><b>TOTAL DUMPS</b><small>3 trucks · 07:00 to 20:17</small></div><table><thead><tr><th>Material</th><th>Dump location</th><th class="n" style="width:60px">Dumps</th></tr></thead><tbody><tr><td>Excavation soil</td><td>Quarry pit A</td><td class="n">23</td></tr><tr><td>Demolition debris</td><td>Landfill, Aley</td><td class="n">7</td></tr></tbody></table></div><div class="sub">Each dump, in time order</div>':'<div class="cont" style="margin:0 0 6px">Waste dumps completed · continued</div>'}<table>${cols}${head}<tbody>${many.slice(from,to).map((r,i)=>tr(r,from+i)).join('')}</tbody></table>${to<30?'<p class="cont">Continues on the next page…</p>':''}<div class="foot"><span>DROMEX S.A.R.L. · Daily Report · Highway Link · 10 Oct 2026</span><span>Page ${n} of 4</span></div>`;
+document.getElementById('p1').innerHTML=page(0,14,3,true);document.getElementById('p2').innerHTML=page(14,30,4,false);
+const tabs=[...document.querySelectorAll('.tabs button')];
+tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-g]').forEach(g=>g.hidden=g.dataset.g!==b.dataset.t);}));
+</script></body></html>

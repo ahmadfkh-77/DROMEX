@@ -1,0 +1,113 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Customer Totals PDF - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;color:#17212B;font-size:9pt;line-height:1.35;background:#E9E5DC;margin:0;padding:8mm}
+.label{max-width:297mm;margin:0 auto 3mm;font-weight:700;color:#173F67;font-size:11pt}
+.label span{font-weight:400;color:#5A6570}
+.page{background:#fff;max-width:210mm;margin:0 auto 10mm;padding:12mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.before{opacity:.8}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:2px solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+h1{font-size:18pt;color:#173F67;margin:0;text-align:right}
+.head-right{text-align:right}
+.subtitle{color:#17212B;font-size:12pt;font-weight:700;margin-top:1mm}
+.when{color:#5A6570;font-size:9pt;margin-top:1mm}
+.contact{font-size:8pt;color:#444;margin-top:.5mm}
+.meta{color:#4F5B66;margin:0 0 3mm}
+.notice{color:#6E4B1F;background:#FFF3D8;border-radius:2mm;padding:2mm 3mm;margin:0 0 3mm}
+.tiles{display:flex;gap:3mm;margin:0 0 4mm}
+.tile{flex:1;border:1px solid #E3DBCD;border-radius:2.5mm;padding:2.5mm 3.5mm}
+.tile b{display:block;font-size:13pt;margin-top:.5mm}
+.contents{border:1px solid #E3DBCD;border-radius:2.5mm;background:#F5F2EC;padding:3mm 4mm;margin:0 0 6mm}
+.contents h3{margin:0 0 2mm;font-size:10pt;color:#173F67}
+.contents ol{list-style:none;margin:0;padding:0}
+.contents li{display:flex;align-items:center;gap:3mm;padding:1.4mm 0;border-top:.3mm solid #E3DBCD}
+.contents li:first-child{border-top:none}
+.ci{flex:0 0 6mm;height:6mm;border-radius:1.5mm;background:#173F67;color:#fff;font-weight:700;font-size:8pt;display:flex;align-items:center;justify-content:center}
+.cn{flex:1;font-weight:700}
+.pill{display:inline-block;border-radius:5mm;padding:.8mm 2.6mm;font-size:8.5pt;font-weight:700;white-space:nowrap}
+.pill.delivered{background:#EEF3F8;color:#173F67}
+.block{border:1px solid #CFC5B3;border-radius:3mm;margin:0 0 7mm;overflow:hidden}
+.bar{display:flex;align-items:center;gap:3mm;background:#173F67;color:#FFF8ED;padding:2.6mm 4mm}
+.bi{flex:0 0 7mm;height:7mm;border-radius:1.6mm;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bn{flex:1;font-size:12.5pt;font-weight:700}
+.bar .pill{background:rgba(255,255,255,.16);color:#FFF8ED}
+.body{padding:3mm 4mm 4mm}
+.figures{display:flex;gap:2.5mm}
+.figure{display:flex;align-items:center;gap:2mm;border:1px solid #E3DBCD;border-radius:2.5mm;padding:2mm}
+.fu{min-width:9mm;text-align:center;font-weight:700;color:#173F67;font-size:10pt}
+.fc{border-radius:2mm;padding:1.6mm 3mm;min-width:26mm;background:#EEF3F8}
+.fc b,.figure.side b{display:block;font-size:11.5pt}
+.fl{display:block;color:#173F67;font-size:7pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.figure.side{flex-direction:column;justify-content:center;min-width:30mm}.figure.side .fl{color:#5A6570}
+.sub{font-size:9.5pt;color:#173F67;margin:4.5mm 0 1.5mm}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:#173F67;font-size:7.5pt;border-bottom:1.5px solid #173F67;padding:1.4mm 1.6mm}
+td{padding:1.4mm 1.6mm;border-bottom:.3mm solid #EAE3D7;vertical-align:top}
+tbody tr:nth-child(even) td{background:#FAF8F4}
+tr.group td{background:#F0EBE2;font-weight:700}
+td.indent{padding-left:5mm}
+.num{text-align:right;white-space:nowrap}
+.muted{color:#5A6570;font-size:7.5pt}
+.ln{font-weight:700;color:#173F67}
+.hist td{font-size:7.5pt}.hist th{font-size:7pt}
+.note{color:#5A6570;font-size:8pt;margin-top:4mm}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:2mm;padding:.4mm 2mm;font-size:8pt;font-weight:700;margin-left:2mm}
+.callout{max-width:210mm;margin:0 auto 6mm;background:#FFF3D8;border-left:4px solid #C84B31;padding:3mm 4mm;font-size:9.5pt}
+.callout li{margin:1mm 0}
+</style></head><body>
+
+<div class="callout"><b>Mockup - Customer Totals PDF fix (nothing is built yet).</b> Sample data: customer Youssef hashem, Asphalt, project Haret Saida. Page 1 is the current PDF, page 2 is the proposed one.
+<ul><li><b>Header:</b> the title reads <b>Totals</b> with the <b>customer name in bold</b> beneath it, in the same slot as "Issued to". No "Company Totals" and no "Issued to" label for a customer export.</li>
+<li><b>New block 2, "Loads delivered":</b> every delivered load, same table as the Project Totals PDF (date and time, load number with series prefix and transaction number, item, supplier, customer, driver, truck, quantity, project).</li>
+<li><b>Same for every Totals-style PDF:</b> unfiltered Company Totals and the per material or per project exports get the same block at the end. Cancelled loads stay hidden, units are never mixed, and without "With prices" no money appears.</li>
+<li>Long exports: the table repeats its header on each page and rows never split across pages.</li></ul></div>
+
+<div class="label">1. Current PDF <span>(customer filter on) - summary only, header says "Company Totals"</span></div>
+<div class="page before">
+  <div class="head"><div><b>Plant Company</b><div class="contact">Saida, Lebanon · +961 7 000 000 · info@plant.example</div></div>
+    <div class="head-right"><h1>Company Totals</h1><div class="when">Generated 2026-10-14 10:20</div></div></div>
+  <div class="meta">All dates · Customers: Youssef hashem · Item: Asphalt</div>
+  <div class="tiles"><div class="tile">Materials<b>1</b></div><div class="tile">Records<b>2</b></div></div>
+  <section class="block"><div class="bar"><span class="bi">1</span><span class="bn">Asphalt</span><span class="pill">Delivered 74.5 t</span></div>
+    <div class="body"><div class="sub" style="margin-top:0">Delivered - by project and supplier</div>
+    <table><thead><tr><th>Project · supplier or source</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>
+    <tr class="group"><td colspan="4">Haret Saida</td></tr>
+    <tr><td class="indent">Plant Company</td><td>t</td><td class="num">74.5 t</td><td class="num">2 records</td></tr></tbody></table></div></section>
+</div>
+
+<div class="label">2. Proposed PDF <span>(same filter) <span class="tag">NEW</span></span></div>
+<div class="page">
+  <div class="head"><div><b>Plant Company</b><div class="contact">Saida, Lebanon · +961 7 000 000 · info@plant.example</div></div>
+    <div class="head-right"><h1>Totals</h1><div class="subtitle">Youssef hashem</div><div class="when">Generated 2026-10-14 10:20</div></div></div>
+  <div class="meta">All dates · Item: Asphalt</div>
+  <p class="notice">A record of the loads delivered - not an invoice or bill. It does not change any record or document status.</p>
+  <div class="tiles"><div class="tile">Materials<b>1</b></div><div class="tile">Loads<b>2</b></div><div class="tile">Delivered<b>74.5 t</b></div></div>
+  <nav class="contents"><h3>Contents</h3><ol>
+    <li><span class="ci">1</span><span class="cn">Asphalt</span><span class="pill delivered">Delivered 74.5 t</span></li>
+    <li><span class="ci">2</span><span class="cn">Loads delivered · 2 loads</span></li></ol></nav>
+
+  <section class="block"><div class="bar"><span class="bi">1</span><span class="bn">Asphalt</span><span class="pill">Delivered 74.5 t</span></div>
+    <div class="body"><div class="figures"><div class="figure"><div class="fu">t</div><div class="fc"><span class="fl">Delivered</span><b>74.5 t</b></div></div>
+      <div class="figure side"><span class="fl">Records</span><b>2</b></div></div>
+    <div class="sub">Delivered - by project and supplier</div>
+    <table><thead><tr><th>Project · supplier or source</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>
+    <tr class="group"><td colspan="4">Haret Saida</td></tr>
+    <tr><td class="indent">Plant Company</td><td>t</td><td class="num">74.5 t</td><td class="num">2 records</td></tr></tbody></table></div></section>
+
+  <section class="block"><div class="bar"><span class="bi">2</span><span class="bn">Loads delivered · 2 loads</span></div>
+    <div class="body"><table class="hist"><thead><tr><th>Date</th><th>Load no.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck</th><th class="num">Quantity</th><th>Project</th></tr></thead><tbody>
+    <tr><td>2026-10-02<div class="muted">08:41</div></td><td><span class="ln">ASP-00001</span><div class="muted">Transaction TX-000412</div></td><td>Asphalt</td><td>Plant Company</td><td>Youssef hashem</td><td>Ali Nasser</td><td>T-2231</td><td class="num">37.2 t</td><td>Haret Saida</td></tr>
+    <tr><td>2026-10-03<div class="muted">09:15</div></td><td><span class="ln">ASP-00002</span><div class="muted">Transaction TX-000419</div></td><td>Asphalt</td><td>Plant Company</td><td>Youssef hashem</td><td>Ali Nasser</td><td>T-2231</td><td class="num">37.3 t</td><td>Haret Saida</td></tr>
+    </tbody></table>
+    <div class="muted" style="margin-top:2mm">Blank values print "Not recorded". Loads before series numbering print "Legacy load". Cancelled loads are not listed.</div></div></section>
+  <p class="note">Delivered counts Active company loads. Each unit is totalled on its own and different units are never added together.</p>
+</div>
+
+<div class="label">3. With prices <span>(only when "With prices" is chosen)</span></div>
+<div class="page">
+  <section class="block" style="margin:0"><div class="bar"><span class="bi">2</span><span class="bn">Loads delivered · 2 loads</span></div>
+    <div class="body"><table class="hist"><thead><tr><th>Load no.</th><th>Quantity</th><th>Project</th><th class="num">Price</th><th class="num">VAT and total</th></tr></thead><tbody>
+    <tr><td><span class="ln">ASP-00001</span></td><td>37.2 t</td><td>Haret Saida</td><td class="num">$62.00 / t</td><td class="num">$2,306.40 + VAT</td></tr>
+    <tr><td><span class="ln">ASP-00002</span></td><td>37.3 t</td><td>Haret Saida</td><td class="num"><i>No price recorded</i></td><td class="num"><i>Not recorded</i></td></tr></tbody></table>
+    <div class="muted" style="margin-top:2mm">Only the price columns are shown here for brevity; the real table keeps all nine columns and goes landscape, as today.</div></div></section>
+</div>
+</body></html>

@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Project Totals</title><style>
+    @page{size:A4;margin:12mm 11mm 14mm}
+    @media screen{body{max-width:210mm;margin:0 auto;padding:12mm}}
+    *{box-sizing:border-box}
+    body{font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#17212B;font-size:9pt;line-height:1.35}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:2px solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+    .logo{max-width:40mm;max-height:18mm;object-fit:contain;display:block;margin-bottom:1.5mm}
+    h1{font-size:18pt;color:#173F67;margin:0;text-align:right}
+    .head-right{text-align:right}
+    .subtitle{color:#17212B;font-size:12pt;font-weight:700;margin-top:1mm}
+    .when{color:#5A6570;font-size:9pt;margin-top:1mm}
+    .meta{color:#4F5B66;margin:0 0 3mm}
+    .notice{color:#6E4B1F;background:#FFF3D8;border-radius:2mm;padding:2mm 3mm;margin:0 0 3mm}
+    .tiles{display:flex;gap:3mm;margin:0 0 4mm}
+    .tile{flex:1;border:1px solid #E3DBCD;border-radius:2.5mm;padding:2.5mm 3.5mm;background:#FFFFFF}
+    .tile b{display:block;font-size:13pt;margin-top:.5mm;font-variant-numeric:tabular-nums}
+    .contents{border:1px solid #E3DBCD;border-radius:2.5mm;background:#F5F2EC;padding:3mm 4mm;margin:0 0 6mm;break-inside:avoid}
+    .contents h3{margin:0 0 2mm;font-size:10pt;color:#173F67}
+    .contents ol{list-style:none;margin:0;padding:0}
+    .contents li{display:flex;align-items:center;gap:3mm;padding:1.4mm 0;border-top:.3mm solid #E3DBCD}
+    .contents li:first-child{border-top:none}
+    .contents-index{flex:0 0 6mm;height:6mm;border-radius:1.5mm;background:#173F67;color:#FFFFFF;font-weight:700;font-size:8pt;display:flex;align-items:center;justify-content:center}
+    .contents-name{flex:1;font-weight:700}
+    .contents-figures{text-align:right}
+    .block{border:1px solid #CFC5B3;border-radius:3mm;margin:0 0 7mm;overflow:hidden;background:#FFFFFF}
+    .block-bar{display:flex;align-items:center;gap:3mm;background:#173F67;color:#FFF8ED;padding:2.6mm 4mm;break-after:avoid;break-inside:avoid}
+    .block-index{flex:0 0 7mm;height:7mm;border-radius:1.6mm;background:#C84B31;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center}
+    .block-name{flex:1;font-size:12.5pt;font-weight:700}
+    .block-figures{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1.5mm}
+    .block-body{padding:3mm 4mm 4mm}
+    .pill{display:inline-block;border-radius:5mm;padding:.8mm 2.6mm;font-size:8.5pt;font-weight:700;white-space:nowrap}
+    .block-bar .pill{background:rgba(255,255,255,.16);color:#FFF8ED}
+    .contents .pill{margin-left:1mm}
+    .contents .pill.delivered{background:#EEF3F8;color:#173F67}
+    .contents .pill.used{background:#F6F0E6;color:#6E4B1F}
+    .figures{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2.5mm;break-inside:avoid;break-after:avoid}
+    .figure{display:flex;align-items:center;gap:2mm;border:1px solid #E3DBCD;border-radius:2.5mm;padding:2mm}
+    .figure.side{flex-direction:column;justify-content:center;min-width:30mm}
+    .figure-unit{align-self:center;min-width:9mm;text-align:center;font-weight:700;color:#173F67;font-size:10pt}
+    .figure-cell{border-radius:2mm;padding:1.6mm 3mm;min-width:26mm}
+    .figure-cell.delivered{background:#EEF3F8}
+    .figure-cell.used{background:#F6F0E6}
+    .figure-cell b,.figure.side b{display:block;font-size:11.5pt;font-variant-numeric:tabular-nums}
+    .figure-label{display:block;color:#5A6570;font-size:7pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+    .figure-cell.delivered .figure-label{color:#173F67}
+    .figure-cell.used .figure-label{color:#6E4B1F}
+    .spaced{margin-top:1.5mm}
+    .sub{font-size:9.5pt;color:#173F67;margin:4.5mm 0 1.5mm;break-after:avoid}
+    .lead{margin:0 0 2mm;color:#4F5B66}
+    table{width:100%;border-collapse:collapse}
+    thead{display:table-header-group}
+    tr{break-inside:avoid}
+    th{text-align:left;color:#173F67;font-size:7.5pt;border-bottom:1.5px solid #173F67;padding:1.4mm 1.6mm}
+    td{padding:1.4mm 1.6mm;border-bottom:.3mm solid #EAE3D7;vertical-align:top;overflow-wrap:anywhere}
+    tbody tr:nth-child(even) td{background:#FAF8F4}
+    tr.group-row td{background:#F0EBE2;font-weight:700;color:#17212B;border-bottom:.3mm solid #D9CFBE;padding-top:1.8mm}
+    td.indent{padding-left:5mm}
+    .grid{table-layout:fixed}
+    .history td{font-size:8pt}
+    .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .nowrap{white-space:nowrap}
+    .wrap{white-space:normal}
+    .muted{color:#5A6570;font-size:7.5pt;font-weight:400}
+    .missing{color:#5A6570;font-style:italic;font-weight:400}
+    .empty{margin:0;color:#5A6570;font-style:italic}
+    .note{color:#5A6570;font-size:8pt;margin-top:4mm}
+    .contact{font-size:8pt;color:#444;margin-top:.5mm;overflow-wrap:anywhere}
+    .proj{border:1px solid #E3DBCD;border-radius:2.5mm;background:#F5F2EC;padding:2.5mm 4mm;margin:0 0 3mm;display:flex;gap:6mm;flex-wrap:wrap}
+    .proj .figure-label{margin-bottom:.3mm}.proj b{font-size:10.5pt}
+    .two{display:flex;gap:4mm;margin:0 0 3mm;break-inside:avoid}.box{flex:1;border:1px solid #CFC5B3;border-radius:2.5mm;padding:2.5mm 4mm;background:#FFFFFF}
+    .box-label{display:block;color:#5A6570;font-size:7pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px}.box b{display:block;font-size:11.5pt;color:#173F67;overflow-wrap:anywhere}
+    .ln{font-weight:700;color:#173F67;white-space:nowrap}.legacy{color:#5A6570;font-style:italic;font-weight:400}.ok{color:#2F6B3A;font-weight:700;font-size:7.5pt}
+  </style></head><body>
+    <div class="head"><div><b><span dir="auto">DROMEX Asphalt Co.</span></b><div class="contact"><span dir="auto">Beirut, Lebanon · +961 1 234 567 · info@dromex.example · Tax/VAT: 1234567-001</span></div></div>
+      <div class="head-right"><h1><span dir="auto">Project Totals</span></h1><div class="subtitle">Customer: <span dir="auto">Al Amal Contracting</span></div><div class="when">5 Oct 2026 · 16:30</div></div></div>
+    <div class="proj"><div><span class="figure-label">Project</span><b><span dir="auto">Highway Link</span></b></div><div><span class="figure-label">Location</span><b><span dir="auto">Zahle</span></b></div><div><span class="figure-label">Status</span><b>Active</b></div></div>
+    <div class="two"><div class="box"><span class="box-label">Customer</span><b><span dir="auto">Al Amal Contracting</span></b></div>
+    <div class="box"><span class="box-label">Supplier</span><b><span dir="auto">Multiple suppliers (2)</span></b><div class="muted"><span dir="auto">Saad Quarry</span> · <span dir="auto">محاجر الشمال</span></div></div></div>
+    <div class="meta"><span dir="auto">1 Sep 2026 to 5 Oct 2026</span></div>
+    <p class="notice">A record of the loads delivered — not an invoice or bill. It does not change any record or document status.</p>
+    
+    <div class="tiles"><div class="tile"><span class="figure-label">Materials</span><b>0</b></div><div class="tile"><span class="figure-label">Records delivered</span><b>0</b></div></div>
+    <nav class="contents"><h3>Contents</h3><ol><li><span class="contents-index">1</span><span class="contents-name">Company loads delivered</span><span class="contents-figures">4 loads</span></li><li><span class="contents-index">2</span><span class="contents-name">Supplier loads delivered</span><span class="contents-figures">2 loads</span></li></ol></nav>
+    <p class="empty">Nothing recorded for these filters.</p>
+    
+    
+    <section class="block" data-kind="project-company-loads">
+    <div class="block-bar"><span class="block-index">1</span><span class="block-name">Company loads delivered · own deliveries</span><span class="block-figures"><span class="pill">12 m³</span><span class="pill">56.5 t</span><span class="pill">4 loads</span></span></div>
+    <div class="block-body"><table class="grid history"><colgroup><col style="width:11%"/><col style="width:10%"/><col style="width:12%"/><col style="width:12%"/><col style="width:12%"/><col style="width:12%"/><col style="width:10%"/><col style="width:6%"/><col style="width:15%"/></colgroup><thead><tr><th>Date, time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th>Unit</th><th class="num">Quantity</th></tr></thead><tbody><tr><td class="nowrap">12 Jun 2026<div class="muted">14:20</div></td><td><span class="legacy" title="Legacy load — no generated load number">Legacy load</span><div class="muted">Transaction 20260612-A-00041</div></td><td><span dir="auto">Asphalt, Binder</span></td>
+      <td><span dir="auto">Plant Company</span></td><td><span dir="auto">Al Amal Contracting</span></td>
+      <td><span dir="auto">R. Haddad</span></td><td><span dir="auto">112233</span></td><td>t</td><td class="num">20</td>
+      </tr><tr><td class="nowrap">5 Oct 2026<div class="muted">09:05</div></td><td><span class="ln">ASP-00001</span><div class="muted">Transaction 20261005-A-00123 · ASP series</div></td><td><span dir="auto">Asphalt, Base Course</span></td>
+      <td><span dir="auto">Plant Company</span></td><td><span dir="auto">Al Amal Contracting</span></td>
+      <td><span dir="auto">R. Haddad</span></td><td><span dir="auto">112233</span></td><td>t</td><td class="num">18.5</td>
+      </tr><tr><td class="nowrap">5 Oct 2026<div class="muted">10:15</div></td><td><span class="ln">ASP-00002</span><div class="muted">Transaction 20261005-A-00124 · ASP series</div></td><td><span dir="auto">Asphalt, Base Course</span></td>
+      <td><span dir="auto">Plant Company</span></td><td><span dir="auto">Al Amal Contracting</span></td>
+      <td><span dir="auto">K. Nasr</span></td><td><span dir="auto">445566</span></td><td>t</td><td class="num">18</td>
+      </tr><tr><td class="nowrap">5 Oct 2026<div class="muted">11:40</div></td><td><span class="ln">AGG-00003</span><div class="muted">Transaction 20261005-A-00125 · AGG series</div></td><td><span dir="auto">Sand</span></td>
+      <td><span dir="auto">Plant Company</span></td><td><span dir="auto">شركة النور للمقاولات</span></td>
+      <td><span dir="auto">R. Haddad</span></td><td><span dir="auto">112233</span></td><td>m³</td><td class="num">12</td>
+      </tr></tbody></table></div>
+  </section>
+    <section class="block" data-kind="project-supplier-loads">
+    <div class="block-bar"><span class="block-index">2</span><span class="block-name">Supplier loads delivered · incoming from suppliers</span><span class="block-figures"><span class="pill">40 t</span><span class="pill">2 loads</span></span></div>
+    <div class="block-body"><table class="grid history"><colgroup><col style="width:11%"/><col style="width:10%"/><col style="width:12%"/><col style="width:12%"/><col style="width:12%"/><col style="width:12%"/><col style="width:10%"/><col style="width:6%"/><col style="width:15%"/></colgroup><thead><tr><th>Date, time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th>Unit</th><th class="num">Quantity</th></tr></thead><tbody><tr><td class="nowrap">3 Oct 2026<div class="muted">07:50</div></td><td><span class="ln">SL-000212</span><div class="muted">Supplier ticket T-4471</div></td><td><span dir="auto">Gravel 3/4</span></td>
+      <td><span dir="auto">Saad Quarry</span></td><td><span class="missing">Not recorded</span></td>
+      <td><span dir="auto">Supplier delivering</span></td><td><span dir="auto">778899</span></td><td>t</td><td class="num">22</td>
+      </tr><tr><td class="nowrap">4 Oct 2026<div class="muted">08:30</div></td><td><span class="ln">SL-000214</span></td><td><span dir="auto">Gravel 3/4</span></td>
+      <td><span dir="auto">محاجر الشمال</span></td><td><span class="missing">Not recorded</span></td>
+      <td><span dir="auto">K. Nasr</span></td><td><span dir="auto">445566</span></td><td>t</td><td class="num">18</td>
+      </tr></tbody></table></div>
+  </section>
+    <p class="note">Delivered counts Active Supplier Loads and company loads; Used and Transported come from Daily Reports. Each unit is totalled on its own and different units are never added together. Use is not recorded per supplier. "Delivered minus recorded use" is not an inventory balance.</p>
+  </body></html>

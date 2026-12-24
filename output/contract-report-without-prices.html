@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8"/><style>
+    *{box-sizing:border-box}
+    body{font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#1F2933;font-size:9pt;line-height:1.35}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:.8mm solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+    .logo{max-width:40mm;max-height:18mm;object-fit:contain;display:block;margin-bottom:1.5mm}
+    h1{font-size:20pt;color:#173F67;margin:0;text-align:right;font-weight:700}
+    .head-right{text-align:right}
+    .subtitle{color:#1F2933;font-size:11pt;font-weight:700;margin-top:1mm}
+    .when{color:#52606D;font-size:8.5pt;margin-top:1mm}
+    .meta{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .note-plain{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .contact{font-size:8pt;color:#52606D;margin-top:.5mm;overflow-wrap:anywhere}
+    .tiles{display:flex;border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .tile{flex:1;padding:2.8mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .tile:last-child{border-right:none}
+    .tile b{display:block;font-size:14pt;color:#173F67;margin-top:.5mm;font-variant-numeric:tabular-nums}
+    .figure-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+    .contents{border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .contents h3{margin:0;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .contents ol{list-style:none;margin:0;padding:0}
+    .contents li{display:flex;align-items:baseline;gap:3mm;padding:1.9mm 3.5mm;border-top:.2mm solid #D5DDE5}
+    .contents li:first-child{border-top:none}
+    .contents-index{flex:0 0 6mm;font-weight:700;color:#173F67}
+    .contents-name{flex:1;font-weight:700}
+    .contents-figures{text-align:right;color:#3E4C59}
+    .block{border:.35mm solid #9FB0C2;margin:0 0 6mm;background:#FFFFFF}
+    .block-bar{display:flex;align-items:baseline;gap:3mm;background:#173F67;color:#FFFFFF;padding:2.7mm 3.5mm;border-bottom:.8mm solid #C84B31;break-after:avoid;break-inside:avoid}
+    .block-index{flex:0 0 auto;font-weight:700;font-size:11pt}
+    .block-name{flex:1;font-size:11.5pt;font-weight:700}
+    .block-figures{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1mm 4mm;font-size:8.5pt;color:#DCE6F0}
+    .block-body{padding:3mm 3.5mm 4mm}
+    .table-block .block-body{padding:0}
+    .pill{display:inline-block;white-space:nowrap}
+    .contents .pill{margin-left:2mm}
+    .figures{display:flex;flex-wrap:wrap;border:.35mm solid #9FB0C2;margin:1mm 0 3mm;break-inside:avoid;break-after:avoid;width:fit-content;max-width:100%}
+    .figure{display:flex;align-items:stretch;border-right:.35mm solid #9FB0C2}
+    .figure:last-child{border-right:none}
+    .figure.side{flex-direction:column;justify-content:center;min-width:30mm;padding:2mm 3mm}
+    .figure-unit{display:flex;align-items:center;padding:2mm 3mm;border-right:.35mm solid #9FB0C2;font-weight:700;color:#173F67;font-size:10pt}
+    .figure-cell{padding:2mm 3mm;min-width:26mm;border-right:.35mm solid #9FB0C2}
+    .figure-cell:last-child{border-right:none}
+    .figure-cell b,.figure.side b{display:block;font-size:11.5pt;color:#173F67;font-variant-numeric:tabular-nums}
+    .spaced{margin-top:1.5mm}
+    .sub{font-size:8.5pt;color:#173F67;margin:4mm 0 1mm;text-transform:uppercase;letter-spacing:.5px;break-after:avoid}
+    .lead{margin:0 0 2mm;color:#3E4C59}
+    table{width:100%;border-collapse:collapse}
+    thead{display:table-header-group}
+    tr{break-inside:avoid}
+    th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm;vertical-align:bottom}
+    td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top;overflow-wrap:anywhere}
+    tbody tr:nth-child(even) td{background:#F5F7FA}
+    tbody tr.group-row td{background:#EAF0F6;font-weight:700;color:#1F2933;padding-top:2mm}
+    tbody tr.total-row td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}
+    tbody tr.sub-row td{background:#FFFFFF;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#173F67;border-top:.35mm solid #9FB0C2;padding-top:2mm}
+    tr.bar-row th{padding:0;border:none;font-weight:400;text-align:left}
+    td.indent{padding-left:5mm}
+    .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .nowrap{white-space:nowrap}
+    .wrap{white-space:normal}
+    .muted{color:#6B7681;font-size:7.5pt;font-weight:400}
+    .missing{color:#6B7681;font-style:italic;font-weight:400}
+    .empty{margin:0;color:#6B7681;font-style:italic}
+    .panel{border:.35mm solid #9FB0C2;margin:0 0 5mm;background:#FFFFFF}
+    .panel-head{display:flex;justify-content:space-between;gap:3mm;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .panel-head span{font-weight:400;text-transform:none;letter-spacing:0;color:#3E4C59}
+    .keys{display:flex;flex-wrap:wrap}
+    .keys div{flex:1 1 30%;min-width:0;padding:2.4mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .keys div:last-child{border-right:none}
+    .keys b{display:block;font-size:9pt;color:#1F2933;overflow-wrap:anywhere}
+    .block-body .note{padding:2mm 3.5mm;margin:0}
+    .notes{color:#52606D;font-size:7.5pt;margin-top:5mm}
+    .notes h4{margin:0;color:#173F67;text-transform:uppercase;letter-spacing:.5px;font-size:7.5pt}
+    .notes ol{margin:1mm 0 0;padding-left:4mm}
+    .notes li{margin:.4mm 0}
+    @page{size:A4 landscape;margin:12mm 11mm 16mm;@bottom-left{content:"DROMEX Asphalt Co. · Contract Quantities · Ain Qana – Jbaa";font-size:7.5pt;color:#5A6570}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7.5pt;color:#5A6570}}
+    .tiles.flat{margin:0;border:none}
+    table.cq{table-layout:auto}table.cq.small{table-layout:fixed}
+    table.cq th,table.cq td{border-right:.2mm solid #D5DDE5}
+    table.cq th:last-child,table.cq td:last-child{border-right:none}
+    table.cq .g{border-left:.5mm solid #173F67}
+    table.cq tr.grp th{background:#EAF0F6;text-align:center;font-size:6.8pt;letter-spacing:.7px;text-transform:uppercase;border-bottom:.2mm solid #9FB0C2}
+    td.status{font-weight:700}td.status.over{color:#A61B12}td.status.done{color:#2F6B3A}
+  </style></head><body style="width:275mm;margin:4mm;background:#fff;zoom:.6">
+    <div class="head"><div><b><span dir="auto">DROMEX Asphalt Co.</span></b><div class="contact"><span dir="auto">Jbaa, Nabatieh · +961 70 123 456 · info@dromex.example</span></div></div>
+      <div class="head-right"><h1><span dir="auto">Contract Quantities</span></h1><div class="subtitle">Project: <span dir="auto">Ain Qana – Jbaa</span></div><div class="subtitle">Customer: <span dir="auto">Hashem Contracting</span></div><div class="when">As of 23 Oct 2026, 13:00 · Without prices</div></div></div>
+    <section class="block"><div class="block-bar"><span class="block-index">1</span><span class="block-name">Project summary</span></div><div class="block-body"><div class="tiles flat"><div class="tile"><span class="figure-label">Quantity used (average of items)</span><b>78.7%</b></div><div class="tile"><span class="figure-label">Items complete</span><b>1 of 4</b></div></div></div></section><section class="block table-block"><div class="block-bar"><span class="block-index">2</span><span class="block-name">Contract items</span></div><div class="block-body"><table class="cq"><thead><tr class="grp"><th colspan="2">Item</th><th class="g">Contract</th><th class="g" colspan="3">Use</th><th class="g" colspan="3">Balance</th></tr><tr><th>Item · materials</th><th>Unit</th><th class="num g">Contract</th><th class="num g">From loads</th><th class="num">Adjust.</th><th class="num">Used</th><th class="num g">Remaining</th><th class="num">% used</th><th>Status</th></tr></thead><tbody><tr>
+    <td><b><span dir="auto">Base course</span></b><br/><span class="muted"><span dir="auto">BaseCourse 0/40, BaseCourse 0/31.5</span></span></td><td><span dir="auto">m³</span></td>
+    <td class="num g">500</td><td class="num g">455</td><td class="num">−3</td><td class="num"><b>452</b></td>
+    <td class="num g">48</td><td class="num">90.4%</td><td class="status progress"><span dir="auto">In progress</span></td>
+    
+  </tr><tr>
+    <td><b><span dir="auto">Asphalt binder</span></b><br/><span class="muted"><span dir="auto">Binder 0/20</span></span></td><td><span dir="auto">t</span></td>
+    <td class="num g">300</td><td class="num g">318.5</td><td class="num">0</td><td class="num"><b>318.5</b></td>
+    <td class="num g">0</td><td class="num">106.2%</td><td class="status over"><span dir="auto">Over contract</span></td>
+    
+  </tr><tr>
+    <td><b><span dir="auto">Sub-base</span></b><br/><span class="muted"><span dir="auto">Sub-base 0/63</span></span></td><td><span dir="auto">m³</span></td>
+    <td class="num g">200</td><td class="num g">160</td><td class="num">0</td><td class="num"><b>160</b></td>
+    <td class="num g">40</td><td class="num">80.0%</td><td class="status done"><span dir="auto">Complete 18 Oct 2026</span></td>
+    
+  </tr><tr>
+    <td><b><span dir="auto">Wearing course</span></b><br/><span class="muted"><span dir="auto">Wearing 0/10</span></span></td><td><span dir="auto">t</span></td>
+    <td class="num g">250</td><td class="num g">96</td><td class="num">0</td><td class="num"><b>96</b></td>
+    <td class="num g">154</td><td class="num">38.4%</td><td class="status progress"><span dir="auto">In progress</span></td>
+    
+  </tr></tbody></table></div></section><section class="block table-block"><div class="block-bar"><span class="block-index">3</span><span class="block-name">Overruns</span></div><div class="block-body"><table class="cq small"><colgroup><col style="width:60%"/><col style="width:20%"/><col style="width:20%"/></colgroup><thead><tr><th>Largest overrun first</th><th class="num">Over by</th><th class="num">% used</th></tr></thead><tbody><tr><td><span dir="auto">Asphalt binder</span></td><td class="num">18.5 t</td><td class="num">106.2%</td></tr></tbody></table></div></section><section class="block table-block"><div class="block-bar"><span class="block-index">4</span><span class="block-name">Not counted</span></div><div class="block-body"><table class="cq small"><colgroup><col style="width:28%"/><col style="width:24%"/><col style="width:13%"/><col style="width:35%"/></colgroup><thead><tr><th>Load</th><th>Item</th><th class="num">Quantity</th><th>Why</th></tr></thead><tbody><tr><td><span dir="auto">SL-2026-0412 · 14 Oct 2026</span></td><td><span dir="auto">Base course</span></td><td class="num">22 t</td><td>Unit differs (t, item counts m³)</td></tr></tbody></table></div></section>
+    <div class="notes"><h4>Notes</h4><ol><li>Used = quantity from loads plus adjustments, each shown in its own column. Units are never converted or added together.</li><li>&quot;% used&quot; is the true quantity used. &quot;Complete&quot; is the work status and does not change it.</li><li>Only Active loads count; a cancelled load is left out. A load in another unit, or without a quantity, is listed under Not counted.</li></ol></div>
+  </body></html>

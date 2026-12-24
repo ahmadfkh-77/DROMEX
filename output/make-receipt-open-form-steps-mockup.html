@@ -1,0 +1,274 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Make Receipt open form, all pages - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1480px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;max-width:1480px;margin:0 auto 24px}
+.col{width:330px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:880px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED;flex:none}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{flex:1;overflow:auto;padding:14px}
+.dots{display:flex;gap:6px;margin-bottom:8px}.dots i{flex:1;height:6px;border-radius:3px;background:#E0E3E8}.dots i.on{background:#C84B31}.dots i.done{background:#173F67}
+.bar{background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff;flex:none}
+.bar .t{flex:1}.bar small{display:block;font-size:9px;letter-spacing:1px;font-weight:800;opacity:.85}.bar b{font-size:16px}
+.btn{border-radius:12px;padding:11px 16px;font-weight:800;font-size:14px}
+.btn.o{border:1.5px solid #fff;color:#fff}.btn.r{background:#C84B31;color:#fff}
+.h1{font-size:22px;font-weight:900;margin:0}.sub{color:#65717D;font-size:12px;margin:2px 0 4px}
+.grp{border-top:1px solid #D9D2C5;padding-top:12px;margin-top:14px}.grp:first-of-type{border-top:none;padding-top:0;margin-top:10px}
+.gl{font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900;margin:0 0 8px}
+.nlbl{font-size:12px;color:#3C4854;font-weight:700;margin:10px 0 5px}.nlbl:first-of-type{margin-top:0}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 5px}.lrow span:first-child{font-size:12px;color:#3C4854;font-weight:700}
+.link{color:#C84B31;font-weight:800;font-size:13px}
+.nfld{background:transparent;border:none;border-bottom:1.5px solid #9AA5B1;padding:9px 2px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.nfld.ph{color:#8A949E}.nfld small{display:block;color:#65717D;font-size:11px}
+.seg{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}
+.seg div{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font-size:12px;font-weight:800;color:#65717D}
+.seg div.on{background:#173F67;color:#fff}
+.help{color:#65717D;font-size:12px;line-height:1.45;margin:8px 0 0}
+.row2{display:flex;gap:12px}.row2>div{flex:1}
+.ruled{border-top:1px solid #D9D2C5;margin-top:4px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 2px;border-bottom:1px solid #E6E0D4}
+.rr span:first-child{color:#65717D;font-size:12px}.rr b{font-size:13px;text-align:right}
+.rr.strong{border-bottom:none;padding-top:13px}.rr.strong span:first-child{color:#17212B;font-weight:800;font-size:13px}.rr.strong b{font-size:20px;color:#173F67}
+.chg{color:#C84B31;font-weight:800;font-size:12px;margin-left:8px}
+.ob{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:11px;font-weight:800;font-size:13px;flex:1}
+.extra{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #E6E0D4;font-size:13px}
+.extra small{display:block;color:#65717D;font-size:11px}
+.thumbs{display:flex;gap:8px;margin-top:10px}.thumbs i{width:64px;height:64px;border-radius:10px;background:#D9D2C5;display:block}
+.intro{background:#fff;border-radius:16px;padding:14px;border:1px solid #DDD7CC}
+.prim{background:#C84B31;color:#fff;border-radius:16px;padding:16px;margin:12px 0}.prim b{display:block;font-size:18px}.prim i{font-style:normal;font-size:12px;opacity:.95}
+.cn{background:#fff;border:1px solid #DDD7CC;border-radius:14px;margin-bottom:7px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 11px}.top .m{flex:1}.top .m b{display:block;font-size:13px;color:#173F67}.top .m i{display:block;font-style:normal;color:#65717D;font-size:11px}
+.trips{min-width:44px;text-align:center;background:#173F67;color:#fff;border-radius:11px;padding:4px;line-height:1.1}.trips b{display:block;font-size:16px}.trips small{font-size:8px}
+.acts{display:flex;gap:6px;padding:0 11px 10px}.plus{flex:1;background:#C84B31;color:#fff;border-radius:10px;text-align:center;padding:8px;font-weight:800;font-size:13px}.fin{border:1.5px solid #17212B;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px}
+.line{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;border-top:1px solid #D9D2C5}.line b{font-size:14px;color:#173F67}.line span{color:#65717D;font-size:12px}
+.fil{display:flex;gap:8px;margin:8px 0}.fil div{flex:1}
+.hdr{display:flex;align-items:center;gap:12px;margin-bottom:10px}.back{background:#fff;border-radius:12px;padding:9px 12px;font-weight:800;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.eb{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.4px}.tt{font-size:19px;font-weight:900;line-height:1.1}
+.res{display:flex;justify-content:space-between;align-items:baseline;padding:10px 2px;border-bottom:1px solid #E6E0D4;margin-top:6px}.res span{color:#65717D;font-size:12px}.res b{font-size:18px;color:#173F67}
+.tabs{display:flex;gap:14px;font-size:12px;font-weight:800;color:#65717D;margin:8px 0 2px}.tabs .on{color:#173F67;border-bottom:2px solid #C84B31;padding-bottom:3px}
+.chip{display:inline-block;background:#173F67;color:#fff;border-radius:6px;padding:1px 6px;font-size:9px;font-weight:900;letter-spacing:.6px;margin-right:6px}
+.chip.r{background:#C84B31}
+.pad{height:230px;border:1.5px dashed #9AA5B1;border-radius:12px;margin-top:8px;display:flex;align-items:center;justify-content:center;color:#8A949E;font-size:12px;background:#fff}
+.sig{font-family:'Segoe Script','Brush Script MT',cursive;font-size:22px;color:#111}
+.alert{position:absolute;inset:0;background:rgba(23,33,43,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.alert .box{background:#fff;border-radius:16px;padding:18px;width:100%}.alert h4{margin:0 0 6px;font-size:17px}.alert p{margin:0 0 6px;color:#3C4854;font-size:13px;line-height:1.45}
+.alert .acts2{display:flex;justify-content:flex-end;gap:18px;margin-top:12px;font-weight:900;font-size:13px}.alert .acts2 span:last-child{color:#C84B31}
+.okbox{background:#E7F3EC;border-radius:14px;padding:12px;margin-top:6px}.okbox b{display:block;font-size:20px;color:#1E6B45}.okbox small{color:#1E6B45;font-weight:900;font-size:10px;letter-spacing:1px}
+.pick{display:flex;gap:8px;margin-top:8px}.pick div{flex:1;border:1.5px solid #D9D2C5;border-radius:12px;padding:10px;font-size:12px}.pick div.on{border-color:#173F67;background:#EEF2F7}.pick b{display:block;font-size:13px;color:#173F67}
+.wide{border-radius:12px;padding:11px;text-align:center;font-weight:800;font-size:13px;margin-top:8px}.wide.r{background:#C84B31;color:#fff}.wide.o{border:1.5px solid #17212B}
+.cmp{max-width:1480px;margin:0 auto 18px;background:#fff;border-radius:14px;padding:12px 16px;line-height:1.5}
+.cmp table{border-collapse:collapse;width:100%;font-size:13px}.cmp td,.cmp th{border-bottom:1px solid #E6E0D4;padding:6px 8px;text-align:left;vertical-align:top}.cmp th{color:#173F67}
+</style></head><body>
+
+<div class="callout"><b>Mockup: Make Receipt in the same open form and step-by-step workflow as New Supplier Load. Nothing is built yet.</b>
+<br>Today Make Receipt is one long scrolling page with numbered boxed cards (01 to 04), a progress strip, and a <b>Preview Documents</b> button that opens a separate "Confirm this load" page. The new version works exactly like New Supplier Load:
+<ul>
+<li><b>Four steps, one at a time:</b> 1 Who and where · 2 What left · 3 Price (optional) · 4 Review and sign. The four bars at the top show where you are.</li>
+<li><b>The same bottom bar:</b> TOTAL on the left, then <b>Cancel</b> on step 1 (or <b>Back</b>) and <b>Next</b>. On step 4 the red button becomes <b>Confirm load</b>.</li>
+<li><b>Open form look:</b> grouped headings (WHEN, WHO, WHERE…), underlined fields, and switches instead of boxed cards.</li>
+<li><b>Step 4 replaces the separate "Confirm this load" page:</b> it has the ruled summary with <b>Change</b> on each line (the same as Supplier Load), the signatures and the notes. You can still see the receipt and authorization before saving: <b>Preview documents</b> is a link on step 4.</li>
+<li><b>Nothing changes in behaviour:</b> the same fields, rules, weighbridge and direct quantity, saved or typed driver and truck, conversions, VAT, Quantity Targets, the auto-signed supplier, the irreversible confirmation and load number, the autosaved draft, and the print and share page after confirming.</li></ul></div>
+
+<div class="cmp"><table><tr><th>Today (one long page)</th><th>New (steps, like Supplier Load)</th></tr>
+<tr><td>01 Customer and destination</td><td><b>Step 1 · Who and where:</b> WHEN · WHO · WHERE</td></tr>
+<tr><td>02 Load information</td><td><b>Step 2 · What left:</b> WHAT (method, item, quantity, target) · WHO CARRIED IT (driver, truck)</td></tr>
+<tr><td>03 Conversion and price (+ Notes)</td><td><b>Step 3 · Price (optional):</b> CONVERSION · PRICE · VAT · WHAT IT COMES TO</td></tr>
+<tr><td>04 Signatures, Preview Documents, then the "Confirm this load" page</td><td><b>Step 4 · Review and sign:</b> summary with Change · SIGNATURES · NOTES · Confirm load</td></tr>
+<tr><td>Load confirmed page</td><td>The same page, in the open look</td></tr></table></div>
+
+<div class="row">
+
+<!-- STEP 1 project -->
+<div class="col"><div class="cap">Step 1 · Who and where <span>(delivered to a project)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Make Receipt</div></div></div>
+ <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+ <div class="h1">Who and where</div><div class="sub">Step 1 of 4</div>
+ <div class="grp"><div class="gl">WHEN</div>
+  <div class="nlbl">Record date *</div><div class="nfld">24 Oct 2026 <span>▦</span></div></div>
+ <div class="grp"><div class="gl">WHERE</div>
+  <div class="nlbl">Delivered to *</div><div class="seg"><div class="on">Project</div><div>Other address</div></div>
+  <div class="help" style="margin-top:6px">Load goes to a saved project and shows in its Daily Report.</div>
+  <div class="nlbl">Select project *</div><div class="nfld"><div>Zebdine - Choukine Road<small>Fakih Brothers Construction · Zebdine nabatieh</small></div><span>⌄</span></div></div>
+ <div class="grp"><div class="gl">WHO</div>
+  <div class="nlbl">Customer *</div><div class="nfld"><div>Fakih Brothers Construction<small>Filled from the project</small></div><span>⌄</span></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><div class="btn o">Cancel</div><div class="btn r">Next</div></div></div></div>
+
+<!-- STEP 1 address -->
+<div class="col"><div class="cap">Step 1 · Who and where <span>(outside customer, no project)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Make Receipt</div></div></div>
+ <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+ <div class="h1">Who and where</div><div class="sub">Step 1 of 4</div>
+ <div class="grp"><div class="gl">WHEN</div>
+  <div class="nlbl">Record date *</div><div class="nfld">24 Oct 2026 <span>▦</span></div></div>
+ <div class="grp"><div class="gl">WHERE</div>
+  <div class="nlbl">Delivered to *</div><div class="seg"><div>Project</div><div class="on">Other address</div></div>
+  <div class="help" style="margin-top:6px">For an outside customer without a saved project.</div></div>
+ <div class="grp"><div class="gl">WHO</div>
+  <div class="nlbl">Customer *</div><div class="nfld"><div>Ali Hammoud<small>Outside customer</small></div><span>⌄</span></div>
+  <div class="nlbl">Destination address *</div><div class="nfld">Kfar Roummane, near the school</div>
+  <div class="help">Own company always needs a saved project, so Other address is not allowed for it (same rule as today).</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><div class="btn o">Cancel</div><div class="btn r">Next</div></div></div></div>
+
+<!-- STEP 2 weighbridge -->
+<div class="col"><div class="cap">Step 2 · What left <span>(Weighbridge, saved driver and truck · scroll inside)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Make Receipt</div></div></div>
+ <div class="dots"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+ <div class="h1">What left</div><div class="sub">Step 2 of 4</div>
+ <div class="grp"><div class="gl">WHAT</div>
+  <div class="nlbl">Quantity method</div><div class="seg"><div class="on">Weighbridge</div><div>Direct quantity</div></div>
+  <div class="nlbl">Item *</div><div class="nfld">Base course 0/40 <span>⌄</span></div>
+  <div class="row2"><div><div class="nlbl">Empty weight kg *</div><div class="nfld">14 200</div></div><div><div class="nlbl">Full weight kg *</div><div class="nfld">38 650</div></div></div>
+  <div class="res"><span>Net weight</span><b>24 450 kg</b></div>
+  <div class="nlbl">Requested quantity kg (optional)</div><div class="nfld ph">e.g. 25 000</div>
+  <div class="nlbl">Counts toward target</div><div class="nfld"><div>Base course · 1 200 t<small>620 t delivered</small></div><span>⌄</span></div></div>
+ <div class="grp"><div class="gl">WHO CARRIED IT</div>
+  <div class="nlbl">Driver / Operator *</div><div class="seg"><div class="on">Saved person</div><div>Type a name</div></div>
+  <div class="nfld" style="margin-top:6px">Hussein Ali <span>⌄</span></div>
+  <div class="nlbl">Truck *</div><div class="seg"><div class="on">Saved truck</div><div>Type a plate</div></div>
+  <div class="nfld" style="margin-top:6px">M355965 <span>⌄</span></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><div class="btn o">Back</div><div class="btn r">Next</div></div></div></div>
+
+<!-- STEP 2 direct -->
+<div class="col"><div class="cap">Step 2 · What left <span>(Direct quantity, typed driver · scroll inside)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Make Receipt</div></div></div>
+ <div class="dots"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+ <div class="h1">What left</div><div class="sub">Step 2 of 4</div>
+ <div class="grp"><div class="gl">WHAT</div>
+  <div class="nlbl">Quantity method</div><div class="seg"><div>Weighbridge</div><div class="on">Direct quantity</div></div>
+  <div class="nlbl">Item *</div><div class="nfld">Concrete blocks 15 cm <span>⌄</span></div>
+  <div class="row2"><div><div class="nlbl">Quantity *</div><div class="nfld">1 200</div></div><div><div class="nlbl">Unit *</div><div class="nfld">Piece <span>⌄</span></div></div></div>
+  <div class="res"><span>Receipt quantity</span><b>1 200 pc</b></div></div>
+ <div class="grp"><div class="gl">WHO CARRIED IT</div>
+  <div class="nlbl">Driver / Operator *</div><div class="seg"><div>Saved person</div><div class="on">Type a name</div></div>
+  <div class="nfld" style="margin-top:6px">Samir Khalil</div>
+  <div class="help"><span class="chip r">NOT SAVED</span>Used on this load only. It is not added to People.</div>
+  <div class="nlbl">Truck *</div><div class="seg"><div class="on">Saved truck</div><div>Type a plate</div></div>
+  <div class="tabs"><span class="on">All</span><span>Drivers</span><span>Operators</span></div>
+  <div class="nfld" style="margin-top:4px">B 482113 <span>⌄</span></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><div class="btn o">Back</div><div class="btn r">Next</div></div></div></div>
+
+</div><div class="row">
+
+<!-- STEP 3 -->
+<div class="col"><div class="cap">Step 3 · Price (optional) <span>(Weighbridge, with VAT)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Make Receipt</div></div></div>
+ <div class="dots"><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div>
+ <div class="h1">Price (optional)</div><div class="sub">Step 3 of 4</div>
+ <div class="help" style="margin-top:0">Left empty, this load is saved as Unpriced, never as zero.</div>
+ <div class="grp"><div class="gl">CONVERSION</div>
+  <div class="nlbl">Conversion *</div><div class="nfld"><div>kg to ton<small>1000 kg = 1 t</small></div><span>⌄</span></div>
+  <div class="res"><span>Converted quantity, used for the price</span><b>24.45 t</b></div></div>
+ <div class="grp"><div class="gl">PRICE</div>
+  <div class="nlbl">Price per t (USD)</div><div class="nfld">12.00</div>
+  <div class="nlbl">VAT</div><div class="seg"><div>No VAT</div><div class="on">Add 11%</div></div>
+  <div class="help" style="margin-top:6px">Fakih Brothers is set to No VAT. No VAT is added unless you choose it.</div></div>
+ <div class="grp"><div class="gl">WHAT IT COMES TO</div>
+  <div class="ruled"><div class="rr"><span>Subtotal</span><b>$293.40</b></div><div class="rr"><span>VAT (11%)</span><b>$32.27</b></div><div class="rr strong"><span>Final total</span><b>$325.67</b></div></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$325.67</b></div><div class="btn o">Back</div><div class="btn r">Next</div></div></div></div>
+
+<!-- STEP 4 top -->
+<div class="col"><div class="cap">Step 4 · Review and sign <span>(full details · scroll inside)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Make Receipt</div></div></div>
+ <div class="dots"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+ <div class="h1">Review and sign</div><div class="sub">Step 4 of 4</div><div class="help" style="margin:6px 0 4px">Tap a line to change it.</div>
+ <div class="ruled">
+  <div class="rr"><span>Date</span><b>2026-10-24<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Customer</span><b>Fakih Brothers Construction<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Location</span><b>Zebdine - Choukine Road<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Item</span><b>Base course 0/40<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Weighing</span><b>Empty 14 200 · Full 38 650 · Net 24 450 kg<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Quantity</span><b>24.45 t (kg to ton)<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Driver</span><b>Hussein Ali<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Truck</span><b>M355965<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Target</span><b>Base course<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Price</span><b>$12.00 per t<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Subtotal</span><b>$293.40<span class="chg">Change</span></b></div>
+  <div class="rr"><span>VAT</span><b>11% · $32.27<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Load No.</span><b>Given on confirm (next: FB-0142)</b></div>
+  <div class="rr strong"><span>Total</span><b>$325.67</b></div></div>
+ <div style="margin-top:10px"><span class="link">Preview documents · Receipt and Authorization</span></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$325.67</b></div><div class="btn o">Back</div><div class="btn r">Confirm load</div></div></div></div>
+
+<!-- STEP 4 bottom -->
+<div class="col"><div class="cap">Step 4 · Review and sign <span>(scrolled down · bigger signature box)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="grp" style="border-top:none;padding-top:0;margin-top:0"><div class="gl">SUPPLIER SIGNATURE</div>
+  <div class="sig">A. Fakih</div>
+  <div style="font-size:13px;font-weight:800">Ahmad Fakih · Site manager</div>
+  <div class="help"><span class="chip">AUTO-SIGNED</span>From the saved company signature. Change it in Company setups.</div></div>
+ <div class="grp"><div class="gl">DRIVER SIGNATURE</div>
+  <div class="seg"><div class="on">Draw signature</div><div>Name only</div></div>
+  <div class="pad">Sign here · bigger box</div><div style="margin-top:6px"><span class="link" style="color:#B3261E">Clear signature</span></div>
+  <div class="help">Page scrolling pauses while you sign. Leaving it empty is allowed: the load is saved Unsigned and can be signed later in Load History.</div></div>
+ <div class="grp"><div class="gl">NOTES · OPTIONAL</div>
+  <div class="nlbl">Notes</div><div class="nfld ph">Anything to print on the receipt</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$325.67</b></div><div class="btn o">Back</div><div class="btn r">Confirm load</div></div></div></div>
+
+<!-- CONFIRM ALERT -->
+<div class="col"><div class="cap">Tapping Confirm load <span>(the same warning as today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body" style="opacity:.5">
+ <div class="dots"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+ <div class="h1">Review and sign</div><div class="sub">Step 4 of 4</div>
+ <div class="ruled"><div class="rr"><span>Date</span><b>24 Oct 2026</b></div><div class="rr"><span>Customer</span><b>Fakih Brothers</b></div><div class="rr"><span>Item</span><b>Base course 0/40</b></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$325.67</b></div><div class="btn o">Back</div><div class="btn r">Confirm load</div></div>
+<div class="alert"><div class="box"><h4>Confirm this load?</h4><p>It gets the permanent load number <b>FB-0142</b> and cannot return to draft. Mistakes are fixed later with a reasoned correction or cancellation.</p><div class="acts2"><span>Keep editing</span><span>Confirm load</span></div></div></div></div></div>
+
+</div><div class="row">
+
+<!-- CONFIRMED -->
+<div class="col"><div class="cap">Load confirmed <span>(print and share, open look)</span><span class="tag">NEW LOOK</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed tayyar project 2</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">OUTGOING LOAD</div><div class="tt">Load confirmed</div></div></div>
+ <div class="okbox"><small>CONFIRMED OFFLINE</small><b>FB-0142</b><span style="font-size:12px;color:#3C4854">Base course 0/40 · 24.45 t · $325.67</span></div>
+ <div class="grp"><div class="gl">WHAT DO YOU WANT TO PRINT?</div>
+  <div class="pick"><div class="on"><b>Receipt</b>Quantity, price and total for the customer</div><div><b>Delivery Authorization</b>Driver, truck and both signatures</div></div>
+  <div class="nlbl">Paper</div><div class="seg"><div class="on">58 mm</div><div>80 mm</div></div>
+  <div class="wide r">Print Receipt</div><div class="wide o">Share Receipt PDF</div></div>
+ <div class="grp"><div class="gl">WHAT IS NEXT? · NOTHING STARTS UNTIL YOU TAP</div>
+  <div class="line" style="border-top:none"><div><b>Same truck, another item?</b><br><span>Create another item for the same delivery</span></div><span style="font-size:18px">›</span></div>
+  <div class="line"><div><b>Start another load</b><br><span>A new, empty Make Receipt</span></div><span style="font-size:18px">›</span></div></div>
+</div></div></div>
+
+<div class="col" style="width:680px"><div class="cap">What stays exactly the same</div>
+<div class="intro" style="line-height:1.55;font-size:13px">
+<ul style="margin:0;padding-left:18px">
+<li>All fields, required marks and validation. <b>Next</b> checks the current step and shows the first problem at the top, the same as Supplier Load.</li>
+<li>The draft is still autosaved. <b>Cancel</b> on step 1 asks "Leave this load?" and keeps the draft.</li>
+<li>Choosing a project still fills its customer. Own company still needs a saved project. Dates outside the project period are still refused.</li>
+<li>Weighbridge still requires a conversion. Direct quantity still has an optional conversion.</li>
+<li>VAT stays off unless you choose it. A load with no price is still Unpriced, never zero.</li>
+<li>The supplier signature is still auto-signed, and the driver can still sign later in Load History.</li>
+<li>The load number is still given only when you confirm, and confirming still cannot be undone.</li>
+<li>Receipt print layout, Delivery Authorization, PDFs, Load History and the database do not change. <b>No migration is needed.</b></li>
+<li>The "Manage Projects" and "Units & Conversions" buttons at the bottom of today's page are removed. Both are still reachable from Home and More.</li>
+</ul></div></div>
+
+</div>
+</body></html>

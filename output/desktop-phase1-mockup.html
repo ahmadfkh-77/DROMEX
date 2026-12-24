@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DROMEX laptop - what looks different</title>
+<style>
+body{margin:0;padding:24px;background:#F5F2EC;font-family:"Segoe UI",sans-serif;color:#17212B}
+h1{color:#173F67;margin:0 0 4px}h2{color:#173F67;font-size:18px;margin:32px 0 8px}p{max-width:760px;line-height:1.5}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+img{max-width:320px;border:1px solid #d8d2c6;border-radius:8px;background:#fff}
+.box{width:380px;background:#fff;border:1px solid #bbb;box-shadow:0 10px 30px #0003}
+.box .t{padding:8px 12px;font-size:12px;color:#555}.box .m{padding:8px 20px 20px}.box .m b{display:block;font-size:16px;color:#003399;margin-bottom:8px;font-weight:400}
+.box .f{background:#f0f0f0;padding:10px;display:flex;justify-content:flex-end;gap:8px}.box button{padding:5px 18px;border:1px solid #adadad;background:#e1e1e1}.box button.d{border:2px solid #0078d7}
+.card{background:#fff;border-radius:16px;padding:17px;width:380px;display:grid;gap:10px}
+.card .eyebrow{color:#C84B31;font-weight:800;font-size:12px}.card label{font-weight:700;font-size:13px}.card input{padding:12px;border:1px solid #d8d2c6;border-radius:11px}
+.btn{background:#C84B31;color:#fff;border:0;border-radius:12px;padding:14px;font-weight:800}.btn2{background:#fff;color:#173F67;border:1px solid #173F67;border-radius:12px;padding:14px;font-weight:800}
+table{border-collapse:collapse;background:#fff}td,th{border:1px solid #d8d2c6;padding:8px 12px;text-align:left;font-size:14px}
+</style></head><body>
+<h1>DROMEX on the laptop: what looks different</h1>
+<p>For your approval. Items 3, 4 and 5 are <b>not built yet</b>.</p>
+<h2>1. The app itself (real picture from the laptop, no change in design)</h2>
+<div class="row"><img src="desktop-phase1-home.png" alt="Home on the laptop"><img src="desktop-phase1-printed-receipt.png" alt="Receipt as sent to the printer"></div>
+<h2>2. "Are you sure?" boxes use the standard Windows box (already working this way; shown for your OK)</h2>
+<div class="box"><div class="t">DROMEX</div><div class="m"><b>Replace all data on this laptop?</b>Restore the backup from 12/11/2026, 3:30 PM? DROMEX will first save a safety backup. Records will not be merged.</div><div class="f"><button class="d">Cancel</button><button>Replace &amp; Restore</button></div></div>
+<h2>3. A network (LAN) printer card on the Printer screen (Phase 2, only on the laptop)</h2>
+<div class="card"><div class="eyebrow">NETWORK PRINTER</div><label>Printer IP address *</label><input value="192.168.1.50"><label>Port</label><input value="9100"><button class="btn">Save Network Printer</button><button class="btn2">Print Test Slip</button></div>
+<h2>4. Wording on the laptop (Phase 2)</h2>
+<table><tr><th>Now (phone words)</th><th>On the laptop</th></tr>
+<tr><td>this phone</td><td>this laptop</td></tr>
+<tr><td>Choose Drive Folder &amp; Back Up</td><td>Choose Folder &amp; Back Up</td></tr>
+<tr><td>Google Drive, Downloads, USB, or another Android document provider</td><td>any folder, a USB stick, or your Drive folder</td></tr>
+<tr><td>Bluetooth Printer</td><td>Receipt Printer</td></tr></table>
+<h2>5. Warning before restoring a backup that is older than what is on this computer (Phase 2)</h2>
+<div class="box"><div class="t">DROMEX</div><div class="m"><b>This backup is OLDER than your records</b>On this laptop: newest record 12/11/2026, 3:56 PM, 14 loads.<br>In the backup: newest record 12/09/2026, 5:10 PM, 11 loads.<br><br>Restoring will erase the newer records from this laptop. A safety backup is saved first. Example numbers.</div><div class="f"><button class="d">Cancel</button><button>Erase newer records &amp; restore</button></div></div>
+</body></html>

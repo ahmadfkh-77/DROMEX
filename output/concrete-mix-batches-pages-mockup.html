@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Concrete mix across batches - every page</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:980px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 3px}.field{border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;background:#fff;font-size:15px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.row.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
+.btn{display:block;text-align:center;background:var(--orange);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:13px;margin-top:10px}.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}.chip.g{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.a{background:var(--amberbg);border-color:#E8CB8A;color:var(--amber)}
+.tank{background:var(--navy);color:var(--cream);border-radius:16px;padding:14px 16px;margin-bottom:10px}.tank small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#D5E4EF;font-weight:700}.tank b{font-size:26px;font-weight:900}.tank span{font-size:12px;color:#D5E4EF;display:block}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item b{color:var(--navy)}.item .r{text-align:right}
+.split{margin:4px 0 0;padding:6px 8px;border-radius:10px;background:var(--cream);border:1px solid var(--line);font-size:12px}.split div{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
+.bar{height:8px;border-radius:99px;background:#E4E8EE;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--green)}
+.ok{background:var(--greenbg);border:1px solid #9fd2b3;color:var(--green);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:600;margin:0 0 10px}
+.note{width:390px;max-width:100%;font-size:13px;color:var(--ink);background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
+.down{color:var(--orange);font-weight:700}
+</style></head><body>
+<div class="top"><h1>Concrete mix across batches: every page</h1>
+<p>Example numbers only. Rule: 1 m³ of Ready-mix C30 uses 7 cement bags, 0.45 t sand, 0.80 t gravel. Two loads today: Load 0412 (8 m³) and Load 0413 (6 m³). Each material is taken from its oldest batch first and moves on to the next when one runs out. Follow the tabs in order.</p>
+<div class="tabs" role="group" aria-label="Pages">
+<button aria-pressed="true" data-t="p1">1 Stock before</button>
+<button aria-pressed="false" data-t="p2">2 Load 0413 before confirm</button>
+<button aria-pressed="false" data-t="p3">3 Load 0413 after confirm</button>
+<button aria-pressed="false" data-t="p4">4 Stock after</button>
+<button aria-pressed="false" data-t="p5">5 Cement page</button>
+<button aria-pressed="false" data-t="p6">6 Sand page</button>
+<button aria-pressed="false" data-t="p7">7 Gravel page</button>
+<button aria-pressed="false" data-t="p8">8 One batch page</button></div></div>
+
+<div class="stage" id="p1">
+<div><div class="cap">Home: Stock, before today's loads</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="card"><div class="item"><div><b>Cement</b><div class="muted">2 batches · Ready-mix C30 rule</div></div><span class="chip g">410 bags</span></div>
+<div class="item"><div><b>Sand</b><div class="muted">2 batches · Ready-mix C30 rule</div></div><span class="chip g">45.0 t</span></div>
+<div class="item"><div><b>Gravel</b><div class="muted">2 batches · Ready-mix C30 rule</div></div><span class="chip g">72.0 t</span></div>
+<div class="item"><div><b>Bitumen</b><div class="muted">unchanged</div></div><span class="chip g">48,200 kg</span></div>
+<div class="item"><div><b>Fuel</b><div class="muted">unchanged</div></div><span class="chip g">12,400 L</span></div></div>
+<div class="btn">+ Add batch</div><div class="btn alt">Usage rules</div></div></div>
+<div><div class="cap">The rule</div><div class="phone"><div class="eyebrow">Usage rules</div><div class="ptitle">Ready-mix concrete C30</div>
+<div class="card"><h3>Materials per 1 m³</h3><div class="item"><b>Cement</b><span class="chip g">7 bags</span></div><div class="item"><b>Sand</b><span class="chip g">0.45 t</span></div><div class="item"><b>Gravel</b><span class="chip g">0.80 t</span></div></div>
+<div class="card"><div class="row"><span>Count loads from</span><b>15 Oct 2026</b></div></div></div></div>
+<div class="note"><b>Starting position</b><ul><li>Cement: CEM-0001 has 60 left, CEM-0002 has 350. Total 410 bags.</li><li>Sand: SND-0001 has 5.0 t left, SND-0002 has 40.0 t. Total 45.0 t.</li><li>Gravel: GRV-0001 has 12.0 t left, GRV-0002 has 60.0 t. Total 72.0 t.</li></ul></div></div>
+
+<div class="stage" id="p2" hidden>
+<div><div class="cap">Make Receipt, second load of the day</div><div class="phone"><div class="eyebrow">Make Receipt</div><div class="ptitle">Load 0413</div>
+<div class="card"><div class="row"><span>Item</span><b>Ready-mix concrete C30</b></div><div class="row"><span>Quantity</span><b>6 m³</b></div><div class="row"><span>Project</span><b>Hassan Villa</b></div></div>
+<div class="card"><h3>Stock this load will use</h3><div class="muted">After Load 0412 today. Oldest batch first.</div>
+<div class="item"><div><b>Cement · 42 bags</b><div class="split"><div><span>CEM-0001 (only 4 left)</span><b>4 bags</b></div><div><span>CEM-0002</span><b>38 bags</b></div></div></div></div>
+<div class="item"><div><b>Sand · 2.7 t</b><div class="split"><div><span>SND-0001 (only 1.4 t left)</span><b>1.4 t</b></div><div><span>SND-0002</span><b>1.3 t</b></div></div></div></div>
+<div class="item"><div><b>Gravel · 4.8 t</b><div class="split"><div><span>GRV-0001 (5.6 t left)</span><b>4.8 t</b></div></div></div></div></div>
+<div class="btn">Confirm load</div></div></div>
+<div class="note"><b>What you see</b><ul><li>Before you confirm, each material shows how it will be split across batches.</li><li>Cement and sand run out of their first batch and continue in the second. Gravel fits in one batch.</li><li>If total stock is not enough, a shortage warning shows here. The load is not blocked.</li></ul></div></div>
+
+<div class="stage" id="p3" hidden>
+<div><div class="cap">The load afterwards</div><div class="phone"><div class="eyebrow">Load 0413 · Confirmed</div><div class="ptitle">Stock used</div>
+<div class="ok">Stock updated</div>
+<div class="card"><div class="item"><div><b>Cement</b><div class="split"><div><span>CEM-0001</span><b>4 bags</b></div><div><span>CEM-0002</span><b>38 bags</b></div></div></div><b>42 bags</b></div>
+<div class="item"><div><b>Sand</b><div class="split"><div><span>SND-0001</span><b>1.4 t</b></div><div><span>SND-0002</span><b>1.3 t</b></div></div></div><b>2.7 t</b></div>
+<div class="item"><div><b>Gravel</b><div class="split"><div><span>GRV-0001</span><b>4.8 t</b></div></div></div><b>4.8 t</b></div></div>
+<div class="card"><h3>Real amount different?</h3><div class="muted">Open any material to type the real amount. It changes this load only and shows as adjusted.</div><div class="btn alt">Adjust an amount</div></div></div></div>
+<div class="note"><b>Notes</b><ul><li>The load keeps a permanent record of which batch each amount came from.</li><li>If the load is cancelled, each amount goes back into the same batch it came from.</li></ul></div></div>
+
+<div class="stage" id="p4" hidden>
+<div><div class="cap">Home: Stock, after both loads</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="card"><div class="item"><div><b>Cement</b><div class="muted">used today 98 bags</div></div><div class="r"><span class="chip g">312 bags</span><div class="muted down">was 410</div></div></div>
+<div class="item"><div><b>Sand</b><div class="muted">used today 6.3 t</div></div><div class="r"><span class="chip g">38.7 t</span><div class="muted down">was 45.0</div></div></div>
+<div class="item"><div><b>Gravel</b><div class="muted">used today 11.2 t</div></div><div class="r"><span class="chip g">60.8 t</span><div class="muted down">was 72.0</div></div></div></div>
+<div class="btn alt">Usage rules</div></div></div>
+<div class="note"><b>Check</b><ul><li>14 m³ of concrete in two loads: 8 + 6.</li><li>Cement 14 × 7 = 98 bags. 410 − 98 = 312.</li><li>Sand 14 × 0.45 = 6.3 t. 45.0 − 6.3 = 38.7.</li><li>Gravel 14 × 0.80 = 11.2 t. 72.0 − 11.2 = 60.8.</li></ul></div></div>
+
+<div class="stage" id="p5" hidden>
+<div><div class="cap">Cement page, batches</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Cement</div>
+<div class="tank"><small>On hand</small><b>312 bags</b><span>Used today: 98 bags · taken from 2 batches</span></div>
+<div class="card"><h3>Batches, oldest used first</h3>
+<div class="item"><div><b>CEM-0001</b><div class="muted">received 3 Oct · 300 bags</div><div class="bar"><i style="width:0%"></i></div></div><div class="r"><span class="chip">finished today</span><div class="muted">0 left</div></div></div>
+<div class="item"><div><b>CEM-0002</b><div class="muted">received 12 Oct · 350 bags</div><div class="bar"><i style="width:89%"></i></div></div><div class="r"><span class="chip g">in use now</span><div class="muted">312 left</div></div></div>
+<div class="btn alt">+ Add batch</div></div></div></div>
+<div><div class="cap">Cement page, usage</div><div class="phone"><div class="eyebrow">Cement</div><div class="ptitle">Usage today</div>
+<div class="card"><div class="item"><div><b>Load 0413</b><div class="muted">6 m³ · 7 bags per m³</div><div class="split"><div><span>CEM-0001</span><b>4</b></div><div><span>CEM-0002</span><b>38</b></div></div></div><b>−42</b></div>
+<div class="item"><div><b>Load 0412</b><div class="muted">8 m³ · 7 bags per m³</div><div class="split"><div><span>CEM-0001</span><b>56</b></div></div></div><b>−56</b></div>
+<div class="row tot"><span>Total used today</span><b>98 bags</b></div></div></div></div>
+<div class="note"><b>Cement</b><ul><li>CEM-0001 supplied Load 0412 entirely and the first 4 bags of Load 0413.</li><li>Tapping a batch opens its own page (tab 8).</li></ul></div></div>
+
+<div class="stage" id="p6" hidden>
+<div><div class="cap">Sand page</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Sand</div>
+<div class="tank"><small>On hand</small><b>38.7 t</b><span>Used today: 6.3 t · taken from 2 batches</span></div>
+<div class="card"><h3>Batches, oldest used first</h3>
+<div class="item"><div><b>SND-0001</b><div class="muted">received 1 Oct · 30.0 t</div><div class="bar"><i style="width:0%"></i></div></div><div class="r"><span class="chip">finished today</span><div class="muted">0.0 left</div></div></div>
+<div class="item"><div><b>SND-0002</b><div class="muted">received 11 Oct · 40.0 t</div><div class="bar"><i style="width:97%"></i></div></div><div class="r"><span class="chip g">in use now</span><div class="muted">38.7 left</div></div></div></div>
+<div class="card"><h3>Usage today</h3><div class="item"><div><b>Load 0413</b><div class="muted">6 m³ · 0.45 t per m³</div><div class="split"><div><span>SND-0001</span><b>1.4 t</b></div><div><span>SND-0002</span><b>1.3 t</b></div></div></div><b>−2.7 t</b></div>
+<div class="item"><div><b>Load 0412</b><div class="muted">8 m³ · 0.45 t per m³</div><div class="split"><div><span>SND-0001</span><b>3.6 t</b></div></div></div><b>−3.6 t</b></div></div></div></div>
+<div class="note"><b>Sand</b><ul><li>Same behaviour as cement, in tons.</li><li>SND-0001 had 5.0 t: 3.6 for Load 0412 and the last 1.4 for Load 0413.</li></ul></div></div>
+
+<div class="stage" id="p7" hidden>
+<div><div class="cap">Gravel (aggregate) page</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Gravel</div>
+<div class="tank"><small>On hand</small><b>60.8 t</b><span>Used today: 11.2 t · all from 1 batch</span></div>
+<div class="card"><h3>Batches, oldest used first</h3>
+<div class="item"><div><b>GRV-0001</b><div class="muted">received 2 Oct · 40.0 t</div><div class="bar"><i style="width:2%"></i></div></div><div class="r"><span class="chip a">almost empty</span><div class="muted">0.8 left</div></div></div>
+<div class="item"><div><b>GRV-0002</b><div class="muted">received 13 Oct · 60.0 t</div><div class="bar"><i style="width:100%"></i></div></div><div class="r"><span class="chip">waiting</span><div class="muted">60.0 left</div></div></div></div>
+<div class="card"><h3>Usage today</h3><div class="item"><div><b>Load 0413</b><div class="muted">6 m³ · 0.80 t per m³</div><div class="split"><div><span>GRV-0001</span><b>4.8 t</b></div></div></div><b>−4.8 t</b></div>
+<div class="item"><div><b>Load 0412</b><div class="muted">8 m³ · 0.80 t per m³</div><div class="split"><div><span>GRV-0001</span><b>6.4 t</b></div></div></div><b>−6.4 t</b></div></div></div></div>
+<div class="note"><b>Gravel</b><ul><li>GRV-0001 had 12.0 t and covered both loads, so GRV-0002 is untouched.</li><li>The next load will use the last 0.8 t of GRV-0001 and then move to GRV-0002.</li></ul></div></div>
+
+<div class="stage" id="p8" hidden>
+<div><div class="cap">Tap a batch: CEM-0001</div><div class="phone"><div class="eyebrow">Cement batch</div><div class="ptitle">CEM-0001</div>
+<div class="tank"><small>Remaining</small><b>0 bags</b><span>Finished today · received 300 bags</span></div>
+<div class="card"><div class="row"><span>Received</span><b>3 Oct 2026</b></div><div class="row"><span>Supplier</span><b>Al Salam Cement</b></div><div class="row"><span>Invoice</span><b>INV-7712</b></div><div class="row"><span>Price</span><b>$6.20 per bag</b></div></div>
+<div class="card"><h3>Where it went</h3>
+<div class="row"><span>Earlier loads (11)</span><b>240 bags</b></div><div class="row"><span>Load 0412 · 8 m³</span><b>56 bags</b></div><div class="row"><span>Load 0413 · 6 m³</span><b>4 bags</b></div>
+<div class="row tot"><span>Total used</span><b>300 bags</b></div></div></div></div>
+<div class="note"><b>Batch page</b><ul><li>Shows the supplier, invoice and price, and every load that took bags from this batch.</li><li>Price and VAT are optional, as in the earlier VAT mockup.</li><li>Each load row can be tapped to open that load.</li></ul></div></div>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

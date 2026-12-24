@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stock: add what you want - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:980px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 3px}.field{border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;background:#fff;font-size:15px}.field.hot{border:2px solid var(--orange)}
+.seg{display:flex;gap:6px}.seg span{flex:1;text-align:center;border:1px solid var(--navy);border-radius:12px;min-height:44px;padding:11px 6px;font-weight:600;color:var(--navy);background:#fff}.seg span.on{background:var(--navy);color:#fff}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.row.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
+.btn{display:block;text-align:center;background:var(--orange);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:13px;margin-top:10px}.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}.chip.g{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.a{background:var(--amberbg);border-color:#E8CB8A;color:var(--amber)}
+.tank{background:var(--navy);color:var(--cream);border-radius:16px;padding:14px 16px;margin-bottom:10px}.tank small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#D5E4EF;font-weight:700}.tank b{font-size:26px;font-weight:900}.tank span{font-size:12px;color:#D5E4EF;display:block}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item b{color:var(--navy)}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 12px;margin-bottom:6px;background:#fff}.pick.sel{border:2px solid var(--orange);background:var(--cream)}
+.ok{background:var(--greenbg);border:1px solid #9fd2b3;color:var(--green);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:600;margin:0 0 10px}
+.note{width:390px;max-width:100%;font-size:13px;color:var(--ink);background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
+</style></head><body>
+<div class="top"><h1>Stock: add what you want</h1>
+<p>After the update, Stock starts with only Bitumen and Fuel and an Add button. Everything else is yours to add. Names and numbers below are examples only, nothing is created for you.</p>
+<div class="tabs" role="group" aria-label="Screens">
+<button aria-pressed="true" data-t="a1">1 Stock after the update</button>
+<button aria-pressed="false" data-t="a2">2 Add: pick the item</button>
+<button aria-pressed="false" data-t="a3">3 Add: no rule</button>
+<button aria-pressed="false" data-t="a4">4 Add: with a rule</button>
+<button aria-pressed="false" data-t="a5">5 Stock after adding</button>
+<button aria-pressed="false" data-t="a6">6 Using stock</button></div></div>
+
+<div class="stage" id="a1">
+<div><div class="cap">Stock, just updated</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="card"><div class="item"><div><b>Bitumen</b><div class="muted">batches in kg</div></div><span class="chip g">48,200 kg</span></div>
+<div class="item"><div><b>Fuel</b><div class="muted">diesel batches</div></div><span class="chip g">12,400 L</span></div></div>
+<div class="btn">+ Add</div></div></div>
+<div class="note"><b>Step 1</b><ul><li>Only Bitumen and Fuel are there, exactly as they work today.</li><li>The Add button is how you bring in anything else.</li><li>No cement, sand, gravel or oil is created for you.</li></ul></div></div>
+
+<div class="stage" id="a2" hidden>
+<div><div class="cap">Tap Add</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Add</div>
+<div class="card"><span class="lbl">Item (from your Catalog)</span><div class="field">oil</div>
+<div class="pick sel"><div><b>Engine oil</b><div class="muted">unit: gallons</div></div><span class="chip g">Selected</span></div>
+<div class="pick"><div><b>Hydraulic oil</b><div class="muted">unit: gallons</div></div></div>
+<div class="btn alt">+ Add item (not in the Catalog yet)</div></div>
+<div class="btn">Next</div></div></div>
+<div class="note"><b>Step 2</b><ul><li>You pick any item from the Catalog you already keep. Its unit comes with it.</li><li>If the item isn't there, you create it on the spot and come back.</li><li>The first time you add an item, it becomes a line in Stock.</li></ul></div></div>
+
+<div class="stage" id="a3" hidden>
+<div><div class="cap">Engine oil: no rule</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Add batch: Engine oil</div>
+<div class="card"><span class="lbl">Supplier</span><div class="field">Gulf Lubricants</div><span class="lbl">Quantity</span><div class="field hot">20 gallons</div><span class="lbl">Date received</span><div class="field">15 Oct 2026</div><span class="lbl">Invoice no. (optional)</span><div class="field">INV-5521</div><span class="lbl">Price (optional)</span><div class="field">18.50 per gallon</div>
+<span class="lbl">VAT (optional)</span><div class="seg"><span class="on">No VAT</span><span>Add VAT</span></div></div>
+<div class="card"><h3>Usage rule</h3><div class="seg"><span class="on">No rule</span><span>Use a rule</span></div><div class="muted" style="margin-top:6px">Inventory only. You record what you use by hand.</div></div>
+<div class="btn">Save batch</div></div></div>
+<div class="note"><b>Step 3: an item with no rule</b><ul><li>This is a plain inventory, such as oil.</li><li>You can change it to use a rule later.</li></ul></div></div>
+
+<div class="stage" id="a4" hidden>
+<div><div class="cap">Cement: with a rule</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Add batch: Cement</div>
+<div class="card"><span class="lbl">Supplier</span><div class="field">Al Salam Cement</div><span class="lbl">Quantity</span><div class="field hot">300 bags</div><span class="lbl">VAT (optional)</span><div class="seg"><span class="on">No VAT</span><span>Add VAT</span></div></div>
+<div class="card"><h3>Usage rule</h3><div class="seg"><span>No rule</span><span class="on">Use a rule</span></div>
+<span class="lbl">When this item is delivered</span><div class="field">Ready-mix concrete C30</div><span class="lbl">Cement used per 1 m³</span><div class="field hot">7 bags</div><span class="lbl">Count loads from</span><div class="field">15 Oct 2026</div>
+<div class="muted" style="margin-top:6px">Each confirmed load of that item will use cement from the oldest batch.</div></div>
+<div class="btn">Save batch</div></div></div>
+<div class="note"><b>Step 4: an item with a rule</b><ul><li>You set the rule when you add the item, or later from the item page.</li><li>You can edit the number any time. Old loads keep the amount they used.</li><li>This is the part that comes after the simple Add (phase 3 of the plan).</li></ul></div></div>
+
+<div class="stage" id="a5" hidden>
+<div><div class="cap">Stock, after you added two items</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Stock</div>
+<div class="ok">Saved: Engine oil, Cement</div>
+<div class="card"><div class="item"><div><b>Bitumen</b><div class="muted">batches in kg</div></div><span class="chip g">48,200 kg</span></div>
+<div class="item"><div><b>Fuel</b><div class="muted">diesel batches</div></div><span class="chip g">12,400 L</span></div>
+<div class="item"><div><b>Engine oil</b><div class="muted">inventory only</div></div><span class="chip g">20 gal</span></div>
+<div class="item"><div><b>Cement</b><div class="muted">rule: 7 bags per m³ of Ready-mix C30</div></div><span class="chip g">300 bags</span></div></div>
+<div class="btn">+ Add</div></div></div>
+<div class="note"><b>Step 5</b><ul><li>Your items appear below Bitumen and Fuel, each marked as inventory only or with its rule.</li><li>You can add as many as you like.</li></ul></div></div>
+
+<div class="stage" id="a6" hidden>
+<div><div class="cap">Engine oil page, no rule</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Engine oil</div>
+<div class="tank"><small>On hand</small><b>20 gal</b><span>1 batch · inventory only</span></div>
+<div class="card"><h3>Record use</h3><span class="lbl">Amount used</span><div class="field hot">3 gal</div><span class="lbl">Date</span><div class="field">16 Oct 2026</div><span class="lbl">Note (optional)</span><div class="field">Loader service</div><div class="row" style="margin-top:8px"><span>Taken from</span><b>OIL-0001 (oldest)</b></div><div class="row"><span>Remaining after</span><b>17 gal</b></div><div class="btn">Save use</div></div></div></div>
+<div><div class="cap">Cement page, with a rule</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Cement</div>
+<div class="tank"><small>On hand</small><b>244 bags</b><span>Rule: 7 bags per m³ of Ready-mix C30</span></div>
+<div class="card"><h3>Used by loads</h3><div class="item"><div><b>Load 0412</b><div class="muted">8 m³</div></div><b>−56 bags</b></div><div class="row tot"><span>Total used</span><b>56 bags</b></div></div>
+<div class="btn alt">Edit rule</div></div></div>
+<div class="note"><b>Step 6</b><ul><li>Without a rule, you record use by hand.</li><li>With a rule, confirmed loads use the stock for you. You can still type the real amount.</li></ul></div></div>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Customer page as built</title><style>
+*{box-sizing:border-box}body{font-family:Arial,'Noto Naskh Arabic',sans-serif;background:#ECE7DD;color:#17212B;margin:0;padding:24px}
+h1{font-size:18px;color:#173F67;margin:0 0 4px}p.note{color:#5A6570;margin:0 0 16px;max-width:1000px;font-size:13px}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}.cap{font-size:11px;font-weight:700;color:#C84B31;margin:0 0 6px;text-transform:uppercase;letter-spacing:.4px}
+.phone{width:360px;background:#F7F4EE;border:8px solid #17212B;border-radius:28px;padding:14px 12px 18px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:13px}
+.hero{background:#173F67;color:#FFF8ED;border-radius:16px;padding:12px;margin-bottom:10px}.hero small{display:block;font-size:10px;letter-spacing:1.2px;font-weight:700;opacity:.8}.hero h2{margin:2px 0 6px;font-size:18px}
+.pill{display:inline-block;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:700;background:rgba(255,255,255,.18);margin-right:4px}
+.card{background:#fff;border:1px solid #D9D2C3;border-radius:16px;margin-bottom:10px;padding:10px 12px}.card h3{margin:0 0 6px;font-size:14px;color:#173F67}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:3px}.kv span:first-child{color:#5A6570}.kv b{text-align:right}
+.sec{font-size:19px;font-weight:900;color:#173F67;margin:12px 0 8px}
+.filter{background:#fff;border:1px solid #D9D2C3;border-radius:14px;margin-bottom:10px;overflow:hidden}.fbar{padding:10px 12px;display:flex;justify-content:space-between;align-items:center}
+.cp{font-size:10px;font-weight:800;color:#5A6570;text-transform:uppercase;letter-spacing:.5px}.fbar b{display:block;font-size:13.5px}.on{color:#C84B31;font-weight:800;font-size:12px}.gl{color:#C84B31;font-size:20px;font-weight:700;margin-left:8px}
+.fpanel{border-top:1px solid #D9D2C3;padding:12px;display:flex;flex-direction:column;gap:10px}.dates{display:flex;gap:8px}.fld{flex:1;border:1px solid #D9D2C3;border-radius:10px;padding:8px 10px}.fld span{display:block;font-size:10px;font-weight:800;color:#5A6570;text-transform:uppercase}.fld b{font-size:13px}
+.mat{background:#fff;border:1px solid #D9D2C3;border-radius:16px;margin-bottom:10px;padding:10px 12px}.mh{display:flex;justify-content:space-between;align-items:center}.mh b{font-size:14.5px}.chev{color:#C84B31;font-size:22px;font-weight:700}
+.fig{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.fc{background:#EEF3F8;border-radius:10px;padding:6px 10px;min-width:110px}.fc span{display:block;font-size:9.5px;font-weight:700;color:#173F67;text-transform:uppercase}.fc b{font-size:15px}
+.lt{font-size:13px;font-weight:900;color:#173F67;text-transform:uppercase;letter-spacing:.4px;margin:12px 0 6px}
+.load{background:#fff;border:1px solid #D9D2C3;border-radius:14px;padding:10px 12px;margin-bottom:8px}.lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ln{font-weight:900;color:#173F67;font-size:15px}.lg{font-style:italic;color:#5A6570;font-weight:400;font-size:13px}.ok{color:#287A55;font-weight:800;font-size:11.5px}.mut{color:#5A6570;font-size:12px;margin:2px 0 3px}.miss{color:#5A6570;font-style:italic;font-weight:400}
+.paid{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #D9D2C3;border-radius:14px;padding:14px;margin:6px 0 10px}.paid b{display:block;color:#173F67;font-size:15px}.paid span{color:#5A6570;font-size:12.5px}
+.btn{border:1px solid #173F67;color:#173F67;border-radius:12px;padding:11px;text-align:center;font-weight:800;background:#fff;margin-bottom:10px}.back{color:#173F67;font-weight:800;font-size:15px;padding:8px 0}
+.bal{background:#fff;border:1px solid #D9D2C3;border-radius:16px;padding:12px;color:#5A6570;font-size:12px}.bal b{color:#17212B}
+.sheet{background:#fff;border:1px solid #D9D2C3;border-radius:16px;padding:12px;margin-top:6px}.sheet h3{margin:0 0 6px;color:#173F67;font-size:15px}
+.seg{display:flex;border:1px solid #D9D2C3;border-radius:12px;overflow:hidden;margin:8px 0}.seg div{flex:1;text-align:center;padding:9px;font-weight:700;font-size:13px}.seg .sel{background:#FBE9E4;color:#8E2E1B}
+.prim{background:#C84B31;color:#fff;border-radius:12px;padding:11px;text-align:center;font-weight:800}
+</style></head><body>
+<h1>Customer page as built (mockup, not the app)</h1>
+<p class="note">Sample data. This is the customer record page; the new <b>Delivered to this customer</b> section sits between Contact details and Customer balance. Differences from the earlier mockup: material cards use the app's chevron, the Covering filter is an inline closed-by-default panel that applies as you change it, and Export PDF opens a small sheet (prices off by default). Cancelled loads and supplier loads are never shown. Load numbers use the dash format.</p>
+<div class="row">
+
+<div><div class="cap">1 · The page</div><div class="phone">
+<div class="hero"><small>CUSTOMER RECORD</small><h2>Al Amal Contracting</h2><span class="pill">Company</span><span class="pill">Active</span></div>
+<div class="card"><h3>Contact details</h3><div class="kv"><span>Phone</span><b>+961 3 123 456</b></div><div class="kv"><span>Address</span><b>Zahle</b></div><div class="kv"><span>Tax / VAT number</span><b>7654321-001</b></div></div>
+
+<div class="sec">Delivered to this customer</div>
+<div class="filter"><div class="fbar"><div><span class="cp">Covering</span><b>1 Sep 2026 – 5 Oct 2026</b></div><div><span class="on">Filter</span><span class="gl">+</span></div></div></div>
+<div class="mat"><div class="mh"><b>Asphalt, Base Course</b><span class="chev">›</span></div><div class="fig"><div class="fc"><span>Delivered</span><b>36.500 t</b></div></div></div>
+<div class="mat"><div class="mh"><b>Asphalt, Binder</b><span class="chev">›</span></div><div class="fig"><div class="fc"><span>Delivered</span><b>20 t</b></div></div></div>
+<div class="mat"><div class="mh"><b>Sand</b><span class="chev">›</span></div><div class="fig"><div class="fc"><span>Delivered</span><b>12 m³</b></div></div></div>
+<div class="lt">History of delivered loads · 5</div>
+<div class="load"><div class="lh"><span class="ln">AGG-00003</span><span class="ok">Active</span></div><div class="mut">Transaction 20261005-A-00125 · 5 Oct 2026 · 11:40</div>
+<div class="kv"><span>Material</span><b>Sand · 12 m³</b></div><div class="kv"><span>Project</span><b>Retaining Wall B</b></div><div class="kv"><span>Destination</span><b>Zahle, km 3</b></div></div>
+<div class="load"><div class="lh"><span class="ln">ASP-00002</span><span class="ok">Active</span></div><div class="mut">Transaction 20261005-A-00124 · 5 Oct 2026 · 10:15</div>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course · 18 t</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b class="miss">Not recorded</b></div></div>
+<div class="load"><div class="lh"><span class="lg">Legacy load — no generated load number</span><span class="ok">Active</span></div><div class="mut">Transaction 20260612-A-00041 · 12 Jun 2026 · 14:20</div>
+<div class="kv"><span>Material</span><b>Asphalt, Binder · 20 t</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b>Zahle, km 8</b></div></div>
+<div class="paid"><div style="flex:1"><b>Delivered vs paid</b><span>See what was paid and what remains in Payments &amp; Balances</span></div><span class="chev">›</span></div>
+<div class="btn">Export PDF</div>
+<div class="sec" style="font-size:16px">Customer balance</div><div class="bal">Existing section, unchanged: records, billed, paid and remaining balance.</div>
+</div></div>
+
+<div><div class="cap">2 · Material opened, then a project</div><div class="phone">
+<div class="back">‹ All materials</div>
+<div class="mat"><div class="mh"><b>Mountain Road</b><span class="chev">›</span></div><div class="fig"><div class="fc"><span>Delivered</span><b>36.500 t</b></div></div></div>
+<div class="mat"><div class="mh"><b>Coastal Road</b><span class="chev">›</span></div><div class="fig"><div class="fc"><span>Delivered</span><b>18 t</b></div></div></div>
+<div class="lt">Loads · Asphalt, Base Course · 3</div>
+<div class="load"><div class="lh"><span class="ln">ASP-00001</span><span class="ok">Active</span></div><div class="mut">Transaction 20261005-A-00123 · 5 Oct 2026 · 09:05</div>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course · 18.5 t</b></div><div class="kv"><span>Project</span><b>Mountain Road</b></div><div class="kv"><span>Destination</span><b>Zahle, km 12</b></div></div>
+<div class="load"><div class="lh"><span class="ln">ASP-00002</span><span class="ok">Active</span></div><div class="mut">Transaction 20261005-A-00124 · 5 Oct 2026 · 10:15</div>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course · 18 t</b></div><div class="kv"><span>Project</span><b>Coastal Road</b></div><div class="kv"><span>Destination</span><b class="miss">Not recorded</b></div></div>
+<div class="mut" style="margin-top:8px">Tap a load to open its original record. Back returns to this same customer.</div>
+</div></div>
+
+<div><div class="cap">3 · Covering filter open · and the Export PDF sheet</div><div class="phone">
+<div class="sec" style="margin-top:0">Delivered to this customer</div>
+<div class="filter"><div class="fbar"><div><span class="cp">Covering</span><b>1 Sep 2026 – 5 Oct 2026</b></div><div><span class="on">2 filters on</span><span class="gl">×</span></div></div>
+<div class="fpanel"><div class="dates"><div class="fld"><span>From</span><b>1 Sep 2026</b></div><div class="fld"><span>To</span><b>5 Oct 2026</b></div></div>
+<div class="fld"><span>Project</span><b>Highway Link ▾</b></div><div class="fld"><span>Material</span><b>All materials ▾</b></div>
+<div class="btn" style="margin:0">Clear filters</div></div></div>
+<div class="sheet"><h3>Customer Deliveries PDF</h3><div class="mut">Exactly what is on this page for Al Amal Contracting: 1 Sep 2026 – 5 Oct 2026 · 2 filters. Not an invoice or bill.</div>
+<div class="seg"><div class="sel">Without prices</div><div>With prices</div></div><div class="mut">Without prices is the default: no amount appears. With prices adds only recorded prices.</div><div class="prim" style="margin-top:10px">Create PDF</div></div>
+</div></div>
+</div></body></html>

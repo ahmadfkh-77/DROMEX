@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Receipt mockup - Load No. and Transaction</title><style>
+*{box-sizing:border-box}body{font-family:Arial,'Noto Naskh Arabic',sans-serif;background:#ECE7DD;color:#17212B;margin:0;padding:24px}
+h1{font-size:18px;color:#173F67;margin:0 0 4px}p.note{color:#5A6570;margin:0 0 18px;max-width:900px;font-size:13px}
+.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.slip{background:#fff;width:302px;padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:12.5px;line-height:1.45}
+.slip h2{margin:0;text-align:center;font-size:17px;color:#173F67}.c{text-align:center;color:#4F5B66;font-size:11px}
+.cap{font-size:11px;font-weight:700;color:#C84B31;margin:0 0 6px;letter-spacing:.4px;text-transform:uppercase}
+hr{border:0;border-top:1px dashed #9AA3AB;margin:8px 0}.kv{display:flex;justify-content:space-between;gap:8px}.kv span:first-child{color:#5A6570}
+.kv b{text-align:right}.big{font-size:15px}.big span:first-child{color:#17212B;font-weight:700}.big b{font-size:15px}
+.legacy{font-style:italic;color:#5A6570;font-weight:400}.hl{background:#FFF3D8;margin:0 -16px;padding:5px 16px;border-top:1px solid #EAD9AE;border-bottom:1px solid #EAD9AE}
+.sig{height:34px;border-bottom:1px solid #17212B;margin-top:14px}.mono{font-variant-numeric:tabular-nums}
+</style></head><body>
+<h1>Receipt and Delivery Authorization: both numbers (mockup, not the app)</h1>
+<p class="note">Load No. (material series, e.g. ASP-00001) sits in bold directly above Transaction (date-device-sequence, unchanged). Same layout on the in-app review, PDF and Bluetooth slip (58 mm shown). The third slip is a legacy load, which never had a generated number.</p>
+<div class="row">
+<div class="slip"><div class="cap">Receipt · new load</div><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut · +961 1 234 567<br>Tax/VAT 1234567-001</div><hr>
+<div class="kv big hl"><span>Load No.</span><b>ASP-00001</b></div>
+<div class="kv"><span>Transaction</span><b class="mono">20261005-A-00123</b></div>
+<div class="kv"><span>Date</span><b>5 Oct 2026 · 09:05</b></div><hr>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div>
+<div class="kv"><span>Destination</span><b>Zahle, km 12</b></div><hr>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course</b></div><div class="kv"><span>Quantity</span><b>18.500 t</b></div>
+<div class="kv"><span>Driver / Truck</span><b>R. Haddad / 112233</b></div><hr><div>Driver signature</div><div class="sig"></div></div>
+
+<div class="slip"><div class="cap">Delivery authorization · shared series</div><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut · +961 1 234 567<br>Tax/VAT 1234567-001</div><hr>
+<div class="kv big hl"><span>Load No.</span><b>AGG-00003</b></div>
+<div class="kv"><span>Transaction</span><b class="mono">20261005-A-00125</b></div>
+<div class="kv"><span>Date</span><b>5 Oct 2026 · 11:40</b></div><hr>
+<div class="kv"><span>Customer</span><b>شركة النور للمقاولات</b></div><div class="kv"><span>Project</span><b>Retaining Wall B</b></div><hr>
+<div class="kv"><span>Material</span><b>Sand</b></div><div class="kv"><span>Series</span><b>AGG (shared: Sand, Gravel)</b></div>
+<div class="kv"><span>Quantity</span><b>12.000 m³</b></div><hr><div>Driver signature</div><div class="sig"></div><div style="margin-top:8px">Supplier signature: M. Fakih</div><div class="sig"></div></div>
+
+<div class="slip"><div class="cap">Receipt · legacy load</div><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut · +961 1 234 567<br>Tax/VAT 1234567-001</div><hr>
+<div class="kv big"><span>Load No.</span><b class="legacy">Legacy load - no generated load number</b></div>
+<div class="kv"><span>Transaction</span><b class="mono">20260612-A-00041</b></div>
+<div class="kv"><span>Date</span><b>12 Jun 2026 · 14:20</b></div><hr>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Material</span><b>Asphalt, Binder</b></div>
+<div class="kv"><span>Quantity</span><b>20.000 t</b></div><hr><div class="c">Reprint · COPY · 5 Oct 2026 10:02</div></div>
+</div>
+<p class="note" style="margin-top:18px">Open question: DEC-504 prints the number on the PDF and Bluetooth slip only for loads that have one; a legacy load shows no Load No. row at all today. This mockup shows the explicit wording you asked for on a legacy load. Say if you want it on every print or only in totals/history.</p>
+</body></html>

@@ -1,0 +1,109 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Company Totals - records and pages mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;color:#17212B;font-size:9pt;line-height:1.35;background:#E9E5DC;margin:0;padding:8mm}
+.callout{max-width:210mm;margin:0 auto 6mm;background:#FFF3D8;border-left:4px solid #C84B31;padding:3mm 4mm;font-size:9.5pt}
+.callout li{margin:1mm 0}
+.label{max-width:210mm;margin:0 auto 3mm;font-weight:700;color:#173F67;font-size:11pt}
+.label span{font-weight:400;color:#5A6570}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:2mm;padding:.4mm 2mm;font-size:8pt;font-weight:700;margin-left:2mm}
+.page{background:#fff;max-width:210mm;min-height:297mm;margin:0 auto 4mm;padding:12mm 12mm 16mm;box-shadow:0 1px 6px rgba(0,0,0,.25);position:relative}
+.page.short{min-height:150mm}
+.pno{position:absolute;right:12mm;bottom:6mm;color:#5A6570;font-size:8pt}
+.pfoot{position:absolute;left:12mm;bottom:6mm;color:#5A6570;font-size:7.5pt}
+.before{opacity:.85}
+.runhead{display:flex;justify-content:space-between;color:#5A6570;font-size:7.5pt;border-bottom:.3mm solid #CFC5B3;padding-bottom:1.5mm;margin-bottom:4mm}
+.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+h1{font-size:18pt;color:#173F67;margin:0;text-align:right}
+.when{color:#5A6570;text-align:right;margin-top:1mm}
+.contact{font-size:8pt;color:#444}
+.meta{color:#4F5B66;margin:0 0 3mm}
+.skip{border:1px dashed #B9B09C;border-radius:3mm;padding:4mm;margin:0 0 5mm;color:#5A6570;text-align:center;background:#FBF9F4}
+.block{border:1px solid #CFC5B3;border-radius:3mm;margin:0;overflow:hidden}
+.block.open-bottom{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:none}
+.block.open-top{border-top-left-radius:0;border-top-right-radius:0;border-top:none}
+.bar{display:flex;align-items:center;gap:3mm;background:#173F67;color:#FFF8ED;padding:2.6mm 4mm}
+.bi{flex:0 0 7mm;height:7mm;border-radius:1.6mm;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bn{flex:1;font-size:12.5pt;font-weight:700}
+.pill{display:inline-block;border-radius:5mm;padding:.8mm 2.6mm;font-size:8.5pt;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.16);color:#FFF8ED;margin-left:1.5mm}
+.body{padding:3mm 4mm 4mm}
+.ctx{display:flex;gap:6mm;color:#4F5B66;font-size:8pt;margin:0 0 2.5mm}
+.ctx b{color:#173F67}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{text-align:left;color:#173F67;font-size:7.5pt;border-bottom:1.5px solid #173F67;padding:1.4mm 1.6mm;vertical-align:bottom}
+td{padding:1.5mm 1.6mm;border-bottom:.3mm solid #EAE3D7;vertical-align:top;overflow-wrap:anywhere}
+tbody tr:nth-child(even) td{background:#FAF8F4}
+.num{text-align:right;white-space:nowrap}
+.muted{color:#5A6570;font-size:7.5pt}
+.ln{font-weight:700;color:#173F67;white-space:nowrap}
+.legacy{font-style:italic;color:#5A6570}
+.old td{font-size:7.5pt}.old th{font-size:7pt}
+.new td{font-size:8pt}.new th{font-size:7pt}
+tr.total td{background:#F0EBE2!important;font-weight:700;border-top:1.5px solid #173F67;border-bottom:none}
+.cont{background:#F0EBE2;color:#173F67;font-weight:700;font-size:8pt;padding:1.6mm 4mm;border-bottom:1px solid #CFC5B3}
+.note{color:#5A6570;font-size:8pt;margin-top:4mm}
+.ann{position:absolute;right:-2mm;font-size:8pt;font-weight:700;color:#fff;background:#C84B31;border-radius:3mm;padding:.6mm 2.4mm}
+</style></head><body>
+
+<div class="callout"><b>Mockup - Company Totals: the Loads delivered records and the extra pages (nothing is built yet).</b> Everything else on the PDF (header, tiles, Contents, material block, notice) stays exactly as it is today. Only the <b>Loads delivered</b> block and how it flows onto page 2, 3 and so on change.
+<br><b>What is wrong today (from your screenshot):</b>
+<ul>
+<li><b>9 columns on a portrait page</b>: Load No., item, supplier, customer, driver and project all wrap onto 2 or 3 lines, so one record takes 4 lines.</li>
+<li><b>A big blank gap on page 1</b> after a single row, and the second row jumps to page 2 on its own, so the document is longer than it needs to be.</li>
+<li><b>Page 2 has no heading</b>: it starts with a bare column header and no title, so you cannot tell what the table is, and the frame is open at the sides.</li>
+<li>The project is repeated on every row even though it is the same project in the filter; there is no total at the end of the list and no page numbers on the PDF itself.</li></ul>
+<b>What the new version does:</b>
+<ul>
+<li><b>7 clear columns</b>: Date, Load No., Supplier, Customer, Driver, Truck, Qty. Item and Project move to the block bar (or become a column only when the export mixes several items or projects).</li>
+<li>Each record is <b>one or two tidy lines</b>; rows never split across pages, and the table fills each page before moving to the next.</li>
+<li>Every continuation page gets a <b>running header</b> (report name, filters, date) and a <b>"Loads delivered (continued)"</b> band with the column titles repeated, and the block frame closes properly at the bottom of each page.</li>
+<li>A <b>Total row</b> at the end (loads and quantity per unit) and <b>Page x of y</b> at the bottom.</li></ul></div>
+
+<!-- BEFORE -->
+<div class="label">1. Today <span>- as in your screenshot: gap on page 1, bare page 2</span></div>
+<div class="page short before">
+  <div class="skip">… header, tiles, Contents and the Cement bags block as today …</div>
+  <section class="block"><div class="bar"><span class="bi">2</span><span class="bn">Loads delivered · 2 loads</span></div>
+  <div class="body"><table class="old"><thead><tr><th style="width:9%">Date, time</th><th style="width:15%">Load No.</th><th style="width:8%">Item</th><th style="width:11%">Supplier</th><th style="width:13%">Customer</th><th style="width:11%">Driver</th><th style="width:10%">Truck plate</th><th class="num" style="width:8%">Quantity</th><th style="width:11%">Project</th></tr></thead><tbody>
+  <tr><td>8 Sep 2026<div class="muted">11:02</div></td><td><span class="legacy">Legacy load</span><div class="muted">Transaction 20260908-0150-00007</div></td><td>Cement bags</td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>Mahmoud doughman</td><td>M358645</td><td class="num">5 Qty</td><td>Ain Qana - Jbaa</td></tr></tbody></table>
+  <div style="height:38mm"></div></div></section>
+  <span class="pno">1/2</span>
+</div>
+<div class="page short before" style="min-height:90mm">
+  <section class="block open-top"><div class="body"><table class="old"><thead><tr><th style="width:9%">Date, time</th><th style="width:15%">Load No.</th><th style="width:8%">Item</th><th style="width:11%">Supplier</th><th style="width:13%">Customer</th><th style="width:11%">Driver</th><th style="width:10%">Truck plate</th><th class="num" style="width:8%">Quantity</th><th style="width:11%">Project</th></tr></thead><tbody>
+  <tr><td>16 Sep 2026<div class="muted">10:03</div></td><td><span class="legacy">Legacy load</span><div class="muted">Transaction 20260916-0150-00013</div></td><td>Cement bags</td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>Mahmoud doughman</td><td>M319355</td><td class="num">5 Qty</td><td>Ain Qana - Jbaa</td></tr></tbody></table></div></section>
+  <span class="pno">2/2</span>
+</div>
+
+<!-- AFTER -->
+<div class="label">2. Proposed <span>- sample with 12 loads so the page flow is visible <span class="tag">NEW</span></span></div>
+
+<div class="page" id="p1">
+  <div class="skip">… header, tiles, Contents and the Cement bags block as today …</div>
+  <section class="block open-bottom"><div class="bar"><span class="bi">2</span><span class="bn">Loads delivered</span><span class="pill">12 loads</span><span class="pill">60 Qty</span></div>
+  <div class="body"><div class="ctx"><span>Item <b>Cement bags</b></span><span>Project <b>Ain Qana - Jbaa</b></span></div>
+  <table class="new" id="t1"></table></div></section>
+  <span class="pfoot">Company Totals · 19 Oct 2026 · 17:40</span><span class="pno">Page 1 of 2</span>
+</div>
+
+<div class="page" id="p2" style="min-height:140mm">
+  <div class="runhead"><span><b>DROMEX S.A.R.L</b> · Company Totals · Cement bags · Ain Qana - Jbaa</span><span>19 Oct 2026 · 17:40</span></div>
+  <section class="block open-top" style="border-top:1px solid #CFC5B3;border-top-left-radius:3mm;border-top-right-radius:3mm"><div class="cont">2 · Loads delivered (continued) · loads 9 to 12 of 12</div>
+  <div class="body"><table class="new" id="t2"></table></div></section>
+  <div class="note">A record of the loads delivered; not an invoice or bill. Each unit is totalled on its own. Use is recorded per project in Daily Reports, not per supplier.</div>
+  <span class="pfoot">Company Totals · 19 Oct 2026 · 17:40</span><span class="pno">Page 2 of 2</span>
+</div>
+
+<div class="callout" style="margin-top:6mm"><b>If the export covers several items or projects</b> (no filter), Item and Project come back as columns and the Truck sits under the Driver, so the table is still 7 columns:
+<br>Date · Load No. · Item · Supplier → Customer · Driver / Truck · Project · Qty.</div>
+
+<script>
+const names=['Mahmoud doughman','Ali Hassan','Mahmoud doughman','Rami Saleh','Ali Hassan','Mahmoud doughman','Rami Saleh','Ali Hassan','Mahmoud doughman','Rami Saleh','Ali Hassan','Mahmoud doughman'];
+const plates=['M358645','M319355','M358645','T221870','M319355','M358645','T221870','M319355','M358645','T221870','M319355','M358645'];
+const days=['8 Sep','16 Sep','18 Sep','21 Sep','23 Sep','25 Sep','28 Sep','30 Sep','2 Oct','5 Oct','7 Oct','9 Oct'];
+const head='<thead><tr><th style="width:12%">Date · time</th><th style="width:24%">Load No.</th><th style="width:17%">Supplier</th><th style="width:19%">Customer</th><th style="width:15%">Driver</th><th style="width:13%">Truck</th><th class="num" style="width:8%">Qty</th></tr></thead>';
+function row(i){const n=String(i+7).padStart(5,'0');return `<tr><td class="ln" style="color:#17212B;font-weight:400">${days[i]} 2026<div class="muted">${(9+i%8)}:${String(10+i*3%50).padStart(2,'0')}</div></td><td><span class="legacy">Legacy load</span><div class="muted">2026${String(i+9).padStart(2,'0')}08-0150-${n}</div></td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>${names[i]}</td><td>${plates[i]}</td><td class="num">5 Qty</td></tr>`}
+let a='',b='';for(let i=0;i<12;i++){(i<8?(a+=row(i)):(b+=row(i)))}
+document.getElementById('t1').innerHTML=head+'<tbody>'+a+'</tbody>';
+document.getElementById('t2').innerHTML=head+'<tbody>'+b+'<tr class="total"><td colspan="6">Total · 12 loads</td><td class="num">60 Qty</td></tr></tbody>';
+</script>
+</body></html>

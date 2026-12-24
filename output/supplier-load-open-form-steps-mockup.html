@@ -1,0 +1,148 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supplier Load open form, all pages - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1480px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;max-width:1480px;margin:0 auto 24px}
+.col{width:330px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:760px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED;flex:none}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{flex:1;overflow:hidden;padding:14px}
+.dots{display:flex;gap:6px;margin-bottom:8px}.dots i{flex:1;height:6px;border-radius:3px;background:#E0E3E8}.dots i.on{background:#C84B31}.dots i.done{background:#173F67}
+.bar{background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff;flex:none}
+.bar .t{flex:1}.bar small{display:block;font-size:9px;letter-spacing:1px;font-weight:800;opacity:.85}.bar b{font-size:16px}
+.btn{border-radius:12px;padding:11px 16px;font-weight:800;font-size:14px}
+.btn.o{border:1.5px solid #fff;color:#fff}.btn.r{background:#C84B31;color:#fff}
+.h1{font-size:22px;font-weight:900;margin:0}.sub{color:#65717D;font-size:12px;margin:2px 0 4px}
+.grp{border-top:1px solid #D9D2C5;padding-top:12px;margin-top:14px}.grp:first-of-type{border-top:none;padding-top:0;margin-top:10px}
+.gl{font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900;margin:0 0 8px}
+.nlbl{font-size:12px;color:#3C4854;font-weight:700;margin:10px 0 5px}.nlbl:first-of-type{margin-top:0}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 5px}.lrow span:first-child{font-size:12px;color:#3C4854;font-weight:700}
+.link{color:#C84B31;font-weight:800;font-size:13px}
+.nfld{background:transparent;border:none;border-bottom:1.5px solid #9AA5B1;padding:9px 2px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.nfld.ph{color:#8A949E}.nfld small{display:block;color:#65717D;font-size:11px}
+.seg{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}
+.seg div{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font-size:12px;font-weight:800;color:#65717D}
+.seg div.on{background:#173F67;color:#fff}
+.help{color:#65717D;font-size:12px;line-height:1.45;margin:8px 0 0}
+.row2{display:flex;gap:12px}.row2>div{flex:1}
+.ruled{border-top:1px solid #D9D2C5;margin-top:4px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 2px;border-bottom:1px solid #E6E0D4}
+.rr span:first-child{color:#65717D;font-size:12px}.rr b{font-size:13px;text-align:right}
+.rr.strong{border-bottom:none;padding-top:13px}.rr.strong span:first-child{color:#17212B;font-weight:800;font-size:13px}.rr.strong b{font-size:20px;color:#173F67}
+.chg{color:#C84B31;font-weight:800;font-size:12px;margin-left:8px}
+.ob{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:11px;font-weight:800;font-size:13px;flex:1}
+.extra{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #E6E0D4;font-size:13px}
+.extra small{display:block;color:#65717D;font-size:11px}
+.thumbs{display:flex;gap:8px;margin-top:10px}.thumbs i{width:64px;height:64px;border-radius:10px;background:#D9D2C5;display:block}
+.intro{background:#fff;border-radius:16px;padding:14px;border:1px solid #DDD7CC}
+.prim{background:#C84B31;color:#fff;border-radius:16px;padding:16px;margin:12px 0}.prim b{display:block;font-size:18px}.prim i{font-style:normal;font-size:12px;opacity:.95}
+.cn{background:#fff;border:1px solid #DDD7CC;border-radius:14px;margin-bottom:7px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 11px}.top .m{flex:1}.top .m b{display:block;font-size:13px;color:#173F67}.top .m i{display:block;font-style:normal;color:#65717D;font-size:11px}
+.trips{min-width:44px;text-align:center;background:#173F67;color:#fff;border-radius:11px;padding:4px;line-height:1.1}.trips b{display:block;font-size:16px}.trips small{font-size:8px}
+.acts{display:flex;gap:6px;padding:0 11px 10px}.plus{flex:1;background:#C84B31;color:#fff;border-radius:10px;text-align:center;padding:8px;font-weight:800;font-size:13px}.fin{border:1.5px solid #17212B;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px}
+.line{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;border-top:1px solid #D9D2C5}.line b{font-size:14px;color:#173F67}.line span{color:#65717D;font-size:12px}
+.fil{display:flex;gap:8px;margin:8px 0}.fil div{flex:1}
+</style></head><body>
+
+<div class="callout"><b>Mockup - the rest of New Supplier Load, and the Suppliers page, in the Open form look (nothing is built yet).</b>
+<br>Understood: only step 1 was changed, and steps 2 to 4 still have the orange stripe, boxed cards and cream filled fields. These frames apply the same Open form you approved to the other pages, so the whole flow looks like one:
+<ul>
+<li><b>Step 2 · What arrived:</b> two groups, <b>WHAT</b> (item, unit, quantity, pieces) and <b>HOW IT CAME</b> (Our Driver / Supplier Delivering switch, driver and truck, ticket). The steel note is shown only when a steel item is chosen. "More items on this delivery note" is one link, <b>+ Add another item</b>; added items are compact rows you can open.</li>
+<li><b>Step 3 · Price and VAT:</b> one <b>PRICE</b> group; the Subtotal, VAT and Final total become a plain ruled list ending in a large total, not a box.</li>
+<li><b>Step 4 · Review:</b> a ruled list, each line with <b>Change</b>; then <b>TICKET PHOTOS</b> and <b>NOTES</b>.</li>
+<li><b>Suppliers page (the first page):</b> the "Incoming material, connected" card with its SUPPLIER / PROJECT / ITEM / PAYMENT / EXCEL chips is removed: it only repeats what the page already does. The page reads: title, <b>Add Supplier Load</b>, the grouped counters (already built), then <b>Delivery summary</b> and <b>Purchase history</b> as plain rows that open.</li></ul>
+<b>Nothing changes in behaviour:</b> the same four steps, fields, validation, steel/rebar tools, totals bar (TOTAL, Back, Next) and the same data. If by "the first page" you meant a different screen, tell me which and I will mock that one instead.</div>
+
+<div class="row">
+
+<div class="col"><div class="cap">Suppliers page <span>(the first page)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="gl" style="color:#C84B31;margin:0">INCOMING MATERIAL</div><div class="h1">Suppliers</div><div class="sub">Record deliveries and see what each supplier brought.</div>
+ <div class="prim"><b>Add Supplier Load</b><i>Create one connected external-supply record</i></div>
+ <div class="h1" style="font-size:17px;margin:14px 0 4px">Today's truck counters</div><div class="sub">4 trucks · 12 trips · 240 M³ · 2 places</div>
+ <div class="cn"><div class="top"><div class="m"><b>M355965 · Mohamad mohsen</b><i>Gravel · Maher Madi</i></div><div class="trips"><b>1</b><small>TRIP</small></div></div><div class="acts"><div class="plus">+1 Trip</div><div class="fin">Finish</div></div></div>
+ <div class="line"><div><b>Delivery summary</b><br><span>Delivered material totals · 3 suppliers</span></div><span style="font-size:20px">⌄</span></div>
+ <div class="line"><div><b>Purchase history</b><br><span>Search and filter every supplier load</span></div><span style="font-size:20px">⌄</span></div>
+</div></div></div>
+
+<div class="col"><div class="cap">Step 2 · What arrived <span>(today: striped boxed cards)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body"><div class="dots"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+ <div class="h1">What arrived</div><div class="sub">Step 2 of 4</div>
+ <div class="grp"><div class="gl">WHAT</div>
+  <div class="nlbl">Item *</div><div class="nfld ph">Choose category, then item <span>⌄</span></div>
+  <div class="row2"><div><div class="nlbl">Measurement unit *</div><div class="nfld ph">Select <span>⌄</span></div></div><div><div class="nlbl">Quantity *</div><div class="nfld">&nbsp;</div></div></div>
+  <div class="nlbl">Pieces (optional)</div><div class="nfld ph">e.g. 50</div>
+  <div class="help">Steel only: choose the unit kg, type the weight as the Quantity, and the number of pieces here. Pieces never add to the weight.</div></div>
+ <div class="grp"><div class="gl">HOW IT CAME</div>
+  <div class="seg"><div class="on">Our Driver</div><div>Supplier Delivering</div></div>
+  <div class="nlbl">Driver *</div><div class="nfld ph">Select <span>⌄</span></div>
+  <div class="nlbl">Truck plate *</div><div class="nfld ph">Select <span>⌄</span></div>
+  <div class="nlbl">Supplier ticket / invoice number</div><div class="nfld">&nbsp;</div></div>
+ <div class="grp"><div class="gl">MORE ITEMS ON THIS DELIVERY NOTE</div>
+  <div class="link">+ Add another item to this delivery</div>
+  <div class="help">Each item is saved as its own Supplier Load, linked as one delivery.</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><span class="btn o">Back</span><span class="btn r">Next</span></div></div></div>
+
+<div class="col"><div class="cap">Step 2 · with a second item <span>(steel example)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body"><div class="dots"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+ <div class="h1">What arrived</div><div class="sub">Step 2 of 4</div>
+ <div class="grp"><div class="gl">WHAT</div>
+  <div class="nlbl">Item *</div><div class="nfld">Rebar 12 mm <span>⌄</span></div>
+  <div class="row2"><div><div class="nlbl">Measurement unit *</div><div class="nfld">kg <span>⌄</span></div></div><div><div class="nlbl">Quantity *</div><div class="nfld">270</div></div></div>
+  <div class="nlbl">Pieces (optional)</div><div class="nfld">50</div>
+  <div class="help">50 bars × 12 m · calculated 266.3 kg · typed 270 kg is used.</div>
+  <div class="link" style="margin-top:10px">Rebar calculator: suggest the weight</div></div>
+ <div class="grp"><div class="gl">MORE ITEMS · 2</div>
+  <div class="extra"><div><b>Item 2 · Rebar 10 mm</b><small>190 kg · 40 pieces</small></div><span class="link">Edit</span></div>
+  <div class="extra"><div><b>Item 3 · Steel pipe</b><small>1 pc</small></div><span class="link">Edit</span></div>
+  <div class="link" style="margin-top:12px">+ Add another item to this delivery</div>
+  <div class="help">This delivery: 460 kg · 90 pieces · 3 items. Each unit is added on its own.</div></div>
+ <div class="grp"><div class="gl">HOW IT CAME</div><div class="seg"><div>Our Driver</div><div class="on">Supplier Delivering</div></div>
+  <div class="nlbl">Supplier truck / plate (optional)</div><div class="nfld">778899</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><span class="btn o">Back</span><span class="btn r">Next</span></div></div></div>
+
+<div class="col"><div class="cap">Step 3 · Price and VAT<span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body"><div class="dots"><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div>
+ <div class="h1">Price and VAT</div><div class="sub">Step 3 of 4 · Optional. Left empty, it is saved as Unpriced, never as zero.</div>
+ <div class="grp"><div class="gl">PRICE</div>
+  <div class="nlbl">Price is</div><div class="seg"><div class="on">Per Unit</div><div>As a Whole</div></div>
+  <div class="nlbl">Price (USD)</div><div class="nfld">5.20</div></div>
+ <div class="grp"><div class="gl">VAT</div>
+  <div class="seg"><div class="on">No VAT</div><div>Universal 11%</div><div>Own %</div></div>
+  <div class="help">No VAT is added unless you choose it.</div></div>
+ <div class="grp"><div class="gl">WHAT IT COMES TO</div>
+  <div class="ruled"><div class="rr"><span>Subtotal</span><b>$520.00</b></div><div class="rr"><span>VAT (0%)</span><b>$0.00</b></div><div class="rr strong"><span>Final total</span><b>$520.00</b></div></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$520.00</b></div><span class="btn o">Back</span><span class="btn r">Next</span></div></div></div>
+
+<div class="col"><div class="cap">Step 4 · Review and save<span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body"><div class="dots"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+ <div class="h1">Review</div><div class="sub">Step 4 of 4 · Tap Change on a line to fix it.</div>
+ <div class="ruled">
+  <div class="rr"><span>Date</span><b>19 Oct 2026<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Supplier</span><b>DROMEX S.A.R.L<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Test project<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Items</span><b>Cement bags · 100 pc<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Delivery</span><b>Supplier Delivering · 778899<span class="chg">Change</span></b></div>
+  <div class="rr"><span>Ticket / invoice</span><b>4471<span class="chg">Change</span></b></div>
+  <div class="rr strong"><span>Total</span><b>$520.00</b></div></div>
+ <div class="grp"><div class="gl">TICKET PHOTOS · OPTIONAL</div><div style="display:flex;gap:8px"><div class="ob">Take photo</div><div class="ob">Choose photo</div></div><div class="thumbs"><i></i><i></i></div></div>
+ <div class="grp"><div class="gl">NOTES · OPTIONAL</div><div class="nfld ph" style="min-height:52px;align-items:flex-start">Anything to remember about this delivery</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$520.00</b></div><span class="btn o">Back</span><span class="btn r">Save load</span></div></div></div>
+
+</div>
+
+<div class="callout"><b>If you approve:</b> I build it as phases, each tested and shown to you before moving on: (1) steps 2 and 3, (2) step 4, (3) the Suppliers page. It is presentation only: no migration, no change to saving, validation, steel or rebar logic, and no APK until you ask. The shared field components already have the Open form variant from step 1, so the Fuel and other forms stay as they are.</div>
+</body></html>

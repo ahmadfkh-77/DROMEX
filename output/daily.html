@@ -1,0 +1,179 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+    /* Latin resolves from Arial; Arabic glyphs fall through per-glyph to the platform Arabic face
+       (DEC-400), so mixed lines shape correctly without bundling a font. */
+    @page{size:A4;margin:13mm 13mm 15mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#17212b;font-size:9pt;line-height:1.4}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #c84b31;padding-bottom:4mm;margin-bottom:5mm}
+    .brand img{max-width:36mm;max-height:18mm}.company-line{font-size:7.5pt;color:#65717d;margin:0 0 5mm;text-align:center}
+    .report-title{text-align:right}.report-title h1{font-size:14pt;line-height:1.05;margin:0;color:#173f67;letter-spacing:1.2pt;font-weight:900}.report-title p{font-size:7.5pt;margin:1.5mm 0 1mm;color:#65717d}
+    .mode-badge{display:inline-block;border:1px solid #173f67;color:#173f67;font-size:7.5pt;font-weight:700;padding:1mm 2.8mm;border-radius:3mm;letter-spacing:.4pt}.mode-badge-prices{border-color:#c84b31;color:#8e2e1b}
+    /* A contained two-column grid: both columns are inset from the page edges, the second column is
+       wider so a real contractor name fits, and both columns stay left-aligned so Contractor and
+       Work date share one left edge. The gap is tightened from 8mm; 5mm still separates the columns
+       for scanning without stranding the second one near the right margin. */
+    /* fr, not %: 45% + 55% + a 5mm gap overflows the row, which pushed the second column past the
+       right edge. minmax(0,..fr) divides what is actually left after the gap, and the min of 0 lets
+       a cell shrink instead of being forced wider by its own content. */
+    .project-line{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);column-gap:5mm;row-gap:3mm;margin-bottom:5mm;padding:0 4mm 4mm;border-bottom:1px solid #e3d6c2;box-sizing:border-box}
+    .project-line>div{min-width:0;box-sizing:border-box}
+    /* Contractor and Work date: right-hand column, but their own text stays left-aligned on one
+       shared left edge. Stated explicitly so no future rule can right-align them by inheritance. */
+    .project-line>div:nth-child(2),.project-line>div:nth-child(4){text-align:left;justify-self:stretch}
+    /* Contractor stays on one line. Past a tested length it steps down one size rather than being
+       clipped; past the point where even that cannot fit, wrapping is allowed so it can never
+       overlap the neighbouring column. Nothing is ever truncated or hidden. */
+    .value-compact{font-size:8.5pt;line-height:1.25}
+    .value-nowrap{white-space:nowrap}
+    .label{display:block;color:#65717d;font-size:7.5pt;font-weight:700;letter-spacing:.5pt;margin-bottom:.8mm;text-transform:uppercase}.value{font-size:10.5pt;font-weight:700;color:#17212b}
+    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:2.5mm;margin:4mm 0}
+    .card{min-height:24mm;padding:3mm;background:#fff8ed;border:1px solid #e3d6c2;border-left:3px solid #173f67}
+    .card strong{display:block;font-size:16pt;font-weight:900;line-height:1;color:#17212b}.card b{display:block;font-size:7.5pt;font-weight:700;letter-spacing:.3pt;margin-top:2mm;color:#173f67}.card small{display:block;color:#65717d;font-size:7pt;margin-top:2mm}
+    h2{font-size:12.5pt;font-weight:700;color:#17212b;margin:5mm 0 2mm;padding-bottom:1mm;border-bottom:2px solid #c84b31}
+    .panel{padding:3.5mm 4mm;background:#fff8ed;border:1px solid #e3d6c2;border-left:3px solid #173f67;break-inside:avoid}
+    .panel-attention{background:#fce8e6;border-color:#e3b7b0;border-left-color:#b3261e}
+    .panel h3{margin:0 0 2mm;font-size:10pt;font-weight:700;color:#17212b}.panel p{margin:0;white-space:pre-wrap;font-size:9pt}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm}.section{break-inside:avoid}
+    table{width:100%;border-collapse:collapse;font-size:8pt}thead{display:table-header-group}
+    th{background:#e7eef5;color:#173f67;text-align:left;font-size:7.5pt;font-weight:700;letter-spacing:.2pt}
+    th,td{border:1px solid #d9d5ce;padding:2.2mm 2mm;vertical-align:top}
+    .table-accent-company th:first-child,.table-accent-supplier th:first-child{border-left-width:3px}
+    .table-accent-company th{border-top:2px solid #c84b31}.table-accent-supplier th{border-top:2px solid #173f67}
+    .dump-sub{font-size:9.5pt;font-weight:700;color:#173f67;margin:4mm 0 1.5mm;break-after:avoid;page-break-after:avoid}.dump-table tr{break-inside:avoid;page-break-inside:avoid}.dump-note{white-space:pre-wrap}
+    .number{text-align:right;font-variant-numeric:tabular-nums}.empty{text-align:center;color:#65717d;padding:5mm}
+    table.fixed{table-layout:fixed}th,td{overflow-wrap:anywhere}
+    .page-two{page-break-before:always}.notes-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm}
+    .photos{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.photos figure{margin:0;break-inside:avoid}.photos img{width:100%;height:73mm;object-fit:contain;background:#f5f2ec;border-radius:2mm;border:1px solid #e3d6c2}.photos figcaption{font-size:7.5pt;color:#65717d;margin-top:1mm}
+    .empty-photo{grid-column:1/-1;background:#f5f2ec;color:#65717d;padding:16mm;text-align:center;border:1px dashed #d9d5ce}
+    .footer-note{margin-top:5mm;border-top:1px solid #d9d5ce;padding-top:2mm;color:#65717d;font-size:7pt}
+    /* DEC-453 Wall Construction. The heading stays with its table, a short block never splits, and a
+       long one breaks only between rows with the column headings repeated. Weight, rules, and italics
+       carry the hierarchy so the section still reads in grayscale. */
+    .wall-summary{margin:0 0 2.5mm;color:#65717d;font-size:8pt}
+    .wall-block{break-inside:avoid;page-break-inside:avoid;margin:0 0 4mm}
+    .wall-head{break-after:avoid;page-break-after:avoid;display:flex;justify-content:space-between;align-items:flex-end;gap:5mm;padding:2.5mm 3mm;background:#fff8ed;border:1px solid #e3d6c2;border-bottom:2px solid #173f67}
+    .wall-title{min-width:0}.wall-title h3{margin:0;font-size:10.5pt;font-weight:700;color:#17212b}.wall-title p{margin:.6mm 0 0;font-size:7.5pt;color:#65717d}
+    .wall-geometry{margin:0;font-size:7.5pt;color:#17212b;text-align:right;max-width:52%}
+    .wall-table{table-layout:fixed}.wall-table th:nth-child(1){width:27%}.wall-table th:nth-child(2){width:25%}.wall-table th:nth-child(3){width:26%}
+    .wall-table tr{break-inside:avoid;page-break-inside:avoid}
+    .wall-table .sub{display:block;margin-top:.6mm;font-size:7pt;color:#65717d;font-weight:400}
+    .wall-table .missing{color:#65717d;font-style:italic}
+    .wall-table .corrected{display:block;margin-top:.8mm;font-size:7pt;font-weight:700;color:#173f67}
+    /* The generated figure is never split; if it does not fit, its whole wall block moves on. */
+    .wall-base{break-inside:avoid;margin:2mm 0;padding:2.5mm 3mm;background:#f5f2ec;border-left:3px solid #65717d;font-size:8.5pt}
+    .wall-base .sub{display:block;margin-top:.6mm;font-size:7.5pt;color:#65717d}
+    .wall-base .base-events{display:block;margin-top:1mm;font-size:7.5pt;font-weight:700;color:#173f67}
+    .wall-base .curing-note{display:block;margin-top:1mm;font-size:7.5pt;font-weight:700;color:#9a6512}
+    .construction-section{margin-top:3mm}
+    .construction-section-title{font-size:10pt;font-weight:800;color:#173f67;border-bottom:.4pt solid #c9c2b4;padding-bottom:1mm;margin:0 0 2mm}
+    /* DEC-467. Lifts read as a list of records, not a dense grid: each lift keeps its own
+       figure beside its numbers and never splits across a page, and a group heading never strands
+       itself at the foot of one. Status and override are carried by text and a border, never colour. */
+    .lift-group{margin:2mm 0 0;padding-left:2.5mm;border-left:1.5pt solid #173f67;break-inside:auto}
+    .lift-head{break-after:avoid;page-break-after:avoid;margin:0 0 1mm;font-size:8.6pt;letter-spacing:.3pt;text-transform:uppercase;color:#173f67}
+    .lift-summary{margin:0 0 1.5mm;font-size:8pt;color:#4a4a4a}
+    .lift-warning{margin:0 0 1.5mm;padding:1mm 2mm;font-size:8pt;font-weight:700;color:#8e2e1b;border:1pt solid #8e2e1b}
+    /* DEC-472. Each detail is its own line. These spans sit outside .wall-base and .wall-table, whose
+       rules previously supplied display:block, so without this every line printed as one run-on
+       paragraph — which is exactly how it came out on the device. */
+    .lift-main .sub,.foundation-only .sub{display:block;margin-top:.6mm}
+    /* DEC-472. The figure sits under its own numbers rather than in a 46mm side column: at that width
+       a 360-unit drawing rendered its labels at roughly 4pt, which is unreadable in a printed record.
+       Still inside .lift-row, so a lift and its drawing never separate across a page. */
+    .lift-row{break-inside:avoid;page-break-inside:avoid;padding:1.5mm 0;border-bottom:.5pt dotted #d8d2c6}
+    .lift-row:last-child{border-bottom:0}
+    .lift-main{min-width:0}
+    .lift-title{margin:0 0 .8mm;display:flex;gap:2mm;align-items:baseline;flex-wrap:wrap}
+    .lift-title b{overflow-wrap:anywhere}
+    .lift-seq{display:inline-block;min-width:5mm;padding:0 1mm;font-size:8pt;font-weight:700;text-align:center;border:1pt solid #17212b}
+    .lift-status{font-size:8pt;font-weight:700;color:#04545d}
+    .lift-override{display:block;font-size:8pt;font-weight:700;color:#8e2e1b}
+    .lift-figure{width:118mm;max-width:100%;margin:1.5mm 0 0}
+    .lift-figure svg{width:100%;height:auto}
+    .legacy-stage{margin:1.5mm 0;padding:1.5mm 2mm;border:1pt dashed #9a927f;font-size:8pt}
+    .legacy-stage .sub{display:block;color:#5c5c5c}
+    .foundation-composition{margin-top:1.5mm}
+    .foundation-composition .wall-figure{margin-top:1mm}
+    .wall-block.foundation-only{border-left:2pt dashed #c9c2b4}
+    .wall-figure{break-inside:avoid;page-break-inside:avoid;margin:2mm 0 2.5mm}
+    .wall-figure svg{max-width:100%;height:auto;display:block}
+    .source-label{display:flex;align-items:center;gap:2mm;margin:3mm 0 1.5mm}.source-label h3{margin:0;font-size:10pt;font-weight:700;color:#17212b}.source-chip{font-size:7pt;font-weight:700;letter-spacing:.3pt;padding:.6mm 2mm;border-radius:2.5mm;color:#fff}.source-chip-company{background:#c84b31}.source-chip-supplier{background:#173f67}
+    .consultant-complete{display:flex;align-items:flex-end;gap:5mm;padding:3.5mm 4mm;background:#fff8ed;border:1px solid #e3d6c2;border-left:3px solid #173f67}
+    .consultant-signature-box{width:55mm;height:22mm;border-bottom:1px solid #17212b}.consultant-signature-box svg{width:100%;height:100%}
+    .consultant-name-line{font-size:9.5pt;font-weight:700;color:#17212b;padding-bottom:1mm}
+    .consultant-incomplete{margin:0;padding:3.5mm 4mm;background:#fff3d8;border:1px solid #e3c681;border-left:3px solid #9a6512;color:#7a5010;font-size:9pt;font-weight:700}
+    /* DEC-401 page-one composition: logo row, institutional text, divider, centred title. */
+    .doc-head{margin-bottom:3mm}
+    .logo-row{display:flex;align-items:center;justify-content:space-between;gap:8mm;min-height:20mm}
+    .company-slot,.ministry-slot{flex:1 1 0;min-width:0;display:flex;align-items:center}
+    .ministry-slot{justify-content:flex-end}
+    .company-logo,.ministry-logo{max-width:min(100%,56mm);width:auto;height:auto;max-height:26mm;object-fit:contain}
+    .brand-name{font-size:19pt;font-weight:900;line-height:1.12;color:#17212b;overflow-wrap:anywhere}
+    /* 6mm, not 3mm: at the tighter gap the logo row and the names read as one four-row grid whose
+       columns look like they correspond, which they do not. No second rule here on purpose, since a
+       line between the logo row and the names would separate the ministry from its own name. */
+    .institutional{margin-top:6mm;display:flex;flex-direction:column;gap:2mm}
+    /* DEC-400 bilingual pair: English left and LTR, Arabic right and RTL, facing each other. */
+    .bi-line{display:flex;align-items:baseline;justify-content:space-between;gap:6mm}
+    .bi-en,.bi-ar{flex:1 1 0;min-width:0;overflow-wrap:anywhere;color:#173f67;line-height:1.35}
+    .bi-en{direction:ltr;text-align:left}
+    .bi-ar{direction:rtl;text-align:right;font-family:'Noto Naskh Arabic','Geeza Pro','Segoe UI',Arial,sans-serif}
+    .bi-solo{flex:1 1 100%}
+    .inst-ministry .bi-en,.inst-ministry .bi-ar{font-size:13pt;font-weight:800}
+    .inst-agency .bi-en,.inst-agency .bi-ar{font-size:11pt;font-weight:700}
+    .inst-custom .bi-en,.inst-custom .bi-ar{font-size:10pt;font-weight:700;color:#65717d}
+    .head-rule{height:2px;background:#c84b31;margin:4mm 0 3.5mm}
+    .doc-title{font-size:16pt;line-height:1.05;margin:0;text-align:center;color:#173f67;letter-spacing:1.4pt;font-weight:900}
+    .doc-date{font-size:8pt;margin:1.5mm 0 0;text-align:center;color:#65717d}
+
+    .keep-next{break-after:avoid;page-break-after:avoid}
+    .resource-group{margin-top:3mm;break-inside:avoid;page-break-inside:avoid}
+    .resource-head{margin:0 0 1.2mm;font-size:9.5pt;font-weight:800;color:#173f67;letter-spacing:.2pt;break-after:avoid;page-break-after:avoid;overflow-wrap:anywhere}
+    .resource-table{table-layout:fixed}.resource-table th:nth-child(1){width:38%}.resource-table th:nth-child(2){width:22%}
+    .resource-table td{overflow-wrap:anywhere}.resource-table tr{break-inside:avoid;page-break-inside:avoid}
+    .resource-missing{color:#65717d}
+    .supplier-table{margin-bottom:3mm;table-layout:fixed}
+    .supplier-table td,.supplier-table th{overflow-wrap:anywhere}
+    .supplier-table .item-heading th{background:#173f67;color:#fff;font-size:9pt;font-weight:800;letter-spacing:.3pt;text-transform:uppercase;overflow-wrap:anywhere}
+    .supplier-group{break-inside:avoid;page-break-inside:avoid}
+    .supplier-heading td{font-weight:800;color:#17212b;background:#f5f2ec;border-top:1.5px solid #17212b;overflow-wrap:anywhere}
+    .subtotal-row,.item-total-row{break-inside:avoid;page-break-inside:avoid}
+    .subtotal-row td{font-weight:700;font-style:italic;border-top:1px solid #65717d}
+    .item-total-row td{font-weight:900;border-top:2px solid #17212b;background:#fff8ed}
+    .signoff-section{margin-top:5mm}
+    .signoff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5mm}
+    .signoff-block{break-inside:avoid;page-break-inside:avoid;padding:3mm 4mm 3.5mm;border:1px solid #d9d5ce;border-top:3px solid #173f67;background:#fff}
+    .signoff-mark{height:24mm;border-bottom:1px solid #17212b;display:flex;align-items:flex-end;justify-content:center}
+    .signoff-signature{width:100%;height:22mm;display:block}
+    .signoff-by-name{align-self:center;margin:auto 0;font-size:8pt;font-weight:700;letter-spacing:.4pt;text-transform:uppercase;color:#65717d}
+    .signoff-name-only .signoff-mark{border-bottom-style:dashed;border-bottom-color:#9aa3aa}
+    .signoff-name{margin-top:2mm;font-size:10.5pt;font-weight:800;color:#17212b;overflow-wrap:anywhere}
+    .signoff-title{margin-top:.6mm;font-size:8.5pt;color:#65717d;overflow-wrap:anywhere}
+  </style></head><body>
+    <div class="doc-head">
+      <div class="logo-row"><div class="company-slot"><div class="brand-name">DROMEX S.A.R.L.</div></div></div>
+      
+      <div class="head-rule"></div>
+      <h1 class="doc-title">DAILY PROJECT REPORT</h1>
+      <p class="doc-date">2026-10-10</p>
+    </div>
+    <div class="company-line">Beirut</div>
+    <div class="project-line"><div><span class="label">Project</span><span class="value">Highway Link</span></div><div><span class="label">Contractor</span><span class="value value-nowrap">DROMEX S.A.R.L.</span></div><div><span class="label">Location</span>Zahle</div><div><span class="label">Work date</span>2026-10-10</div></div>
+    <div class="cards"><div class="card"><strong>Not recorded</strong><b>NET WORKING TIME</b><small>No working time entered</small></div><div class="card"><strong>7</strong><b>LOADS DELIVERED</b><small>4 company &middot; 3 supplier</small></div><div class="card"><strong>200.5 L</strong><b>FUEL USED</b><small>Operational quantities only</small></div><div class="card"><strong>0</strong><b>PHOTOS</b><small>Saved with this report</small></div></div>
+    <section class="section"><h2>Work performed today</h2><div class="panel"><h3>Daily work description</h3><p>Excavation and hauling</p></div></section>
+    <section class="section"><h2>Time and site conditions</h2><div class="two"><div class="panel"><h3>Working time</h3><p>Start &mdash; &middot; End &mdash; &middot; Break &mdash;<br/><b>Net Not recorded</b></p></div><div class="panel"><h3>Weather and site</h3><p>&mdash;</p></div></div></section>
+    <section class="section"><h2>People and equipment</h2><table><thead><tr><th>Section</th><th>Count</th><th>Present today</th></tr></thead><tbody><tr><td>Workers</td><td class="number">0</td><td>&mdash;</td></tr><tr><td>Drivers</td><td class="number">0</td><td>&mdash;</td></tr><tr><td>Operators</td><td class="number">0</td><td>&mdash;</td></tr><tr><td>Trucks</td><td class="number">0</td><td>&mdash;</td></tr><tr><td>Machines</td><td class="number">0</td><td>&mdash;</td></tr></tbody></table></section>
+    
+    <section class="section"><h2>Worker safety / PPE</h2><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Missing PPE</th><th>Notes</th></tr></thead><tbody><tr><td colspan="5" class="empty">No workers, truck drivers, or operators recorded</td></tr></tbody></table></section>
+    <section class="section"><h2>Materials used or transported</h2><table class="materials"><thead><tr><th>Movement</th><th>Material</th><th class="number">Quantity</th><th>Unit</th></tr></thead><tbody><tr><td colspan="4" class="empty">No materials recorded</td></tr></tbody></table></section>
+    <div class="page-two">
+      <header><div class="brand"><div class="brand-name">DROMEX S.A.R.L.</div></div><div class="report-title"><h1>DAILY PROJECT REPORT</h1><p>Highway Link &middot; 2026-10-10</p></div></header>
+      <section><h2>Loads delivered</h2><div class="source-label"><h3>Company Loads</h3><span class="source-chip source-chip-company">DROMEX S.A.R.L.</span></div><table class="table-accent-company fixed"><colgroup><col style="width:17%"/><col style="width:18%"/><col style="width:25%"/><col style="width:11%"/><col style="width:16%"/><col style="width:13%"/></colgroup><thead><tr><th>Load number</th><th>Transaction</th><th>Item</th><th class="number">Quantity</th><th>Driver</th><th>Truck</th></tr></thead><tbody><tr><td>AGGREGATES-<wbr>00002</td><td>20261010-<wbr>GKQ4-<wbr>00000</td><td>Asphalt</td><td class="number">18.5 t</td><td>Mohamad mohsen</td><td>M355965</td></tr><tr><td>ASP-<wbr>00017</td><td>20261010-<wbr>GKQ4-<wbr>00001</td><td>Deformed ribbed reinforcing bar grade 60</td><td class="number">19.5 t</td><td>Mohamad mohsen</td><td>M355965</td></tr><tr><td>AGGREGATES-<wbr>00002</td><td>20261010-<wbr>GKQ4-<wbr>00002</td><td>Asphalt</td><td class="number">20.5 t</td><td>Mohamad mohsen</td><td>M355965</td></tr><tr><td>ASP-<wbr>00017</td><td>20261010-<wbr>GKQ4-<wbr>00003</td><td>Deformed ribbed reinforcing bar grade 60</td><td class="number">21.5 t</td><td>Mohamad mohsen</td><td>M355965</td></tr></tbody></table><div class="source-label keep-next"><h3>Supplier Loads</h3><span class="source-chip source-chip-supplier">SUPPLIER</span></div><table class="table-accent-supplier supplier-table"><colgroup><col style="width:25%"/><col style="width:35%"/><col style="width:14%"/><col style="width:13%"/><col style="width:13%"/></colgroup><thead><tr class="item-heading"><th colspan="5" dir="auto">Gravel 3/4</th></tr><tr><th>Reference</th><th>Delivery</th><th>Truck</th><th>Ticket</th><th class="number">Quantity</th></tr></thead><tbody class="supplier-group"><tr class="supplier-heading"><td colspan="5" dir="auto">Saad Quarry Trading Company</td></tr><tr><td>SUP-<wbr>20261010-<wbr>GKQ4-<wbr>00030</td><td dir="auto">Our driver · Omar Haddad</td><td>B 884211</td><td>T-4471</td><td class="number">22 t</td></tr><tr><td>SUP-<wbr>20261010-<wbr>GKQ4-<wbr>00031</td><td dir="auto">Supplier delivering</td><td>&mdash;</td><td>&mdash;</td><td class="number">23 t</td></tr><tr><td>SUP-<wbr>20261010-<wbr>GKQ4-<wbr>00032</td><td dir="auto">Supplier delivering</td><td>&mdash;</td><td>&mdash;</td><td class="number">24 t</td></tr><tr class="subtotal-row"><td colspan="4" dir="auto">Supplier subtotal · Saad Quarry Trading Company</td><td class="number">69 t</td></tr></tbody><tbody class="item-total"><tr class="item-total-row"><td colspan="4" dir="auto">Item total delivered · Gravel 3/4</td><td class="number">69 t</td></tr></tbody></table></section>
+      <section><h2>Fuel used</h2><table class="fixed"><colgroup><col style="width:15%"/><col style="width:36%"/><col style="width:17%"/><col style="width:14%"/><col style="width:18%"/></colgroup><thead><tr><th>Time</th><th>Equipment</th><th>Fuel type</th><th class="number">Litres</th><th>Odometer</th></tr></thead><tbody><tr><td>07:30 AM</td><td>CAT 320 excavator</td><td>Diesel</td><td class="number">120.5 L</td><td>12345</td></tr><tr><td>01:10 PM</td><td>Truck B 884211</td><td>Diesel</td><td class="number">80 L</td><td>&mdash;</td></tr></tbody></table></section>
+      <section><h2>Waste dumps completed</h2><div class="two"><div class="card"><strong>6</strong><b>TOTAL DUMPS</b><small>Total completed dumps: 6</small><small>1 truck ·  to 09:15</small></div><table class="waste"><thead><tr><th>Material</th><th>Dump location</th><th class="number">Dumps</th></tr></thead><tbody><tr><td>Excavation soil</td><td>Quarry pit A</td><td class="number">3</td></tr><tr><td>Demolition debris</td><td>Landfill, Aley</td><td class="number">3</td></tr></tbody></table></div><h3 class="dump-sub">Dumps by truck</h3><table class="fixed dump-table"><colgroup><col style="width:22%"/><col style="width:28%"/><col style="width:14%"/><col style="width:18%"/><col style="width:18%"/></colgroup><thead><tr><th>Truck plate</th><th>Driver</th><th class="number">Dumps</th><th>First</th><th>Last</th></tr></thead><tbody><tr><td>112233</td><td>R. Haddad</td><td class="number">6</td><td></td><td>09:15</td></tr></tbody></table><h3 class="dump-sub">Each dump, in time order</h3><table class="fixed dump-table dump-list"><colgroup><col style="width:7%"/><col style="width:10%"/><col style="width:21%"/><col style="width:19%"/><col style="width:12%"/><col style="width:13%"/><col style="width:18%"/></colgroup><thead><tr><th class="number">No.</th><th>Time</th><th>Material</th><th>Dump location</th><th>Truck plate</th><th>Driver</th><th>Notes</th></tr></thead><tbody><tr><td class="number">1</td><td></td><td>Demolition debris</td><td>Landfill, Aley</td><td>112233</td><td>R. Haddad</td><td class="dump-note">&mdash;</td></tr><tr><td class="number">2</td><td></td><td>Excavation soil</td><td>Quarry pit A</td><td>112233</td><td>R. Haddad</td><td class="dump-note">&mdash;</td></tr><tr><td class="number">3</td><td></td><td>Demolition debris</td><td>Landfill, Aley</td><td>112233</td><td>R. Haddad</td><td class="dump-note">&mdash;</td></tr><tr><td class="number">4</td><td>07:15</td><td>Excavation soil</td><td>Quarry pit A</td><td>112233</td><td>R. Haddad</td><td class="dump-note">&mdash;</td></tr><tr><td class="number">5</td><td>08:15</td><td>Demolition debris</td><td>Landfill, Aley</td><td>112233</td><td>R. Haddad</td><td class="dump-note">Mixed with rebar and wire, second inspection at the gate</td></tr><tr><td class="number">6</td><td>09:15</td><td>Excavation soil</td><td>Quarry pit A</td><td>112233</td><td>R. Haddad</td><td class="dump-note">&mdash;</td></tr></tbody></table></section>
+      <section class="wall-section"><h2>Wall construction</h2><table class="wall-table"><thead><tr><th>Material and purpose</th><th>Consumed quantity</th><th>Volume calculation</th><th>Notes</th></tr></thead><tbody><tr><td colspan="4" class="empty">No wall construction recorded for this date</td></tr></tbody></table></section>
+      <section><h2>Site notes and follow-up</h2><div class="notes-grid"><div class="panel"><h3>General notes</h3><p>&mdash;</p></div><div class="panel panel-attention"><h3>Problems, delays, or incidents</h3><p>&mdash;</p></div><div class="panel"><h3>Next work planned</h3><p>&mdash;</p></div><div class="panel"><h3>Daily report status</h3><p>Saved project-day record<br/>Updated Not available</p></div></div></section>
+      
+      <section><h2>Photo evidence</h2><div class="photos"><div class="empty-photo">No photos attached to this daily report</div></div></section>
+      
+      <div class="footer-note">Linked company loads, supplier loads, fuel fills, waste dumps, and wall construction records are read-only here. Corrections are made in their original operational records and automatically appear in later exports.</div>
+    </div>
+  </body></html>

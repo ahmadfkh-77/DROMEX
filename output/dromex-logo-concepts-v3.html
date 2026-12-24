@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DROMEX Logo Concepts v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#0B2A5B; --orange:#F2620F; --cream:#F4F1EA; }
+  body { margin:0; background:#e9e6df; font-family:Oswald, "Arial Narrow", sans-serif; color:var(--navy); }
+  h1 { font-weight:500; letter-spacing:.08em; text-align:center; margin:28px 16px 4px; }
+  h3 { max-width:1200px; margin:32px auto 12px; padding:0 16px; font-weight:500; letter-spacing:.12em; font-size:15px; opacity:.8; }
+  p.lead { text-align:center; margin:0 16px 8px; opacity:.75; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:20px; padding:0 16px; max-width:1200px; margin:0 auto; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:20px; padding:0 16px; max-width:1200px; margin:0 auto; }
+  .card { background:#fff; border-radius:14px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,.08); }
+  .card h2 { margin:0 0 12px; font-size:18px; font-weight:500; letter-spacing:.05em; }
+  .card svg { width:100%; height:auto; display:block; }
+  .note { font-size:14px; opacity:.72; margin-top:10px; line-height:1.45; }
+  .icons { display:flex; flex-wrap:wrap; gap:18px; align-items:center; }
+  .icons svg { width:96px; height:96px; }
+  .big { max-width:1200px; margin:0 auto; padding:0 16px; }
+  .sizes { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-end; }
+  .sizes div { display:flex; flex-direction:column; gap:6px; font-size:12px; opacity:.85; }
+  footer { height:40px; }
+</style>
+</head>
+<body>
+<h1>DROMEX — LOGO CONCEPTS v3</h1>
+<p class="lead">Quarry, asphalt plant and concrete plant redrawn: bold shapes, one grid, cut-out details that survive at icon size</p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- ============ QUARRY : benched pit · crusher · radial stacker · stockpile ============ -->
+    <mask id="q-track" maskUnits="userSpaceOnUse" x="-4" y="-4" width="170" height="110">
+      <rect x="-4" y="-4" width="170" height="110" fill="#fff"/>
+      <circle cx="87" cy="97" r="1.5" fill="#000"/><circle cx="92.5" cy="97" r="1.5" fill="#000"/><circle cx="98" cy="97" r="1.5" fill="#000"/>
+      <rect x="88" y="81" width="8" height="5" rx="1" fill="#000"/>
+    </mask>
+    <symbol id="quarry" viewBox="0 0 156 100" preserveAspectRatio="xMidYMax meet">
+      <g fill="currentColor">
+        <polygon points="0,34 18,34 24,48 38,48 44,62 58,62 64,76 72,76 80,100 0,100"/>
+        <polygon points="82,70 103,70 99,77 86,77"/>
+        <g mask="url(#q-track)">
+          <rect x="84" y="77" width="17" height="17"/>
+          <rect x="82" y="93" width="21" height="7" rx="3.5"/>
+        </g>
+        <polygon points="104,100 130,61 156,100" fill="var(--acc,#F2620F)"/>
+        <polygon points="96,79 128.5,52 131.5,55.5 99,82.5"/>
+        <polygon points="113,66.5 116.5,64 121,100 117.5,100"/>
+        <circle cx="130.5" cy="54" r="3.2"/>
+      </g>
+      <g fill="var(--acc,#F2620F)">
+        <rect x="0" y="34" width="18" height="3.5"/>
+        <rect x="24" y="48" width="14" height="3.5"/>
+        <rect x="44" y="62" width="14" height="3.5"/>
+        <rect x="64" y="76" width="8" height="3.5"/>
+      </g>
+    </symbol>
+
+    <!-- ============ ASPHALT PLANT : stack · baghouse · drying drum · drag conveyor · hot-mix silo ============ -->
+    <mask id="a-bag" maskUnits="userSpaceOnUse" x="-4" y="-4" width="170" height="110">
+      <rect x="-4" y="-4" width="170" height="110" fill="#fff"/>
+      <rect x="22" y="43" width="1.6" height="23" fill="#000"/>
+      <rect x="30.4" y="43" width="1.6" height="23" fill="#000"/>
+    </mask>
+    <mask id="a-silo" maskUnits="userSpaceOnUse" x="-4" y="-4" width="170" height="110">
+      <rect x="-4" y="-4" width="170" height="110" fill="#fff"/>
+      <rect x="136" y="36" width="24" height="1.5" fill="#000"/>
+      <rect x="136" y="49" width="24" height="1.5" fill="#000"/>
+    </mask>
+    <symbol id="asphalt" viewBox="0 0 160 100" preserveAspectRatio="xMidYMax meet">
+      <g fill="currentColor">
+        <rect x="2" y="3" width="10" height="4" rx="1"/>
+        <rect x="4" y="6" width="6" height="94"/>
+        <rect x="10" y="50" width="5" height="5"/>
+        <g mask="url(#a-bag)">
+          <rect x="14" y="38" width="26" height="32" rx="1"/>
+          <polygon points="14,38.5 27,31 40,38.5"/>
+        </g>
+        <polygon points="14,70 27,70 20.5,79"/>
+        <polygon points="27,70 40,70 33.5,79"/>
+        <rect x="15" y="70" width="3" height="30"/>
+        <rect x="36" y="70" width="3" height="30"/>
+        <rect x="40" y="58" width="8" height="6"/>
+        <rect x="39" y="65" width="7" height="12" rx="1.5"/>
+        <rect x="44" y="84" width="46" height="3"/>
+        <rect x="49" y="87" width="3" height="13"/>
+        <rect x="83" y="87" width="3" height="13"/>
+        <g transform="rotate(4 70 72)">
+          <rect x="46" y="63" width="50" height="17" rx="3" fill="var(--acc,#F2620F)"/>
+          <rect x="55" y="61" width="4.5" height="21" rx="1"/>
+          <rect x="83" y="61" width="4.5" height="21" rx="1"/>
+        </g>
+        <polygon points="92,100 98.5,100 140,8 133.5,8"/>
+        <rect x="129" y="3" width="13" height="7" rx="1.5"/>
+        <g mask="url(#a-silo)">
+          <rect x="138" y="12" width="20" height="50" rx="2"/>
+          <polygon points="138,62 158,62 148,73"/>
+        </g>
+        <rect x="139" y="62" width="3" height="38"/>
+        <rect x="154" y="62" width="3" height="38"/>
+      </g>
+      <rect x="4" y="18" width="6" height="4" fill="var(--acc,#F2620F)"/>
+      <rect x="138" y="20" width="20" height="4" fill="var(--acc,#F2620F)"/>
+    </symbol>
+
+    <!-- ============ CONCRETE PLANT : cement silos · screw · mixer house · aggregate belt + bins · mixer truck ============ -->
+    <mask id="c-silo" maskUnits="userSpaceOnUse" x="-4" y="-4" width="160" height="110">
+      <rect x="-4" y="-4" width="160" height="110" fill="#fff"/>
+      <rect x="0" y="28" width="46" height="1.5" fill="#000"/>
+      <rect x="0" y="47" width="46" height="1.5" fill="#000"/>
+    </mask>
+    <mask id="c-truck" maskUnits="userSpaceOnUse" x="-4" y="-4" width="160" height="110">
+      <rect x="-4" y="-4" width="160" height="110" fill="#fff"/>
+      <g stroke="#000" stroke-width="1.8">
+        <line x1="60" y1="79" x2="63" y2="92"/><line x1="67" y1="77" x2="70" y2="91"/><line x1="74" y1="76" x2="77" y2="89"/>
+      </g>
+      <rect x="86" y="83.5" width="5.5" height="4" rx=".8" fill="#000"/>
+    </mask>
+    <symbol id="concrete" viewBox="0 0 150 100" preserveAspectRatio="xMidYMax meet">
+      <g fill="currentColor">
+        <g mask="url(#c-silo)">
+          <rect x="2" y="6" width="18" height="60" rx="3"/>
+          <polygon points="2,7 11,1.5 20,7"/>
+          <polygon points="2,66 20,66 11,77"/>
+          <rect x="24" y="6" width="18" height="60" rx="3"/>
+          <polygon points="24,7 33,1.5 42,7"/>
+          <polygon points="24,66 42,66 33,77"/>
+        </g>
+        <rect x="3" y="66" width="3" height="34"/><rect x="16" y="66" width="3" height="34"/>
+        <rect x="25" y="66" width="3" height="34"/><rect x="38" y="66" width="3" height="34"/>
+        <polygon points="32,75 57,50 60,53 35,78"/>
+        <rect x="58" y="34" width="30" height="36"/>
+        <polygon points="56,34.5 73,24 90,34.5"/>
+        <polygon points="66,70 80,70 76,76 70,76"/>
+        <rect x="59" y="70" width="3" height="30"/>
+        <rect x="84" y="70" width="3" height="30"/>
+        <polygon points="88,33 148,81 148,86.5 88,38.5"/>
+        <rect x="104" y="48" width="3" height="52"/>
+        <polygon points="114,80 130,80 126,90 118,90"/>
+        <polygon points="132,80 148,80 144,90 136,90"/>
+        <rect x="114" y="90" width="34" height="3"/>
+        <rect x="115" y="93" width="3" height="7"/><rect x="144" y="93" width="3" height="7"/>
+        <g mask="url(#c-truck)">
+          <ellipse cx="68" cy="84" rx="13.5" ry="7.5" transform="rotate(-14 68 84)" fill="var(--acc,#F2620F)"/>
+          <rect x="82" y="81" width="12" height="11" rx="2"/>
+        </g>
+        <rect x="53" y="91" width="41" height="3"/>
+        <circle cx="60" cy="96.3" r="3.7"/><circle cx="70" cy="96.3" r="3.7"/><circle cx="88" cy="96.3" r="3.7"/>
+      </g>
+      <g fill="var(--acc,#F2620F)">
+        <rect x="2" y="12" width="40" height="4"/>
+        <rect x="64" y="42" width="18" height="8"/>
+        <polygon points="115,80 122,74.5 129,80"/>
+        <polygon points="133,80 140,74.5 147,80"/>
+      </g>
+    </symbol>
+
+    <!-- full skyline: raw material → asphalt → concrete, one ground line -->
+    <symbol id="plants" viewBox="0 0 486 106">
+      <use href="#quarry" x="0" y="0" width="156" height="100"/>
+      <use href="#asphalt" x="166" y="0" width="160" height="100"/>
+      <use href="#concrete" x="336" y="0" width="150" height="100"/>
+      <rect x="0" y="100" width="486" height="6" rx="1" fill="var(--acc,#F2620F)"/>
+    </symbol>
+
+    <!-- D monogram: asphalt plant inside the counter -->
+    <clipPath id="dcounter"><path d="M34,34 H68 C92,34 106,50 106,70 C106,90 92,106 68,106 H34 Z"/></clipPath>
+    <symbol id="dmark" viewBox="6 6 128 128">
+      <path d="M10,10 H70 C110,10 132,38 132,70 C132,102 110,130 70,130 H10 Z" fill="var(--d,#0B2A5B)"/>
+      <path d="M34,34 H68 C92,34 106,50 106,70 C106,90 92,106 68,106 H34 Z" fill="var(--c,#F4F1EA)"/>
+      <g clip-path="url(#dcounter)">
+        <use href="#asphalt" x="36" y="52" width="64" height="44" style="color:var(--p,#0B2A5B)"/>
+        <rect x="30" y="96" width="80" height="14" fill="var(--acc,#F2620F)"/>
+      </g>
+    </symbol>
+
+    <pattern id="hazard" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="16" height="16" fill="#0B2A5B"/><rect width="8" height="16" fill="#F2620F"/>
+    </pattern>
+    <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M10 0H0V10" fill="none" stroke="#0B2A5B" stroke-opacity=".08" stroke-width=".6"/>
+    </pattern>
+  </defs>
+</svg>
+
+<h3>THE THREE PLANTS — DRAWN ON ONE GRID</h3>
+<div class="grid3">
+  <div class="card">
+    <h2>Quarry</h2>
+    <svg viewBox="0 0 200 150" role="img" aria-label="Quarry drawing">
+      <rect width="200" height="150" rx="8" fill="#F4F1EA"/><rect x="10" y="10" width="180" height="120" fill="url(#grid)"/>
+      <use href="#quarry" x="20" y="16" width="160" height="103" style="color:#0B2A5B"/>
+      <rect x="14" y="119" width="172" height="5" fill="#F2620F"/>
+    </svg>
+    <div class="note">Benched pit face with haul benches, a tracked crusher, a radial stacker and the stone stockpile.</div>
+  </div>
+  <div class="card">
+    <h2>Asphalt plant</h2>
+    <svg viewBox="0 0 200 150" role="img" aria-label="Asphalt plant drawing">
+      <rect width="200" height="150" rx="8" fill="#F4F1EA"/><rect x="10" y="10" width="180" height="120" fill="url(#grid)"/>
+      <use href="#asphalt" x="20" y="16" width="160" height="103" style="color:#0B2A5B"/>
+      <rect x="14" y="119" width="172" height="5" fill="#F2620F"/>
+    </svg>
+    <div class="note">Exhaust stack, baghouse filter, the orange drying drum on its riding rings, the drag conveyor and the hot-mix silo on legs.</div>
+  </div>
+  <div class="card">
+    <h2>Concrete plant</h2>
+    <svg viewBox="0 0 200 150" role="img" aria-label="Concrete plant drawing">
+      <rect width="200" height="150" rx="8" fill="#F4F1EA"/><rect x="10" y="10" width="180" height="120" fill="url(#grid)"/>
+      <use href="#concrete" x="20" y="16" width="160" height="103" style="color:#0B2A5B"/>
+      <rect x="14" y="119" width="172" height="5" fill="#F2620F"/>
+    </svg>
+    <div class="note">Two cement silos with a screw feed, the mixer house, the aggregate belt and bins, and a mixer truck loading.</div>
+  </div>
+</div>
+
+<h3>THE SKYLINE — AND HOW IT HOLDS UP SMALL</h3>
+<div class="big">
+  <div class="card">
+    <svg viewBox="0 0 900 240" role="img" aria-label="DROMEX plant skyline">
+      <rect width="900" height="240" rx="10" fill="#F4F1EA"/>
+      <use href="#plants" x="40" y="24" width="820" height="179" style="color:#0B2A5B"/>
+      <g font-family="Oswald" font-weight="500" font-size="14" letter-spacing="3" fill="#0B2A5B" text-anchor="middle">
+        <text x="172" y="226">QUARRY</text><text x="451" y="226">ASPHALT PLANT</text><text x="726" y="226">CONCRETE PLANT</text>
+      </g>
+    </svg>
+    <div class="sizes" style="margin-top:16px">
+      <div><svg viewBox="0 0 486 106" style="width:320px;color:#0B2A5B"><use href="#plants"/></svg>320 px</div>
+      <div><svg viewBox="0 0 486 106" style="width:160px;color:#0B2A5B"><use href="#plants"/></svg>160 px</div>
+      <div><svg viewBox="0 0 486 106" style="width:80px;color:#0B2A5B"><use href="#plants"/></svg>80 px</div>
+      <div style="background:#0B2A5B;padding:10px;border-radius:8px;color:#fff"><svg viewBox="0 0 486 106" style="width:160px;color:#fff"><use href="#plants"/></svg>on navy</div>
+      <div style="background:#F2620F;padding:10px;border-radius:8px;color:#fff"><svg viewBox="0 0 486 106" style="width:160px;color:#0B2A5B;--acc:#fff"><use href="#plants"/></svg>on orange</div>
+    </div>
+    <div class="note">Read left to right, material flows from the quarry to the asphalt and concrete plants. Panel seams, the crusher tracks, the truck window and the drum's mixing blades are cut out of the shapes, so they show the background on any colour instead of being drawn as thin lines.</div>
+  </div>
+</div>
+
+<h3>LOGO LAYOUTS</h3>
+<div class="grid">
+
+  <div class="card">
+    <h2>1 · Primary stacked</h2>
+    <svg viewBox="0 0 400 270" role="img" aria-label="DROMEX primary logo">
+      <rect width="400" height="270" fill="#F4F1EA" rx="10"/>
+      <use href="#plants" x="40" y="32" width="320" height="70" style="color:#0B2A5B"/>
+      <text x="200" y="190" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="76" textLength="300" lengthAdjust="spacing" fill="#0B2A5B">DROMEX</text>
+      <rect x="50" y="208" width="300" height="2.5" fill="#F2620F"/>
+      <text x="200" y="236" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="15" textLength="300" lengthAdjust="spacing" fill="#0B2A5B">ASPHALT · CONCRETE · QUARRY</text>
+    </svg>
+    <div class="note">Documents, PDFs and receipt headers.</div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Badge (evolves the current logo)</h2>
+    <svg viewBox="0 0 400 270" role="img" aria-label="DROMEX badge logo">
+      <rect x="4" y="6" width="392" height="258" rx="62" fill="#0B2A5B"/>
+      <rect x="48" y="32" width="304" height="206" fill="#F2620F"/>
+      <use href="#plants" x="72" y="50" width="256" height="56" style="color:#0B2A5B;--acc:#fff"/>
+      <text x="200" y="182" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="64" textLength="256" lengthAdjust="spacing" fill="#0B2A5B" stroke="#fff" stroke-width="1.6" paint-order="stroke">DROMEX</text>
+      <text x="200" y="210" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="12.5" textLength="256" lengthAdjust="spacing" fill="#fff">ASPHALT · CONCRETE · QUARRY</text>
+    </svg>
+    <div class="note">Keeps the navy rounded frame and orange panel from today's logo.</div>
+  </div>
+
+  <div class="card">
+    <h2>3 · Shield crest</h2>
+    <svg viewBox="0 0 400 270" role="img" aria-label="DROMEX shield logo">
+      <rect width="400" height="270" fill="#F4F1EA" rx="10"/>
+      <g transform="translate(26,24)">
+        <path d="M80,0 L160,18 V100 C160,150 125,190 80,215 C35,190 0,150 0,100 V18 Z" fill="#0B2A5B"/>
+        <path d="M80,9 L151,25 V100 C151,145 119,180 80,204 C41,180 9,145 9,100 V25 Z" fill="none" stroke="#F2620F" stroke-width="2.5"/>
+        <use href="#plants" x="14" y="58" width="132" height="29" style="color:#fff"/>
+        <rect x="-12" y="104" width="184" height="34" fill="#F2620F"/>
+        <polygon points="-12,138 0,138 0,146" fill="#9c3d07"/><polygon points="172,138 160,138 160,146" fill="#9c3d07"/>
+        <text x="80" y="130" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="26" letter-spacing="5" fill="#fff">DROMEX</text>
+        <rect x="56" y="160" width="48" height="2" fill="#F2620F"/>
+      </g>
+      <text x="214" y="116" font-family="Oswald" font-weight="700" font-size="46" textLength="168" lengthAdjust="spacing" fill="#0B2A5B">DROMEX</text>
+      <g font-family="Oswald" font-weight="500" font-size="15" letter-spacing="3" fill="#0B2A5B">
+        <rect x="216" y="138" width="7" height="7" fill="#F2620F"/><text x="230" y="146">ASPHALT PLANT</text>
+        <rect x="216" y="162" width="7" height="7" fill="#F2620F"/><text x="230" y="170">CONCRETE PLANT</text>
+        <rect x="216" y="186" width="7" height="7" fill="#F2620F"/><text x="230" y="194">QUARRY</text>
+      </g>
+    </svg>
+    <div class="note">Traditional heavy-industry crest. The shield alone works on helmets and vests.</div>
+  </div>
+
+  <div class="card">
+    <h2>4 · Round seal</h2>
+    <svg viewBox="0 0 400 270" role="img" aria-label="DROMEX round seal">
+      <rect width="400" height="270" fill="#F4F1EA" rx="10"/>
+      <defs>
+        <path id="arcTop" d="M108,135 A92,92 0 0 1 292,135"/>
+        <path id="arcBot" d="M95,135 A105,105 0 0 0 305,135"/>
+      </defs>
+      <circle cx="200" cy="135" r="124" fill="#0B2A5B"/>
+      <circle cx="200" cy="135" r="116" fill="none" stroke="#F2620F" stroke-width="3"/>
+      <circle cx="200" cy="135" r="78" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>
+      <text font-family="Oswald" font-weight="500" font-size="15" letter-spacing="3" fill="#fff"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">ASPHALT · CONCRETE · QUARRY</textPath></text>
+      <text font-family="Oswald" font-weight="500" font-size="14" letter-spacing="6" fill="#F2620F"><textPath href="#arcBot" startOffset="50%" text-anchor="middle">★ ★ ★</textPath></text>
+      <use href="#plants" x="128" y="94" width="144" height="31" style="color:#fff"/>
+      <text x="200" y="166" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="36" letter-spacing="5" fill="#fff">DROMEX</text>
+    </svg>
+    <div class="note">Stamp for receipts, delivery authorizations and certificates.</div>
+  </div>
+
+  <div class="card">
+    <h2>5 · D monogram</h2>
+    <svg viewBox="0 0 400 160" role="img" aria-label="DROMEX monogram logo">
+      <rect width="400" height="160" fill="#fff"/>
+      <use href="#dmark" x="10" y="14" width="132" height="132"/>
+      <text x="156" y="94" font-family="Oswald" font-weight="700" font-size="60" textLength="226" lengthAdjust="spacing" fill="#0B2A5B">DROMEX</text>
+      <text x="158" y="118" font-family="Oswald" font-weight="500" font-size="12" textLength="222" lengthAdjust="spacing" fill="#F2620F">ASPHALT · CONCRETE · QUARRY</text>
+    </svg>
+    <div class="note">The asphalt plant sits inside the letter D. Most distinctive mark; becomes the app icon.</div>
+  </div>
+
+  <div class="card">
+    <h2>6 · Divisions</h2>
+    <svg viewBox="0 0 400 260" role="img" aria-label="DROMEX divisions logo">
+      <rect width="400" height="260" fill="#F4F1EA" rx="10"/>
+      <text x="200" y="62" text-anchor="middle" font-family="Archivo Black, Oswald" font-size="50" letter-spacing="6" fill="#0B2A5B">DROMEX</text>
+      <rect x="110" y="74" width="180" height="2.5" fill="#F2620F"/>
+      <g style="color:#fff">
+        <rect x="20" y="94" width="112" height="146" rx="12" fill="#0B2A5B"/>
+        <use href="#quarry" x="30" y="112" width="92" height="72"/>
+        <rect x="28" y="184" width="96" height="4" fill="#F2620F"/>
+        <rect x="144" y="94" width="112" height="146" rx="12" fill="#0B2A5B"/>
+        <use href="#asphalt" x="154" y="112" width="92" height="72"/>
+        <rect x="152" y="184" width="96" height="4" fill="#F2620F"/>
+        <rect x="268" y="94" width="112" height="146" rx="12" fill="#0B2A5B"/>
+        <use href="#concrete" x="278" y="112" width="92" height="72"/>
+        <rect x="276" y="184" width="96" height="4" fill="#F2620F"/>
+      </g>
+      <g font-family="Oswald" font-weight="500" font-size="15" letter-spacing="3" fill="#F2620F" text-anchor="middle">
+        <text x="76" y="218">QUARRY</text><text x="200" y="218">ASPHALT</text><text x="324" y="218">CONCRETE</text>
+      </g>
+    </svg>
+    <div class="note">One brand, three business units. Each tile can head its own reports.</div>
+  </div>
+
+  <div class="card">
+    <h2>7 · Dark signage</h2>
+    <svg viewBox="0 0 400 270" role="img" aria-label="DROMEX dark logo">
+      <rect width="400" height="270" fill="#0B2A5B" rx="10"/>
+      <use href="#plants" x="40" y="32" width="320" height="70" style="color:#fff"/>
+      <text x="200" y="190" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="76" textLength="300" lengthAdjust="spacing" fill="#fff">DROMEX</text>
+      <rect x="50" y="208" width="300" height="2.5" fill="#F2620F"/>
+      <text x="200" y="236" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="15" textLength="300" lengthAdjust="spacing" fill="#F2620F">ASPHALT · CONCRETE · QUARRY</text>
+    </svg>
+    <div class="note">Site boards, splash screen, night-time visibility.</div>
+  </div>
+
+  <div class="card">
+    <h2>8 · Truck door / site banner</h2>
+    <svg viewBox="0 0 400 160" role="img" aria-label="DROMEX truck banner">
+      <rect width="400" height="160" fill="#0B2A5B"/>
+      <use href="#plants" x="12" y="46" width="166" height="36" style="color:#fff"/>
+      <text x="190" y="78" font-family="Oswald" font-weight="700" font-size="50" textLength="194" lengthAdjust="spacing" fill="#fff">DROMEX</text>
+      <text x="191" y="100" font-family="Oswald" font-weight="500" font-size="11" textLength="192" lengthAdjust="spacing" fill="#F2620F">ASPHALT · CONCRETE · QUARRY</text>
+      <rect y="128" width="400" height="4" fill="#fff"/>
+      <rect y="132" width="400" height="28" fill="url(#hazard)"/>
+    </svg>
+    <div class="note">Hazard stripe band for trucks, machines and site hoarding.</div>
+  </div>
+
+</div>
+
+<h3>APP ICONS &amp; STAMPS</h3>
+<div class="big">
+  <div class="card">
+    <div class="icons">
+      <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B2A5B"/><use href="#dmark" x="16" y="16" width="68" height="68" style="--d:#fff;--c:#0B2A5B;--p:#fff"/></svg>
+      <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#F4F1EA"/><use href="#dmark" x="16" y="16" width="68" height="68"/></svg>
+      <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#F2620F"/><use href="#dmark" x="16" y="16" width="68" height="68" style="--c:#F2620F;--acc:#fff"/></svg>
+      <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B2A5B"/><use href="#plants" x="8" y="30" width="84" height="18" style="color:#fff"/><text x="50" y="76" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="20" letter-spacing="2" fill="#F2620F">DROMEX</text></svg>
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#0B2A5B"/><circle cx="50" cy="50" r="43" fill="none" stroke="#F2620F" stroke-width="2"/><use href="#plants" x="14" y="34" width="72" height="16" style="color:#fff"/><text x="50" y="72" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="15" letter-spacing="2" fill="#fff">DROMEX</text></svg>
+      <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B2A5B"/><use href="#asphalt" x="18" y="18" width="64" height="52" style="color:#fff"/><rect x="14" y="70" width="72" height="4" fill="#F2620F"/><text x="50" y="88" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="13" letter-spacing="2" fill="#fff">DROMEX</text></svg>
+    </div>
+    <div class="note">Phone app icon (first three), favicon and small stamps. The last one uses the asphalt plant alone.</div>
+  </div>
+</div>
+<footer></footer>
+</body>
+</html>

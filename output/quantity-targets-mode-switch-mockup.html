@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantity Targets – changing how used is tracked (mockup)</title>
+<style>
+:root{--brand:#C84B31;--navy:#173F67;--ink:#17212B;--muted:#65717D;--bg:#F5F2EC;--card:#fff;--line:#EEE9DF;--danger:#B3261E;--green:#1E7B4B;--amber:#B7791F;--orange:#D9571F}
+*{box-sizing:border-box}body{margin:0;background:#d9d4c8;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink)}
+h1{font-size:15px;margin:16px;color:#333}.flag{background:#fff3cd;border:1px solid #e0b84a;margin:0 16px 12px;padding:10px;border-radius:10px;font-size:13px}
+.wrap{display:flex;gap:24px;flex-wrap:wrap;padding:0 16px 40px;justify-content:center}.col{width:380px}
+.cap{font-size:12px;font-weight:800;color:#555;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em}
+.phone{background:var(--bg);border-radius:26px;padding:14px;border:6px solid #222;min-height:560px}
+.eyebrow{font-size:11px;font-weight:800;color:var(--brand);text-transform:uppercase}.title{font-size:22px;font-weight:900;margin:2px 0 12px}
+.card{background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px}.card h3{margin:0 0 4px;font-size:15px}
+.helper{color:var(--muted);font-size:12.5px;line-height:1.45}
+.mode{border:2px solid #E1DBCF;border-radius:14px;padding:10px;margin-top:8px;display:flex;gap:10px;align-items:flex-start}
+.mode.on{border-color:var(--navy);background:#F1F5FA}.mode.cur .tagcur{display:inline-block}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--navy);flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center}
+.mode.on .radio::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--navy)}
+.badge{display:inline-block;font-size:10.5px;font-weight:900;letter-spacing:.05em;color:#fff;border-radius:7px;padding:2px 7px;margin-left:6px}
+.b-auto{background:var(--green)}.b-lm{background:var(--amber)}.b-m{background:var(--orange)}
+.tagcur{display:none;font-size:10px;font-weight:800;color:var(--muted);border:1px solid #cfc8b8;border-radius:6px;padding:1px 6px;margin-left:6px}
+.note{border-radius:12px;padding:10px;font-size:12.5px;line-height:1.45;margin-top:8px}
+.n-amber{background:#FFF4DC;border:1px solid #EFC979;color:#5E3A00}.n-blue{background:#EEF2F6;border:1px solid #D3DDE7;color:#24384D}.n-red{background:#FDECEA;border:1px solid #F0ABA4;color:#7A1912}.n-green{background:#E6F4EA;border:1px solid #A9D8B8;color:#17693B}
+.ba{display:flex;align-items:center;gap:8px;margin-top:8px}.ba>div{flex:1;text-align:center;background:#fff;border:1.5px solid #D3DDE7;border-radius:10px;padding:7px}.ba small{display:block;font-size:9.5px;font-weight:800;color:var(--muted)}.ba b{font-size:16px;color:var(--navy)}
+.arrow{flex:none!important;border:none!important;background:none!important;font-size:18px;font-weight:900;color:var(--navy);padding:0!important}
+.field{border:1.5px solid #D3DDE7;border-radius:12px;padding:10px;font-size:14px;background:#fff}label{display:block;font-size:12px;font-weight:800;color:var(--navy);margin:8px 0 3px}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:13px;font-weight:700}.box{width:24px;height:24px;border-radius:7px;border:2px solid var(--navy);flex:none}.box.on{background:var(--navy);color:#fff;text-align:center;line-height:20px;font-weight:900}
+.btn{background:var(--brand);color:#fff;font-weight:900;text-align:center;border-radius:14px;padding:13px;margin-top:10px}.btn.off{background:#cfc8b8;color:#777}
+.ent{border-top:1px solid var(--line);padding:7px 0;font-size:13px;display:flex;justify-content:space-between;gap:8px}.ent small{color:var(--muted);display:block;font-size:11.5px}
+.neg{color:var(--danger);font-weight:800}.op{color:var(--amber);font-weight:900;font-size:10px;letter-spacing:.04em}
+</style></head><body>
+<h1>DROMEX · Quantity Targets · changing how “used” is tracked — mockup (Phase 3, not approved)</h1>
+<div class="flag">Sample numbers only. The edit form stops being locked: you pick another mode, see exactly what will change, give a reason, and confirm only when entries would stop counting.</div>
+<div class="wrap">
+
+<div class="col"><p class="cap">1 · Automatic → Linked manual (nothing is lost)</p><div class="phone">
+ <div class="eyebrow">Edit</div><div class="title">Asphalt binder</div>
+ <div class="card"><h3>How is “used” tracked?</h3>
+  <div class="mode cur"><div class="radio"></div><div><b>Calculated from loads</b><span class="badge b-auto">AUTOMATIC</span><span class="tagcur">CURRENT</span></div></div>
+  <div class="mode on"><div class="radio"></div><div><b>I enter it, material linked</b><span class="badge b-lm">LINKED MANUAL</span><div class="helper">You log used by hand; the material stays linked for reference.</div></div></div>
+  <div class="mode"><div class="radio"></div><div><b>I enter it, no material</b><span class="badge b-m">MANUAL</span><div class="helper">Needs the materials removed first.</div></div></div>
+  <div class="note n-green"><b>Used does not change.</b> The 19.5 t counted from loads is kept as the starting point (“Opening value”), then you add site entries on top.</div>
+  <div class="ba"><div><small>USED NOW</small><b>18 t</b></div><span class="arrow">→</span><div><small>USED AFTER</small><b>18 t</b></div></div>
+  <div class="note n-blue">Loads stay linked and are shown as “FROM LOADS”, never added again. Adjustments (−1.5 t) keep counting.</div>
+ </div>
+ <div class="card"><label>Reason for the change *</label><div class="field">Tracked in metres on site</div><div class="helper">Required because loads already count. It is kept in the history.</div></div>
+ <div class="btn">Change how used is tracked</div>
+</div></div>
+
+<div class="col"><p class="cap">2 · Linked manual → Automatic (warn, then confirm)</p><div class="phone">
+ <div class="eyebrow">Edit</div><div class="title">Curb installed</div>
+ <div class="card"><h3>How is “used” tracked?</h3>
+  <div class="mode on"><div class="radio"></div><div><b>Calculated from loads</b><span class="badge b-auto">AUTOMATIC</span></div></div>
+  <div class="mode cur"><div class="radio"></div><div><b>I enter it, material linked</b><span class="badge b-lm">LINKED MANUAL</span><span class="tagcur">CURRENT</span></div></div>
+  <div class="note n-red"><b>2 site entries (29.5 m) will stop counting.</b> Used switches to the quantity calculated from the loads. The entries stay in the history and are never deleted, but they will not count again.</div>
+  <div class="ba"><div><small>USED NOW (m)</small><b>29.5</b></div><span class="arrow">→</span><div><small>USED AFTER (t, from loads)</small><b>19.5</b></div></div>
+  <div class="note n-amber">Check the unit: loads count only in the target’s own unit. Loads in another unit are listed as “not counted”.</div>
+  <div class="check"><div class="box on">✓</div><div>I understand these entries will stop counting</div></div>
+ </div>
+ <div class="card"><label>Reason for the change *</label><div class="field">Back to loads</div></div>
+ <div class="btn">Change how used is tracked</div>
+ <div class="helper" style="margin-top:6px;text-align:center">The button stays grey until the box is ticked and a reason is written.</div>
+</div></div>
+
+<div class="col"><p class="cap">3 · Afterwards: Site entries list and History</p><div class="phone">
+ <div class="eyebrow">Target</div><div class="title">Asphalt binder <span class="badge b-lm">LINKED MANUAL</span></div>
+ <div class="card"><h3>Site entries (2)</h3>
+  <div class="ent"><div>24 Oct · +10 m<small>Block 4</small></div></div>
+  <div class="ent"><div><span class="op">OPENING VALUE</span> 24 Oct · +19.5<small>Calculated from loads when switched from Automatic</small></div></div>
+ </div>
+ <div class="card"><h3>History</h3>
+  <div class="ent"><div>24 Oct · Edited<small>Tracking: AUTOMATIC → LINKED MANUAL · Used 18 → 18 · Tracked in metres on site</small></div></div>
+  <div class="ent"><div>20 Oct · Created</div></div>
+ </div>
+ <div class="card"><h3>Reports for earlier dates</h3><div class="helper">A Daily Report or Totals figure for a day before the change still reads the loads, exactly as it was. From the change day it reads the opening value and the site entries. Nothing is counted twice.</div></div>
+ <div class="card"><h3>When a switch is refused</h3>
+  <div class="note n-red">Automatic → Manual: “A Manual target has no material. Switch to Linked manual instead, which keeps the linked materials.”</div>
+  <div class="note n-red">Back to Automatic with no material: “Link at least one material before switching to Automatic.”</div>
+ </div>
+</div></div>
+
+</div></body></html>
