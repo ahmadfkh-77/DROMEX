@@ -1,0 +1,200 @@
+import {checkInDue,readHolder,readRecovery,readSavedAccount,readStopReason,retryDelay,type AccountError,type SavedAccount} from '../../domain/account';
+
+/** What came back: an answer, a device that knows it has no internet, a server that could not be reached, or silence. */
+export type Reply={kind:'answer';status:number;body:unknown}|{kind:'offline'|'unreachable'|'silent'};
+export type Post=(path:string,body:Record<string,unknown>)=>Promise<Reply>;
+/** The device's locked storage. It holds one text. */
+export type AccountStore={read():Promise<string|null>;write(text:string):Promise<void>};
+export type AuthenticatorSetup={uri:string;key:string};
+export type Outcome={ok:true}|{ok:false;error:AccountError};
+export type CheckInResult='connected'|'stopped'|'not_due'|'nobody'|'offline'|'unreachable'|'no_answer'|'not_saved';
+
+const TICKET_MS=10*60_000;
+const PATIENCE_MS=20_000;
+const DEVICE_KEY=/^dxc1\.\d+\.\d+\.[\w-]{43}\.[\w-]{43}$/;
+const SIX_NUMBERS=/^\d{6}$/;
+const START_REFUSALS=['invalid_credentials','password_expired','busy','too_many_requests'] as const;
+const FINISH_REFUSALS=['invalid_code','sign_in_expired','device_limit','device_taken','busy','too_many_requests'] as const;
+const PASSWORD_RULES=['too_short','too_long','common','same_password'] as const;
+
+const field=(body:unknown,name:string):unknown=>typeof body==='object'&&body!==null&&Object.hasOwn(body,name)?(body as Record<string,unknown>)[name]:undefined;
+const oneOf=<T extends string>(known:readonly T[],value:unknown):T|null=>known.find(item=>item===value)??null;
+const deviceKey=(value:unknown):string|null=>typeof value==='string'&&DEVICE_KEY.test(value)?value:null;
+const unanswered=(reply:Reply):'offline'|'unreachable'|'no_answer'=>reply.kind==='offline'||reply.kind==='unreachable'?reply.kind:'no_answer';
+
+/**
+ * DEC-717, section 28.4. Signs this device in, keeps it signed in, and learns of a removal or a deactivation. It touches
+ * no record. The password and the code stay in memory only until the sign-in is finished or left.
+ */
+export class AccountSession{
+  private account:SavedAccount|null=null;
+  private readonly listeners=new Set<()=>void>();
+  /** A sign-in between the password and the code. */
+  private pending:{signIn:string;password:string|null;startedAt:number;byEmail:boolean}|null=null;
+  /** Changes when a sign-in is left, so that a late answer is recognised. */
+  private attempt=0;
+  private failures=0;
+  private nextTry=0;
+  private turn:Promise<unknown>=Promise.resolve();
+
+  constructor(private readonly deps:{
+    store:AccountStore;post:Post;platform:'android'|'windows';
+    /** Whether this device already holds records of the business. */
+    holdsRecords():Promise<boolean>;
+    now?:()=>number;
+    /** How long an answer is waited for. */
+    patience?:number;
+  }){}
+
+  get current():SavedAccount|null{return this.account;}
+  readonly subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
+
+  async load():Promise<void>{
+    const text=await this.deps.store.read().catch(()=>null);
+    if(!this.account)this.show(readSavedAccount(text));
+  }
+
+  async begin(name:string,password:string):Promise<{ok:true;setup:AuthenticatorSetup|null}|{ok:false;error:AccountError}>{
+    this.cancel();
+    if(!name.trim()||!password)return{ok:false,error:'name_and_password'};
+    const attempt=this.attempt,startedAt=this.now();
+    const reply=await this.ask('/api/device/sign-in',{name:name.trim(),password});
+    if(attempt!==this.attempt)return{ok:false,error:'cancelled'};
+    if(reply.kind!=='answer')return{ok:false,error:unanswered(reply)};
+    const signIn=field(reply.body,'signIn'),setup=readSetup(field(reply.body,'setup'));
+    if(reply.status!==200||typeof signIn!=='string'||setup===undefined)return{ok:false,error:reply.status===200?'no_answer':oneOf(START_REFUSALS,field(reply.body,'error'))??'no_answer'};
+    this.pending={signIn,password:setup?password:null,startedAt,byEmail:name.includes('@')};
+    return{ok:true,setup};
+  }
+
+  async finish(code:string,deviceName:string):Promise<Outcome>{
+    const name=deviceName.trim(),pending=this.pending,attempt=this.attempt;
+    if(!SIX_NUMBERS.test(code))return{ok:false,error:'code_missing'};
+    if(!name)return{ok:false,error:'device_name_missing'};
+    if(!pending||this.now()-pending.startedAt>=TICKET_MS)return this.endWith('sign_in_expired');
+    // Not knowing counts as holding records: then only the Owner may sign in, and nobody sees another person's by mistake.
+    const hasRecords=await this.deps.holdsRecords().catch(()=>true);
+    const body={signIn:pending.signIn,code,device:{name,platform:this.deps.platform,heldBy:this.account?.holder.id??null,hasRecords}};
+    const asked=pending.password===null?this.deps.post('/api/device/sign-in/code',body):this.deps.post('/api/device/sign-in/setup',{...body,password:pending.password});
+    const reply=await this.within(asked);
+    const left=attempt!==this.attempt;
+    if(left||reply.kind==='silent'){
+      // Whoever stopped waiting is not signed in, so a sign-in that still arrives is given back.
+      void asked.then(late=>{const key=signedIn(late)?.key;if(key)return this.deps.post('/api/device/sign-out',{credential:key});return undefined;}).catch(()=>{});
+      return{ok:false,error:left?'cancelled':'no_answer'};
+    }
+    if(reply.kind!=='answer')return{ok:false,error:unanswered(reply)};
+    const made=signedIn(reply);
+    if(!made){
+      const error=reply.status===201?'no_answer':oneOf(FINISH_REFUSALS,field(reply.body,'error'))??'no_answer';
+      // Only the Owner signs in with an email, and may use more devices than the others.
+      if(error==='device_limit'&&pending.byEmail)return{ok:false,error:'owner_device_limit'};
+      return error==='sign_in_expired'?this.endWith(error):{ok:false,error};
+    }
+    const now=new Date(this.now()).toISOString();
+    const saved=await this.inTurn(()=>this.save({version:1,state:'in',holder:made.holder,key:made.key,deviceName:name,signedInAt:now,lastConnectedAt:now,reason:null,recovery:null}));
+    if(!saved){void this.deps.post('/api/device/sign-out',{credential:made.key}).catch(()=>{});return this.endWith('not_saved');}
+    this.cancel();this.failures=0;
+    return{ok:true};
+  }
+
+  /** Leaves an unfinished sign-in and forgets what was typed for it. */
+  cancel():void{this.attempt+=1;this.pending=null;}
+
+  /**
+   * Exchanges the device key for the next one, at most once a day unless asked. The old key is kept until the new one is
+   * saved, and a lost reply is asked for again with the old one: the server then gives the same new key.
+   */
+  checkIn(asked=false):Promise<CheckInResult>{return this.inTurn(()=>this.exchange(asked));}
+
+  async signOut():Promise<{told:boolean}>{
+    return this.inTurn(async()=>{
+      const account=this.account;if(!account?.key)return{told:false};
+      const reply=await this.ask('/api/device/sign-out',{credential:account.key});
+      const out:SavedAccount={...account,state:'out',key:null,reason:null,recovery:null};
+      if(!await this.save(out))this.show(out);
+      return{told:reply.kind==='answer'&&reply.status===200};
+    });
+  }
+
+  async changePassword(present:string,next:string,again:string,code:string):Promise<Outcome>{
+    if(!present)return{ok:false,error:'present_password_missing'};
+    if(next.length<15)return{ok:false,error:'too_short'};
+    if(next!==again)return{ok:false,error:'not_the_same'};
+    if(!SIX_NUMBERS.test(code))return{ok:false,error:'code_missing'};
+    return this.inTurn<Outcome>(async()=>{
+      const credential=this.account?.key;if(!credential)return{ok:false,error:'stopped'};
+      const reply=await this.ask('/api/device/password',{credential,password:present,newPassword:next,code});
+      if(reply.kind==='offline')return{ok:false,error:'password_offline'};
+      if(reply.kind!=='answer')return{ok:false,error:'password_unknown'};
+      if(reply.status===200&&field(reply.body,'changed')===true)return{ok:true};
+      const error=field(reply.body,'error');
+      if(error==='new_password_refused')return{ok:false,error:oneOf(PASSWORD_RULES,field(reply.body,'reason'))??'common'};
+      if(error==='invalid_credentials')return{ok:false,error:'wrong_present_password'};
+      if(error==='unauthorized'||error==='owner_not_here'){await this.exchange(true);return{ok:false,error:'stopped'};}
+      return{ok:false,error:oneOf(['invalid_code','busy','too_many_requests'] as const,error)??'password_unknown'};
+    });
+  }
+
+  private async exchange(asked:boolean):Promise<CheckInResult>{
+    const account=this.account;
+    if(!account?.key)return'nobody';
+    if(!asked&&(!checkInDue(account,new Date(this.now()))||(this.failures>0&&this.now()<this.nextTry)))return'not_due';
+    let result:CheckInResult='no_answer';
+    for(let attempt=0;attempt<2;attempt+=1){
+      const reply=await this.ask('/api/device/credential',{credential:account.key});
+      if(reply.kind==='offline'){result='offline';break;}
+      const next=reply.kind==='answer'?answered(account,reply,new Date(this.now()).toISOString()):null;
+      if(!next){result=unanswered(reply);continue;}
+      if(!await this.save(next)){result='not_saved';break;}
+      this.failures=0;
+      return next.state==='in'?'connected':'stopped';
+    }
+    this.failures+=1;this.nextTry=this.now()+retryDelay(this.failures);
+    return result;
+  }
+
+  private now(){return(this.deps.now??Date.now)();}
+  private endWith(error:AccountError):Outcome{this.cancel();return{ok:false,error};}
+  /** One thing at a time, so that two exchanges never use the same key. */
+  private inTurn<T>(work:()=>Promise<T>):Promise<T>{const mine=this.turn.then(work);this.turn=mine.catch(()=>{});return mine;}
+  private ask(path:string,body:Record<string,unknown>){return this.within(this.deps.post(path,body));}
+  private within(asked:Promise<Reply>):Promise<Reply>{
+    return new Promise(done=>{
+      const timer=setTimeout(()=>done({kind:'silent'}),this.deps.patience??PATIENCE_MS);
+      asked.catch(():Reply=>({kind:'unreachable'})).then(reply=>{clearTimeout(timer);done(reply);});
+    });
+  }
+  private async save(next:SavedAccount):Promise<boolean>{
+    try{await this.deps.store.write(JSON.stringify(next));}catch{return false;}
+    this.show(next);return true;
+  }
+  private show(next:SavedAccount|null){this.account=next;for(const listener of [...this.listeners])listener();}
+}
+
+/** `undefined`: not something this server sends. */
+function readSetup(value:unknown):AuthenticatorSetup|null|undefined{
+  if(value===null)return null;
+  const uri=field(value,'uri'),key=field(value,'key');
+  return typeof uri==='string'&&uri.startsWith('otpauth://totp/')&&typeof key==='string'&&/^[A-Z2-7]+=*$/i.test(key)?{uri,key}:undefined;
+}
+
+function signedIn(reply:Reply){
+  if(reply.kind!=='answer'||reply.status!==201)return null;
+  const key=deviceKey(field(reply.body,'credential')),holder=readHolder(field(reply.body,'account'));
+  return key&&holder?{key,holder}:null;
+}
+
+/** What an answer to an exchange means for this device; `null` when it is no answer of this server. */
+function answered(account:SavedAccount,reply:Extract<Reply,{kind:'answer'}>,now:string):SavedAccount|null{
+  if(reply.status===200){
+    const key=deviceKey(field(reply.body,'credential'));
+    return key?{...account,state:'in',key,lastConnectedAt:now,reason:null,recovery:readRecovery(field(reply.body,'ownerRecovery'))}:null;
+  }
+  if(reply.status!==401||field(reply.body,'error')!=='unauthorized')return null;
+  const reason=readStopReason(field(reply.body,'reason'));
+  const stopped={...account,lastConnectedAt:now,recovery:null};
+  // Only a deactivated person locks the app (DEC-573 (5)), and only a named other reason opens it again.
+  if(reason==='deactivated'||(account.state==='locked'&&reason===null))return{...stopped,state:'locked',reason:'deactivated'};
+  return{...stopped,state:'again',reason:account.state==='locked'||account.reason==='reactivated'?'reactivated':reason??'sign_in_again'};
+}
