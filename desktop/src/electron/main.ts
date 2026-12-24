@@ -1,14 +1,19 @@
 /**
- * The Windows program: one window that shows the app, and the laptop work done for it. It opens no server, makes no
- * internet connection and lets the screen reach only the named requests in host.ts.
+ * The Windows program: one window that shows the app, and the laptop work done for it. It opens no server and lets the
+ * screen reach only the named requests in host.ts. Its only internet connection is signing in, to the one server it was
+ * built for (host/server.ts); a build without a server makes none.
  */
 import {appendFileSync} from 'node:fs';
+import {hostname} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {app,BrowserWindow,dialog,ipcMain,Menu,session,shell,type Session} from 'electron';
+import {app,BrowserWindow,dialog,ipcMain,Menu,net,safeStorage,session,shell,type Session} from 'electron';
 
+import {readServerAddress} from '../../../src/config/server';
 import {isOnThisComputer} from '../host/files';
 import {createHost,type HostUi} from '../host/host';
+import type {Lock} from '../host/secrets';
+import {createServerDoor,mayAskServer} from '../host/server';
 import {startSafely} from '../host/startup';
 import {createWindowsPrinterSystem} from '../host/windowsPrinter';
 
@@ -27,6 +32,23 @@ function lockDown(target:Session){
   target.setPermissionRequestHandler((_contents,_permission,answer)=>answer(false));
   target.setSpellCheckerEnabled(false);
 }
+
+/** Fixed when the program is built (build.mjs); nothing on this computer changes it later. */
+const serverAddress=readServerAddress(process.env.EXPO_PUBLIC_DROMEX_SERVER??'');
+
+/** The door has a session of its own that keeps nothing, sends no cookies, and may load only the sign-in addresses. */
+function openServerDoor(){
+  const own=session.fromPartition('server');
+  own.webRequest.onBeforeRequest((details,answer)=>answer({cancel:!mayAskServer(details.url,serverAddress)}));
+  own.setPermissionRequestHandler((_contents,_permission,answer)=>answer(false));
+  return createServerDoor(serverAddress,{online:()=>net.isOnline(),fetch:(url,init)=>own.fetch(url,init as Parameters<Session['fetch']>[1]) as unknown as Promise<Response>});
+}
+
+const windowsLock:Lock={
+  available:()=>safeStorage.isAsyncEncryptionAvailable(),
+  lock:text=>safeStorage.encryptStringAsync(text),
+  unlock:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result,
+};
 
 async function hiddenPage<T>(htmlPath:string,work:(page:BrowserWindow)=>Promise<T>):Promise<T>{
   const hidden=new BrowserWindow({show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true,nodeIntegration:false,partition:'documents',spellcheck:false}});
@@ -62,14 +84,14 @@ else{
   app.on('window-all-closed',()=>app.quit());
   void app.whenReady().then(()=>startSafely(async step=>{
     step('opening the records');
-    const host=createHost({dataDirectory:app.getPath('userData'),ui,printerSystem:createWindowsPrinterSystem()});
+    const host=createHost({dataDirectory:app.getPath('userData'),ui,printerSystem:createWindowsPrinterSystem(),lock:windowsLock,...(serverAddress?{server:openServerDoor()}:{})});
     app.on('will-quit',()=>host.close());
     step('preparing the window');
     lockDown(session.defaultSession);lockDown(session.fromPartition('documents'));
     Menu.setApplicationMenu(null);
 
     const fromApp=(frame:Electron.WebFrameMain|null)=>Boolean(window&&frame&&frame===window.webContents.mainFrame&&frame.url.toLowerCase()===pageUrl.toLowerCase());
-    ipcMain.on('dromex:folders',event=>{event.returnValue=fromApp(event.senderFrame)?{documentDirectory:host.documentDirectory,cacheDirectory:host.cacheDirectory}:null;});
+    ipcMain.on('dromex:folders',event=>{event.returnValue=fromApp(event.senderFrame)?{documentDirectory:host.documentDirectory,cacheDirectory:host.cacheDirectory,computerName:hostname()}:null;});
     ipcMain.handle('dromex:call',async(event,method:string,args:unknown[])=>{
       if(!fromApp(event.senderFrame))return{ok:false,message:'Not allowed.'};
       // Errors travel as plain words, so the app shows them as it does on the phone.

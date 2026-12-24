@@ -41,7 +41,7 @@ Key: **Works** = used on the laptop and the result was right. **Same code** = th
 | Appearance (own picture) | Works |
 | Backup & Restore | Works. A phone backup opens on the laptop, and a laptop backup opens on a phone with build 55 or newer. The warning with both dates and record counts shows before a restore replaces newer records |
 | Receipt printer screen | Differs: Windows pairs the printer, the app then uses its COM port, or a LAN address |
-| Account & Cloud | Off by design (no internet) |
+| Account | Signing in only, to the one server the program was built for; off in a build without a server |
 
 ## Differs, with the replacement
 

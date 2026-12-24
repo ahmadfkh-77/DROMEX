@@ -18,7 +18,12 @@ describe('the Account page',()=>{
     for(const setting of ['autoCapitalize="none"','autoCorrect={false}','autoComplete="off"','importantForAutofill="no"'])expect(field).toContain(setting);
   });
   it('offers a password change to everyone but the Owner',()=>{
-    expect(screen).toContain('{owner?null:<AppButton label="Change my password"');
+    expect(screen).toContain('{owner?null:<View style={styles.action}><AppButton label="Change my password"');
+  });
+  it('stays a readable column in a wide window',()=>{
+    expect(screen).toContain("page:{width:'100%',maxWidth:820,alignSelf:'center'");
+    expect(screen).toContain('limit:{width:\'100%\',maxWidth:480}');
+    expect(screen.match(/<AppPage/g)).toHaveLength(1);
   });
   it('has no side stripes',()=>{
     expect(screen).not.toMatch(/border(Left|Right|Start|End)Width/);

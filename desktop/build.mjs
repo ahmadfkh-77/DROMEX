@@ -15,6 +15,15 @@ const swaps={
   'expo-crypto':'crypto','expo-document-picker':'document-picker','expo-sharing':'sharing','expo-print':'print','expo-image-picker':'image-picker',
   'expo-image-manipulator':'image-manipulator','expo-secure-store':'secure-store','react-native-view-shot':'view-shot','react-native-bluetooth-classic':'bluetooth',
 };
+/**
+ * DEC-717. The one server this program signs in to, for example EXPO_PUBLIC_DROMEX_SERVER=https://… node build.mjs.
+ * Without it there is no Account page and the program makes no internet connection.
+ */
+const server=(process.env.EXPO_PUBLIC_DROMEX_SERVER??'').trim();
+const rules=await build({entryPoints:[join(root,'src/config/server.ts')],bundle:true,write:false,format:'esm',define:{'process.env.EXPO_PUBLIC_DROMEX_SERVER':'""'}});
+const{readServerAddress}=await import(`data:text/javascript;base64,${Buffer.from(rules.outputFiles[0].contents).toString('base64')}`);
+if(server&&!readServerAddress(server))throw new Error(`"${server}" is not a server address this program accepts. Use https://…`);
+const address={'process.env.EXPO_PUBLIC_DROMEX_SERVER':JSON.stringify(server)};
 const appFiles=[join(root,'src')+sep,join(root,'App.tsx')];
 
 const phoneModules={
@@ -24,8 +33,9 @@ const phoneModules={
     const nameOf=path=>relative(root,path).split(sep).join('/');
     bundle.onLoad({filter:/\.tsx?$/},args=>laptopScreens[nameOf(args.path)]?{contents:reword(readFileSync(args.path,'utf8'),nameOf(args.path)),loader:args.path.endsWith('x')?'tsx':'ts',resolveDir:dirname(args.path)}:undefined);
     bundle.onResolve({filter:/^@laptop\//},args=>({path:join(here,'src','app',args.path.slice('@laptop/'.length)+(/(Printer|\/[A-Z]\w*)$/.test(args.path)?'.tsx':'.ts'))}));
-    // The one file of the app's own that is replaced: how a finished backup is written to disk.
+    // The two files of the app's own that are replaced: how a finished backup is written to disk, and who asks the server.
     bundle.onResolve({filter:/\/BackupFiles$/},()=>({path:shim('backup-files')}));
+    bundle.onResolve({filter:/\/serverDoor$/},()=>({path:shim('server-door')}));
     bundle.onResolve({filter:/^[^./]/},async args=>{
       if(swaps[args.path])return{path:shim(swaps[args.path])};
       if(args.path!=='react-native')return undefined;
@@ -40,7 +50,7 @@ rmSync(out,{recursive:true,force:true});
 mkdirSync(out,{recursive:true});
 const common={bundle:true,logLevel:'warning',legalComments:'none'};
 
-await build({...common,entryPoints:[join(here,'src/electron/main.ts')],outfile:join(out,'main.cjs'),platform:'node',format:'cjs',target:'node24',external:['electron']});
+await build({...common,entryPoints:[join(here,'src/electron/main.ts')],outfile:join(out,'main.cjs'),platform:'node',format:'cjs',target:'node24',external:['electron'],define:{...address}});
 await build({...common,entryPoints:[join(here,'src/electron/preload.ts')],outfile:join(out,'preload.cjs'),platform:'node',format:'cjs',target:'node24',external:['electron']});
 await build({
   ...common,entryPoints:[join(here,'src/app/index.tsx')],outfile:join(out,'app.js'),platform:'browser',format:'iife',target:'chrome146',jsx:'automatic',minify:true,
@@ -49,7 +59,7 @@ await build({
   // One React for everything: react-dom (installed here) and the phone's screens (installed at the root) must share it.
   alias:{react:join(root,'node_modules','react')},
   loader:{'.js':'jsx','.png':'dataurl','.jpg':'dataurl','.ttf':'dataurl'},
-  define:{__DEV__:'false','process.env.NODE_ENV':'"production"','process.env.EXPO_OS':'"web"',global:'window'},
+  define:{...address,__DEV__:'false','process.env.NODE_ENV':'"production"','process.env.EXPO_OS':'"web"',global:'window'},
   // The cloud settings are read from the environment; the laptop has none, so the cloud stays off.
   banner:{js:'var process=globalThis.process||{env:{}};'},
   plugins:[phoneModules],

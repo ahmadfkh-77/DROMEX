@@ -2,6 +2,8 @@
 export type Bridge={
   documentDirectory:string;
   cacheDirectory:string;
+  /** Suggested as the name of this laptop when signing in. */
+  computerName?:string;
   call(method:string,...args:unknown[]):Promise<unknown>;
 };
 

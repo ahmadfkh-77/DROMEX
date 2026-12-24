@@ -10,6 +10,8 @@ import {createDatabaseHost} from './database';
 import {createFileHost} from './files';
 import {createPreferenceHost} from './preferences';
 import {createPrinterHost,type PrinterSystem} from './printer';
+import {createSecretHost,type Lock} from './secrets';
+import type {ServerDoor} from './server';
 
 export type AlertRequest={title:string;message:string;buttons:string[];cancelIndex:number;destructive:boolean};
 export type HostUi={
@@ -32,12 +34,16 @@ const paperSize=(html:string,width:number,height:number)=>html.replace(/<\/head>
 const rollWidth=244;
 const pageCount=(pdf:Uint8Array)=>Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length??1;
 
-export function createHost({dataDirectory,ui,printerSystem}:{dataDirectory:string;ui:HostUi;printerSystem?:PrinterSystem}){
+/** Without Windows' lock nothing is kept, and without a door no server is asked. */
+const noLock:Lock={available:async()=>false,lock:async()=>{throw new Error('No locked storage.');},unlock:async()=>{throw new Error('No locked storage.');}};
+
+export function createHost({dataDirectory,ui,printerSystem,lock=noLock,server}:{dataDirectory:string;ui:HostUi;printerSystem?:PrinterSystem;lock?:Lock;server?:ServerDoor}){
   mkdirSync(join(dataDirectory,'database'),{recursive:true});
   const database=createDatabaseHost(join(dataDirectory,'database'));
   const preferences=createPreferenceHost(join(dataDirectory,'database'));
   const files=createFileHost(dataDirectory);
   const printer=createPrinterHost(printerSystem);
+  const secrets=createSecretHost(join(dataDirectory,'sign-in'),lock);
   let documents=0;
 
   /** Writes the page to a private file, because a page with photos is too large to hand over as an address. */
@@ -72,6 +78,8 @@ export function createHost({dataDirectory,ui,printerSystem}:{dataDirectory:strin
     }),
     'pdf.print':(html:string)=>withPage(html,path=>ui.print(path)),
     'printer.list':printer.list,'printer.write':printer.write,
+    'secret.read':secrets.read,'secret.write':secrets.write,
+    ...(server?{'server.post':server.post}:{}),
   };
 
   return{

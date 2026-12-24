@@ -54,24 +54,24 @@ export function AccountScreen({session,account,onBack}:{session:AccountSession;a
     {text:'Sign out',style:'destructive',onPress:()=>void wait(session.signOut(),({told})=>show('account',told?{kind:'ok',text:'Signed out.'}:{kind:'info',text:'Signed out here. The server could not be told, so this device stays in the Owner’s list until the Owner removes it.'}))},
   ]);
 
-  if(view==='busy')return <AppPage><PageHeader eyebrow={eyebrow} title="Please wait"/><View style={styles.waiting}><ActivityIndicator color={colors.brand}/><Text accessibilityLiveRegion="polite" style={styles.body}>Checking with the server…</Text></View>{canLeave?<AppButton label="Cancel" tone="secondary" onPress={leave}/>:null}</AppPage>;
+  if(view==='busy')return <Page><PageHeader eyebrow={eyebrow} title="Please wait"/><View style={styles.waiting}><ActivityIndicator color={colors.brand}/><Text accessibilityLiveRegion="polite" style={styles.body}>Checking with the server…</Text></View>{canLeave?<Limit><AppButton label="Cancel" tone="secondary" onPress={leave}/></Limit>:null}</Page>;
 
-  if(view==='code')return <AppPage keyboard><PageHeader eyebrow={eyebrow} title="Enter your code" onBack={leave}/><Said notice={notice}/><AppCard>
+  if(view==='code')return <Page keyboard><PageHeader eyebrow={eyebrow} title="Enter your code" onBack={leave}/><Said notice={notice}/><AppCard>
     <CodeField label="6 numbers from your authenticator app" hint="They change every 30 seconds. Each code works once." value={code} onChange={setCode}/>
     <Field label={`Name of this ${deviceWord}`} hint="The Owner sees this name in the list of devices."><TextInput style={styles.input} value={deviceName} onChangeText={setDeviceName} maxLength={60} autoComplete="off" accessibilityLabel={`Name of this ${deviceWord}`}/></Field>
-    <AppButton label="Sign in" onPress={()=>void enter('code')}/>
-  </AppCard></AppPage>;
+    <Limit><AppButton label="Sign in" onPress={()=>void enter('code')}/></Limit>
+  </AppCard></Page>;
 
-  if(view==='setup'&&setup)return <AppPage keyboard><PageHeader eyebrow="FIRST SIGN-IN" title="Connect your authenticator" onBack={leave}/>
+  if(view==='setup'&&setup)return <Page keyboard><PageHeader eyebrow="FIRST SIGN-IN" title="Connect your authenticator" onBack={leave}/>
     <Text style={styles.body}>You need an authenticator app on your phone, such as Microsoft Authenticator or Google Authenticator. You do this once.</Text>
     <AppCard title="1. Add DROMEX to it"><AddToAuthenticator setup={setup}/></AppCard>
     <AppCard title="2. Type the 6 numbers it shows"><Said notice={notice}/>
       <CodeField label="Code" hint="If they are about to change, wait for the new ones." value={code} onChange={setCode}/>
       <Field label={`Name of this ${deviceWord}`}><TextInput style={styles.input} value={deviceName} onChangeText={setDeviceName} maxLength={60} autoComplete="off" accessibilityLabel={`Name of this ${deviceWord}`}/></Field>
-      <AppButton label="Finish" onPress={()=>void enter('setup')}/>
+      <Limit><AppButton label="Finish" onPress={()=>void enter('setup')}/></Limit>
     </AppCard>
     <Text style={styles.help}>Keep the authenticator app. You need it each time you sign in on a device. If you lose it, tell the Owner.</Text>
-  </AppPage>;
+  </Page>;
 
   if(view==='password'&&account?.state==='in')return <ChangePassword notice={notice} onBack={()=>show('account')} onChange={(present,wanted,again,typed)=>void wait(session.changePassword(present,wanted,again,typed),result=>{
     if(result.ok)show('account',{kind:'ok',text:'Password changed. Your other devices must sign in again.'});
@@ -82,47 +82,47 @@ export function AccountScreen({session,account,onBack}:{session:AccountSession;a
 
   if(account?.state==='in')return <SignedIn account={account} notice={notice} onBack={onBack} onCheck={()=>void check()} onPassword={()=>show('password')} onSignOut={signOut}/>;
 
-  return <AppPage keyboard><PageHeader eyebrow={eyebrow} title="Sign in" onBack={onBack}/>
+  return <Page keyboard><PageHeader eyebrow={eyebrow} title="Sign in" onBack={onBack}/>
     {account?.state==='again'?<Said notice={{kind:'warn',text:`${stopReasonText(account.reason,account.holder)} Your records are still here and you can keep working.`}} title={`Sign in again on this ${deviceWord}.`}/>:<Said notice={{kind:'info',text:'You can use DROMEX without signing in. Loads, fuel, reports and backups work as always.'}}/>}
     <Said notice={notice}/>
     <AppCard>
       <Field label="Email or sign-in name" hint="The Owner types the email. Everyone else types the short name the Owner gave them."><TextInput style={styles.input} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={320} accessibilityLabel="Email or sign-in name"/></Field>
       <PasswordField label="Password" value={password} onChange={setPassword} onSubmit={()=>void next()}/>
-      <AppButton label="Continue" onPress={()=>void next()}/>
+      <Limit><AppButton label="Continue" onPress={()=>void next()}/></Limit>
     </AppCard>
     <Text style={styles.help}>Forgot your password? The Owner can make a new one for you.</Text>
-  </AppPage>;
+  </Page>;
 }
 
 function SignedIn({account,notice,onBack,onCheck,onPassword,onSignOut}:{account:SavedAccount;notice:Notice|null;onBack:()=>void;onCheck:()=>void;onPassword:()=>void;onSignOut:()=>void}){
   const owner=account.holder.isOwner,now=new Date(),recovery=account.recovery;
   const line=(label:string,value:string)=><View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
-  return <AppPage><PageHeader eyebrow={eyebrow} title="Account" onBack={onBack}/>
+  return <Page><PageHeader eyebrow={eyebrow} title="Account" onBack={onBack}/>
     <Said notice={notice}/>
     {recovery?<Said title={`Owner recovery was started on the server: ${accountTime(recovery.startedAt,now)}.`} notice={{kind:'error',text:`If it was not you, open the dashboard and cancel it before ${accountTime(recovery.notBefore,now)}.`}}/>:null}
     <AppCard tone="navy">{line('Signed in as',account.holder.name)}{line(`This ${deviceWord}`,account.deviceName)}{line('Since',accountTime(account.signedInAt,now))}{line('Last connected',accountTime(account.lastConnectedAt,now))}</AppCard>
     <Said notice={{kind:'warn',text:`Sending records is not ready yet. Your records stay on this ${deviceWord}, as today.`}}/>
     <View style={styles.actions}>
-      <AppButton label="Check connection now" tone="navy" onPress={onCheck}/>
-      {owner?null:<AppButton label="Change my password" tone="secondary" onPress={onPassword}/>}
-      <AppButton label={`Sign out on this ${deviceWord}`} tone="danger" onPress={onSignOut}/>
+      <View style={styles.action}><AppButton label="Check connection now" tone="navy" onPress={onCheck}/></View>
+      {owner?null:<View style={styles.action}><AppButton label="Change my password" tone="secondary" onPress={onPassword}/></View>}
+      <View style={styles.action}><AppButton label={`Sign out on this ${deviceWord}`} tone="danger" onPress={onSignOut}/></View>
     </View>
     {owner?<Text style={styles.help}>You manage people and devices on the Owner dashboard.</Text>:null}
-  </AppPage>;
+  </Page>;
 }
 
 function ChangePassword({notice,onBack,onChange}:{notice:Notice|null;onBack:()=>void;onChange:(present:string,next:string,again:string,code:string)=>void}){
   const[present,setPresent]=useState('');const[next,setNext]=useState('');const[again,setAgain]=useState('');const[code,setCode]=useState('');
-  return <AppPage keyboard><PageHeader eyebrow={eyebrow} title="Change my password" onBack={onBack}/><Said notice={notice}/>
+  return <Page keyboard><PageHeader eyebrow={eyebrow} title="Change my password" onBack={onBack}/><Said notice={notice}/>
     <AppCard>
       <PasswordField label="Password you use now" value={present} onChange={setPresent}/>
       <PasswordField label="New password" hint="At least 15 characters. Common passwords are refused." value={next} onChange={setNext}/>
       <PasswordField label="New password again" value={again} onChange={setAgain}/>
       <CodeField label="6 numbers from your authenticator app" hint="Use a new code." value={code} onChange={setCode}/>
-      <AppButton label="Change password" onPress={()=>onChange(present,next,again,code)}/>
+      <Limit><AppButton label="Change password" onPress={()=>onChange(present,next,again,code)}/></Limit>
     </AppCard>
     <Text style={styles.help}>Your other devices must sign in again. This one stays signed in.</Text>
-  </AppPage>;
+  </Page>;
 }
 
 /** Replaces the whole app while the person is deactivated (DEC-573 (5)). Nothing on the device is touched. */
@@ -153,8 +153,8 @@ function AddToAuthenticator({setup}:{setup:AuthenticatorSetup}){
   return <>
     {phone?<><AppButton label="Open my authenticator app" tone="navy" onPress={()=>{Linking.openURL(setup.uri).then(()=>setSaid(null),()=>setSaid('No authenticator app opened. Enter the key by hand.'));}}/><Text style={styles.help}>Nothing opens? Open the app yourself, press +, choose Other account, then enter this key by hand.</Text></>
       :<><Text style={styles.body}>In the app on your phone press +, choose Other account, and point the camera at this square.</Text><ScanSquare text={setup.uri}/><Text style={styles.help}>Camera not working? Enter this key by hand.</Text></>}
-    <Text selectable style={styles.key}>{groupedKey(setup.key)}</Text>
-    <AppButton label="Copy key" tone="secondary" onPress={()=>{Clipboard.setString(setup.key);setSaid('Copied. Paste it in your authenticator app.');}}/>
+    <Text selectable style={[styles.key,styles.limit]}>{groupedKey(setup.key)}</Text>
+    <Limit><AppButton label="Copy key" tone="secondary" onPress={()=>{Clipboard.setString(setup.key);setSaid('Copied. Paste it in your authenticator app.');}}/></Limit>
     {said?<Text accessibilityLiveRegion="polite" style={styles.help}>{said}</Text>:null}
   </>;
 }
@@ -165,13 +165,17 @@ function ScanSquare({text}:{text:string}){
   return <View accessible accessibilityLabel="Square to scan with your authenticator app" style={styles.square}><Svg width={240} height={240} viewBox={`0 0 ${size} ${size}`}><Rect width={size} height={size} fill="#FFFFFF"/><Path d={dark} fill="#000000"/></Svg></View>;
 }
 
+/** A readable column; on the phone it is simply the whole width. */
+function Page({children,keyboard}:{children:ReactNode;keyboard?:boolean}){return <AppPage keyboard={keyboard}><View style={styles.page}>{children}</View></AppPage>;}
+const Limit=({children}:{children:ReactNode})=><View style={styles.limit}>{children}</View>;
+
 function Said({notice,title}:{notice:Notice|null;title?:string}){
   if(!notice)return null;
   const look={ok:styles.ok,info:styles.info,warn:styles.warn,error:styles.error}[notice.kind];
   return <Text accessibilityLiveRegion={notice.kind==='error'?'assertive':'polite'} style={[styles.said,look]}>{title?<Text style={styles.saidTitle}>{`${title}\n`}</Text>:null}{notice.text}</Text>;
 }
 
-function Field({label,hint,children}:{label:string;hint?:string;children:ReactNode}){return <View style={styles.field}><Text style={styles.label}>{label}</Text>{hint?<Text style={styles.help}>{hint}</Text>:null}{children}</View>;}
+function Field({label,hint,children}:{label:string;hint?:string;children:ReactNode}){return <View style={[styles.field,styles.limit]}><Text style={styles.label}>{label}</Text>{hint?<Text style={styles.help}>{hint}</Text>:null}{children}</View>;}
 
 function PasswordField({label,hint,value,onChange,onSubmit}:{label:string;hint?:string;value:string;onChange:(value:string)=>void;onSubmit?:()=>void}){
   const[shown,setShown]=useState(false);
@@ -195,6 +199,7 @@ const styles=StyleSheet.create({
   code:{fontFamily:'monospace',fontSize:26,fontWeight:'700',letterSpacing:9,maxWidth:250},
   key:{fontFamily:'monospace',color:colors.ink,fontSize:17,lineHeight:27,fontWeight:'700',backgroundColor:'#FCFBF8',borderWidth:1,borderColor:'#7C858E',borderRadius:12,paddingHorizontal:12,paddingVertical:10},
   square:{alignSelf:'flex-start',padding:4,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:colors.line,borderRadius:12},
-  fact:{flexDirection:'row',gap:14},factLabel:{width:120,color:'#D5E4EF',fontSize:14,fontWeight:'700'},factValue:{flex:1,color:colors.cream,fontSize:14,fontWeight:'700'},actions:{gap:10},
+  fact:{flexDirection:'row',gap:14},factLabel:{width:120,color:'#D5E4EF',fontSize:14,fontWeight:'700'},factValue:{flex:1,color:colors.cream,fontSize:14,fontWeight:'700'},actions:{flexDirection:'row',flexWrap:'wrap',gap:10},action:{flexGrow:1,flexBasis:220},
+  page:{width:'100%',maxWidth:820,alignSelf:'center',gap:16},limit:{width:'100%',maxWidth:480},
   locked:{flex:1,backgroundColor:colors.background,paddingTop:topInset(Platform.OS,StatusBar.currentHeight)},lockedPage:{flexGrow:1,justifyContent:'center',padding:24,gap:16,maxWidth:560,width:'100%',alignSelf:'center'},brand:{color:'#A63A24',fontSize:12,fontWeight:'900',letterSpacing:1.2},lockedTitle:{color:colors.ink,fontSize:26,fontWeight:'900'},
 });

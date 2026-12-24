@@ -6,7 +6,7 @@ import App from '../../../App';
 import {setBridge} from './bridge';
 
 type Reply={ok:true;value:unknown}|{ok:false;message:string};
-declare global{interface Window{dromexHost:{folders:{documentDirectory:string;cacheDirectory:string};call(method:string,args:unknown[]):Promise<Reply>}}}
+declare global{interface Window{dromexHost:{folders:{documentDirectory:string;cacheDirectory:string;computerName:string};call(method:string,args:unknown[]):Promise<Reply>}}}
 
 const host=window.dromexHost;
 setBridge({...host.folders,async call(method,...args){const reply=await host.call(method,args);if(!reply.ok)throw new Error(reply.message);return reply.value;}});
