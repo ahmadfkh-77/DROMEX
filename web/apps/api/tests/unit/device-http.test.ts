@@ -8,6 +8,7 @@ import {
   type AuthBackend,
   type AuthRoutesDependencies,
 } from '../../src/auth/http.ts';
+import type { OwnPassword } from '../../src/accounts/own-password.ts';
 import type { Principal } from '../../src/auth/principal.ts';
 import { registerDeviceRoutes } from '../../src/devices/device-http.ts';
 import type { DeviceRegistry, DeviceView } from '../../src/devices/device-registry.ts';
@@ -81,6 +82,7 @@ function registry(overrides: Partial<DeviceRegistry> = {}) {
       text === CREDENTIAL ? { ok: true as const, credential: NEXT, isOwner: true } : { ok: false as const, reason: null },
     ),
     signOut: vi.fn(async (text: string) => text === CREDENTIAL),
+    holder: vi.fn(async () => null),
     recordRefusal: vi.fn(async () => undefined),
     ...overrides,
   } satisfies DeviceRegistry;
@@ -88,8 +90,9 @@ function registry(overrides: Partial<DeviceRegistry> = {}) {
 
 function signInService(overrides: Partial<DeviceSignIn> = {}) {
   return {
-    start: vi.fn(async () => ({ ok: true as const, signIn: SIGN_IN })),
+    start: vi.fn(async () => ({ ok: true as const, signIn: SIGN_IN, setup: null })),
     finish: vi.fn(async () => ({ ok: true as const, credential: CREDENTIAL, account: ACCOUNT })),
+    connect: vi.fn(async () => ({ ok: true as const, credential: CREDENTIAL, account: ACCOUNT })),
     ...overrides,
   } satisfies DeviceSignIn;
 }
@@ -119,6 +122,7 @@ async function buildApp(
     confirmed?: boolean;
     devices?: DeviceRegistry;
     signIn?: DeviceSignIn;
+    ownPassword?: OwnPassword;
     principal?: Principal;
     logStream?: Writable;
     recovery?: { open(): Promise<unknown> };
@@ -128,14 +132,15 @@ async function buildApp(
   const devices = options.devices ?? registry();
   const deps = authDeps(auth, options.principal);
   const signIn = options.signIn ?? signInService();
+  const ownPassword = options.ownPassword ?? { change: vi.fn(async () => ({ ok: true as const })) };
   const confirmation = { isRecent: vi.fn(async () => options.confirmed ?? true) };
   const app = Fastify({ logger: options.logStream ? { level: 'trace', stream: options.logStream } : false });
   registerRouteAccessGuard(app);
   registerAuthenticationGuard(app, deps);
-  registerDeviceRoutes(app, { devices, signIn, confirmation, ...(options.recovery === undefined ? {} : { recovery: options.recovery as never }) });
+  registerDeviceRoutes(app, { devices, signIn, ownPassword, confirmation, ...(options.recovery === undefined ? {} : { recovery: options.recovery as never }) });
   await app.ready();
   apps.push(app);
-  return { app, auth, devices, signIn, confirmation };
+  return { app, auth, devices, signIn, ownPassword, confirmation };
 }
 
 const browser = { origin: TEST_TRUSTED_ORIGIN, 'content-type': 'application/json' };
@@ -161,8 +166,10 @@ describe('device routes (section 26.2)', () => {
       ['GET /api/owner/devices', 'owner'],
       ['HEAD /api/owner/devices', 'owner'],
       ['POST /api/device/credential', 'device-credential'],
+      ['POST /api/device/password', 'device-credential'],
       ['POST /api/device/sign-in', 'device-credential'],
       ['POST /api/device/sign-in/code', 'device-credential'],
+      ['POST /api/device/sign-in/setup', 'device-credential'],
       ['POST /api/device/sign-out', 'device-credential'],
       ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
     ]);
@@ -173,12 +180,13 @@ describe('device routes (section 26.2)', () => {
       app.inject({ method: 'POST', url: `/api/device/${path}`, headers: { 'content-type': 'application/json', ...headers }, payload: payload as object });
     const NAME_AND_PASSWORD = { name: 'owner@synthetic.invalid', password: 'synthetic passphrase' };
     const WITH_CODE = { signIn: SIGN_IN, code: '123456', device: DEVICE };
+    const WITH_SETUP = { ...WITH_CODE, password: 'synthetic passphrase' };
 
     it('answers the right name and password with a sealed sign-in to finish, never a cookie', async () => {
       const { app, signIn } = await buildApp();
       const response = await send(app, 'sign-in', NAME_AND_PASSWORD);
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ signIn: SIGN_IN, expiresInSeconds: 600 });
+      expect(response.json()).toEqual({ signIn: SIGN_IN, expiresInSeconds: 600, setup: null });
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['set-cookie']).toBeUndefined();
       expect(signIn.start).toHaveBeenCalledWith(NAME_AND_PASSWORD, '127.0.0.1');
@@ -192,6 +200,20 @@ describe('device routes (section 26.2)', () => {
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['set-cookie']).toBeUndefined();
       expect(signIn.finish).toHaveBeenCalledWith(WITH_CODE, '127.0.0.1');
+    });
+
+    it('gives a new person the key to connect, and finishes with their password and a code, never a cookie', async () => {
+      const setup = { uri: 'otpauth://totp/DROMEX:rami?secret=SYNTHETICKEY', key: 'SYNTHETICKEY' };
+      const { app, signIn } = await buildApp({ signIn: signInService({ start: vi.fn(async () => ({ ok: true as const, signIn: SIGN_IN, setup })) }) });
+      const started = await send(app, 'sign-in', NAME_AND_PASSWORD);
+      expect(started.json()).toEqual({ signIn: SIGN_IN, expiresInSeconds: 600, setup });
+      const response = await send(app, 'sign-in/setup', WITH_SETUP);
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({ credential: CREDENTIAL, expiresInSeconds: 180 * 86_400, account: ACCOUNT });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(signIn.connect).toHaveBeenCalledWith(WITH_SETUP, '127.0.0.1');
+      expect(signIn.finish).not.toHaveBeenCalled();
     });
 
     it('never reads a session: an Owner’s website cookie changes nothing', async () => {
@@ -222,6 +244,10 @@ describe('device routes (section 26.2)', () => {
       ['a holder that is not an account', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, heldBy: 'someone else' } }],
       ['no word on its records', 'sign-in/code', { ...WITH_CODE, device: { name: 'Phone', platform: 'android', heldBy: null } }],
       ['an extra device field', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, isOwner: true } }],
+      ['a password with an ordinary code', 'sign-in/code', WITH_SETUP],
+      ['no password while connecting', 'sign-in/setup', WITH_CODE],
+      ['an overlong password while connecting', 'sign-in/setup', { ...WITH_SETUP, password: 'p'.repeat(129) }],
+      ['a code of letters while connecting', 'sign-in/setup', { ...WITH_SETUP, code: 'ABCDEF' }],
     ])('refuses %s before anything is checked', async (_label, path, payload) => {
       const { app, signIn } = await buildApp();
       const response = await send(app, path, payload);
@@ -229,12 +255,13 @@ describe('device routes (section 26.2)', () => {
       expect(response.json()).toEqual({ error: 'invalid_request' });
       expect(signIn.start).not.toHaveBeenCalled();
       expect(signIn.finish).not.toHaveBeenCalled();
+      expect(signIn.connect).not.toHaveBeenCalled();
     });
 
     it('answers each refusal with its fixed code', async () => {
       const refusing = async (path: string, payload: unknown, result: object) => {
         const refuse = vi.fn(async () => ({ ok: false, ...result }) as never);
-        const { app } = await buildApp({ signIn: signInService({ start: refuse, finish: refuse }) });
+        const { app } = await buildApp({ signIn: signInService({ start: refuse, finish: refuse, connect: refuse }) });
         const response = await send(app, path, payload);
         return [response.statusCode, response.json(), response.headers['retry-after']];
       };
@@ -242,6 +269,11 @@ describe('device routes (section 26.2)', () => {
       expect(await refusing('sign-in', NAME_AND_PASSWORD, { error: 'invalid_credentials' })).toEqual([401, { error: 'invalid_credentials' }, undefined]);
       expect(await refusing('sign-in', NAME_AND_PASSWORD, paused)).toEqual([429, { error: 'too_many_requests' }, '540']);
       expect(await refusing('sign-in/code', WITH_CODE, paused)).toEqual([429, { error: 'too_many_requests' }, '540']);
+      expect(await refusing('sign-in', NAME_AND_PASSWORD, { error: 'password_expired' })).toEqual([401, { error: 'password_expired' }, undefined]);
+      for (const [path, payload] of [['sign-in', NAME_AND_PASSWORD], ['sign-in/setup', WITH_SETUP]] as const) {
+        expect(await refusing(path, payload, { error: 'busy' })).toEqual([409, { error: 'busy' }, undefined]);
+      }
+      for (const error of ['invalid_code', 'sign_in_expired']) expect(await refusing('sign-in/setup', WITH_SETUP, { error })).toEqual([401, { error }, undefined]);
       for (const error of ['invalid_code', 'sign_in_expired']) expect(await refusing('sign-in/code', WITH_CODE, { error })).toEqual([401, { error }, undefined]);
       for (const error of ['device_limit', 'device_taken']) expect(await refusing('sign-in/code', WITH_CODE, { error })).toEqual([409, { error }, undefined]);
     });
@@ -255,14 +287,76 @@ describe('device routes (section 26.2)', () => {
         },
       });
       const fault = vi.fn(async () => Promise.reject(new Error(`fault synthetic passphrase 123456 ${SIGN_IN} ${CREDENTIAL}`)));
-      const { app } = await buildApp({ signIn: signInService({ start: fault, finish: fault }), logStream });
-      for (const [path, payload] of [['sign-in', NAME_AND_PASSWORD], ['sign-in/code', WITH_CODE]] as const) {
+      const { app } = await buildApp({ signIn: signInService({ start: fault, finish: fault, connect: fault }), logStream });
+      for (const [path, payload] of [['sign-in', NAME_AND_PASSWORD], ['sign-in/code', WITH_CODE], ['sign-in/setup', WITH_SETUP]] as const) {
         const response = await send(app, path, payload);
         expect(response.statusCode).toBe(500);
         expect(response.json()).toEqual({ error: 'internal_error' });
       }
       expect(lines.length).toBeGreaterThan(0);
       for (const secret of ['synthetic passphrase', '123456', 'dxs1', 'dxc1']) expect(lines.join('\n')).not.toContain(secret);
+    });
+  });
+
+  describe('changing one’s own password on a device', () => {
+    const CHANGE = { credential: CREDENTIAL, password: 'synthetic passphrase', newPassword: 'another synthetic passphrase', code: '123456' };
+    const send = (app: FastifyInstance, payload: unknown, headers: Record<string, string> = {}) =>
+      app.inject({ method: 'POST', url: '/api/device/password', headers: { 'content-type': 'application/json', ...headers }, payload: payload as object });
+
+    it('passes on exactly what was typed, never cached, and reads no session', async () => {
+      const { app, auth, ownPassword } = await buildApp();
+      const response = await send(app, CHANGE, { cookie: SESSION_COOKIE, origin: TEST_TRUSTED_ORIGIN });
+      expect([response.statusCode, response.json()]).toEqual([200, { changed: true }]);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(ownPassword.change).toHaveBeenCalledWith(CHANGE, '127.0.0.1');
+      expect(auth.getSession).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, unknown]>([
+      ['no credential', { ...CHANGE, credential: undefined }],
+      ['an account named in the body', { ...CHANGE, userId: 'user_other' }],
+      ['a paper code', { ...CHANGE, code: 'ABCD-EFGH-JKMN' }],
+      ['no present password', { ...CHANGE, password: '' }],
+      ['a new password that is not text', { ...CHANGE, newPassword: 42 }],
+    ])('refuses %s before anything is checked', async (_label, payload) => {
+      const { app, ownPassword } = await buildApp();
+      const response = await send(app, payload);
+      expect([response.statusCode, response.json()]).toEqual([400, { error: 'invalid_request' }]);
+      expect(ownPassword.change).not.toHaveBeenCalled();
+    });
+
+    it('answers each refusal with its fixed code', async () => {
+      for (const [result, status, body] of [
+        [{ error: 'unauthorized' }, 401, { error: 'unauthorized' }],
+        [{ error: 'invalid_credentials' }, 401, { error: 'invalid_credentials' }],
+        [{ error: 'invalid_code' }, 401, { error: 'invalid_code' }],
+        [{ error: 'owner_not_here' }, 403, { error: 'owner_not_here' }],
+        [{ error: 'busy' }, 409, { error: 'busy' }],
+        [{ error: 'new_password_refused', reason: 'common' }, 400, { error: 'new_password_refused', reason: 'common' }],
+        [{ error: 'too_many_requests', retryAfterSeconds: 540 }, 429, { error: 'too_many_requests' }],
+      ] as const) {
+        const { app } = await buildApp({ ownPassword: { change: vi.fn(async () => ({ ok: false, ...result }) as never) } });
+        const response = await send(app, CHANGE);
+        expect([response.statusCode, response.json()]).toEqual([status, body]);
+        expect(response.headers['retry-after']).toBe('retryAfterSeconds' in result ? '540' : undefined);
+      }
+    });
+
+    it('fails closed on a fault, and never logs a password, the code, or the credential', async () => {
+      const lines: string[] = [];
+      const logStream = new Writable({
+        write(chunk, _encoding, done) {
+          lines.push(String(chunk));
+          done();
+        },
+      });
+      const fault = vi.fn(async () => Promise.reject(new Error(`fault ${JSON.stringify(CHANGE)}`)));
+      const { app } = await buildApp({ ownPassword: { change: fault }, logStream });
+      const response = await send(app, CHANGE);
+      expect([response.statusCode, response.json()]).toEqual([500, { error: 'internal_error' }]);
+      expect(lines.length).toBeGreaterThan(0);
+      for (const secret of ['synthetic passphrase', '123456', 'dxc1']) expect(lines.join('\n')).not.toContain(secret);
     });
   });
 

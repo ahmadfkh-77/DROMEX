@@ -67,6 +67,8 @@ export interface DeviceState {
   currentHash: Buffer;
   previousHash: Buffer | null;
   createdAt: Date;
+  /** When its person last gave password and code on it again, to change their password (DEC-717). */
+  confirmedAt: Date | null;
   lastUsedAt: Date;
   /** When the current credential replaced the previous one. */
   rotatedAt: Date | null;
@@ -193,22 +195,30 @@ export function decidePresentation(state: DeviceState, parsed: ParsedDeviceCrede
   return { kind: 'refuse' };
 }
 
+/** What a device's sign-in time is compared as: the last time its person gave password and code on it. */
+type SignedInDevice = Pick<DeviceState, 'createdAt'> & Partial<Pick<DeviceState, 'confirmedAt'>>;
+
+function signedInAt(device: SignedInDevice): number {
+  return Math.max(device.createdAt.getTime(), device.confirmedAt?.getTime() ?? Number.NEGATIVE_INFINITY);
+}
+
 /**
  * Whether the account a device belongs to may use it now: an active account
  * with MFA complete, and no authenticator replacement, password change, or
- * sign-out-everywhere since the device was registered. Anyone but the Owner
+ * sign-out-everywhere since the device was registered, or confirmed again by
+ * the person who changed their password on it. Anyone but the Owner
  * also needs the staff switch to be on (DEC-717); leaving it out means off. A
  * refusal here changes nothing.
  */
 export function deviceUsableFor(
   principal: Pick<Principal, 'status' | 'isOwner' | 'mfaCompletedAt' | 'credentialsChangedAt' | 'sessionsRevokedAt'> | null,
-  device: Pick<DeviceState, 'createdAt'>,
+  device: SignedInDevice,
   staffAllowed = false,
 ): boolean {
   if (principal === null || principal.status !== 'active') return false;
   if (principal.isOwner !== true && staffAllowed !== true) return false;
   if (!(principal.mfaCompletedAt instanceof Date)) return false;
-  const registered = device.createdAt.getTime();
+  const registered = signedInAt(device);
   if (!Number.isFinite(registered) || registered < principal.mfaCompletedAt.getTime()) return false;
   if (principal.credentialsChangedAt !== null && registered < principal.credentialsChangedAt.getTime()) return false;
   if (principal.sessionsRevokedAt !== null && registered < principal.sessionsRevokedAt.getTime()) return false;
@@ -233,13 +243,15 @@ export type DeviceStopReason =
  */
 export function stopReasonOf(
   principal: Pick<Principal, 'status' | 'mfaCompletedAt' | 'credentialsChangedAt'> | null,
-  device: Pick<DeviceState, 'createdAt'> & { revokedReason: string | null },
+  device: SignedInDevice & { revokedReason: string | null },
 ): DeviceStopReason {
   if (principal?.status === 'disabled') return 'deactivated';
   if (device.revokedReason === 'owner_revoked') return 'removed';
   if (device.revokedReason === 'expired') return 'unused';
   if (device.revokedReason !== null || principal === null) return 'sign_in_again';
-  const registered = device.createdAt.getTime();
+  // Waiting to connect an authenticator again: the Owner reset it, or reactivated the person.
+  if (principal.status === 'pending') return 'authenticator_replaced';
+  const registered = signedInAt(device);
   if (principal.credentialsChangedAt !== null && registered < principal.credentialsChangedAt.getTime()) return 'password_changed';
   if (principal.mfaCompletedAt !== null && registered < principal.mfaCompletedAt.getTime()) return 'authenticator_replaced';
   return 'sign_in_again';

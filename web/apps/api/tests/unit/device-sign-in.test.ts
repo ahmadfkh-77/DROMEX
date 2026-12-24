@@ -17,7 +17,7 @@ const PLACE = '203.0.113.9';
 const DEVICE = { name: 'Rami phone', platform: 'android' as const, heldBy: null, hasRecords: false };
 const ACCOUNT = { id: 'user_rami', name: 'Rami Haddad', isOwner: false };
 
-function setup(overrides: Partial<{ password: unknown; code: unknown; replay: unknown; register: unknown; now: () => number }> = {}) {
+function setup(overrides: Partial<{ password: unknown; code: unknown; replay: unknown; register: unknown; begun: unknown; connected: unknown; expired: boolean; busy: boolean; now: () => number }> = {}) {
   const calls: string[] = [];
   const events: SecurityAuditEvent[] = [];
   const counts = new Map<string, number>();
@@ -46,6 +46,16 @@ function setup(overrides: Partial<{ password: unknown; code: unknown; replay: un
   const identity = {
     checkPassword: answer('password', overrides.password, { kind: 'code_needed' as const, challenge: 'synthetic-challenge', userId: ACCOUNT.id }),
     checkCode: answer('code', overrides.code, 'right' as const),
+    beginAuthenticator: answer('begin', overrides.begun, { uri: 'otpauth://totp/DROMEX:rami?secret=SYNTHETICKEY&issuer=DROMEX' }),
+    connectAuthenticator: answer('connect', overrides.connected, 'right' as const),
+  };
+  const passwords = { expired: answer('expired', undefined, overrides.expired ?? false) };
+  const lock = async <T,>(work: (client: never) => Promise<T>) => {
+    if (overrides.busy) return { held: false as const };
+    calls.push('lock');
+    const value = await work(undefined as never);
+    calls.push('unlock');
+    return { held: true as const, value };
   };
   const replay = { record: answer('replay', overrides.replay, 'accepted' as const) };
   const registry = { register: answer<RegisterResult>('register', overrides.register, { ok: true, credential: 'synthetic-credential', account: ACCOUNT }) };
@@ -53,13 +63,15 @@ function setup(overrides: Partial<{ password: unknown; code: unknown; replay: un
     identity: identity as unknown as DeviceIdentityPort,
     registry,
     replay,
+    passwords,
+    lock,
     ticketKeys: KEYS,
     attempts,
     audit: { record: async (event) => void events.push(event) },
     targetOf: async (address) => (address === 'rami@staff.dromex.invalid' ? ACCOUNT.id : null),
     now: overrides.now ?? (() => NOW),
   } satisfies DeviceSignInDependencies);
-  return { service, calls, events, counts, identity, replay, registry, attempts };
+  return { service, calls, events, counts, identity, replay, registry, attempts, passwords };
 }
 
 async function begin(parts: ReturnType<typeof setup>, name = 'rami'): Promise<string> {
@@ -76,7 +88,7 @@ describe('name and password', () => {
   it('counts the place, then the name, before the password is looked at, and answers with a sealed ticket', async () => {
     const parts = setup();
     const signIn = await begin(parts);
-    expect(parts.calls).toEqual(['count place', 'count name', 'password']);
+    expect(parts.calls).toEqual(['count place', 'count name', 'password', 'expired']);
     expect(openSignInTicket(signIn, KEYS, NOW)).toEqual({
       challenge: 'synthetic-challenge',
       userId: ACCOUNT.id,
@@ -130,6 +142,99 @@ describe('name and password', () => {
     for (let count = 0; count < 10; count += 1) await begin(parts);
     expect(parts.counts.get(`place:${PLACE}`)).toBe(0);
     expect((await parts.service.start({ name: 'rami', password: 'x' }, PLACE)).ok).toBe(false);
+  });
+});
+
+describe('a password the Owner made that nobody used in 72 hours', () => {
+  it('is said only after the right password, gives no ticket, and is logged', async () => {
+    const parts = setup({ expired: true });
+    expect(await parts.service.start({ name: 'rami', password: 'synthetic passphrase' }, PLACE)).toEqual({ ok: false, error: 'password_expired' });
+    expect(logged(parts)).toEqual([['device_sign_in_failed', 'password_expired', ACCOUNT.id]]);
+    // A right password is not held against the address.
+    expect(parts.counts.get(`place:${PLACE}`)).toBe(0);
+
+    for (const kind of ['wrong', 'refused']) {
+      const wrong = setup({ expired: true, password: { kind } });
+      expect(await wrong.service.start({ name: 'rami', password: 'x' }, PLACE)).toEqual({ ok: false, error: 'invalid_credentials' });
+      expect(wrong.passwords.expired).not.toHaveBeenCalled();
+    }
+  });
+
+  it('is refused before an authenticator can be connected with it', async () => {
+    const parts = setup({ expired: true, password: { kind: 'setup_needed', userId: ACCOUNT.id } });
+    expect(await parts.service.start({ name: 'rami', password: 'x' }, PLACE)).toEqual({ ok: false, error: 'password_expired' });
+    expect(parts.identity.beginAuthenticator).not.toHaveBeenCalled();
+  });
+});
+
+describe('the first sign-in, with an authenticator to connect', () => {
+  const NEEDED = { password: { kind: 'setup_needed', userId: ACCOUNT.id } };
+  const connect = (parts: ReturnType<typeof setup>, signIn: string) =>
+    parts.service.connect({ signIn, password: 'synthetic passphrase', code: '123456', device: DEVICE }, PLACE);
+
+  it('gives the key to connect, made while nothing else changes the person, with a ticket that holds no challenge', async () => {
+    const parts = setup(NEEDED);
+    const started = await parts.service.start({ name: 'rami', password: 'synthetic passphrase' }, PLACE);
+    expect(started).toEqual({
+      ok: true,
+      signIn: expect.any(String),
+      setup: { uri: 'otpauth://totp/DROMEX:rami?secret=SYNTHETICKEY&issuer=DROMEX', key: 'SYNTHETICKEY' },
+    });
+    expect(parts.calls).toEqual(['count place', 'count name', 'password', 'expired', 'lock', 'begin', 'unlock']);
+    expect(openSignInTicket((started as { signIn: string }).signIn, KEYS, NOW)).toEqual({
+      challenge: null,
+      userId: ACCOUNT.id,
+      address: 'rami@staff.dromex.invalid',
+      startedAtMs: NOW,
+    });
+  });
+
+  it('checks the count, holds the person, marks the code used, connects, and only then adds the device', async () => {
+    const parts = setup(NEEDED);
+    const signIn = await begin(parts);
+    parts.calls.length = 0;
+    expect(await connect(parts, signIn)).toEqual({ ok: true, credential: 'synthetic-credential', account: ACCOUNT });
+    expect(parts.calls).toEqual(['count name', 'lock', 'replay', 'connect', 'register', 'unlock']);
+    expect(vi.mocked(parts.identity.connectAuthenticator).mock.calls).toEqual([['rami@staff.dromex.invalid', 'synthetic passphrase', '123456', ACCOUNT.id]]);
+    expect(vi.mocked(parts.registry.register).mock.calls).toEqual([[{ userId: ACCOUNT.id, signedInAt: new Date(NOW) }, DEVICE, PLACE]]);
+    expect(parts.counts.has('name:rami@staff.dromex.invalid')).toBe(false);
+  });
+
+  it('never takes a sign-in for the other step', async () => {
+    const setupParts = setup(NEEDED);
+    expect(await finish(setupParts, await begin(setupParts))).toEqual({ ok: false, error: 'sign_in_expired' });
+    expect(setupParts.identity.checkCode).not.toHaveBeenCalled();
+    const codeParts = setup();
+    expect(await connect(codeParts, await begin(codeParts))).toEqual({ ok: false, error: 'sign_in_expired' });
+    expect(codeParts.identity.connectAuthenticator).not.toHaveBeenCalled();
+  });
+
+  it('refuses a wrong or used code, counts it, and starts again when the person may no longer do this', async () => {
+    for (const [options, error, reason] of [
+      [{ connected: 'wrong' }, 'invalid_code', 'invalid_code'],
+      [{ replay: 'replayed' }, 'invalid_code', 'code_replayed'],
+      [{ connected: 'refused' }, 'sign_in_expired', 'not_permitted'],
+      [{ register: { ok: false, error: 'not_permitted' } }, 'sign_in_expired', 'not_permitted'],
+    ] as const) {
+      const parts = setup({ ...NEEDED, ...options });
+      expect(await connect(parts, await begin(parts))).toEqual({ ok: false, error });
+      expect(logged(parts)).toEqual([['device_sign_in_failed', reason, ACCOUNT.id]]);
+      expect(parts.counts.get('name:rami@staff.dromex.invalid')).toBe(2);
+    }
+  });
+
+  it('asks to try again, using up no code, while the Owner is changing the person', async () => {
+    const parts = setup({ ...NEEDED, busy: true });
+    expect(await parts.service.start({ name: 'rami', password: 'x' }, PLACE)).toEqual({ ok: false, error: 'busy' });
+    const free = setup(NEEDED);
+    expect(await connect(parts, await begin(free))).toEqual({ ok: false, error: 'busy' });
+    expect(parts.replay.record).not.toHaveBeenCalled();
+  });
+
+  it('answers as for a wrong password when the person stopped being allowed in between', async () => {
+    const parts = setup({ ...NEEDED, begun: 'refused' });
+    expect(await parts.service.start({ name: 'rami', password: 'x' }, PLACE)).toEqual({ ok: false, error: 'invalid_credentials' });
+    expect(logged(parts)).toEqual([['device_sign_in_failed', 'not_permitted', ACCOUNT.id]]);
   });
 });
 

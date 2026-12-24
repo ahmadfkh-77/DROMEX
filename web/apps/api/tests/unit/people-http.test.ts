@@ -36,11 +36,14 @@ const PERSON: PersonDetail = {
   state: 'waiting',
   createdAt: new Date(NOW).toISOString(),
   firstSignInAt: null,
+  firstSignInDevice: null,
+  passwordUseBy: new Date(NOW + 72 * 3_600_000).toISOString(),
+  passwordExpired: false,
   tickCount: 0,
   allProjects: false,
   permissions: [],
   version: 0,
-  history: [{ kind: 'created', at: new Date(NOW).toISOString(), byName: 'Synthetic Owner', reason: null, change: null }],
+  history: [{ kind: 'created', at: new Date(NOW).toISOString(), byName: 'Synthetic Owner', reason: null, change: null, device: null }],
 };
 
 function peopleService(result: PersonResult = { ok: true, person: PERSON, password: MADE }) {
@@ -53,6 +56,7 @@ function peopleService(result: PersonResult = { ok: true, person: PERSON, passwo
     ),
     create: vi.fn(async (_actor, _input, _address, confirm) => act(confirm)),
     setPassword: vi.fn(async (_actor, _id, _password, _address, confirm) => act(confirm)),
+    resetAuthenticator: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
     deactivate: vi.fn(async (_actor, _id, _reason, _address, confirm) => act(confirm)),
     reactivate: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
     setPermissions: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
@@ -123,9 +127,10 @@ function post(app: FastifyInstance, url: string, payload: unknown, headers: Reco
 
 const get = (app: FastifyInstance, url: string) => app.inject({ method: 'GET', url, headers: { cookie: COOKIE } });
 
-const CHANGES: Array<[string, string, object, 'create' | 'setPassword' | 'deactivate' | 'reactivate' | 'setPermissions']> = [
+const CHANGES: Array<[string, string, object, 'create' | 'setPassword' | 'resetAuthenticator' | 'deactivate' | 'reactivate' | 'setPermissions']> = [
   ['create', PEOPLE, { name: 'Synthetic Person', signInName: 'person' }, 'create'],
   ['new password', `${PEOPLE}/user_person/password`, {}, 'setPassword'],
+  ['reset the authenticator', `${PEOPLE}/user_person/authenticator`, { reason: 'Lost the phone' }, 'resetAuthenticator'],
   ['deactivate', `${PEOPLE}/user_person/deactivate`, { reason: 'Left the company' }, 'deactivate'],
   ['reactivate', `${PEOPLE}/user_person/reactivate`, { reason: 'Came back' }, 'reactivate'],
   ['save permissions', `${PEOPLE}/user_person/permissions`, { version: 0, permissions: ['fuel.view'], allProjects: true, reason: 'Fuel only' }, 'setPermissions'],
@@ -182,6 +187,8 @@ describe('the Owner’s people routes', () => {
     ['create from a list', PEOPLE, []],
     ['new password with another key', `${PEOPLE}/user_person/password`, { newPassword: TYPED }],
     ['new password for somebody named in the body', `${PEOPLE}/user_person/password`, { userId: 'user_other' }],
+    ['authenticator reset without a reason', `${PEOPLE}/user_person/authenticator`, {}],
+    ['authenticator reset with a key to use', `${PEOPLE}/user_person/authenticator`, { reason: 'Why', secret: 'SYNTHETIC' }],
     ['deactivate without a reason', `${PEOPLE}/user_person/deactivate`, {}],
     ['reactivate without a reason', `${PEOPLE}/user_person/reactivate`, { password: TYPED }],
     ['permissions without a version', `${PEOPLE}/user_person/permissions`, { permissions: [], allProjects: false, reason: 'Why' }],
@@ -193,7 +200,7 @@ describe('the Owner’s people routes', () => {
     const response = await post(app, url, body);
     expect([response.statusCode, response.json()]).toEqual([400, { error: 'invalid_request' }]);
     expect(confirmation.consume).not.toHaveBeenCalled();
-    for (const method of ['create', 'setPassword', 'deactivate', 'reactivate', 'setPermissions'] as const) expect(people[method]).not.toHaveBeenCalled();
+    for (const method of ['create', 'setPassword', 'resetAuthenticator', 'deactivate', 'reactivate', 'setPermissions'] as const) expect(people[method]).not.toHaveBeenCalled();
   });
 
   it('passes a typed password on, and asks the server to make one when there is none', async () => {
@@ -217,10 +224,18 @@ describe('the Owner’s people routes', () => {
     ['person_not_deactivated', 409],
     ['changed_elsewhere', 409],
     ['no_change', 409],
+    ['no_authenticator', 409],
   ])('answers %s with %i and nothing else', async (error, status) => {
     const { app } = await build({ people: peopleService({ ok: false, error }) });
     const response = await post(app, `${PEOPLE}/user_person/password`, {});
     expect([response.statusCode, response.json()]).toEqual([status, { error }]);
+  });
+
+  it('says when an authenticator may be reset again', async () => {
+    const retryAt = new Date(NOW + 3_600_000).toISOString();
+    const { app } = await build({ people: peopleService({ ok: false, error: 'authenticator_reset_recently', retryAt }) });
+    const response = await post(app, `${PEOPLE}/user_person/authenticator`, { reason: 'Lost the phone' });
+    expect([response.statusCode, response.json()]).toEqual([409, { error: 'authenticator_reset_recently', retryAt }]);
   });
 
   it('names the fields to correct, and never repeats what was typed', async () => {

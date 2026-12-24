@@ -30,6 +30,11 @@ describe('the sealed sign-in ticket', () => {
     }
   });
 
+  it('carries no challenge while an authenticator is still to be connected', () => {
+    const setup = { ...TICKET, challenge: null };
+    expect(openSignInTicket(sealSignInTicket(setup, [KEY]), [KEY], NOW)).toEqual(setup);
+  });
+
   it('works for ten minutes and not a moment longer', () => {
     const text = sealSignInTicket(TICKET, [KEY]);
     expect(SIGN_IN_TICKET_SECONDS).toBe(600);

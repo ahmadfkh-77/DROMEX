@@ -127,6 +127,11 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   // Signing in on the phone and Windows apps (DEC-717, migration 0017).
   'device_sign_in_failed',
   'device_sign_in_blocked',
+  // A person's own first sign-in, authenticator, and password (DEC-717, migration 0018).
+  'person_set_up',
+  'person_authenticator_reset',
+  'person_own_password_changed',
+  'person_own_password_refused',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

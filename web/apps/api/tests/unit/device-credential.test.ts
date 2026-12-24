@@ -44,6 +44,7 @@ function stateAfter(credentials: string[], overrides: Partial<DeviceState> = {})
     currentHash: hashDeviceCredential(current),
     previousHash: previous === null ? null : hashDeviceCredential(previous),
     createdAt: new Date(NOW - DAY),
+    confirmedAt: null,
     lastUsedAt: new Date(NOW - 60_000),
     rotatedAt: previous === null ? null : new Date(NOW - 60_000),
     revokedAt: null,
@@ -217,6 +218,22 @@ describe('who may use a device', () => {
       expect(stopReasonOf(owner, { ...held, revokedReason })).toBe('sign_in_again');
     }
     expect(stopReasonOf(null, held)).toBe('sign_in_again');
+    // The Owner reset the authenticator, or reactivated the person: they connect one again.
+    expect(stopReasonOf({ ...owner, status: 'pending', mfaCompletedAt: null }, held)).toBe('authenticator_replaced');
+    expect(stopReasonOf({ ...owner, status: 'pending', mfaCompletedAt: null }, { ...held, revokedReason: 'owner_revoked' })).toBe('removed');
+  });
+
+  it('keeps the one device a person changed their password on, and no other (DEC-717)', () => {
+    const changedAt = new Date(NOW - 1000);
+    const changed = { ...owner, credentialsChangedAt: changedAt, sessionsRevokedAt: changedAt };
+    expect(deviceUsableFor(changed, { ...device, confirmedAt: changedAt })).toBe(true);
+    expect(deviceUsableFor(changed, { ...device, confirmedAt: null })).toBe(false);
+    expect(deviceUsableFor(changed, { ...device, confirmedAt: new Date(NOW - 1001) })).toBe(false);
+    // A later change stops it like any other, and says why.
+    const again = { ...changed, credentialsChangedAt: new Date(NOW) };
+    expect(deviceUsableFor(again, { ...device, confirmedAt: changedAt })).toBe(false);
+    expect(stopReasonOf(again, { ...device, confirmedAt: changedAt, revokedReason: null })).toBe('password_changed');
+    expect(stopReasonOf(changed, { ...device, confirmedAt: changedAt, revokedReason: null })).toBe('sign_in_again');
   });
 
   it('refuses a device registered before the authenticator was replaced, the password changed, or every session was ended', () => {

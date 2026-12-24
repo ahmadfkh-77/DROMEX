@@ -39,6 +39,7 @@ const STATUS: Record<PersonRefusalCode, number> = {
   invalid_reason: 400,
   person_deactivated: 409,
   person_not_deactivated: 409,
+  no_authenticator: 409,
   changed_elsewhere: 409,
   no_change: 409,
 };
@@ -111,6 +112,7 @@ export function registerPeopleRoutes(app: FastifyInstance, { people, confirmatio
     if (result.ok) return reply.code(success).send({ person: result.person, password: result.password });
     if (result.error === 'invalid_input') return reply.code(400).send({ error: result.error, fields: result.fields });
     if (result.error === 'invalid_permissions') return reply.code(400).send({ error: result.error, problem: result.problem });
+    if (result.error === 'authenticator_reset_recently') return reply.code(409).send({ error: result.error, retryAt: result.retryAt });
     if (result.error === 'forbidden') return reply.code(403).send(FORBIDDEN);
     return reply.code(STATUS[result.error]).send({ error: result.error });
   }
@@ -154,6 +156,13 @@ export function registerPeopleRoutes(app: FastifyInstance, { people, confirmatio
     const password = body === null ? undefined : passwordOf(body);
     if (password === undefined) return reply.code(400).send(INVALID_REQUEST);
     return send(reply, await people.setPassword(actor, request.params.userId, password, address, confirm));
+  });
+
+  route('POST', `${OWNER_PEOPLE_PATH}/:userId/authenticator`, async (request, reply, { actor, address, confirm }) => {
+    const body = read(request.body, ['reason'], ['password']);
+    const password = body === null ? undefined : passwordOf(body);
+    if (body === null || password === undefined) return reply.code(400).send(INVALID_REQUEST);
+    return send(reply, await people.resetAuthenticator(actor, request.params.userId, { reason: body['reason'], password }, address, confirm));
   });
 
   route('POST', `${OWNER_PEOPLE_PATH}/:userId/deactivate`, async (request, reply, { actor, address, confirm }) => {

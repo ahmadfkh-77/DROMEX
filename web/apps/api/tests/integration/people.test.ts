@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { createAdminAccountService } from '../../src/accounts/admin-accounts.ts';
 import { createPeopleService, type PeopleDependencies, type PersonDetail, type PersonResult } from '../../src/accounts/people.ts';
+import { createPersonAuthenticator } from '../../src/accounts/person-authenticator.ts';
 import { createPersonIdentity } from '../../src/accounts/person-identity.ts';
 import { createSessionControl } from '../../src/accounts/session-control.ts';
 import type { AuthSettings } from '../../src/auth/config.ts';
@@ -47,11 +48,13 @@ const actor = () => ({ userId: owner.id, name: owner.name });
 const freshName = () => `person${(counter += 1)}`;
 
 function service(overrides: Partial<PeopleDependencies> = {}) {
+  const auth = fixtureAuth(pool, settings);
   return createPeopleService({
     pool,
     settings,
     audit: createSecurityAudit(pool),
-    sessions: createSessionControl(fixtureAuth(pool, settings)),
+    sessions: createSessionControl(auth),
+    authenticators: createPersonAuthenticator(auth),
     ...overrides,
   });
 }
@@ -87,7 +90,7 @@ async function principal(userId: string) {
   )[0]!;
 }
 
-/** The first sign-in with an authenticator is a later step (section 27.3), so a test completes it here. */
+/** Makes a person active directly. The real first sign-in is in person-sign-in.test.ts. */
 async function firstSignIn(person: PersonDetail, password = TYPED): Promise<EnrolledUser> {
   await pool.query(`UPDATE dromex_principal SET status = 'active', mfa_completed_at = CURRENT_TIMESTAMP WHERE user_id = $1`, [person.userId]);
   return enrollSyntheticMfa(pool, settings, {
@@ -300,7 +303,7 @@ describe('a new password', () => {
 });
 
 describe('deactivating and reactivating', () => {
-  it('ends a working person’s access at once, keeps everything, and brings them back with a new password', async () => {
+  it('ends a working person’s access at once, keeps everything, and brings them back with a new password and no authenticator (DEC-584)', async () => {
     const { person } = await make();
     const enrolled = await firstSignIn(person);
     await storedSessionFor(pool, settings, enrolled);
@@ -313,11 +316,12 @@ describe('deactivating and reactivating', () => {
     await expect(storedSessionFor(pool, settings, enrolled)).rejects.toThrow();
 
     const on = done(await service().reactivate(actor(), person.userId, { reason: BACK, password: OTHER }, ADDRESS, yes));
-    expect(on).toMatchObject({ password: null, person: { state: 'active' } });
+    expect(on).toMatchObject({ password: null, person: { state: 'waiting' } });
     expect(on.person.history.map((entry) => entry.kind)).toEqual(['reactivated', 'deactivated', 'created']);
     expect(await passwordIs(person.userId, OTHER)).toBe(true);
     expect(await passwordIs(person.userId, TYPED)).toBe(false);
-    expect((await principal(person.userId)).mfa_completed_at).not.toBeNull();
+    expect(await principal(person.userId)).toMatchObject({ status: 'pending', mfa_completed_at: null });
+    expect(await count('"twoFactor"', '"userId" = $1', [person.userId])).toBe(0);
     expect((await newEvents()).slice(-2)).toEqual([
       { event_type: 'person_deactivated', outcome: 'success', reason: null, target_user_id: person.userId },
       { event_type: 'person_reactivated', outcome: 'success', reason: null, target_user_id: person.userId },
@@ -470,6 +474,7 @@ describe('who may do this, and to whom', () => {
       expect(await people.detail(other, person.userId)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.create(other, { name: 'Somebody', signInName: freshName(), password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.setPassword(other, person.userId, null, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
+      expect(await people.resetAuthenticator(other, person.userId, { reason: REASON, password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.deactivate(other, person.userId, REASON, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.reactivate(other, person.userId, { reason: REASON, password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.setPermissions(other, person.userId, { version: 0, permissions: ['fuel.view'], allProjects: true, reason: REASON }, ADDRESS, confirm)).toEqual({
@@ -479,7 +484,7 @@ describe('who may do this, and to whom', () => {
     }
     expect(confirm).not.toHaveBeenCalled();
     const refused = (await events()).slice(started);
-    expect(refused).toHaveLength(14);
+    expect(refused).toHaveLength(16);
     for (const event of refused) expect(event).toMatchObject({ event_type: 'person_change_refused', outcome: 'failure', reason: 'forbidden' });
     expect(await passwordIs(person.userId, TYPED)).toBe(true);
   });

@@ -13,8 +13,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 export const SIGN_IN_TICKET_SECONDS = 10 * 60;
 
 export interface SignInTicket {
-  /** Better Auth's challenge, for the server's own use only. */
-  challenge: string;
+  /** Better Auth's challenge, for the server's own use only. `null` while an authenticator is still to be connected. */
+  challenge: string | null;
   userId: string;
   /** The address the attempts are counted under. */
   address: string;

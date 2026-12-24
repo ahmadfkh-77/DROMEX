@@ -11,6 +11,8 @@ import { createResetIdentity, type ResetIdentityPort } from '../password-reset/r
 import { comparePermissions, readPermissions, type PermissionError, type PermissionSet } from '../permissions/permissions.ts';
 import { parseStatusChangeReason } from './account-reason.ts';
 import type { SessionControlPort } from './admin-accounts.ts';
+import { unusedPasswordOf } from './password-use.ts';
+import type { PersonAuthenticatorPort } from './person-authenticator.ts';
 import { createPersonIdentity, type PersonIdentityPort } from './person-identity.ts';
 import {
   checkTypedPassword,
@@ -19,34 +21,37 @@ import {
   readNewPerson,
   type PersonInputErrors,
 } from './person-input.ts';
+import { createPersonLock } from './person-lock.ts';
+import { endPersonAccess, recordPassword, type PersonStatus } from './person-records.ts';
 
 /**
  * The people whose accounts the Owner creates (DEC-716, section 27): create,
- * list, set a new password, deactivate, reactivate, and save what they may do.
+ * list, set a new password, reset a lost authenticator, deactivate, reactivate,
+ * and save what they may do.
  *
  * **Every change** is made by the active, MFA-complete Owner, checked here as
  * well as by the route (DEC-428), and needs a fresh password-and-code
  * confirmation. The confirmation is used up only after everything that could
  * refuse the change was checked, so a typing mistake costs no code.
  *
- * **One change at a time.** Better Auth saves an identity or a password on its
- * own connection, in its own transaction, so no single transaction covers a
- * change. A database lock held for the whole change keeps two changes from
- * interleaving; the second is refused as `busy`.
+ * **One change at a time** (person-lock.ts); a second one is refused as `busy`.
  *
  * **An interruption fails closed.** Creating reserves the name, then makes the
  * identity, then the DROMEX principal; an identity without a principal is
  * refused by every gate, and trying the same name again finishes it. Setting a
- * password ends every session before the write. Reactivating writes the
- * password while the person is still deactivated.
+ * password ends every session before the write. Resetting an authenticator
+ * deactivates the person first, and both it and reactivating remove the
+ * authenticator and write the password while the person is still deactivated.
+ * If a reset stops half way, the Owner reactivates them.
  *
  * **Passwords** are never stored readable, logged, or audited. One the server
  * made is returned once, by the call that made it. One the Owner typed is
  * never sent back.
  *
- * A created person is `pending` until a first sign-in with MFA. No gate admits
- * a pending principal and the website admits the Owner only (DEC-703), so an
- * account made here opens nothing yet.
+ * A created person is `pending` until they sign in on a device and connect an
+ * authenticator (device-sign-in.ts), and again after a reset or a
+ * reactivation (DEC-584). No gate admits a pending principal, and the website
+ * admits the Owner only (DEC-703).
  */
 
 export type PersonState = 'waiting' | 'active' | 'deactivated';
@@ -58,17 +63,33 @@ export interface PersonSummary {
   state: PersonState;
   createdAt: string;
   firstSignInAt: string | null;
+  /** The device it was completed on. */
+  firstSignInDevice: string | null;
+  /** By when a password the Owner made must be used, or `null` once it was, or when the person chose their own. */
+  passwordUseBy: string | null;
+  passwordExpired: boolean;
   tickCount: number;
   allProjects: boolean;
 }
 
 export interface PersonHistoryEntry {
-  kind: 'created' | 'password_reset' | 'deactivated' | 'reactivated' | 'permissions_changed';
+  kind:
+    | 'created'
+    | 'password_reset'
+    | 'authenticator_reset'
+    | 'first_sign_in'
+    | 'authenticator_connected'
+    | 'own_password'
+    | 'deactivated'
+    | 'reactivated'
+    | 'permissions_changed';
   at: string;
   byName: string;
   reason: string | null;
   /** For `permissions_changed` only: the keys given and taken away, and the project choice if it changed. */
   change: { added: string[]; removed: string[]; allProjects: boolean | null } | null;
+  /** The name of the device it was done on, for what the person did themselves. */
+  device: string | null;
 }
 
 export interface PersonDetail extends PersonSummary, PermissionSet {
@@ -88,6 +109,8 @@ export type PersonRefusalCode =
   | 'invalid_reason'
   | 'person_deactivated'
   | 'person_not_deactivated'
+  /** Nothing to reset: they have yet to connect one. */
+  | 'no_authenticator'
   | 'changed_elsewhere'
   | 'no_change';
 
@@ -95,6 +118,8 @@ export type PersonResult =
   /** `password` is the one the server just made, or `null`. Shown once; it cannot be read again. */
   | { ok: true; person: PersonDetail; password: string | null }
   | { ok: false; error: PersonRefusalCode }
+  /** `retryAt`: when it may be done again (DEC-496). */
+  | { ok: false; error: 'authenticator_reset_recently'; retryAt: string }
   | { ok: false; error: 'invalid_input'; fields: PersonInputErrors }
   | { ok: false; error: 'invalid_permissions'; problem: PermissionError };
 
@@ -117,6 +142,14 @@ export interface PeopleService {
     actor: SecurityAuditActor,
     userId: string,
     password: string | null,
+    clientAddress: string | null,
+    confirm: ConfirmChange,
+  ): Promise<PersonResult>;
+  /** Also gives a new password. At most once in 24 hours for each person. */
+  resetAuthenticator(
+    actor: SecurityAuditActor,
+    userId: string,
+    input: { reason: unknown; password: string | null },
     clientAddress: string | null,
     confirm: ConfirmChange,
   ): Promise<PersonResult>;
@@ -149,6 +182,7 @@ export interface PeopleDependencies {
   audit: SecurityAudit;
   settings: AuthSettings;
   sessions: Pick<SessionControlPort, 'revokeAllSessions'>;
+  authenticators: PersonAuthenticatorPort;
   /** Told only the class of a cleanup failure. */
   onCleanupError?: (errorName: string) => void;
   /** Test seams: production builds both from the settings. */
@@ -159,7 +193,7 @@ export interface PeopleDependencies {
 const USER_ID = /^[A-Za-z0-9_-]{1,255}$/;
 const LIST_LIMIT = 500;
 const HISTORY_LIMIT = 200;
-const CHANGE_LOCK = `hashtextextended('dromex_person_change', 0)`;
+const AUTHENTICATOR_RESET_HOURS = 24;
 
 /** Refusals worth a line in the log. The rest are the Owner's own typing mistakes. */
 const AUDITED_REFUSALS = new Set<PersonRefusalCode>(['forbidden', 'confirmation_required', 'owner_protected']);
@@ -180,41 +214,71 @@ interface PersonRow {
   user_id: string;
   name: string;
   sign_in_name: string;
-  status: 'pending' | 'active' | 'disabled';
+  status: PersonStatus;
   completed_at: Date;
-  mfa_completed_at: Date | null;
+  first_used_at: Date | null;
+  first_device: string | null;
+  use_by: Date | null;
+  use_by_passed: boolean | null;
   version: number;
   all_projects: boolean;
   permissions: string[];
 }
 
 const PERSON = `
-  SELECT d.user_id, u.name, d.sign_in_name, p.status, d.completed_at, p.mfa_completed_at,
+  SELECT d.user_id, u.name, d.sign_in_name, p.status, d.completed_at,
+         f.used_at AS first_used_at, f.device AS first_device, unused.use_by, unused.use_by < clock_timestamp() AS use_by_passed,
          COALESCE(s.version, 0) AS version, COALESCE(s.all_projects, FALSE) AS all_projects,
          COALESCE(s.permissions, '{}') AS permissions
     FROM dromex_person d
     JOIN "user" u ON u.id = d.user_id
     JOIN dromex_principal p ON p.user_id = d.user_id
-    LEFT JOIN dromex_person_permission_set s ON s.user_id = d.user_id`;
+    LEFT JOIN dromex_person_permission_set s ON s.user_id = d.user_id
+    LEFT JOIN LATERAL (
+      SELECT used.used_at, device.name AS device
+        FROM dromex_person_password_change made
+        JOIN dromex_person_password_use used ON used.change_id = made.id
+        JOIN dromex_device device ON device.id = used.device_id
+       WHERE made.user_id = d.user_id
+       ORDER BY made.id LIMIT 1) f ON TRUE
+    LEFT JOIN LATERAL (${unusedPasswordOf('d.user_id')}) unused ON TRUE`;
 
-/** A reactivation also sets a password; it is one entry, from the status change that carries the reason. */
+/**
+ * A reactivation and an authenticator reset also set a password: each is one
+ * entry, from the row that carries the reason. The first use of a password is
+ * the person's own: their first sign-in, or an authenticator connected again.
+ */
 const HISTORY = `
-  SELECT h.kind, h.at, u.name AS by_name, h.reason,
+  SELECT h.kind, h.at, u.name AS by_name, h.reason, h.device,
          h.permissions_before, h.permissions_after, h.all_projects_before, h.all_projects_after
     FROM (
-      SELECT CASE kind WHEN 'created' THEN 'created' ELSE 'password_reset' END AS kind,
-             changed_at AS at, changed_by_user_id AS by_id, NULL AS reason, 0 AS source, id,
+      SELECT CASE kind WHEN 'created' THEN 'created' WHEN 'own' THEN 'own_password' ELSE 'password_reset' END AS kind,
+             changed_at AS at, changed_by_user_id AS by_id, NULL AS reason, NULL AS device, 0 AS source, id,
              NULL::text[] AS permissions_before, NULL::text[] AS permissions_after,
              NULL::boolean AS all_projects_before, NULL::boolean AS all_projects_after
         FROM dromex_person_password_change
-       WHERE user_id = $1 AND kind <> 'reactivated'
+       WHERE user_id = $1 AND kind IN ('created', 'reset', 'own')
       UNION ALL
       SELECT CASE action WHEN 'disabled' THEN 'deactivated' ELSE 'reactivated' END,
-             changed_at, changed_by_user_id, reason, 1, id, NULL, NULL, NULL, NULL
+             changed_at, changed_by_user_id, reason, NULL, 1, id, NULL, NULL, NULL, NULL
         FROM dromex_account_status_change
        WHERE user_id = $1
       UNION ALL
-      SELECT 'permissions_changed', changed_at, changed_by_user_id, reason, 2, id,
+      SELECT 'authenticator_reset', changed_at, changed_by_user_id, reason, NULL, 3, id, NULL, NULL, NULL, NULL
+        FROM dromex_person_authenticator_reset
+       WHERE user_id = $1
+      UNION ALL
+      SELECT CASE WHEN uses.nth = 1 THEN 'first_sign_in' ELSE 'authenticator_connected' END,
+             uses.used_at, $1, NULL, uses.device, 4, uses.change_id, NULL, NULL, NULL, NULL
+        FROM (SELECT used.change_id, used.used_at, used.authenticator_connected, device.name AS device,
+                     row_number() OVER (ORDER BY used.change_id) AS nth
+                FROM dromex_person_password_change made
+                JOIN dromex_person_password_use used ON used.change_id = made.id
+                JOIN dromex_device device ON device.id = used.device_id
+               WHERE made.user_id = $1) uses
+       WHERE uses.nth = 1 OR uses.authenticator_connected
+      UNION ALL
+      SELECT 'permissions_changed', changed_at, changed_by_user_id, reason, NULL, 2, id,
              permissions_before, permissions_after, all_projects_before, all_projects_after
         FROM dromex_person_permission_change
        WHERE user_id = $1
@@ -230,7 +294,11 @@ function summaryOf(row: PersonRow): PersonSummary {
     signInName: row.sign_in_name,
     state: row.status === 'disabled' ? 'deactivated' : row.status === 'active' ? 'active' : 'waiting',
     createdAt: row.completed_at.toISOString(),
-    firstSignInAt: row.mfa_completed_at === null ? null : row.mfa_completed_at.toISOString(),
+    firstSignInAt: row.first_used_at?.toISOString() ?? null,
+    firstSignInDevice: row.first_device,
+    // A deactivated person gets a new password when they come back.
+    passwordUseBy: row.status === 'disabled' ? null : (row.use_by?.toISOString() ?? null),
+    passwordExpired: row.status !== 'disabled' && row.use_by_passed === true,
     tickCount: row.permissions.length,
     allProjects: row.all_projects,
   };
@@ -241,6 +309,7 @@ interface HistoryRow {
   at: Date;
   by_name: string;
   reason: string | null;
+  device: string | null;
   permissions_before: string[] | null;
   permissions_after: string[] | null;
   all_projects_before: boolean | null;
@@ -256,13 +325,15 @@ function historyOf(entry: HistoryRow): PersonHistoryEntry {
     );
     change = { added, removed, allProjects: entry.all_projects_before === entry.all_projects_after ? null : entry.all_projects_after };
   }
-  return { kind: entry.kind, at: entry.at.toISOString(), byName: entry.by_name, reason: entry.reason, change };
+  return { kind: entry.kind, at: entry.at.toISOString(), byName: entry.by_name, reason: entry.reason, change, device: entry.device };
 }
 
 export function createPeopleService(deps: PeopleDependencies): PeopleService {
-  const { pool, audit, sessions } = deps;
+  const { pool, audit, sessions, authenticators } = deps;
   if (typeof audit?.record !== 'function') throw new Error('Managing people requires the security audit.');
   if (typeof sessions?.revokeAllSessions !== 'function') throw new Error('Managing people requires the session control port.');
+  if (typeof authenticators?.remove !== 'function') throw new Error('Managing people requires the authenticator port.');
+  const lock = createPersonLock(pool);
   const identity = deps.identity ?? createPersonIdentity(deps.settings, pool);
   const passwords = deps.passwords ?? createResetIdentity(deps.settings, pool);
 
@@ -327,42 +398,6 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
     };
   }
 
-  /**
-   * Ends every session of a person, as every gate reads it. The API clock, not
-   * the database's: a session's creation time comes from the same clock
-   * (DEC-487 (3)).
-   */
-  async function endSessions(
-    client: PoolClient,
-    userId: string,
-    change: { status?: PersonRow['status']; password?: boolean } = {},
-  ): Promise<void> {
-    const { rowCount } = await client.query(
-      `UPDATE dromex_principal
-          SET status = COALESCE($3, status),
-              sessions_revoked_at = GREATEST(COALESCE(sessions_revoked_at, '-infinity'), $2::timestamptz),
-              credentials_changed_at = CASE WHEN $4 THEN GREATEST(COALESCE(credentials_changed_at, '-infinity'), $2::timestamptz)
-                                            ELSE credentials_changed_at END,
-              updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = $1`,
-      [userId, new Date(), change.status ?? null, change.password === true],
-    );
-    if (rowCount !== 1) throw new Error('The principal to change does not exist.');
-  }
-
-  async function recordPassword(
-    client: PoolClient,
-    actor: SecurityAuditActor,
-    userId: string,
-    kind: 'created' | 'reset' | 'reactivated',
-  ): Promise<void> {
-    await client.query(`INSERT INTO dromex_person_password_change (user_id, kind, changed_by_user_id) VALUES ($1, $2, $3)`, [
-      userId,
-      kind,
-      actor.userId,
-    ]);
-  }
-
   async function recordStatus(
     client: PoolClient,
     actor: SecurityAuditActor,
@@ -394,22 +429,14 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
     work: (client: PoolClient, began: (target: string | null) => void) => Promise<PersonResult>,
   ): Promise<PersonResult> {
     let started: { target: string | null } | null = null;
-    const client = await pool.connect();
-    let broken = false;
     try {
-      const { rows } = await client.query<{ held: boolean }>(`SELECT pg_try_advisory_lock(${CHANGE_LOCK}) AS held`);
-      if (rows[0]?.held !== true) return { ok: false, error: 'busy' };
-      try {
+      const changed = await lock(async (client) => {
         await requireOwner(client, actor);
-        return await work(client, (id) => {
+        return work(client, (id) => {
           started = { target: id };
         });
-      } finally {
-        // A connection that could not unlock is closed, which releases the lock.
-        await client.query(`SELECT pg_advisory_unlock(${CHANGE_LOCK})`).catch(() => {
-          broken = true;
-        });
-      }
+      });
+      return changed.held ? changed.value : { ok: false, error: 'busy' };
     } catch (error) {
       if (error instanceof Refusal) {
         if (AUDITED_REFUSALS.has(error.code)) {
@@ -429,8 +456,6 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
           .catch(() => undefined);
       }
       throw error;
-    } finally {
-      client.release(broken);
     }
   }
 
@@ -531,7 +556,7 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
             [signInName, userId],
           );
           if (rowCount !== 1) throw new Error('The reserved sign-in name was not completed.');
-          await recordPassword(client, actor, userId, 'created');
+          await recordPassword(client, userId, 'created', actor.userId);
           await audit.record(event('person_created', actor, clientAddress, { targetUserId: userId }), client);
         });
         return done(client, userId, made);
@@ -549,13 +574,58 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
         await requireConfirmed(confirm, userId);
 
         began(userId);
-        await transaction(client, () => endSessions(client, userId));
+        await transaction(client, () => endPersonAccess(client, userId));
+        // Waiting for a first sign-in: one connected half way must not outlive the password it was connected with.
+        if (person.status === 'pending') await authenticators.remove(userId);
         await writePassword({ userId, signInName: person.sign_in_name }, typed ?? made!);
         await transaction(client, async () => {
           // Again: a session begun with the old password during the write ends too.
-          await endSessions(client, userId, { password: true });
-          await recordPassword(client, actor, userId, 'reset');
+          await endPersonAccess(client, userId, { password: true });
+          await recordPassword(client, userId, 'reset', actor.userId);
           await audit.record(event('person_password_changed', actor, clientAddress, { targetUserId: userId }), client);
+        });
+        await cleanUp(actor, userId, clientAddress);
+        return done(client, userId, made);
+      });
+    },
+
+    async resetAuthenticator(actor, userId, input, clientAddress, confirm) {
+      const reason = parseStatusChangeReason(input.reason);
+      if (reason === null) return { ok: false, error: 'invalid_reason' };
+      const wrong = checkTypedPassword(input.password);
+      if (wrong !== null) return { ok: false, error: 'invalid_input', fields: { password: wrong } };
+      const made = input.password === null ? makePersonPassword() : null;
+
+      return change(actor, clientAddress, async (client, began) => {
+        const person = await target(client, actor, userId);
+        if (person.status === 'disabled') throw new Refusal('person_deactivated');
+        if (person.status === 'pending') throw new Refusal('no_authenticator');
+        const { rows } = await client.query<{ retry_at: Date }>(
+          `SELECT max(changed_at) + interval '${AUTHENTICATOR_RESET_HOURS} hours' AS retry_at
+             FROM dromex_person_authenticator_reset
+            WHERE user_id = $1
+           HAVING max(changed_at) + interval '${AUTHENTICATOR_RESET_HOURS} hours' > clock_timestamp()`,
+          [userId],
+        );
+        if (rows[0] !== undefined) return { ok: false, error: 'authenticator_reset_recently', retryAt: rows[0].retry_at.toISOString() };
+        await requireConfirmed(confirm, userId);
+
+        began(userId);
+        await transaction(client, async () => {
+          await endPersonAccess(client, userId, { status: 'disabled', withoutAuthenticator: true });
+          await client.query(`INSERT INTO dromex_person_authenticator_reset (user_id, reason, changed_by_user_id) VALUES ($1, $2, $3)`, [
+            userId,
+            reason,
+            actor.userId,
+          ]);
+        });
+        // Deactivated from here: if this stops half way, nobody can sign in, and the Owner reactivates the person.
+        await authenticators.remove(userId);
+        await writePassword({ userId, signInName: person.sign_in_name }, input.password ?? made!);
+        await transaction(client, async () => {
+          await endPersonAccess(client, userId, { status: 'pending', password: true });
+          await recordPassword(client, userId, 'authenticator_reset', actor.userId);
+          await audit.record(event('person_authenticator_reset', actor, clientAddress, { targetUserId: userId }), client);
         });
         await cleanUp(actor, userId, clientAddress);
         return done(client, userId, made);
@@ -577,7 +647,7 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
             `SELECT count(*)::int AS n FROM "session" WHERE "userId" = $1 AND "expiresAt" > CURRENT_TIMESTAMP`,
             [userId],
           );
-          await endSessions(client, userId, { status: 'disabled' });
+          await endPersonAccess(client, userId, { status: 'disabled' });
           const accountChangeId = await recordStatus(client, actor, userId, 'disabled', reason);
           await audit.record(
             event('person_deactivated', actor, clientAddress, { targetUserId: userId, accountChangeId, revokedSessionCount: rows[0]!.n }),
@@ -603,10 +673,13 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
 
         began(userId);
         // Still deactivated here: if this stops half way, nobody can sign in.
+        // They connect an authenticator again, whatever they had before (DEC-584).
+        await transaction(client, () => endPersonAccess(client, userId, { withoutAuthenticator: true }));
+        await authenticators.remove(userId);
         await writePassword({ userId, signInName: person.sign_in_name }, input.password ?? made!);
         await transaction(client, async () => {
-          await endSessions(client, userId, { status: person.mfa_completed_at === null ? 'pending' : 'active', password: true });
-          await recordPassword(client, actor, userId, 'reactivated');
+          await endPersonAccess(client, userId, { status: 'pending', password: true });
+          await recordPassword(client, userId, 'reactivated', actor.userId);
           const accountChangeId = await recordStatus(client, actor, userId, 'enabled', reason);
           await audit.record(event('person_reactivated', actor, clientAddress, { targetUserId: userId, accountChangeId }), client);
         });
@@ -647,7 +720,7 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
             [userId, version, person.permissions, after.permissions, person.all_projects, after.allProjects, reason, actor.userId],
           );
           // DEC-427: taking something away takes effect now, not at the next expiry.
-          if (difference.takesAway) await endSessions(client, userId);
+          if (difference.takesAway) await endPersonAccess(client, userId);
           await audit.record(event('person_permissions_changed', actor, clientAddress, { targetUserId: userId }), client);
         });
         if (difference.takesAway) await cleanUp(actor, userId, clientAddress);

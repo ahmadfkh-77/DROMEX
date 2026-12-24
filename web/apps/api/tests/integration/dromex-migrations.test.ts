@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -579,6 +579,7 @@ describe('DROMEX migration mechanism', () => {
           WHERE table_schema = 'public' AND table_name = 'dromex_device' ORDER BY column_name`,
       );
       expect(rows.map((row) => row.column_name)).toEqual([
+        'confirmed_at',
         'created_at',
         'credential_generation',
         'current_credential_hash',
@@ -707,6 +708,101 @@ describe('DROMEX migration mechanism', () => {
       );
     for (const reason of ['owner_revoked', 'credential_reuse', 'expired', 'registration_incomplete', 'signed_out']) await add(reason);
     await expect(add('forgotten')).rejects.toThrow(/dromex_device_revoked_reason_check/);
+  });
+
+  it('applies 0018 over 0017, and a second time, changing no person, password entry, device, or log entry', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0017'));
+    for (const id of ['kept_owner', 'kept_person']) await seedUser(pool, id);
+    await pool.query(`INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) VALUES ('kept', 'kept_person', 'kept_owner', CURRENT_TIMESTAMP)`);
+    await pool.query(`INSERT INTO dromex_person_password_change (user_id, kind, changed_by_user_id) VALUES ('kept_person', 'created', 'kept_owner'), ('kept_person', 'reset', 'kept_owner')`);
+    await pool.query(
+      `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash) VALUES ('kept_person', 'android', 'Kept phone', 1, sha256('kept'))`,
+    );
+    await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('person_created', 'success', 'kept_person')`);
+    const snapshot = async () => ({
+      people: (await pool.query(`SELECT * FROM dromex_person`)).rows,
+      passwords: (await pool.query(`SELECT * FROM dromex_person_password_change ORDER BY id`)).rows,
+      devices: (await pool.query(`SELECT id, user_id, name, credential_generation, created_at, last_used_at, revoked_at FROM dromex_device`)).rows,
+      audit: (await pool.query(`SELECT * FROM dromex_audit_event ORDER BY id`)).rows,
+    });
+    const before = await snapshot();
+
+    expect((await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0018'))).applied).toEqual(['0018']);
+    await pool.query(migrations.find((migration) => migration.id === '0018')!.sql);
+
+    expect(await snapshot()).toEqual(before);
+    expect((await pool.query(`SELECT 1 FROM dromex_device WHERE confirmed_at IS NOT NULL`)).rowCount).toBe(0);
+  });
+
+  describe('0018: a person’s own sign-in (DEC-717)', () => {
+    const refusedByCheck = /check constraint/i;
+    let deviceId: string;
+    let changeId: string;
+
+    beforeEach(async () => {
+      await applyMigrations(pool, await loadDromexMigrations());
+      for (const id of ['the_owner', 'the_person']) await seedUser(pool, id);
+      await pool.query(`INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) VALUES ('person', 'the_person', 'the_owner', CURRENT_TIMESTAMP)`);
+      changeId = (await pool.query<{ id: string }>(`INSERT INTO dromex_person_password_change (user_id, kind, changed_by_user_id) VALUES ('the_person', 'created', 'the_owner') RETURNING id::text`)).rows[0]!.id;
+      deviceId = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash) VALUES ('the_person', 'android', 'Phone', 1, sha256('one')) RETURNING id::text`,
+        )
+      ).rows[0]!.id;
+    });
+
+    it('keeps apart a password the Owner made and one the person chose', async () => {
+      const add = (kind: string, by: string) => pool.query(`INSERT INTO dromex_person_password_change (user_id, kind, changed_by_user_id) VALUES ('the_person', $1, $2)`, [kind, by]);
+      for (const kind of ['created', 'reset', 'reactivated', 'authenticator_reset']) {
+        await add(kind, 'the_owner');
+        await expect(add(kind, 'the_person')).rejects.toThrow(refusedByCheck);
+      }
+      await add('own', 'the_person');
+      await expect(add('own', 'the_owner')).rejects.toThrow(refusedByCheck);
+      await expect(add('borrowed', 'the_owner')).rejects.toThrow(refusedByCheck);
+    });
+
+    it('records the first use of a password once, and never changes or deletes it', async () => {
+      const use = () => pool.query(`INSERT INTO dromex_person_password_use (change_id, device_id, authenticator_connected) VALUES ($1, $2, TRUE)`, [changeId, deviceId]);
+      await use();
+      await expect(use()).rejects.toThrow(/duplicate key/);
+      for (const sql of [
+        `UPDATE dromex_person_password_use SET authenticator_connected = FALSE`,
+        `DELETE FROM dromex_person_password_use`,
+        `TRUNCATE dromex_person_password_use`,
+      ]) {
+        await expect(pool.query(sql)).rejects.toThrow(/never changed or deleted/);
+      }
+    });
+
+    it('records an authenticator reset with a reason, by somebody else, and never changes or deletes it', async () => {
+      const reset = (reason: string, by = 'the_owner') =>
+        pool.query(`INSERT INTO dromex_person_authenticator_reset (user_id, reason, changed_by_user_id) VALUES ('the_person', $1, $2)`, [reason, by]);
+      await reset('Synthetic reason: lost phone');
+      for (const wrong of ['ab', ' padded ', 'two\nlines', 'x'.repeat(501)]) await expect(reset(wrong)).rejects.toThrow(refusedByCheck);
+      await expect(reset('Synthetic reason', 'the_person')).rejects.toThrow(refusedByCheck);
+      for (const sql of [
+        `UPDATE dromex_person_authenticator_reset SET reason = 'changed'`,
+        `DELETE FROM dromex_person_authenticator_reset`,
+        `TRUNCATE dromex_person_authenticator_reset`,
+      ]) {
+        await expect(pool.query(sql)).rejects.toThrow(/never changed or deleted/);
+      }
+    });
+
+    it('lets a device be confirmed again, forward only, and keeps every earlier device rule', async () => {
+      const set = (sql: string) => pool.query(`UPDATE dromex_device SET ${sql} WHERE id = $1`, [deviceId]);
+      await set(`confirmed_at = created_at + interval '1 hour'`);
+      await expect(set(`confirmed_at = created_at + interval '1 minute'`)).rejects.toThrow(/only moves forward/);
+      await expect(set('confirmed_at = NULL')).rejects.toThrow(/only moves forward/);
+      await expect(set(`name = 'Other'`)).rejects.toThrow(/keeps its owner/);
+      await expect(set('credential_generation = 3')).rejects.toThrow(/one generation at a time/);
+      await expect(set(`last_used_at = last_used_at - interval '1 minute'`)).rejects.toThrow(/only moves forward/);
+      await set(`revoked_at = CURRENT_TIMESTAMP, revoked_reason = 'owner_revoked'`);
+      await expect(set(`confirmed_at = created_at + interval '2 hours'`)).rejects.toThrow(/revoked dromex_device never changes/);
+      await expect(pool.query(`DELETE FROM dromex_device`)).rejects.toThrow(/never deleted/);
+    });
   });
 
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {
@@ -1286,7 +1382,10 @@ describe('DROMEX migration mechanism', () => {
       'dromex_password_reset',
       // Migration 0015 (DEC-716).
       'dromex_person',
+      // Migration 0018 (DEC-717).
+      'dromex_person_authenticator_reset',
       'dromex_person_password_change',
+      'dromex_person_password_use',
       // Migration 0016 (DEC-707).
       'dromex_person_permission_change',
       'dromex_person_permission_set',

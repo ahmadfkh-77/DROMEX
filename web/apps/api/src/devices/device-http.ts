@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
+import type { OwnPassword } from '../accounts/own-password.ts';
 import { PASSWORD_MAX_LENGTH } from '../auth/config.ts';
 import { FORBIDDEN, INTERNAL_ERROR, UNAUTHORIZED, errorName, type AuthenticatedIdentity } from '../auth/http.ts';
 import type { OwnerConfirmation } from '../auth/owner-confirmation.ts';
@@ -10,24 +11,29 @@ import type { DeviceSignIn } from './device-sign-in.ts';
 import { SIGN_IN_TICKET_SECONDS } from './sign-in-ticket.ts';
 
 /**
- * Devices over HTTP (section 26.2, DEC-580, DEC-717). Six routes, and nothing
- * else. The apps use the first four; the dashboard uses the last two.
+ * Devices over HTTP (section 26.2, DEC-580, DEC-717). Eight routes, and nothing
+ * else. The apps use the first six; the dashboard uses the last two.
  *
  * 1. `POST /api/device/sign-in`: a name and a password. The answer is a sealed
- *    sign-in, good for ten minutes, that still needs a code.
+ *    sign-in, good for ten minutes, that still needs a code. A person who has
+ *    yet to connect an authenticator is also given its key, in this one answer.
  * 2. `POST /api/device/sign-in/code`: that sign-in, one authenticator code, and
  *    what the app says about its device. The answer is the device's first
  *    credential and whose it is.
- * 3. `POST /api/device/credential`: exchanges a device credential for the next
+ * 3. `POST /api/device/sign-in/setup`: the same for that person, with their
+ *    password again.
+ * 4. `POST /api/device/credential`: exchanges a device credential for the next
  *    one. A stopped device is told why, in one fixed word, but only when it
  *    shows a credential this server made for it.
- * 4. `POST /api/device/sign-out`: ends the device with its own credential.
- * 5. `GET /api/owner/devices` (`owner`): everybody's devices. No credential or
+ * 5. `POST /api/device/sign-out`: ends the device with its own credential.
+ * 6. `POST /api/device/password`: a person's own new password, with the present
+ *    one and a code. This device stays signed in; the others stop.
+ * 7. `GET /api/owner/devices` (`owner`): everybody's devices. No credential or
  *    hash is ever shown.
- * 6. `POST /api/owner/devices/:deviceId/revoke` (`owner`): removes any of them.
+ * 8. `POST /api/owner/devices/:deviceId/revoke` (`owner`): removes any of them.
  *    Needs the Owner's confirmation, at most ten minutes old.
  *
- * The first four are `device-credential` routes: no cookie or session is read or
+ * The first six are `device-credential` routes: no cookie or session is read or
  * set, and no Origin is required, because an app is not a browser and the body
  * is not sent along by one on its own, so there is nothing to forge cross-site.
  */
@@ -47,6 +53,8 @@ const UNSAFE_CHARACTER = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]
 const MAX_NAME_LENGTH = 60;
 const MAX_SIGN_IN_NAME_LENGTH = 320;
 const MAX_SIGN_IN_LENGTH = 4096;
+/** Longer than any the policy accepts, so that it can answer "too long". */
+const MAX_NEW_PASSWORD_LENGTH = 1000;
 const SIX_DIGITS = /^[0-9]{6}$/;
 const ACCOUNT_ID = /^[A-Za-z0-9_-]{1,255}$/;
 const AUDITABLE_ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
@@ -54,6 +62,7 @@ const AUDITABLE_ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
 export interface DeviceRoutesDependencies {
   devices: DeviceRegistry;
   signIn: DeviceSignIn;
+  ownPassword: OwnPassword;
   confirmation: Pick<OwnerConfirmation, 'isRecent'>;
   /** A pending server-started Owner recovery is shown on the Owner's own devices as a warning (DEC-583, DEC-717). */
   recovery?: Pick<LostRecoveryStore, 'open'>;
@@ -97,13 +106,31 @@ function readDevice(value: unknown): NewDevice | null {
   return { name, platform: platform as DevicePlatform, heldBy, hasRecords };
 }
 
+const isCode = (value: unknown): value is string => typeof value === 'string' && SIX_DIGITS.test(value);
+
 /** Exactly `{ code, device, signIn }`. */
 function readCode(body: unknown): { signIn: string; code: string; device: NewDevice } | null {
   const fields = exactly(body, ['code', 'device', 'signIn']);
-  if (fields === null || !textUpTo(fields.signIn, MAX_SIGN_IN_LENGTH)) return null;
-  if (typeof fields.code !== 'string' || !SIX_DIGITS.test(fields.code)) return null;
+  if (fields === null || !textUpTo(fields.signIn, MAX_SIGN_IN_LENGTH) || !isCode(fields.code)) return null;
   const device = readDevice(fields.device);
   return device === null ? null : { signIn: fields.signIn, code: fields.code, device };
+}
+
+/** Exactly `{ code, device, password, signIn }`. */
+function readSetup(body: unknown): { signIn: string; password: string; code: string; device: NewDevice } | null {
+  const fields = exactly(body, ['code', 'device', 'password', 'signIn']);
+  if (fields === null || !textUpTo(fields.password, PASSWORD_MAX_LENGTH)) return null;
+  const { password, ...rest } = fields;
+  const read = readCode(rest);
+  return read === null ? null : { ...read, password };
+}
+
+/** Exactly `{ code, credential, newPassword, password }`. The policy judges the new password later, and says why. */
+function readOwnPassword(body: unknown): { credential: string; password: string; newPassword: string; code: string } | null {
+  const fields = exactly(body, ['code', 'credential', 'newPassword', 'password']);
+  if (fields === null || !textUpTo(fields.credential, 200) || !isCode(fields.code)) return null;
+  if (!textUpTo(fields.password, PASSWORD_MAX_LENGTH) || !textUpTo(fields.newPassword, MAX_NEW_PASSWORD_LENGTH)) return null;
+  return { credential: fields.credential, password: fields.password, newPassword: fields.newPassword, code: fields.code };
 }
 
 /** Exactly `{ credential: "<text>" }`. */
@@ -119,6 +146,7 @@ function isEmptyBody(body: unknown): boolean {
 export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDependencies): void {
   if (typeof deps?.devices?.present !== 'function') throw new Error('Device sign-in requires the device registry.');
   if (typeof deps.signIn?.start !== 'function') throw new Error('Device sign-in requires the sign-in service.');
+  if (typeof deps.ownPassword?.change !== 'function') throw new Error('Device sign-in requires the own-password service.');
   if (typeof deps.confirmation?.isRecent !== 'function') throw new Error('Device sign-in requires the Owner confirmation.');
 
   const noStore = async (_request: FastifyRequest, reply: FastifyReply, payload: unknown) => {
@@ -132,7 +160,7 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
     if (refusal.error === 'too_many_requests') {
       return reply.header('retry-after', String(refusal.retryAfterSeconds)).code(429).send({ error: refusal.error });
     }
-    const conflict = refusal.error === 'device_limit' || refusal.error === 'device_taken';
+    const conflict = refusal.error === 'device_limit' || refusal.error === 'device_taken' || refusal.error === 'busy';
     return reply.code(conflict ? 409 : 401).send({ error: refusal.error });
   }
 
@@ -147,7 +175,7 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
     if (input === null) return reply.code(400).send(INVALID_REQUEST);
     try {
       const result = await deps.signIn.start(input, request.ip);
-      return result.ok ? reply.send({ signIn: result.signIn, expiresInSeconds: SIGN_IN_TICKET_SECONDS }) : refuse(reply, result);
+      return result.ok ? reply.send({ signIn: result.signIn, expiresInSeconds: SIGN_IN_TICKET_SECONDS, setup: result.setup }) : refuse(reply, result);
     } catch (error) {
       request.log.error({ errorName: errorName(error) }, 'checking a device sign-in failed');
       return reply.code(500).send(INTERNAL_ERROR);
@@ -164,6 +192,35 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
         : refuse(reply, result);
     } catch (error) {
       request.log.error({ errorName: errorName(error) }, 'finishing a device sign-in failed');
+      return reply.code(500).send(INTERNAL_ERROR);
+    }
+  });
+
+  app.post('/api/device/sign-in/setup', forApps(SIGN_IN_BODY_LIMIT), async (request, reply) => {
+    const input = readSetup(request.body);
+    if (input === null) return reply.code(400).send(INVALID_REQUEST);
+    try {
+      const result = await deps.signIn.connect(input, request.ip);
+      return result.ok
+        ? reply.code(201).send({ credential: result.credential, expiresInSeconds: EXPIRES_IN_SECONDS, account: result.account })
+        : refuse(reply, result);
+    } catch (error) {
+      request.log.error({ errorName: errorName(error) }, 'finishing a first sign-in failed');
+      return reply.code(500).send(INTERNAL_ERROR);
+    }
+  });
+
+  app.post('/api/device/password', forApps(SIGN_IN_BODY_LIMIT), async (request, reply) => {
+    const input = readOwnPassword(request.body);
+    if (input === null) return reply.code(400).send(INVALID_REQUEST);
+    try {
+      const result = await deps.ownPassword.change(input, request.ip);
+      if (result.ok) return reply.send({ changed: true });
+      if (result.error === 'new_password_refused') return reply.code(400).send({ error: result.error, reason: result.reason });
+      if (result.error === 'owner_not_here') return reply.code(403).send({ error: result.error });
+      return refuse(reply, result);
+    } catch (error) {
+      request.log.error({ errorName: errorName(error) }, 'changing an own password failed');
       return reply.code(500).send(INTERNAL_ERROR);
     }
   });

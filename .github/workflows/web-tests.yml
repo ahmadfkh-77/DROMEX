@@ -181,6 +181,13 @@ jobs:
         timeout-minutes: 20
         run: node --experimental-strip-types tests/mutation/device-sign-in-mutants.ts db
 
+      # The same for a person's first sign-in, authenticator reset, and own
+      # password change (DEC-717).
+      - name: Person sign-in mutation check (database tests must catch deliberate breakage)
+        working-directory: web/apps/api
+        timeout-minutes: 25
+        run: node --experimental-strip-types tests/mutation/person-sign-in-mutants.ts db
+
       # Diagnostic only (CI diagnostics branch): prints test counts, failed test
       # names and any unhandled error as public annotations and a job summary,
       # with connection strings and credential-shaped values redacted. It never

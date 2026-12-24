@@ -31,13 +31,13 @@ describe('checking a person for a device', () => {
     await pool.end();
   });
 
-  it('is used by the sign-in service and built by the server, and nothing else', async () => {
+  it('is used by the sign-in and the own-password services and built by the server, and nothing else', async () => {
     const importers: string[] = [];
     for (const file of await tree.files()) if ((await tree.importsOf(file)).includes(IDENTITY)) importers.push(label(file));
-    expect(importers.sort()).toEqual(['devices/device-sign-in.ts', 'server.ts']);
+    expect(importers.sort()).toEqual(['accounts/own-password.ts', 'devices/device-sign-in.ts', 'server.ts']);
     expect(Object.keys(deviceIdentityModule)).toEqual(['createDeviceIdentity']);
     const port = deviceIdentityModule.createDeviceIdentity({ settings: syntheticAuthSettings(), pool, staffAllowed: false });
-    expect(Object.keys(port).sort()).toEqual(['checkCode', 'checkPassword']);
+    expect(Object.keys(port).sort()).toEqual(['beginAuthenticator', 'checkCode', 'checkPassword', 'connectAuthenticator']);
   });
 
   it('is never mounted, reads no environment, prints nothing, and cannot create an account', async () => {

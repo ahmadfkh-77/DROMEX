@@ -5,8 +5,12 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { registerAccountRoutes } from './accounts/account-http.ts';
 import { createAdminAccountService, type SessionControlPort } from './accounts/admin-accounts.ts';
+import { createOwnPassword } from './accounts/own-password.ts';
+import { passwordExpired } from './accounts/password-use.ts';
 import { createPeopleService } from './accounts/people.ts';
 import { registerPeopleRoutes } from './accounts/people-http.ts';
+import { createPersonAuthenticator } from './accounts/person-authenticator.ts';
+import { createPersonLock } from './accounts/person-lock.ts';
 import { createSessionControl } from './accounts/session-control.ts';
 import { authCookieNames, type AuthSettings } from './auth/config.ts';
 import {
@@ -266,6 +270,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     audit,
     settings: options.auth,
     sessions: accountSessions,
+    authenticators: createPersonAuthenticator(auth),
     onCleanupError: (name) => app.log.error({ errorName: name }, 'person session cleanup failed'),
   });
 
@@ -363,17 +368,32 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
       tag: deriveServerKeys(options.auth.secrets, 'device-credential-tag'),
     },
   });
+  // Owns the server-internal, never-routed ability to check a password and a code.
+  const deviceIdentity = createDeviceIdentity({ settings: options.auth, pool, staffAllowed });
+  const lock = createPersonLock(pool);
+  const nameAttempts = attemptsFor('device-sign-in-name-attempt');
   const signIn = createDeviceSignIn({
-    // Owns the server-internal, never-routed ability to check a password and a code.
-    identity: createDeviceIdentity({ settings: options.auth, pool, staffAllowed }),
+    identity: deviceIdentity,
     registry: devices,
     replay: authDependencies.replay,
     ticketKeys: deriveServerKeys(options.auth.secrets, 'device-sign-in-ticket'),
-    attempts: { name: attemptsFor('device-sign-in-name-attempt'), place: attemptsFor('device-sign-in-address-attempt') },
+    attempts: { name: nameAttempts, place: attemptsFor('device-sign-in-address-attempt') },
     audit,
     targetOf: authDependencies.signInAudit.targetOf,
+    passwords: { expired: (userId) => passwordExpired(pool, userId) },
+    lock,
   });
-  registerDeviceRoutes(app, { devices, signIn, confirmation, recovery: lostRecovery });
+  const ownPassword = createOwnPassword({
+    pool,
+    settings: options.auth,
+    audit,
+    lock,
+    devices,
+    identity: deviceIdentity,
+    replay: authDependencies.replay,
+    attempts: nameAttempts,
+  });
+  registerDeviceRoutes(app, { devices, signIn, ownPassword, confirmation, recovery: lostRecovery });
 
   app.addHook('onClose', async () => {
     // Queued reset jobs finish before the pool they use closes.
