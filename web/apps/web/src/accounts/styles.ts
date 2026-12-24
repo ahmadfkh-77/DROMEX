@@ -107,7 +107,9 @@ export const ACCOUNT_STYLES = `
   }
   .badge-active { color: #1d5a3f; background: #e7f3ec; border-color: #b9d6c7; }
   .badge-waiting { color: #6e4a0c; background: #fbf1dc; border-color: #e6cf9f; }
-  .badge-deactivated { color: var(--danger-deep); background: #fcefed; border-color: #ebb9b4; }
+  .badge-again { color: #6e4a0c; background: #fbf1dc; border-color: #e6cf9f; }
+  .badge-ended { color: #55616c; background: #efebe3; border-color: var(--line); }
+  .badge-expired, .badge-deactivated { color: var(--danger-deep); background: #fcefed; border-color: #ebb9b4; }
 
   /* Buttons: 48px controls (44px when small), one filled primary per view. */
   .button {
@@ -261,7 +263,21 @@ export const ACCOUNT_STYLES = `
     position: sticky; bottom: 0; background: var(--surface); border: 1px solid var(--navy); border-radius: 14px; padding: 0.7rem 0.875rem;
     display: flex; flex-wrap: wrap; gap: 0.625rem; justify-content: space-between; align-items: center;
   }
+  /* The menu between the Owner's pages: a column beside the page, a bar under it on a phone. */
+  .owner-columns { max-width: 85rem; display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 0 1.75rem; align-items: start; }
+  .owner-columns > main { max-width: 72rem; min-width: 0; }
+  .owner-menu { display: grid; gap: 0.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 0.75rem; }
+  .owner-menu a {
+    min-height: 2.75rem; display: flex; align-items: center; padding: 0 0.75rem; border: 1px solid transparent; border-radius: 11px;
+    color: var(--muted); font-weight: 800; text-decoration: none;
+  }
+  .owner-menu a:hover { color: var(--navy); }
+  .owner-menu a[aria-current] { background: #e8eff6; border-color: var(--navy); color: var(--navy); }
   @media (max-width: 47.5em) {
+    .owner-columns { grid-template-columns: minmax(0, 1fr); gap: 1.5rem 0; }
+    .owner-menu { order: 1; display: flex; padding: 0.25rem; }
+    .owner-menu a { flex: 1; justify-content: center; text-align: center; padding: 0 0.25rem; font-size: 0.8125rem; min-height: 3.5rem; }
+    .owner-menu a[aria-current] { background: none; border-color: transparent; color: var(--orange-deep); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
     .stack > .bar > .button:not(.filter) { flex: 1 1 100%; }
     .save-bar .bar { flex: 1 1 100%; flex-wrap: nowrap; }
     .save-bar .button { flex: 1 1 0; }

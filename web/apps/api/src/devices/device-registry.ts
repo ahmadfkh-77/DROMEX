@@ -8,12 +8,14 @@ import {
   decidePresentation,
   deriveNextCredential,
   deviceUsableFor,
+  endOf,
   hashDeviceCredential,
   issueFirstCredential,
   parseDeviceCredential,
   repeatCredential,
   stopReasonOf,
   verifyCredentialTag,
+  type DeviceEndReason,
   type DeviceKeys,
   type DeviceState,
   type DeviceStopReason,
@@ -91,6 +93,8 @@ export interface DeviceView {
   expiresAt: string;
   status: DeviceStatus;
   revokedReason: DeviceRevocationReason | null;
+  /** Why and when it stopped, or `null` while it works. */
+  ended: { reason: DeviceEndReason; at: string | null } | null;
   person: DeviceAccount;
 }
 
@@ -216,6 +220,9 @@ function viewOf(row: DeviceRow, principal: DevicePrincipal, staffAllowed: boolea
   if (row.revoked_at !== null) status = 'revoked';
   else if (row.db_now.getTime() > expiresAt.getTime()) status = 'expired';
   else if (!deviceUsableFor(principal, stateOf(row), staffAllowed)) status = 'invalidated';
+  let ended: ReturnType<typeof endOf> | null = null;
+  if (status === 'expired') ended = { reason: 'unused', at: expiresAt };
+  else if (status !== 'active') ended = endOf(principal, { ...stateOf(row), revokedReason: row.revoked_reason });
   return {
     id: row.id,
     platform: row.platform,
@@ -225,6 +232,7 @@ function viewOf(row: DeviceRow, principal: DevicePrincipal, staffAllowed: boolea
     expiresAt: expiresAt.toISOString(),
     status,
     revokedReason: row.revoked_reason,
+    ended: ended === null ? null : { reason: ended.reason, at: ended.at?.toISOString() ?? null },
     person: accountOf(principal),
   };
 }

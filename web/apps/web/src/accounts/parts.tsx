@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import type { PersonState } from './api.ts';
+import type { Device, PersonSummary } from './api.ts';
+import { endedText, statusOf, type PersonStatus } from './logic.ts';
 
 /** A screen's heading. It takes focus when the screen appears, so a screen reader starts there. */
 export function Head({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
@@ -17,19 +18,83 @@ export function Head({ eyebrow, title, children }: { eyebrow: string; title: str
   );
 }
 
-const STATE: Record<PersonState, string> = { active: 'Active', waiting: 'Waiting for first sign-in', deactivated: 'Deactivated' };
+const STATUS: Record<PersonStatus, string> = {
+  active: 'Active',
+  waiting: 'Waiting for first sign-in',
+  again: 'Must sign in again',
+  expired: 'Password expired',
+  deactivated: 'Deactivated',
+};
 
-export function StateBadge({ state }: { state: PersonState }) {
+export function StateBadge({ person }: { person: Pick<PersonSummary, 'state' | 'firstSignInAt' | 'passwordExpired'> | 'owner' }) {
+  const status = person === 'owner' ? 'active' : statusOf(person);
   return (
-    <span className={`badge badge-${state}`} data-testid="state-badge">
-      {STATE[state]}
+    <span className={`badge badge-${status}`} data-testid="state-badge">
+      {STATUS[status]}
     </span>
   );
 }
 
-export const NOT_IN_USE = (
-  <p className="notice notice-info">Not in use yet. People cannot sign in until the phone and Windows apps have a sign-in. You can prepare accounts here.</p>
+export const STAFF_SIGN_IN_OFF = (
+  <p className="notice notice-info">
+    Staff sign-in is switched off until sending records and permissions work in the apps. Only you can sign in on the apps.
+  </p>
 );
+
+export function LoadFailed({ what = 'This', retry }: { what?: string; retry: () => void }) {
+  return (
+    <div className="notice notice-error" role="alert">
+      <p>{what} could not be loaded. Check your internet. Nothing was changed.</p>
+      <button type="button" className="button button-primary" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+const PLATFORM: Record<Device['platform'], string> = { android: 'Android', windows: 'Windows' };
+
+/** One device in a list. `named`: also whose it is. */
+export function DeviceRow({ device, named = false, remove }: { device: Device; named?: boolean; remove?: (device: Device) => void }) {
+  const on = device.status === 'active';
+  const copied = device.ended?.reason === 'copied';
+  return (
+    <li className="person">
+      <span className="person-main">
+        <b dir="auto">{device.name}</b>
+        <span className="help">
+          {named && (
+            <>
+              <bdi>{device.person.isOwner ? 'You (Owner)' : device.person.name}</bdi> ·{' '}
+            </>
+          )}
+          {PLATFORM[device.platform] ?? 'Other'} · added <When iso={device.createdAt} />
+        </span>
+        <span className="help">
+          {on ? (
+            <>
+              Last connected: <When iso={device.lastUsedAt} time />
+            </>
+          ) : (
+            endedText(device)
+          )}
+        </span>
+      </span>
+      {on ? (
+        <span className="bar">
+          <span className="badge badge-active">Signed in</span>
+          {remove !== undefined && (
+            <button type="button" className="button button-danger-outline button-small" aria-label={`Remove ${device.name}`} onClick={() => remove(device)}>
+              Remove
+            </button>
+          )}
+        </span>
+      ) : (
+        <span className={`badge ${copied ? 'badge-deactivated' : 'badge-ended'}`}>{copied ? 'Stopped for safety' : device.ended?.reason === 'removed' ? 'Removed' : 'Signed out'}</span>
+      )}
+    </li>
+  );
+}
 
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });

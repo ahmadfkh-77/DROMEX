@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkDraft, checkReason, difference, refusalMessage, summarize, toggleTick, type Area } from './logic.ts';
+import type { Device, PersonSummary } from './api.ts';
+import { checkDraft, checkReason, difference, endedText, historyText, refusalMessage, statusOf, summarize, toggleTick, type Area } from './logic.ts';
 
 const AREAS: Area[] = [
   {
@@ -57,4 +58,42 @@ test('only a known refusal says nothing was changed', () => {
   assert.match(refusalMessage({ status: 409, data: { error: 'changed_elsewhere' }, retryAfter: null }), /another window/);
   assert.match(refusalMessage({ status: 0, data: {}, retryAfter: null }), /check the history/);
   assert.doesNotMatch(refusalMessage({ status: 500, data: { error: 'internal_error' }, retryAfter: null }), /Nothing was changed/);
+});
+
+test('a person is shown as waiting, expired, waiting again, active or deactivated', () => {
+  const status = (state: PersonSummary['state'], firstSignInAt: string | null, passwordExpired = false) =>
+    statusOf({ state, firstSignInAt, passwordExpired } as PersonSummary);
+  assert.equal(status('waiting', null), 'waiting');
+  assert.equal(status('waiting', '2026-12-23T08:15:00.000Z'), 'again');
+  assert.equal(status('active', '2026-12-23T08:15:00.000Z'), 'active');
+  assert.equal(status('deactivated', null), 'deactivated');
+  // An expired password comes first: nobody can sign in until there is a new one.
+  assert.equal(status('waiting', '2026-12-23T08:15:00.000Z', true), 'expired');
+  assert.equal(status('active', '2026-12-23T08:15:00.000Z', true), 'expired');
+});
+
+test('a device that ended says why, and when if it is known', () => {
+  const text = (reason: string, at: string | null = '2026-12-24T12:00:00.000Z') => endedText({ ended: { reason, at } } as Device);
+  assert.equal(text('removed'), 'Removed by you on 24 Dec 2026');
+  assert.equal(text('signed_out'), 'Signed out on 24 Dec 2026');
+  assert.equal(text('copied'), 'Stopped on 24 Dec 2026. An old copy of its sign-in was used, so someone may have copied it.');
+  assert.equal(text('unused'), 'Stopped on 24 Dec 2026. It was not used for 180 days.');
+  assert.equal(text('password_changed'), 'New password on 24 Dec 2026');
+  assert.equal(text('authenticator_replaced'), 'Authenticator reset on 24 Dec 2026');
+  assert.equal(text('deactivated'), 'Deactivated on 24 Dec 2026');
+  assert.equal(text('sign_in_again', null), 'Must sign in again');
+  // A reason this page does not know yet is not guessed.
+  assert.equal(text('something_new', null), 'Must sign in again');
+});
+
+test('a history line names the device, and an unknown kind is not guessed', () => {
+  assert.equal(historyText({ kind: 'first_sign_in', device: 'Ahmad phone' }), 'First sign-in finished on Ahmad phone');
+  assert.equal(historyText({ kind: 'created', device: null }), 'Account created');
+  assert.equal(historyText({ kind: 'something_new' as 'created', device: null }), 'Changed');
+});
+
+test('a reset that came too soon says when to try again', () => {
+  const answer = { status: 409, data: { error: 'authenticator_reset_recently', retryAt: '2026-12-26T09:40:00.000Z' }, retryAfter: null };
+  assert.match(refusalMessage(answer), /^This person’s authenticator was already reset in the last 24 hours\. Try again 26 Dec 2026 at \d\d:40\. Nothing was changed\.$/);
+  assert.match(refusalMessage({ ...answer, data: { error: 'authenticator_reset_recently' } }), /Try again tomorrow\. Nothing was changed\.$/);
 });

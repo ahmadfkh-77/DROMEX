@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { AccountsPage } from './accounts/AccountsPage.tsx';
+import { DevicesPage } from './accounts/DevicesPage.tsx';
 import { InvitationPage } from './invitation/InvitationPage.tsx';
 import { ForgotPasswordPage } from './password-reset/ForgotPasswordPage.tsx';
 import { ResetPasswordPage } from './password-reset/ResetPasswordPage.tsx';
@@ -132,6 +133,7 @@ const PAGES: Record<string, ComponentType> = {
   '/lost-authenticator': LostAuthenticatorPage,
   '/recover-authenticator': OwnerRecoveryPage,
   '/owner/recovery': RecoveryStatusPage,
+  '/owner/devices': DevicesPage,
 };
 
 /** The Owner’s accounts (DEC-716): the people list, and one person per path. */
@@ -197,6 +199,9 @@ export function App() {
               For the Owner: the people who may use DROMEX, and what each may do.{' '}
               <a className="link" href="/owner/accounts">
                 Open accounts
+              </a>{' '}
+              <a className="link" href="/owner/devices">
+                Open devices
               </a>
             </p>
           </section>

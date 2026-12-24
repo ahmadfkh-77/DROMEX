@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 
-import { RecoveryBanner } from '../recovery-status/RecoveryBanner.tsx';
 import {
   PEOPLE_API,
   getJson,
@@ -10,10 +9,12 @@ import {
   personApi,
   postJson,
   type ApiResult,
+  type Device,
   type Person,
   type PersonSummary,
 } from './api.ts';
-import { Confirm, type Change } from './Confirm.tsx';
+import type { Change } from './Confirm.tsx';
+import { removeDevice, useDevices } from './DevicesPage.tsx';
 import {
   NAME_TAKEN_MESSAGE,
   NAME_MESSAGE,
@@ -21,14 +22,16 @@ import {
   SIGN_IN_NAME_MESSAGE,
   checkDraft,
   difference,
+  historyText,
+  statusOf,
   summarize,
   type Area,
   type Draft,
   type DraftErrors,
 } from './logic.ts';
 import { PasswordOnce, PermissionEditor } from './screens.tsx';
-import { Head, NOT_IN_USE, StateBadge, When } from './parts.tsx';
-import { ACCOUNT_STYLES } from './styles.ts';
+import { OwnerFrame, useOwnerSession } from './OwnerFrame.tsx';
+import { DeviceRow, Head, LoadFailed, STAFF_SIGN_IN_OFF, StateBadge, When } from './parts.tsx';
 
 /**
  * The Owner's Accounts screens (DEC-716, section 27): the people list at
@@ -45,8 +48,6 @@ import { ACCOUNT_STYLES } from './styles.ts';
 
 const LIST_PATH = '/owner/accounts';
 
-type Session = 'checking' | 'signed_out' | 'not_owner' | 'failed' | 'owner';
-
 export interface Ticking {
   person: Person;
   ticks: Set<string>;
@@ -57,7 +58,7 @@ export interface Ticking {
 type Step =
   | { kind: 'add'; draft: Draft; errors: DraftErrors }
   | { kind: 'ticks'; editing: Ticking }
-  | { kind: 'once'; heading: string; name: string; signInName: string; password: string; then: () => void };
+  | { kind: 'once'; heading: string; name: string; signInName: string; password: string; again: boolean; then: () => void };
 
 const EMPTY_DRAFT: Draft = { name: '', signInName: '', typeOwn: false, password: '' };
 
@@ -72,25 +73,13 @@ function userIdOf(pathname: string): string | null {
 }
 
 export function AccountsPage() {
-  const [session, setSession] = useState<Session>('checking');
+  const session = useOwnerSession();
   const [pathname, setPathname] = useState(window.location.pathname);
   const [step, setStep] = useState<Step | null>(null);
   const [change, setChange] = useState<Change | null>(null);
   const [flash, setFlash] = useState('');
   // Raised each time a screen is opened, so what it shows is read again.
   const [visit, setVisit] = useState(0);
-
-  useEffect(() => {
-    let live = true;
-    void getJson('/api/session').then((result) => {
-      if (!live) return;
-      if (result.status === 200) setSession(result.data.isOwner === true ? 'owner' : 'not_owner');
-      else setSession(result.status === 401 ? 'signed_out' : 'failed');
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
 
   useEffect(() => {
     const onPop = () => {
@@ -137,9 +126,9 @@ export function AccountsPage() {
   const personFrom = (data: Record<string, unknown>) => (isPerson(data['person']) ? data['person'] : null);
 
   /** After a change that leaves a password to hand over. */
-  function showPassword(heading: string, person: Person, password: string, then: () => void) {
+  function showPassword(heading: string, person: Person, password: string, then: () => void, again = false) {
     setChange(null);
-    setStep({ kind: 'once', heading, name: person.name, signInName: person.signInName, password, then });
+    setStep({ kind: 'once', heading, name: person.name, signInName: person.signInName, password, again, then });
   }
 
   function addPerson(draft: Draft) {
@@ -230,7 +219,7 @@ export function AccountsPage() {
       button: 'Make new password',
       what: (
         <>
-          <p>The old password stops working at once and they are signed out everywhere.</p>
+          <p>The old password stops working at once. All their devices must sign in again. Records on them stay.</p>
           <p>You will see the new password once. Permissions stay the same.</p>
         </>
       ),
@@ -244,6 +233,29 @@ export function AccountsPage() {
     });
   }
 
+  function resetAuthenticator(person: Person) {
+    setChange({
+      title: `Reset the authenticator of ${person.name}?`,
+      button: 'Reset authenticator',
+      reason: 'Why are you resetting it?',
+      what: (
+        <>
+          <p>
+            Their old authenticator stops working. They also get a <b>new password</b>, which you will see once.
+          </p>
+          <p>All their devices must sign in again. Records on them stay. You can do this once in 24 hours for each person.</p>
+        </>
+      ),
+      send: (reason) => postJson(`${personApi(person.userId)}/authenticator`, { reason }),
+      done: (data) => {
+        const updated = personFrom(data);
+        if (updated === null || typeof data['password'] !== 'string') return false;
+        showPassword('Authenticator reset', updated, data['password'], () => open(updated.userId, 'Authenticator reset, with a new password.'), true);
+        return true;
+      },
+    });
+  }
+
   function deactivate(person: Person) {
     setChange({
       title: `Deactivate ${person.name}?`,
@@ -252,14 +264,16 @@ export function AccountsPage() {
       reason: 'Why are you deactivating this person?',
       what: (
         <>
-          <p>They are signed out everywhere and cannot sign in.</p>
-          <p>Nothing is deleted. Their old records keep their name. You can reactivate them later.</p>
+          <p>
+            They cannot sign in. <b>DROMEX locks on their devices</b> the next time each one has internet. Until then it keeps working.
+          </p>
+          <p>Nothing is deleted, on their device or here. You can reactivate them later.</p>
         </>
       ),
       send: (reason) => postJson(`${personApi(person.userId)}/deactivate`, { reason }),
       done: (data) => {
         if (personFrom(data) === null) return false;
-        open(person.userId, 'Deactivated and signed out everywhere.');
+        open(person.userId, 'Deactivated.');
         return true;
       },
     });
@@ -273,7 +287,7 @@ export function AccountsPage() {
       what: (
         <>
           <p>
-            They get a <b>new password</b>, which you will see once. The old one does not work again.
+            They get a <b>new password</b>, which you will see once, and connect their authenticator again when they sign in.
           </p>
           <p>They get back the permissions they had. Check them afterwards.</p>
         </>
@@ -282,7 +296,7 @@ export function AccountsPage() {
       done: (data) => {
         const updated = personFrom(data);
         if (updated === null || typeof data['password'] !== 'string') return false;
-        showPassword('Reactivated', updated, data['password'], () => open(updated.userId, 'Reactivated with a new password.'));
+        showPassword('Reactivated', updated, data['password'], () => open(updated.userId, 'Reactivated with a new password.'), updated.firstSignInAt !== null);
         return true;
       },
     });
@@ -290,15 +304,7 @@ export function AccountsPage() {
 
   const personId = userIdOf(pathname);
   let content: ReactNode;
-  if (session === 'checking') {
-    content = <p role="status">Loading…</p>;
-  } else if (session === 'signed_out') {
-    content = <Gate title="Sign in required" text="Sign in as the Owner to manage accounts. Your session may have ended." />;
-  } else if (session === 'not_owner') {
-    content = <Gate title="Owner only" text="Only the Owner can manage accounts." />;
-  } else if (session === 'failed') {
-    content = <Gate title="Accounts could not be loaded" text="Nothing was changed. Try again; if it keeps failing, DROMEX may be unavailable." />;
-  } else if (step?.kind === 'once') {
+  if (step?.kind === 'once') {
     content = <PasswordOnce key={step.signInName} {...step} />;
   } else if (step?.kind === 'ticks') {
     content = (
@@ -325,6 +331,8 @@ export function AccountsPage() {
           setStep({ kind: 'ticks', editing: { person, ticks: new Set(person.permissions), all: person.allProjects } });
         }}
         newPassword={newPassword}
+        resetAuthenticator={resetAuthenticator}
+        remove={(person, device) => setChange(removeDevice(device, (message) => open(person.userId, message)))}
         deactivate={deactivate}
         reactivate={reactivate}
       />
@@ -332,44 +340,9 @@ export function AccountsPage() {
   }
 
   return (
-    <>
-      <style>{ACCOUNT_STYLES}</style>
-      {session === 'owner' && <RecoveryBanner />}
-      <main className="accounts">
-        <span className="banner" data-testid="environment-banner">
-          Development preview
-        </span>
-        <p className="live" role="status" aria-live="polite">
-          {flash}
-        </p>
-        {change !== null && <Confirm key={change.title} change={change} back={back} />}
-        {/* The screen underneath stays, hidden, so going back keeps what was there. */}
-        <div hidden={change !== null}>{content}</div>
-      </main>
-    </>
-  );
-}
-
-function Gate({ title, text }: { title: string; text: string }) {
-  return (
-    <section className="gate">
-      <Head eyebrow="Accounts" title={title} />
-      <p>{text}</p>
-      <a className="text-link" href="/">
-        DROMEX Web home
-      </a>
-    </section>
-  );
-}
-
-function LoadFailed({ retry }: { retry: () => void }) {
-  return (
-    <div className="notice notice-error" role="alert">
-      <p>This could not be loaded. Check your internet. Nothing was changed.</p>
-      <button type="button" className="button button-primary" onClick={retry}>
-        Try again
-      </button>
-    </div>
+    <OwnerFrame current="accounts" about={{ eyebrow: 'Accounts', purpose: 'manage accounts' }} session={session} flash={flash} change={change} back={back}>
+      {content}
+    </OwnerFrame>
   );
 }
 
@@ -388,6 +361,8 @@ const FILTERS = [
 
 function PeopleList({ open, add }: { open: (userId: string) => void; add: () => void }) {
   const [people, setPeople] = useState<PersonSummary[] | 'loading' | 'failed'>('loading');
+  const [staffOff, setStaffOff] = useState(false);
+  const devices = useDevices();
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all');
 
   const load = useCallback(async () => {
@@ -395,6 +370,7 @@ function PeopleList({ open, add }: { open: (userId: string) => void; add: () => 
     const result = await getJson(PEOPLE_API);
     const list = result.data['people'];
     setPeople(result.status === 200 && Array.isArray(list) && list.every(isSummary) ? list : 'failed');
+    setStaffOff(result.data['staffSignIn'] === false);
   }, []);
   useEffect(() => {
     void load();
@@ -407,6 +383,13 @@ function PeopleList({ open, add }: { open: (userId: string) => void; add: () => 
       </button>
     </div>
   );
+
+  /** " · 2 signed-in devices", or nothing when the devices could not be read. */
+  function signedIn(userId: string): string {
+    if (!Array.isArray(devices.value)) return '';
+    const count = devices.value.filter((device) => device.person.id === userId && device.status === 'active').length;
+    return ` · ${count} signed-in ${count === 1 ? 'device' : 'devices'}`;
+  }
 
   let body: ReactNode;
   if (people === 'loading') body = <p role="status">Loading people…</p>;
@@ -438,7 +421,7 @@ function PeopleList({ open, add }: { open: (userId: string) => void; add: () => 
               <b>You (Owner)</b>
               <span className="help">Everything. Cannot be changed here.</span>
             </span>
-            <StateBadge state="active" />
+            <StateBadge person="owner" />
           </li>
           {shown.map((person) => (
             <li key={person.userId}>
@@ -448,9 +431,10 @@ function PeopleList({ open, add }: { open: (userId: string) => void; add: () => 
                   <span className="help">
                     {person.signInName} · {person.tickCount === 0 ? 'nothing ticked' : person.tickCount === 1 ? '1 tick' : `${person.tickCount} ticks`} ·{' '}
                     {person.allProjects ? 'all projects' : 'no projects'}
+                    {signedIn(person.userId)}
                   </span>
                 </span>
-                <StateBadge state={person.state} />
+                <StateBadge person={person} />
               </a>
             </li>
           ))}
@@ -463,7 +447,7 @@ function PeopleList({ open, add }: { open: (userId: string) => void; add: () => 
   return (
     <div className="stack">
       <Head eyebrow="Accounts" title="People" />
-      {NOT_IN_USE}
+      {staffOff && STAFF_SIGN_IN_OFF}
       {body}
     </div>
   );
@@ -584,19 +568,13 @@ function TicksStep({
   return <PermissionEditor editing={editing} areas={list} onChange={onChange} onSave={() => onSave(editing, list)} onLeave={onLeave} />;
 }
 
-const HISTORY = {
-  created: 'Account created',
-  password_reset: 'New password made',
-  deactivated: 'Deactivated',
-  reactivated: 'Reactivated',
-  permissions_changed: 'Permissions changed',
-} as const;
-
 function PersonPage({
   userId,
   open,
   change,
   newPassword,
+  resetAuthenticator,
+  remove,
   deactivate,
   reactivate,
 }: {
@@ -604,11 +582,15 @@ function PersonPage({
   open: (userId: string | null) => void;
   change: (person: Person) => void;
   newPassword: (person: Person) => void;
+  resetAuthenticator: (person: Person) => void;
+  remove: (person: Person, device: Device) => void;
   deactivate: (person: Person) => void;
   reactivate: (person: Person) => void;
 }) {
   const [person, setPerson] = useState<Person | 'loading' | 'failed' | 'missing'>('loading');
+  const [staffOff, setStaffOff] = useState(false);
   const areas = useAreas();
+  const devices = useDevices();
 
   const load = useCallback(async () => {
     // Only an identifier the server could have issued goes into a request path.
@@ -617,6 +599,7 @@ function PersonPage({
     const result = await getJson(personApi(userId));
     if (result.status === 200 && isPerson(result.data['person'])) setPerson(result.data['person']);
     else setPerson(result.status === 404 ? 'missing' : 'failed');
+    setStaffOff(result.data['staffSignIn'] === false);
   }, [userId]);
   useEffect(() => {
     void load();
@@ -648,7 +631,9 @@ function PersonPage({
   }
 
   const list = areas.value;
-  const off = person.state === 'deactivated';
+  const status = statusOf(person);
+  const off = status === 'deactivated';
+  const theirs = Array.isArray(devices.value) ? devices.value.filter((device) => device.person.id === person.userId) : [];
   const ended = off ? person.history.find((entry) => entry.kind === 'deactivated') : undefined;
   const words = summarize(list, new Set(person.permissions));
 
@@ -656,19 +641,34 @@ function PersonPage({
     <div className="stack">
       {back}
       <Head eyebrow="Person" title={person.name}>
-        <StateBadge state={person.state} />
+        <StateBadge person={person} />
       </Head>
-      {off ? (
+      {staffOff && STAFF_SIGN_IN_OFF}
+      {off && (
         <p className="notice notice-error">
           {ended !== undefined && (
             <>
               Deactivated on <When iso={ended.at} />. Reason: “{ended.reason}”.{' '}
             </>
           )}
-          They cannot sign in. Their history is kept.
+          They cannot sign in, and their app locks when it next connects. Their history is kept.
         </p>
-      ) : (
-        NOT_IN_USE
+      )}
+      {status === 'waiting' && person.passwordUseBy !== null && (
+        <p className="notice notice-info">
+          <span>
+            Waiting for the first sign-in. The first password works for 72 hours, until <When iso={person.passwordUseBy} time />.
+          </span>
+        </p>
+      )}
+      {status === 'again' && <p className="notice notice-info">Waiting for them to sign in with the new password and connect an authenticator again.</p>}
+      {status === 'expired' && (
+        <p className="notice notice-warn">
+          <span>
+            <b>{person.firstSignInAt === null ? 'The first password' : 'The new password'} was not used within 72 hours, so it no longer works.</b> Make a new one when the person
+            is ready to sign in.
+          </span>
+        </p>
       )}
       <div className="panel">
         <dl className="facts">
@@ -684,10 +684,39 @@ function PersonPage({
           </div>
           <div>
             <dt>First sign-in</dt>
-            <dd>{person.firstSignInAt === null ? 'Not yet' : <When iso={person.firstSignInAt} time />}</dd>
+            <dd>
+              {person.firstSignInAt === null ? (
+                'Not yet'
+              ) : (
+                <span>
+                  <When iso={person.firstSignInAt} time />
+                  {person.firstSignInDevice !== null && (
+                    <>
+                      {' '}
+                      on <bdi>{person.firstSignInDevice}</bdi>
+                    </>
+                  )}
+                </span>
+              )}
+            </dd>
           </div>
         </dl>
       </div>
+      <section className="panel stack" aria-labelledby="devices">
+        <h2 id="devices">Devices</h2>
+        {devices.value === 'loading' && <p role="status">Loading devices…</p>}
+        {devices.value === 'failed' && <LoadFailed what="The devices" retry={() => void devices.load()} />}
+        {Array.isArray(devices.value) &&
+          (theirs.length === 0 ? (
+            <p className="help">None. A device appears here when this person signs in on it. Up to 3 at a time.</p>
+          ) : (
+            <ul className="people">
+              {theirs.map((device) => (
+                <DeviceRow key={device.id} device={device} remove={(chosen) => remove(person, chosen)} />
+              ))}
+            </ul>
+          ))}
+      </section>
       <section className="panel stack" aria-labelledby="may">
         <h2 id="may">What this person may do</h2>
         {words.length === 0 ? (
@@ -730,15 +759,21 @@ function PersonPage({
             </button>
           ) : (
             <>
-              <button type="button" className="button button-quiet" onClick={() => newPassword(person)}>
+              <button type="button" className={`button ${status === 'expired' ? 'button-primary' : 'button-quiet'}`} onClick={() => newPassword(person)}>
                 Make a new password
               </button>
+              {person.state === 'active' && (
+                <button type="button" className="button button-quiet" onClick={() => resetAuthenticator(person)}>
+                  Reset authenticator
+                </button>
+              )}
               <button type="button" className="button button-danger-outline" onClick={() => deactivate(person)}>
                 Deactivate
               </button>
             </>
           )}
         </div>
+        {person.state === 'active' && <p className="help">Lost their phone? Remove the device above, then reset the authenticator.</p>}
         <p className="help">An account is never deleted, so old records keep the right name.</p>
       </section>
       <section className="panel stack" aria-labelledby="history">
@@ -746,7 +781,7 @@ function PersonPage({
         <ul className="plain history">
           {person.history.map((entry, index) => (
             <li key={`${entry.at}-${index}`} dir="auto">
-              <When iso={entry.at} time /> · {HISTORY[entry.kind] ?? 'Changed'}
+              <When iso={entry.at} time /> · {historyText(entry)}
               {entry.reason !== null && <> · “{entry.reason}”</>}
             </li>
           ))}

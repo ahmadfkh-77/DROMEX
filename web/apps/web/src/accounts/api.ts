@@ -39,6 +39,8 @@ export const postJson = (path: string, body?: unknown) => request('POST', path, 
 export const PEOPLE_API = '/api/owner/people';
 export const personApi = (userId: string) => `${PEOPLE_API}/${encodeURIComponent(userId)}`;
 
+export const DEVICES_API = '/api/owner/devices';
+
 export type PersonState = 'waiting' | 'active' | 'deactivated';
 
 export interface PersonSummary {
@@ -48,21 +50,49 @@ export interface PersonSummary {
   state: PersonState;
   createdAt: string;
   firstSignInAt: string | null;
+  firstSignInDevice: string | null;
+  /** Until when a password the Owner made works, or `null` once it was used. */
+  passwordUseBy: string | null;
+  passwordExpired: boolean;
   tickCount: number;
   allProjects: boolean;
 }
 
 export interface HistoryEntry {
-  kind: 'created' | 'password_reset' | 'deactivated' | 'reactivated' | 'permissions_changed';
+  kind:
+    | 'created'
+    | 'password_reset'
+    | 'authenticator_reset'
+    | 'first_sign_in'
+    | 'authenticator_connected'
+    | 'device_added'
+    | 'own_password'
+    | 'deactivated'
+    | 'reactivated'
+    | 'permissions_changed';
   at: string;
   byName: string;
   reason: string | null;
+  /** The name of the device it was done on, for what the person did themselves. */
+  device: string | null;
 }
 
 export interface Person extends PersonSummary {
   version: number;
   permissions: string[];
   history: HistoryEntry[];
+}
+
+export interface Device {
+  id: string;
+  platform: 'android' | 'windows';
+  name: string;
+  createdAt: string;
+  lastUsedAt: string;
+  status: string;
+  /** Why and when it stopped, or `null` while it is signed in. */
+  ended: { reason: string; at: string | null } | null;
+  person: { id: string; name: string; isOwner: boolean };
 }
 
 // Anything missing or malformed is treated as an unexpected response rather than trusted.
@@ -75,6 +105,7 @@ export function isSummary(value: unknown): value is PersonSummary {
     record(value) &&
     texts(value, 'userId', 'name', 'signInName', 'state', 'createdAt') &&
     typeof value['tickCount'] === 'number' &&
+    typeof value['passwordExpired'] === 'boolean' &&
     typeof value['allProjects'] === 'boolean'
   );
 }
@@ -85,6 +116,17 @@ export function isPerson(value: unknown): value is Person {
     typeof (value as unknown as Person).version === 'number' &&
     Array.isArray((value as unknown as Person).permissions) &&
     Array.isArray((value as unknown as Person).history)
+  );
+}
+
+export function isDevice(value: unknown): value is Device {
+  return (
+    record(value) &&
+    texts(value, 'id', 'platform', 'name', 'createdAt', 'lastUsedAt', 'status') &&
+    (value['ended'] === null || (record(value['ended']) && texts(value['ended'], 'reason'))) &&
+    record(value['person']) &&
+    texts(value['person'], 'id', 'name') &&
+    typeof value['person']['isOwner'] === 'boolean'
   );
 }
 

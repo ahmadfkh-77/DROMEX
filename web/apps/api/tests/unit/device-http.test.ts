@@ -70,6 +70,7 @@ const VIEW: DeviceView = {
   expiresAt: new Date(NOW + 179 * 86_400_000).toISOString(),
   status: 'active',
   revokedReason: null,
+  ended: null,
   person: ACCOUNT,
 };
 

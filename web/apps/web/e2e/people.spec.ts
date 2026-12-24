@@ -1,4 +1,6 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+import { OWNER, confirm, device, ended, noSidewaysScroll, nothingKept, posts, stubApi, type Call, type Responders } from './owner-stub.ts';
 
 /**
  * The Owner's Accounts screens (DEC-716, section 27). The API is replaced by a
@@ -7,7 +9,6 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  * own rules are proven by the API tests; these prove the screens.
  */
 
-const OWNER = { user: { id: 'owner_synthetic', name: 'Synthetic Owner', email: 'owner@example.test' }, isOwner: true };
 const ARABIC_NAME = 'سامر حداد';
 const MADE_PASSWORD = 'Synth-Made0-Value-Only1';
 
@@ -25,13 +26,16 @@ function person(overrides: Record<string, unknown> = {}) {
     state: 'waiting',
     createdAt: '2026-12-22T08:05:00.000Z',
     firstSignInAt: null,
+    firstSignInDevice: null,
+    passwordUseBy: '2026-12-25T08:05:00.000Z',
+    passwordExpired: false,
     tickCount: 2,
     allProjects: true,
     version: 3,
     permissions: ['fuel.view', 'fuel.record_fill'],
     history: [
-      { kind: 'permissions_changed', at: '2026-12-22T08:12:00.000Z', byName: 'Synthetic Owner', reason: 'Records fuel', change: null },
-      { kind: 'created', at: '2026-12-22T08:05:00.000Z', byName: 'Synthetic Owner', reason: null, change: null },
+      { kind: 'permissions_changed', at: '2026-12-22T08:12:00.000Z', byName: 'Synthetic Owner', reason: 'Records fuel', change: null, device: null },
+      { kind: 'created', at: '2026-12-22T08:05:00.000Z', byName: 'Synthetic Owner', reason: null, change: null, device: null },
     ],
     ...overrides,
   };
@@ -39,59 +43,24 @@ function person(overrides: Record<string, unknown> = {}) {
 
 const PEOPLE = [
   person(),
-  person({ userId: 'p_samer', name: ARABIC_NAME, signInName: 'samer', state: 'deactivated', tickCount: 1, allProjects: false }),
+  person({ userId: 'p_samer', name: ARABIC_NAME, signInName: 'samer', state: 'deactivated', passwordUseBy: null, tickCount: 1, allProjects: false }),
   person({ userId: 'p_long', name: 'Maximilian Alexander Konstantin Bartholomew-Featherstonehaugh the Third', signInName: 'a-very-long-sign-in-name-here-32', tickCount: 0, permissions: [] }),
 ];
 
-interface Call {
-  method: string;
-  path: string;
-  body: unknown;
-}
-type Response = { status?: number; body: unknown; headers?: Record<string, string> };
-type Responders = Record<string, Response | ((call: Call) => Response)>;
+const NOBODY_YET = { 'GET /api/owner/devices': { body: { devices: [] } } };
 
-async function stub(page: Page, extra: Responders = {}): Promise<Call[]> {
-  const responders: Responders = {
-    'GET /api/session': { body: OWNER },
-    'GET /api/owner/recovery/lost': { body: { recovery: null } },
-    'GET /api/owner/people': { body: { people: PEOPLE } },
-    'GET /api/owner/people/p_ahmad': { body: { person: person() } },
+const stub = (page: Page, extra: Responders = {}): Promise<Call[]> =>
+  stubApi(page, {
+    ...NOBODY_YET,
+    'GET /api/owner/people': { body: { people: PEOPLE, staffSignIn: true } },
+    'GET /api/owner/people/p_ahmad': { body: { person: person(), staffSignIn: true } },
     'GET /api/owner/permissions': { body: { areas: AREAS } },
-    'POST /api/owner/confirmation': { body: { confirmed: true } },
     ...extra,
-  };
-  const calls: Call[] = [];
-  await page.route('**/api/**', async (route: Route) => {
-    const request = route.request();
-    const call = { method: request.method(), path: new URL(request.url()).pathname, body: request.method() === 'POST' ? request.postDataJSON() : undefined };
-    calls.push(call);
-    const entry = responders[`${call.method} ${call.path}`];
-    const response = typeof entry === 'function' ? entry(call) : entry;
-    if (response === undefined) return route.fulfill({ status: 404, json: { error: 'not_found' } });
-    return route.fulfill({ status: response.status ?? 200, json: response.body, headers: response.headers });
   });
-  return calls;
-}
-
-const posts = (calls: Call[]) => calls.filter((call) => call.method === 'POST');
-const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-
-async function confirm(page: Page, button: string, reason?: string): Promise<void> {
-  if (reason !== undefined) await page.getByLabel('Reason').fill(reason);
-  await page.getByLabel('Your password').fill('a-synthetic-owner-password');
-  await page.getByLabel('Code from your authenticator').fill('123 456');
-  await page.getByRole('button', { name: button, exact: true }).click();
-}
 
 /** A fold on a phone, a row otherwise. */
 async function openArea(page: Page, label: string): Promise<void> {
   if (page.viewportSize()!.width <= 760) await page.locator('summary', { hasText: label }).click();
-}
-
-async function nothingKept(page: Page, ...secrets: string[]): Promise<void> {
-  const kept = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state, location.href]));
-  for (const secret of secrets) expect(kept).not.toContain(secret);
 }
 
 test.describe('People list', () => {
@@ -103,10 +72,10 @@ test.describe('People list', () => {
     const list = page.getByRole('list', { name: 'People' });
     await expect(list.getByRole('listitem')).toHaveCount(4);
     await expect(list.getByRole('listitem').first()).toContainText('You (Owner)');
-    await expect(list.getByRole('link', { name: /Synthetic Ahmad/ })).toContainText('ahmad · 2 ticks · all projects');
+    await expect(list.getByRole('link', { name: /Synthetic Ahmad/ })).toContainText('ahmad · 2 ticks · all projects · 0 signed-in devices');
     await expect(list.getByRole('link', { name: /Synthetic Ahmad/ })).toContainText('Waiting for first sign-in');
     await expect(list.getByRole('link', { name: new RegExp(ARABIC_NAME) })).toContainText('1 tick · no projects');
-    await expect(page.getByText('Not in use yet.')).toBeVisible();
+    await expect(page.getByText(/switched off/)).toHaveCount(0);
     await expect(page.getByText(/invitation/i)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Deactivated' }).click();
@@ -118,7 +87,7 @@ test.describe('People list', () => {
 
   test('teaches the empty state, and recovers from a failed load', async ({ page }) => {
     let failing = true;
-    await stub(page, { 'GET /api/owner/people': () => (failing ? { status: 500, body: { error: 'internal_error' } } : { body: { people: [] } }) });
+    await stub(page, { 'GET /api/owner/people': () => (failing ? { status: 500, body: { error: 'internal_error' } } : { body: { people: [], staffSignIn: true } }) });
     await page.goto('/owner/accounts');
     await expect(page.getByRole('alert')).toContainText('could not be loaded');
     failing = false;
@@ -306,9 +275,9 @@ test.describe('One person', () => {
 
   test('deactivates with a reason, and reactivates with a new password', async ({ page }) => {
     let off = false;
-    const gone = person({ state: 'deactivated', history: [{ kind: 'deactivated', at: '2026-12-23T14:20:00.000Z', byName: 'Synthetic Owner', reason: 'Left the company', change: null }] });
+    const gone = person({ state: 'deactivated', passwordUseBy: null, history: [{ kind: 'deactivated', at: '2026-12-23T14:20:00.000Z', byName: 'Synthetic Owner', reason: 'Left the company', change: null, device: null }] });
     const calls = await stub(page, {
-      'GET /api/owner/people/p_ahmad': () => ({ body: { person: off ? gone : person() } }),
+      'GET /api/owner/people/p_ahmad': () => ({ body: { person: off ? gone : person(), staffSignIn: true } }),
       'POST /api/owner/people/p_ahmad/deactivate': () => ((off = true), { body: { person: gone, password: null } }),
       'POST /api/owner/people/p_ahmad/reactivate': () => ((off = false), { body: { person: person(), password: MADE_PASSWORD } }),
     });
@@ -328,6 +297,130 @@ test.describe('One person', () => {
       { reason: 'Left the company' },
       { reason: 'Came back' },
     ]);
+  });
+
+  const ACTIVE = { state: 'active', firstSignInAt: '2026-12-23T08:15:00.000Z', firstSignInDevice: 'Ahmad phone', passwordUseBy: null };
+  const shows = (page: Page, overrides: Record<string, unknown>, devices: unknown[] = [], extra: Responders = {}) =>
+    stub(page, {
+      'GET /api/owner/people/p_ahmad': { body: { person: person(overrides), staffSignIn: true } },
+      'GET /api/owner/devices': { body: { devices } },
+      ...extra,
+    });
+
+  test('says until when a first password works, and that it has expired', async ({ page }) => {
+    await shows(page, {});
+    await page.goto('/owner/accounts/p_ahmad');
+    await expect(page.getByTestId('state-badge')).toHaveText('Waiting for first sign-in');
+    await expect(page.getByText(/The first password works for 72 hours, until 25 Dec 2026/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reset authenticator' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Devices' })).toContainText('Up to 3 at a time.');
+
+    await page.unroute('**/api/**');
+    await shows(page, { passwordExpired: true });
+    await page.reload();
+    await expect(page.getByTestId('state-badge')).toHaveText('Password expired');
+    await expect(page.getByText('was not used within 72 hours, so it no longer works.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Make a new password' })).toHaveClass(/button-primary/);
+  });
+
+  test('shows the devices of this person only, where they first signed in, and what they did themselves', async ({ page }) => {
+    const did = (kind: string, at: string, on: string | null = null) => ({ kind, at, byName: 'Synthetic Ahmad', reason: null, change: null, device: on });
+    await shows(
+      page,
+      {
+        ...ACTIVE,
+        history: [
+          did('own_password', '2026-12-24T09:00:00.000Z'),
+          did('device_added', '2026-12-24T08:00:00.000Z', 'Tablet'),
+          did('authenticator_connected', '2026-12-23T10:00:00.000Z', 'New phone'),
+          did('authenticator_reset', '2026-12-23T09:00:00.000Z'),
+          did('first_sign_in', '2026-12-23T08:15:00.000Z', 'Ahmad phone'),
+        ],
+      },
+      [device(), ended('removed', undefined, { id: '6', name: 'Old phone' }), device({ id: '5', name: 'Office laptop', person: { id: OWNER.user.id, name: 'Synthetic Owner', isOwner: true } })],
+    );
+    await page.goto('/owner/accounts/p_ahmad');
+    await expect(page.getByText(/23 Dec 2026, \d\d:15 on Ahmad phone/)).toBeVisible();
+    const devices = page.getByRole('region', { name: 'Devices' });
+    await expect(devices.getByRole('listitem')).toHaveCount(2);
+    await expect(devices).toContainText('Samsung A34');
+    await expect(devices).toContainText('Removed by you on 24 Dec 2026');
+    await expect(devices).not.toContainText('Office laptop');
+    const history = page.getByRole('region', { name: 'History' });
+    for (const line of [
+      'Changed their own password',
+      'Signed in on a new device: Tablet',
+      'Authenticator connected again on New phone',
+      'Authenticator reset, new password made',
+      'First sign-in finished on Ahmad phone',
+    ]) {
+      await expect(history).toContainText(line);
+    }
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+
+  test('resets a lost authenticator with a reason, and shows the new password once', async ({ page }) => {
+    const again = person({ ...ACTIVE, state: 'waiting', passwordUseBy: '2026-12-28T08:00:00.000Z' });
+    let reset = false;
+    const calls = await shows(page, ACTIVE, [device()], {
+      'GET /api/owner/people/p_ahmad': () => ({ body: { person: reset ? again : person(ACTIVE), staffSignIn: true } }),
+      'POST /api/owner/people/p_ahmad/authenticator': () => ((reset = true), { body: { person: again, password: MADE_PASSWORD } }),
+    });
+    await page.goto('/owner/accounts/p_ahmad');
+    await page.getByRole('button', { name: 'Reset authenticator' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Reset the authenticator of Synthetic Ahmad?' })).toBeVisible();
+    await expect(page.getByText('You can do this once in 24 hours for each person.')).toBeVisible();
+    await confirm(page, 'Reset authenticator', 'Lost the phone');
+
+    await expect(page.getByTestId('one-time-password')).toHaveText(MADE_PASSWORD);
+    await expect(page.getByText('It works for 72 hours.')).toBeVisible();
+    await expect(page.getByText('They connect their authenticator again when they sign in.')).toBeVisible();
+    await nothingKept(page, MADE_PASSWORD);
+    expect(posts(calls).at(-1)!.body).toEqual({ reason: 'Lost the phone' });
+    await page.getByLabel('I have written it down or given it to them').check();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByTestId('state-badge')).toHaveText('Must sign in again');
+    await expect(page.getByText('Waiting for them to sign in with the new password and connect an authenticator again.')).toBeVisible();
+  });
+
+  test('says when an authenticator may be reset again, and does not offer it before', async ({ page }) => {
+    const retryAt = new Date(Date.now() + 19 * 3_600_000).toISOString();
+    await shows(page, ACTIVE, [], { 'POST /api/owner/people/p_ahmad/authenticator': { status: 409, body: { error: 'authenticator_reset_recently', retryAt } } });
+    await page.goto('/owner/accounts/p_ahmad');
+    await page.getByRole('button', { name: 'Reset authenticator' }).click();
+    await confirm(page, 'Reset authenticator', 'Lost the phone');
+    await expect(page.getByRole('alert')).toContainText(/already reset in the last 24 hours\. Try again .* at \d\d:\d\d\. Nothing was changed\./);
+    await expect(page.getByRole('button', { name: 'Reset authenticator' })).toBeDisabled();
+  });
+
+  test('removes a device of this person and comes back to them', async ({ page }) => {
+    let removed = false;
+    await shows(page, ACTIVE, [], {
+      'GET /api/owner/devices': () => ({ body: { devices: [removed ? ended('removed') : device()] } }),
+      'POST /api/owner/devices/7/revoke': () => ((removed = true), { body: { device: ended('removed') } }),
+    });
+    await page.goto('/owner/accounts/p_ahmad');
+    await page.getByRole('button', { name: 'Remove Samsung A34' }).click();
+    await confirm(page, 'Remove device');
+    await expect(page.getByRole('status').filter({ hasText: 'Samsung A34 was removed.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Synthetic Ahmad' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Devices' })).toContainText('Removed by you on');
+  });
+
+  test('says when staff sign-in is switched off, and when the devices could not be read', async ({ page }) => {
+    await stub(page, {
+      'GET /api/owner/people': { body: { people: PEOPLE, staffSignIn: false } },
+      'GET /api/owner/people/p_ahmad': { body: { person: person(), staffSignIn: false } },
+      'GET /api/owner/devices': { status: 500, body: { error: 'internal_error' } },
+    });
+    await page.goto('/owner/accounts');
+    await expect(page.getByText('Staff sign-in is switched off until sending records and permissions work in the apps. Only you can sign in on the apps.')).toBeVisible();
+    // The people are still there; only the number of devices is missing.
+    await expect(page.getByRole('link', { name: /Synthetic Ahmad/ })).toContainText('ahmad · 2 ticks · all projects');
+    await expect(page.getByText(/signed-in device/)).toHaveCount(0);
+    await page.getByRole('link', { name: /Synthetic Ahmad/ }).click();
+    await expect(page.getByText(/Staff sign-in is switched off/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Devices' }).getByRole('alert')).toContainText('could not be loaded');
   });
 
   test('says when a person does not exist', async ({ page }) => {

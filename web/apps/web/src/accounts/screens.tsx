@@ -11,12 +11,15 @@ export function PasswordOnce({
   name,
   signInName,
   password,
+  again = false,
   then,
 }: {
   heading: string;
   name: string;
   signInName: string;
   password: string;
+  /** They had an authenticator, and connect one again. */
+  again?: boolean;
   then: () => void;
 }) {
   const [given, setGiven] = useState(false);
@@ -34,7 +37,7 @@ export function PasswordOnce({
   return (
     <div className="stack">
       <Head eyebrow={heading} title={`Password for ${name}`} />
-      <p className="notice notice-warn">You see this password only now. If it is lost, make a new one.</p>
+      <p className="notice notice-warn">You see this password only now. It works for 72 hours. If it is lost or not used in time, make a new one.</p>
       <div className="panel stack">
         <dl className="facts">
           <div>
@@ -53,7 +56,10 @@ export function PasswordOnce({
             {copied}
           </span>
         </div>
-        <p>Give it to them in person or by a call. Do not leave it in a chat.</p>
+        <p>
+          Give it to them in person or by a call. Do not leave it in a chat.
+          {again && <> They connect their authenticator again when they sign in.</>}
+        </p>
       </div>
       <label className="choice">
         <input type="checkbox" checked={given} onChange={(event) => setGiven(event.target.checked)} />I have written it down or given it to them

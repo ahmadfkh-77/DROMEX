@@ -65,7 +65,7 @@ function peopleService(result: PersonResult = { ok: true, person: PERSON, passwo
 
 const apps: FastifyInstance[] = [];
 
-async function build(options: { principal?: Principal; confirmed?: boolean; people?: PeopleService; logs?: string[] } = {}) {
+async function build(options: { staffSignIn?: boolean; principal?: Principal; confirmed?: boolean; people?: PeopleService; logs?: string[] } = {}) {
   let confirmed = options.confirmed ?? true;
   const confirmation = {
     consume: vi.fn(async () => {
@@ -110,7 +110,7 @@ async function build(options: { principal?: Principal; confirmed?: boolean; peop
   registerRouteAccessGuard(app);
   registerAuthenticationGuard(app, deps);
   const people = options.people ?? peopleService();
-  registerPeopleRoutes(app, { people, confirmation });
+  registerPeopleRoutes(app, { people, confirmation, staffSignIn: options.staffSignIn ?? true });
   await app.ready();
   apps.push(app);
   return { app, people: people as ReturnType<typeof peopleService>, confirmation };
@@ -147,7 +147,11 @@ describe('the Owner’s people routes', () => {
     expect(list.statusCode).toBe(200);
     expect(list.headers['cache-control']).toBe('no-store');
     expect(list.json().people).toHaveLength(1);
-    expect((await get(app, `${PEOPLE}/user_person`)).json()).toEqual({ person: PERSON });
+    expect(list.json().staffSignIn).toBe(true);
+    const off = await build({ staffSignIn: false });
+    expect((await get(off.app, PEOPLE)).json().staffSignIn).toBe(false);
+    expect((await get(off.app, `${PEOPLE}/user_person`)).json().staffSignIn).toBe(false);
+    expect((await get(app, `${PEOPLE}/user_person`)).json()).toEqual({ person: PERSON, staffSignIn: true });
     const unknown = await get(app, `${PEOPLE}/user_nobody`);
     expect([unknown.statusCode, unknown.json()]).toEqual([404, { error: 'not_found' }]);
   });

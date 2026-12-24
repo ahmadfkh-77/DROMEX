@@ -9,6 +9,7 @@ import { createPersonLock } from '../../src/accounts/person-lock.ts';
 import { createSessionControl } from '../../src/accounts/session-control.ts';
 import type { AuthSettings } from '../../src/auth/config.ts';
 import { createSecurityAudit } from '../../src/auth/security-audit.ts';
+import { createDeviceRegistry, type DeviceView } from '../../src/devices/device-registry.ts';
 import { buildServer } from '../../src/server.ts';
 import {
   enrollSyntheticMfa,
@@ -205,7 +206,9 @@ describe('the first sign-in', () => {
 
     // From now on a code is enough, and nobody is offered a new key.
     expect((await signIn(person, totp, FIRST, { name: 'Tablet' })).statusCode).toBe(201);
-    expect((await seen(person)).firstSignInDevice).toBe('Rami phone');
+    const later = await seen(person);
+    expect(later.firstSignInDevice).toBe('Rami phone');
+    expect(later.history[0]).toMatchObject({ kind: 'device_added', device: 'Tablet', byName: person.name, reason: null });
   });
 
   it('keeps the key, the password, and the paper codes Better Auth makes out of every answer and record but the one that shows the key', async () => {
@@ -364,7 +367,7 @@ describe('a password the Owner made that nobody used', () => {
     const used = await seen(person);
     expect(used).toMatchObject({ state: 'active', passwordUseBy: null });
     // Their authenticator stayed, so there is nothing more to tell than the new password.
-    expect(used.history.map((entry) => entry.kind)).toEqual(['password_reset', 'first_sign_in', 'created']);
+    expect(used.history.map((entry) => entry.kind)).toEqual(['device_added', 'password_reset', 'first_sign_in', 'created']);
 
     await agePassword(person, 73);
     expect(said(await start(person, NEXT))).toEqual([401, { error: 'password_expired' }]);
@@ -599,5 +602,59 @@ describe('changing one’s own password on a device', () => {
     await expect(interrupted.change(input, '203.0.113.9')).rejects.toThrow('synthetic interruption');
     expect(said(await present(here.credential))).toEqual([401, { error: 'unauthorized', reason: 'sign_in_again' }]);
     expect((await signIn(person, here.totp, FIRST)).statusCode).toBe(201);
+  });
+});
+
+describe('the Owner’s list of devices', () => {
+  /** As the server lists them, without a session: the routes are proven elsewhere. */
+  async function listed(person: PersonDetail, staffAllowed = true): Promise<DeviceView[]> {
+    const keys = { tag: [Buffer.alloc(32, 1)], next: [Buffer.alloc(32, 2)] };
+    const result = await createDeviceRegistry({ pool, audit: createSecurityAudit(pool), keys, staffAllowed }).list(actor());
+    if (!result.ok) throw new Error(result.error);
+    return result.devices.filter((device) => device.person.id === person.userId);
+  }
+  const ends = async (person: PersonDetail) => (await listed(person)).map((device) => device.ended?.reason ?? null);
+  const justNow = (at: string | null | undefined) => expect(Math.abs(Date.parse(at!) - Date.now())).toBeLessThan(60_000);
+
+  it('says why and when each one stopped', async () => {
+    const person = await make();
+    const first = await firstSignIn(person);
+    expect(await listed(person)).toMatchObject([{ status: 'active', ended: null }]);
+
+    const second = (await signIn(person, first.totp, FIRST, { name: 'Tablet' })).json().credential as string;
+    expect((await send(app, 'sign-out', { credential: second })).statusCode).toBe(200);
+    expect(await ends(person)).toEqual(['signed_out', null]);
+
+    done(await people().setPassword(actor(), person.userId, NEXT, null, yes));
+    const [, stopped] = await listed(person);
+    expect(stopped).toMatchObject({ status: 'invalidated', ended: { reason: 'password_changed' } });
+    justNow(stopped!.ended!.at);
+    expect((await signIn(person, first.totp, NEXT, { name: 'Again' })).statusCode).toBe(201);
+    done(await people().resetAuthenticator(actor(), person.userId, { reason: REASON, password: null }, null, yes));
+    // What the Owner did to a device itself stays its reason; the rest carry the newest one.
+    expect(await ends(person)).toEqual(['authenticator_replaced', 'signed_out', 'authenticator_replaced']);
+
+    done(await people().deactivate(actor(), person.userId, REASON, null, yes));
+    const all = await listed(person);
+    expect(all.map((device) => device.ended?.reason)).toEqual(['deactivated', 'signed_out', 'deactivated']);
+    for (const device of all) justNow(device.ended!.at);
+  });
+
+  it('names a removed, a copied, and an unused one, and one that only the switch stopped', async () => {
+    const person = await make();
+    const { id } = await firstSignIn(person);
+    const only = async () => (await listed(person))[0]!;
+    expect((await listed(person, false))[0]).toMatchObject({ status: 'invalidated', ended: { reason: 'sign_in_again', at: null } });
+    const stop = (reason: string) => pool.query(`UPDATE dromex_device SET revoked_at = clock_timestamp(), revoked_reason = $2 WHERE id = $1`, [id, reason]);
+    await stop('owner_revoked');
+    expect(await only()).toMatchObject({ status: 'revoked', ended: { reason: 'removed' } });
+    justNow((await only()).ended!.at);
+
+    for (const [stored, shown] of [['credential_reuse', 'copied'], ['expired', 'unused'], ['registration_incomplete', 'sign_in_again']] as const) {
+      const other = await make();
+      const device = await firstSignIn(other);
+      await pool.query(`UPDATE dromex_device SET revoked_at = clock_timestamp(), revoked_reason = $2 WHERE id = $1`, [device.id, stored]);
+      expect(await ends(other)).toEqual([shown]);
+    }
   });
 });

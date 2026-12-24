@@ -63,6 +63,8 @@ function passwordOf(body: Record<string, unknown>): string | null | undefined {
 export interface PeopleRoutesDependencies {
   people: PeopleService;
   confirmation: Pick<OwnerConfirmation, 'consume'>;
+  /** Whether people the Owner created may sign in on the apps yet. The page says so when they may not. */
+  staffSignIn: boolean;
 }
 
 type Params = { userId: string };
@@ -72,7 +74,7 @@ interface Caller {
   confirm: ConfirmChange;
 }
 
-export function registerPeopleRoutes(app: FastifyInstance, { people, confirmation }: PeopleRoutesDependencies): void {
+export function registerPeopleRoutes(app: FastifyInstance, { people, confirmation, staffSignIn }: PeopleRoutesDependencies): void {
   if (typeof people?.create !== 'function') throw new Error('The people routes require the people service.');
   if (typeof confirmation?.consume !== 'function') throw new Error('The people routes require the Owner confirmation.');
 
@@ -135,12 +137,12 @@ export function registerPeopleRoutes(app: FastifyInstance, { people, confirmatio
 
   route('GET', OWNER_PEOPLE_PATH, async (_request, reply, { actor }) => {
     const result = await people.list(actor);
-    return result.ok ? reply.send({ people: result.people }) : reply.code(403).send(FORBIDDEN);
+    return result.ok ? reply.send({ people: result.people, staffSignIn }) : reply.code(403).send(FORBIDDEN);
   });
 
   route('GET', `${OWNER_PEOPLE_PATH}/:userId`, async (request, reply, { actor }) => {
     const result = await people.detail(actor, request.params.userId);
-    if (result.ok) return reply.send({ person: result.person });
+    if (result.ok) return reply.send({ person: result.person, staffSignIn });
     return result.error === 'forbidden' ? reply.code(403).send(FORBIDDEN) : reply.code(404).send({ error: result.error });
   });
 

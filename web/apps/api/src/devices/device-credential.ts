@@ -234,6 +234,31 @@ export type DeviceStopReason =
   | 'deactivated'
   | 'sign_in_again';
 
+/** Why a device is no longer signed in, as the Owner is told. */
+export type DeviceEndReason = DeviceStopReason | 'copied' | 'signed_out';
+
+/**
+ * Why and when a device stopped working, for the Owner's list. What was done
+ * to the device itself comes first; `at` is `null` when no moment is recorded,
+ * as while staff sign-in is switched off.
+ */
+export function endOf(
+  principal: Principal,
+  device: SignedInDevice & { revokedAt: Date | null; revokedReason: string | null },
+): { reason: DeviceEndReason; at: Date | null } {
+  if (device.revokedAt !== null) {
+    const reasons: Record<string, DeviceEndReason> = { owner_revoked: 'removed', credential_reuse: 'copied', expired: 'unused', signed_out: 'signed_out' };
+    return { reason: reasons[device.revokedReason ?? ''] ?? 'sign_in_again', at: device.revokedAt };
+  }
+  const reason = stopReasonOf(principal, device);
+  const at = {
+    password_changed: principal.credentialsChangedAt,
+    // A person's reset stamps both; the Owner's own replacement is the new authenticator itself.
+    authenticator_replaced: principal.mfaCompletedAt ?? principal.credentialsChangedAt,
+  }[reason as string] ?? principal.sessionsRevokedAt;
+  return { reason, at: at !== null && at.getTime() > signedInAt(device) ? at : null };
+}
+
 /**
  * What to tell the holder of a genuine credential about a device that may no
  * longer be used (DEC-717, section 28.4). A deactivated person comes first,

@@ -79,6 +79,7 @@ export interface PersonHistoryEntry {
     | 'authenticator_reset'
     | 'first_sign_in'
     | 'authenticator_connected'
+    | 'device_added'
     | 'own_password'
     | 'deactivated'
     | 'reactivated'
@@ -245,8 +246,9 @@ const PERSON = `
 
 /**
  * A reactivation and an authenticator reset also set a password: each is one
- * entry, from the row that carries the reason. The first use of a password is
- * the person's own: their first sign-in, or an authenticator connected again.
+ * entry, from the row that carries the reason. A sign-in on a new device is the
+ * person's own entry; the first one of a password may also have been their
+ * first sign-in, or have connected an authenticator again.
  */
 const HISTORY = `
   SELECT h.kind, h.at, u.name AS by_name, h.reason, h.device,
@@ -268,15 +270,14 @@ const HISTORY = `
         FROM dromex_person_authenticator_reset
        WHERE user_id = $1
       UNION ALL
-      SELECT CASE WHEN uses.nth = 1 THEN 'first_sign_in' ELSE 'authenticator_connected' END,
-             uses.used_at, $1, NULL, uses.device, 4, uses.change_id, NULL, NULL, NULL, NULL
-        FROM (SELECT used.change_id, used.used_at, used.authenticator_connected, device.name AS device,
-                     row_number() OVER (ORDER BY used.change_id) AS nth
-                FROM dromex_person_password_change made
-                JOIN dromex_person_password_use used ON used.change_id = made.id
-                JOIN dromex_device device ON device.id = used.device_id
-               WHERE made.user_id = $1) uses
-       WHERE uses.nth = 1 OR uses.authenticator_connected
+      SELECT CASE WHEN uses.nth = 1 THEN 'first_sign_in' WHEN uses.authenticator_connected THEN 'authenticator_connected' ELSE 'device_added' END,
+             device.created_at, $1, NULL, device.name, 4, device.id, NULL, NULL, NULL, NULL
+        FROM dromex_device device
+        LEFT JOIN (SELECT used.device_id, used.authenticator_connected, row_number() OVER (ORDER BY used.change_id) AS nth
+                     FROM dromex_person_password_change made
+                     JOIN dromex_person_password_use used ON used.change_id = made.id
+                    WHERE made.user_id = $1) uses ON uses.device_id = device.id
+       WHERE device.user_id = $1
       UNION ALL
       SELECT 'permissions_changed', changed_at, changed_by_user_id, reason, NULL, 2, id,
              permissions_before, permissions_after, all_projects_before, all_projects_after

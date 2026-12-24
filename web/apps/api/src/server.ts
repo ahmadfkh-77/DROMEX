@@ -351,7 +351,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerAuthRoutes(app, authDependencies);
   registerInvitationRoutes(app, invitations);
   registerAccountRoutes(app, accounts);
-  registerPeopleRoutes(app, { people, confirmation });
+  registerPeopleRoutes(app, { people, confirmation, staffSignIn: options.staffDeviceSignIn === true });
   registerInvitationAcceptanceRoutes(app, { acceptance, cookies: authDependencies.cookies });
   registerPasswordResetRoutes(app, { resets, cookies: authDependencies.cookies });
   // Signing in on the phone and Windows apps (section 26.2, DEC-717). Keys are

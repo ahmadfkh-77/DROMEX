@@ -5,6 +5,7 @@
  */
 
 import type { ApiResult } from '../recovery-status/machine.ts';
+import type { Device, HistoryEntry, PersonSummary } from './api.ts';
 
 export interface Area {
   id: string;
@@ -112,6 +113,65 @@ export function summarize(areas: readonly Area[], ticks: ReadonlySet<string>): A
   });
 }
 
+// -- People and devices in words ----------------------------------------------
+
+export type PersonStatus = 'waiting' | 'again' | 'expired' | 'active' | 'deactivated';
+
+/** What the page calls a person's state. An expired password comes first: nobody can sign in with it. */
+export function statusOf(person: Pick<PersonSummary, 'state' | 'firstSignInAt' | 'passwordExpired'>): PersonStatus {
+  if (person.state === 'deactivated') return 'deactivated';
+  if (person.passwordExpired) return 'expired';
+  if (person.state === 'waiting' && person.firstSignInAt !== null) return 'again';
+  return person.state;
+}
+
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+function dated(iso: unknown): Date | null {
+  const date = typeof iso === 'string' ? new Date(iso) : null;
+  return date !== null && Number.isFinite(date.getTime()) ? date : null;
+}
+
+/** Why a device is no longer signed in. */
+export function endedText(device: Pick<Device, 'ended'>): string {
+  const at = dated(device.ended?.at);
+  const on = at === null ? '' : ` on ${DATE.format(at)}`;
+  switch (device.ended?.reason) {
+    case 'removed':
+      return `Removed by you${on}`;
+    case 'signed_out':
+      return `Signed out${on}`;
+    case 'copied':
+      return `Stopped${on}. An old copy of its sign-in was used, so someone may have copied it.`;
+    case 'unused':
+      return `Stopped${on}. It was not used for 180 days.`;
+    case 'password_changed':
+      return `New password${on}`;
+    case 'authenticator_replaced':
+      return `Authenticator reset${on}`;
+    case 'deactivated':
+      return `Deactivated${on}`;
+    default:
+      return `Must sign in again${at === null ? '' : `, since ${DATE.format(at)}`}`;
+  }
+}
+
+const HISTORY: Record<HistoryEntry['kind'], (device: string) => string> = {
+  created: () => 'Account created',
+  password_reset: () => 'New password made',
+  authenticator_reset: () => 'Authenticator reset, new password made',
+  first_sign_in: (device) => `First sign-in finished on ${device}`,
+  authenticator_connected: (device) => `Authenticator connected again on ${device}`,
+  device_added: (device) => `Signed in on a new device: ${device}`,
+  own_password: () => 'Changed their own password',
+  deactivated: () => 'Deactivated',
+  reactivated: () => 'Reactivated',
+  permissions_changed: () => 'Permissions changed',
+};
+
+export const historyText = ({ kind, device }: Pick<HistoryEntry, 'kind' | 'device'>): string => HISTORY[kind]?.(device ?? 'a device') ?? 'Changed';
+
 // -- The server's answers ----------------------------------------------------
 
 export const NO_ANSWER = 'No answer from the server. Open the person again and check the history before you repeat it.';
@@ -127,14 +187,27 @@ const REFUSALS: Record<string, string> = {
   invalid_reason: 'Type a short reason, on one line.',
   person_deactivated: 'This person is deactivated. Nothing was changed. Go back and open them again.',
   person_not_deactivated: 'This person is not deactivated. Nothing was changed. Go back and open them again.',
+  no_authenticator: 'This person has no authenticator to reset. Nothing was changed. Go back and open them again.',
+  not_active: 'This device had already stopped. Nothing was changed.',
   changed_elsewhere: 'These permissions were changed in another window. Your changes were not saved. Go back and open them again.',
   no_change: 'Nothing is different from what is saved.',
 };
+
+/** For how many seconds the same change would be refused again, or 0. */
+export function refusedForSeconds(result: ApiResult, now = Date.now()): number {
+  const at = result.data['error'] === 'authenticator_reset_recently' ? dated(result.data['retryAt']) : null;
+  return at === null ? 0 : Math.max(0, Math.ceil((at.getTime() - now) / 1000));
+}
 
 /** Why a change was not made. Only an answer we know says that nothing was changed. */
 export function refusalMessage(result: ApiResult): string {
   if (result.status === 0) return NO_ANSWER;
   if (result.status === 401) return SESSION_ENDED;
   const code = typeof result.data.error === 'string' ? result.data.error : '';
+  if (code === 'authenticator_reset_recently') {
+    const at = dated(result.data['retryAt']);
+    const when = at === null ? 'tomorrow' : `${DATE.format(at)} at ${TIME.format(at)}`;
+    return `This person’s authenticator was already reset in the last 24 hours. Try again ${when}. Nothing was changed.`;
+  }
   return REFUSALS[code] ?? 'The change could not be confirmed. Open the person again and check the history before you repeat it.';
 }

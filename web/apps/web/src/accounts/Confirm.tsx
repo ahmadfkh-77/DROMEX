@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { confirmOwner } from '../recovery-status/api.ts';
 import { confirmOutcome, normalizeCode, type ApiResult } from '../recovery-status/machine.ts';
 import { Head } from './parts.tsx';
-import { NO_ANSWER, SESSION_ENDED, checkReason, refusalMessage } from './logic.ts';
+import { NO_ANSWER, SESSION_ENDED, checkReason, refusalMessage, refusedForSeconds } from './logic.ts';
 
 /**
  * The "Confirm it is you" screen: what will happen, a reason where one is
@@ -70,7 +70,10 @@ export function Confirm({ change, back }: { change: Change; back: () => void }) 
     if (refused === null) {
       const result = await change.send(checked);
       const ok = (result.status === 200 || result.status === 201) && change.done(result.data);
-      if (!ok && !change.handled?.(result)) message = refusalMessage(result);
+      if (!ok && !change.handled?.(result)) {
+        message = refusalMessage(result);
+        setLockedFor(refusedForSeconds(result));
+      }
     } else if (refused.kind === 'ended') {
       message = SESSION_ENDED;
     } else if (refused.kind === 'failed' && refused.key === 'rateLimited') {
