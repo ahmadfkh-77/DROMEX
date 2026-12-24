@@ -41,7 +41,8 @@ export async function migrateAuthSchema(pool: Pool): Promise<void> {
  *
  * It admits a session for any active principal. The website admits the Owner
  * only (DEC-703), so this is how a test gets an enrolled account, or a stored
- * session, for somebody else.
+ * session, for somebody else. It therefore proves nothing about who the
+ * server admits: a test of that uses `createAuth` or the running server.
  */
 export function fixtureAuth(pool: Pool, settings: AuthSettings) {
   const options = createAuthOptions({ ...settings, database: pool });

@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AuthSettings } from '../../src/auth/config.ts';
+import { createAuth } from '../../src/auth/instance.ts';
 import { createLostRecoveryStore } from '../../src/auth/lost-recovery.ts';
 import { checkNewPassword } from '../../src/auth/password-policy.ts';
 import { createSecurityAudit, type SecurityAuditActor } from '../../src/auth/security-audit.ts';
@@ -59,6 +60,8 @@ async function owner(): Promise<EnrolledUser> {
 }
 
 const actorOf = (user: EnrolledUser): SecurityAuditActor => ({ userId: user.id, name: user.name });
+/** Sign-in under the server's own rules. `fixtureAuth` replaces them, so it could not show that they hold. */
+const websiteAuth = () => createAuth({ ...settings, database: pool });
 const store = () => createLostRecoveryStore(pool, createSecurityAudit(pool));
 
 interface Script {
@@ -224,7 +227,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
       ]);
       expect(await principalOf(user.id)).toEqual(before);
       expect(await factorState(user.id)).toEqual({ enabled: true, factor_rows: 1 });
-      const signIn = await fixtureAuth(pool, settings).api.signInEmail({ body: { email: user.email, password: user.password } });
+      const signIn = await websiteAuth().api.signInEmail({ body: { email: user.email, password: user.password } });
       expect(signIn).toBeTruthy();
       expect(await auditTypes()).toEqual(['lost_recovery_started']);
     });
@@ -336,7 +339,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
       ]);
 
       // The old password no longer signs in; the new one does, with no second factor left.
-      const auth = fixtureAuth(pool, settings);
+      const auth = websiteAuth();
       await expect(auth.api.signInEmail({ body: { email: user.email, password: user.password } })).rejects.toBeTruthy();
       const signedIn = await auth.api.signInEmail({ body: { email: user.email, password: NEW_PASSWORD } });
       expect(signedIn.user.id).toBe(user.id);
@@ -441,7 +444,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
 
         // Better Auth creates a session even at the password step for an account with an
         // authenticator, so the refusal comes there: no challenge is issued at all.
-        const auth = fixtureAuth(pool, settings);
+        const auth = websiteAuth();
         for (let attempt = 0; attempt < 2; attempt += 1) {
           await expect(auth.api.signInEmail({ body: { email: user.email, password: user.password } })).rejects.toBeTruthy();
         }

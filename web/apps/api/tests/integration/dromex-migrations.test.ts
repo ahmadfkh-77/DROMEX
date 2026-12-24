@@ -1224,6 +1224,9 @@ describe('DROMEX migration mechanism', () => {
       // Migration 0012 (section 26.2).
       'dromex_password_attempt',
       'dromex_password_reset',
+      // Migration 0015 (DEC-716).
+      'dromex_person',
+      'dromex_person_password_change',
       'dromex_principal',
       'dromex_rate_limit',
       'dromex_recovery_session',
