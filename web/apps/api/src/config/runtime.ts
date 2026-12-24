@@ -23,6 +23,11 @@ export interface RuntimeConfig {
   auth: AuthSettings;
   /** Email delivery settings (DEC-489): disabled unless explicitly and completely configured. */
   email: EmailSettings;
+  /**
+   * The staff switch (DEC-717): whether anyone but the Owner may sign in on the
+   * phone and Windows apps. Off unless turned on by name.
+   */
+  staffDeviceSignIn: boolean;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -131,5 +136,6 @@ export function loadRuntimeConfig(env: Environment): RuntimeConfig {
     port: parsePort(env),
     auth,
     email: loadEmailSettings(env, auth),
+    staffDeviceSignIn: parseBoolean(env, 'DROMEX_STAFF_DEVICE_SIGN_IN'),
   };
 }

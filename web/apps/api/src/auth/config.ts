@@ -274,7 +274,9 @@ function resolveUseSecureCookies(environment: AuthEnvironment, allowInsecureCook
  *   it has been verified.
  * - `allowPasswordless: false`: enabling, disabling, and regenerating always
  *   require the account password.
- * - A five-minute challenge cookie between the password and the code.
+ * - A five-minute challenge between the password and the code. Signing in on a
+ *   device allows ten (DEC-717), because the person may have to find the phone
+ *   with the authenticator; the website keeps five.
  * - Account lockout after 10 consecutive failed verifications, for 900 s.
  * - `trustDeviceMaxAge: 1`: Better Auth 1.7.4 has no option that disables
  *   trusted devices. DROMEX never lets `trustDevice` reach it and never
@@ -283,12 +285,12 @@ function resolveUseSecureCookies(environment: AuthEnvironment, allowInsecureCook
  *   explicit encrypted storage. That storage is reversible, not a hash.
  * - No `otpOptions`: no code is ever sent by email or text message.
  */
-export function createTwoFactorPlugin() {
+export function createTwoFactorPlugin(challengeSeconds = 300) {
   return twoFactor({
     issuer: MFA_ISSUER,
     skipVerificationOnEnable: false,
     allowPasswordless: false,
-    twoFactorCookieMaxAge: 300,
+    twoFactorCookieMaxAge: challengeSeconds,
     trustDeviceMaxAge: 1,
     accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 900 },
     totpOptions: { digits: 6, period: 30 },

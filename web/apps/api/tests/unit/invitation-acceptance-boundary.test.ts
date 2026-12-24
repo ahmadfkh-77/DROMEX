@@ -86,6 +86,8 @@ describe('internal invitation sign-up capability boundary (DEC-444 (5))', () => 
         label(OWNER_IDENTITY),
         'provisioning/terminal-recovery-identity.ts',
         'password-reset/reset-identity.ts',
+        // Checks a password and a code for signing in on a device (DEC-717).
+        'devices/device-identity.ts',
       ].sort(),
     );
   });

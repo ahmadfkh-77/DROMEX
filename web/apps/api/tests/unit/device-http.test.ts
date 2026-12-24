@@ -11,12 +11,13 @@ import {
 import type { Principal } from '../../src/auth/principal.ts';
 import { registerDeviceRoutes } from '../../src/devices/device-http.ts';
 import type { DeviceRegistry, DeviceView } from '../../src/devices/device-registry.ts';
+import type { DeviceSignIn } from '../../src/devices/device-sign-in.ts';
 import { registerRouteAccessGuard } from '../../src/routeAccess.ts';
 import { TEST_BASE_URL, TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN } from '../helpers/auth-settings.ts';
 
-// Slice 3 at the HTTP layer (section 26.2, DEC-580, DEC-701 (3)): a device is
-// registered only from a fresh, MFA-complete Owner sign-in, which then ends;
-// the device credential reaches exactly one route and nothing else; an Owner
+// Devices at the HTTP layer (section 26.2, DEC-717): a person signs in on a
+// device with name, password and one code; no session or cookie is ever part of
+// it; the device credential reaches its own routes and nothing else; an Owner
 // sign-in session is never a device credential, and a device credential is
 // never a session.
 
@@ -24,6 +25,9 @@ const COOKIES = TEST_COOKIE_NAMES;
 const NOW = Date.parse('2026-12-19T12:00:00.000Z');
 const SESSION_COOKIE = `${COOKIES.sessionToken}=owner-signed-session`;
 const CREDENTIAL = `dxc1.41.1.${'A'.repeat(43)}.${'B'.repeat(43)}`;
+const SIGN_IN = `dxs1.${'S'.repeat(300)}`;
+const ACCOUNT = { id: 'user_owner', name: 'Synthetic Owner', isOwner: true };
+const DEVICE = { name: 'Owner phone', platform: 'android', heldBy: null, hasRecords: true };
 const NEXT = `dxc1.41.2.${'C'.repeat(43)}.${'D'.repeat(43)}`;
 
 function jsonResponse(status: number, body: unknown, setCookies: string[] = []): Response {
@@ -32,27 +36,18 @@ function jsonResponse(status: number, body: unknown, setCookies: string[] = []):
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-/** How signing out behaves: it works, silently leaves the session, or the check after it fails. */
-type SessionEnd = 'gone' | 'left' | 'fails';
-
-function backend(sessionAgeMs: number, sessionEnd: SessionEnd) {
-  let stored = true;
+function backend(sessionAgeMs: number) {
   return {
     handle: vi.fn(async () => jsonResponse(404, {})),
     getSession: vi.fn(async (headers: Headers) => {
-      if (!stored && sessionEnd === 'fails') return jsonResponse(500, {});
-      return stored && (headers.get('cookie') ?? '').includes(`${COOKIES.sessionToken}=owner-signed-session`)
+      return (headers.get('cookie') ?? '').includes(`${COOKIES.sessionToken}=owner-signed-session`)
         ? jsonResponse(200, {
             session: { id: 'session_internal_id', createdAt: new Date(NOW - sessionAgeMs).toISOString() },
             user: { id: 'user_owner', name: 'Synthetic Owner', email: 'owner@synthetic.invalid', twoFactorEnabled: true },
           })
         : jsonResponse(200, null);
     }),
-    // Better Auth 1.7.4's sign-out answers 200 even when its deletion failed: never relied on here.
-    signOut: vi.fn(async (_headers: Headers) => {
-      if (sessionEnd !== 'left') stored = false;
-      return jsonResponse(200, { success: true });
-    }),
+    signOut: vi.fn(async (_headers: Headers) => jsonResponse(200, { success: true })),
   } satisfies AuthBackend;
 }
 
@@ -74,20 +69,29 @@ const VIEW: DeviceView = {
   expiresAt: new Date(NOW + 179 * 86_400_000).toISOString(),
   status: 'active',
   revokedReason: null,
+  person: ACCOUNT,
 };
 
 function registry(overrides: Partial<DeviceRegistry> = {}) {
   return {
-    register: vi.fn(async () => ({ ok: true as const, deviceId: '41', credential: CREDENTIAL, expiresAt: new Date(NOW + 180 * 86_400_000) })),
-    abandonRegistration: vi.fn(async () => undefined),
+    register: vi.fn(async () => ({ ok: true as const, credential: CREDENTIAL, account: ACCOUNT })),
     list: vi.fn(async () => ({ ok: true as const, devices: [VIEW] })),
     revoke: vi.fn(async () => ({ ok: true as const, device: { ...VIEW, status: 'revoked' as const, revokedReason: 'owner_revoked' as const } })),
     present: vi.fn(async (text: string) =>
-      text === CREDENTIAL ? { ok: true as const, credential: NEXT, expiresAt: new Date(NOW + 180 * 86_400_000) } : { ok: false as const },
+      text === CREDENTIAL ? { ok: true as const, credential: NEXT, isOwner: true } : { ok: false as const, reason: null },
     ),
+    signOut: vi.fn(async (text: string) => text === CREDENTIAL),
     recordRefusal: vi.fn(async () => undefined),
     ...overrides,
   } satisfies DeviceRegistry;
+}
+
+function signInService(overrides: Partial<DeviceSignIn> = {}) {
+  return {
+    start: vi.fn(async () => ({ ok: true as const, signIn: SIGN_IN })),
+    finish: vi.fn(async () => ({ ok: true as const, credential: CREDENTIAL, account: ACCOUNT })),
+    ...overrides,
+  } satisfies DeviceSignIn;
 }
 
 function authDeps(auth: AuthBackend, principal: Principal = OWNER): AuthRoutesDependencies {
@@ -113,45 +117,28 @@ async function buildApp(
     sessionAgeMs?: number;
     /** Whether the Owner confirmed this session with password and code in the last ten minutes. */
     confirmed?: boolean;
-    sessionEnd?: SessionEnd;
     devices?: DeviceRegistry;
+    signIn?: DeviceSignIn;
     principal?: Principal;
     logStream?: Writable;
     recovery?: { open(): Promise<unknown> };
   } = {},
 ) {
-  const auth = backend(options.sessionAgeMs ?? 60_000, options.sessionEnd ?? 'gone');
+  const auth = backend(options.sessionAgeMs ?? 60_000);
   const devices = options.devices ?? registry();
   const deps = authDeps(auth, options.principal);
-  let confirmed = options.confirmed ?? true;
-  const confirmation = {
-    isRecent: vi.fn(async () => confirmed),
-    // One confirmation adds one device.
-    consume: vi.fn(async () => {
-      const had = confirmed;
-      confirmed = false;
-      return had;
-    }),
-  };
+  const signIn = options.signIn ?? signInService();
+  const confirmation = { isRecent: vi.fn(async () => options.confirmed ?? true) };
   const app = Fastify({ logger: options.logStream ? { level: 'trace', stream: options.logStream } : false });
   registerRouteAccessGuard(app);
   registerAuthenticationGuard(app, deps);
-  registerDeviceRoutes(app, { auth: deps, devices, confirmation, ...(options.recovery === undefined ? {} : { recovery: options.recovery as never }) });
+  registerDeviceRoutes(app, { devices, signIn, confirmation, ...(options.recovery === undefined ? {} : { recovery: options.recovery as never }) });
   await app.ready();
   apps.push(app);
-  return { app, auth, devices, confirmation };
+  return { app, auth, devices, signIn, confirmation };
 }
 
 const browser = { origin: TEST_TRUSTED_ORIGIN, 'content-type': 'application/json' };
-
-function register(app: FastifyInstance, payload: unknown = { name: 'Owner phone', platform: 'android' }, headers: Record<string, string> = {}) {
-  return app.inject({
-    method: 'POST',
-    url: '/api/owner/devices',
-    headers: { ...browser, cookie: SESSION_COOKIE, ...headers },
-    payload: payload as object,
-  });
-}
 
 function present(app: FastifyInstance, payload: unknown = { credential: CREDENTIAL }, headers: Record<string, string> = {}) {
   return app.inject({
@@ -162,140 +149,120 @@ function present(app: FastifyInstance, payload: unknown = { credential: CREDENTI
   });
 }
 
-function setCookies(header: string | string[] | undefined): string[] {
-  return header === undefined ? [] : Array.isArray(header) ? header : [header];
-}
-
 describe('device routes (section 26.2)', () => {
   afterEach(async () => {
     while (apps.length > 0) await apps.pop()?.close();
     vi.restoreAllMocks();
   });
 
-  it('classifies the Owner device routes as owner and the credential exchange as device-credential, and nothing else', async () => {
+  it('classifies the Owner device routes as owner and the device’s own routes as device-credential, and nothing else', async () => {
     const { app } = await buildApp();
     expect([...app.routeAccess.entries()].sort(([a], [b]) => a.localeCompare(b))).toEqual([
       ['GET /api/owner/devices', 'owner'],
       ['HEAD /api/owner/devices', 'owner'],
       ['POST /api/device/credential', 'device-credential'],
-      ['POST /api/owner/devices', 'owner'],
+      ['POST /api/device/sign-in', 'device-credential'],
+      ['POST /api/device/sign-in/code', 'device-credential'],
+      ['POST /api/device/sign-out', 'device-credential'],
       ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
     ]);
   });
 
-  describe('registration', () => {
-    it('adds one device per confirmation', async () => {
-      const { app, devices, confirmation } = await buildApp({ sessionEnd: 'left' });
+  describe('signing in on a device', () => {
+    const send = (app: FastifyInstance, path: string, payload: unknown, headers: Record<string, string> = {}) =>
+      app.inject({ method: 'POST', url: `/api/device/${path}`, headers: { 'content-type': 'application/json', ...headers }, payload: payload as object });
+    const NAME_AND_PASSWORD = { name: 'owner@synthetic.invalid', password: 'synthetic passphrase' };
+    const WITH_CODE = { signIn: SIGN_IN, code: '123456', device: DEVICE };
 
-      await register(app);
-      const second = await register(app);
-
-      expect(second.statusCode).toBe(403);
-      expect(devices.register).toHaveBeenCalledOnce();
-      expect(confirmation.consume).toHaveBeenCalledWith('user_owner', 'session_internal_id');
-    });
-
-    it('registers a device from a fresh Owner sign-in, then ends that sign-in session', async () => {
-      const { app, auth, devices } = await buildApp({ sessionAgeMs: 5 * 60_000 });
-
-      const response = await register(app);
-
-      expect(response.statusCode).toBe(201);
-      expect(response.json()).toEqual({ deviceId: '41', credential: CREDENTIAL, expiresInSeconds: 180 * 86_400 });
+    it('answers the right name and password with a sealed sign-in to finish, never a cookie', async () => {
+      const { app, signIn } = await buildApp();
+      const response = await send(app, 'sign-in', NAME_AND_PASSWORD);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ signIn: SIGN_IN, expiresInSeconds: 600 });
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(devices.register).toHaveBeenCalledWith(
-        { userId: 'user_owner', name: 'Synthetic Owner' },
-        { name: 'Owner phone', platform: 'android' },
-        '127.0.0.1',
-      );
-      // Signed out, then checked: the same cookie no longer finds a session.
-      expect(auth.signOut).toHaveBeenCalledOnce();
-      expect(auth.signOut.mock.calls[0]![0].get('cookie')).toBe(SESSION_COOKIE);
-      expect(auth.getSession.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(auth.signOut.mock.invocationCallOrder[0]!);
-      expect(setCookies(response.headers['set-cookie']).some((cookie) => cookie.startsWith(`${COOKIES.sessionToken}=;`) && /Max-Age=0/.test(cookie))).toBe(true);
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(signIn.start).toHaveBeenCalledWith(NAME_AND_PASSWORD, '127.0.0.1');
     });
 
-    it('refuses a sign-in that was not confirmed, records why, and registers nothing', async () => {
-      const devices = registry();
-      const { app, auth } = await buildApp({ confirmed: false, devices });
-
-      const response = await register(app);
-
-      expect(response.statusCode).toBe(403);
-      expect(response.json()).toEqual({ error: 'confirmation_required' });
-      expect(devices.register).not.toHaveBeenCalled();
-      expect(auth.signOut).not.toHaveBeenCalled();
-      expect(devices.recordRefusal).toHaveBeenCalledWith(
-        { userId: 'user_owner', name: 'Synthetic Owner' },
-        'device_registration_refused',
-        'not_confirmed',
-        '127.0.0.1',
-        null,
-      );
+    it('answers the right code with the device’s first credential and whose it is, never a cookie', async () => {
+      const { app, signIn } = await buildApp();
+      const response = await send(app, 'sign-in/code', WITH_CODE);
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({ credential: CREDENTIAL, expiresInSeconds: 180 * 86_400, account: ACCOUNT });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(signIn.finish).toHaveBeenCalledWith(WITH_CODE, '127.0.0.1');
     });
 
-    it('accepts a confirmed session', async () => {
-      const { app } = await buildApp();
-      expect((await register(app)).statusCode).toBe(201);
+    it('never reads a session: an Owner’s website cookie changes nothing', async () => {
+      const { app, auth, signIn } = await buildApp();
+      await send(app, 'sign-in', NAME_AND_PASSWORD, { cookie: SESSION_COOKIE, origin: TEST_TRUSTED_ORIGIN });
+      await send(app, 'sign-in/code', WITH_CODE, { cookie: SESSION_COOKIE, origin: TEST_TRUSTED_ORIGIN });
+      expect(auth.getSession).not.toHaveBeenCalled();
+      expect(signIn.start).toHaveBeenCalledWith(NAME_AND_PASSWORD, '127.0.0.1');
     });
 
-    it('refuses a non-Owner, a missing or foreign Origin, and no session, before the registry is asked', async () => {
-      const admin = await buildApp({ principal: { ...OWNER, isOwner: false } });
-      expect((await register(admin.app)).statusCode).toBe(403);
-      expect(admin.devices.register).not.toHaveBeenCalled();
-
-      const { app, devices } = await buildApp();
-      for (const origin of [undefined, 'https://evil.example.test']) {
-        const response = await app.inject({
-          method: 'POST',
-          url: '/api/owner/devices',
-          headers: { 'content-type': 'application/json', cookie: SESSION_COOKIE, ...(origin ? { origin } : {}) },
-          payload: { name: 'Owner phone', platform: 'android' },
-        });
-        expect(response.statusCode).toBe(403);
-      }
-      expect((await register(app, undefined, { cookie: '' })).statusCode).toBe(401);
-      expect(devices.register).not.toHaveBeenCalled();
-    });
-
-    it.each<[string, unknown]>([
-      ['an extra field', { name: 'Owner phone', platform: 'android', credential: CREDENTIAL }],
-      ['an unknown platform', { name: 'Owner phone', platform: 'ios' }],
-      ['an empty name', { name: '', platform: 'windows' }],
-      ['a name of only spaces', { name: '   ', platform: 'windows' }],
-      ['an overlong name', { name: 'n'.repeat(61), platform: 'windows' }],
-      ['a name with a line break', { name: 'Owner\nphone', platform: 'android' }],
-      ['a name with a right-to-left override', { name: 'Owner \u202Eenohp', platform: 'android' }],
-      ['a name that is not text', { name: 42, platform: 'android' }],
-    ])('refuses %s before the registry is asked', async (_label, payload) => {
-      const { app, devices, auth } = await buildApp();
-      const response = await register(app, payload);
+    it.each<[string, string, unknown]>([
+      ['no password', 'sign-in', { name: 'rami' }],
+      ['an extra field', 'sign-in', { ...NAME_AND_PASSWORD, remember: true }],
+      ['an empty name', 'sign-in', { name: '', password: 'x' }],
+      ['an overlong name', 'sign-in', { name: 'n'.repeat(321), password: 'x' }],
+      ['an overlong password', 'sign-in', { name: 'rami', password: 'p'.repeat(129) }],
+      ['a password that is not text', 'sign-in', { name: 'rami', password: 42 }],
+      ['no device', 'sign-in/code', { signIn: SIGN_IN, code: '123456' }],
+      ['a code of five digits', 'sign-in/code', { ...WITH_CODE, code: '12345' }],
+      ['a paper code', 'sign-in/code', { ...WITH_CODE, code: 'ABCD-EFGH-JKMN' }],
+      ['an unknown platform', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, platform: 'ios' } }],
+      ['an empty device name', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, name: '' } }],
+      ['a device name of only spaces', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, name: '   ' } }],
+      ['an overlong device name', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, name: 'n'.repeat(61) } }],
+      ['a device name with a line break', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, name: 'Owner\nphone' } }],
+      ['a device name with a right-to-left override', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, name: 'Owner \u202Eenohp' } }],
+      ['no word on whose device it is', 'sign-in/code', { ...WITH_CODE, device: { name: 'Phone', platform: 'android', hasRecords: false } }],
+      ['a holder that is not an account', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, heldBy: 'someone else' } }],
+      ['no word on its records', 'sign-in/code', { ...WITH_CODE, device: { name: 'Phone', platform: 'android', heldBy: null } }],
+      ['an extra device field', 'sign-in/code', { ...WITH_CODE, device: { ...DEVICE, isOwner: true } }],
+    ])('refuses %s before anything is checked', async (_label, path, payload) => {
+      const { app, signIn } = await buildApp();
+      const response = await send(app, path, payload);
       expect(response.statusCode).toBe(400);
       expect(response.json()).toEqual({ error: 'invalid_request' });
-      expect(devices.register).not.toHaveBeenCalled();
-      expect(auth.signOut).not.toHaveBeenCalled();
+      expect(signIn.start).not.toHaveBeenCalled();
+      expect(signIn.finish).not.toHaveBeenCalled();
     });
 
-    it.each(['left', 'fails'] as const)(
-      'withdraws the new device and returns no credential when the sign-in session is %s rather than confirmed gone',
-      async (sessionEnd) => {
-        const { app, devices } = await buildApp({ sessionEnd });
+    it('answers each refusal with its fixed code', async () => {
+      const refusing = async (path: string, payload: unknown, result: object) => {
+        const refuse = vi.fn(async () => ({ ok: false, ...result }) as never);
+        const { app } = await buildApp({ signIn: signInService({ start: refuse, finish: refuse }) });
+        const response = await send(app, path, payload);
+        return [response.statusCode, response.json(), response.headers['retry-after']];
+      };
+      const paused = { error: 'too_many_requests', retryAfterSeconds: 540 };
+      expect(await refusing('sign-in', NAME_AND_PASSWORD, { error: 'invalid_credentials' })).toEqual([401, { error: 'invalid_credentials' }, undefined]);
+      expect(await refusing('sign-in', NAME_AND_PASSWORD, paused)).toEqual([429, { error: 'too_many_requests' }, '540']);
+      expect(await refusing('sign-in/code', WITH_CODE, paused)).toEqual([429, { error: 'too_many_requests' }, '540']);
+      for (const error of ['invalid_code', 'sign_in_expired']) expect(await refusing('sign-in/code', WITH_CODE, { error })).toEqual([401, { error }, undefined]);
+      for (const error of ['device_limit', 'device_taken']) expect(await refusing('sign-in/code', WITH_CODE, { error })).toEqual([409, { error }, undefined]);
+    });
 
-        const response = await register(app);
-
+    it('fails closed on a fault, and never logs the password, the code, the sealed sign-in, or the credential', async () => {
+      const lines: string[] = [];
+      const logStream = new Writable({
+        write(chunk, _encoding, done) {
+          lines.push(String(chunk));
+          done();
+        },
+      });
+      const fault = vi.fn(async () => Promise.reject(new Error(`fault synthetic passphrase 123456 ${SIGN_IN} ${CREDENTIAL}`)));
+      const { app } = await buildApp({ signIn: signInService({ start: fault, finish: fault }), logStream });
+      for (const [path, payload] of [['sign-in', NAME_AND_PASSWORD], ['sign-in/code', WITH_CODE]] as const) {
+        const response = await send(app, path, payload);
         expect(response.statusCode).toBe(500);
         expect(response.json()).toEqual({ error: 'internal_error' });
-        expect(response.body).not.toContain('dxc1');
-        expect(devices.abandonRegistration).toHaveBeenCalledWith({ userId: 'user_owner', name: 'Synthetic Owner' }, '41', '127.0.0.1');
-      },
-    );
-
-    it('answers the registry’s refusals with fixed codes', async () => {
-      const limited = await buildApp({ devices: registry({ register: vi.fn(async () => ({ ok: false as const, error: 'device_limit' as const })) }) });
-      const response = await register(limited.app);
-      expect(response.statusCode).toBe(409);
-      expect(response.json()).toEqual({ error: 'device_limit' });
-      expect(limited.auth.signOut).not.toHaveBeenCalled();
+      }
+      expect(lines.length).toBeGreaterThan(0);
+      for (const secret of ['synthetic passphrase', '123456', 'dxs1', 'dxc1']) expect(lines.join('\n')).not.toContain(secret);
     });
   });
 
@@ -323,7 +290,6 @@ describe('device routes (section 26.2)', () => {
       expect(stale.devices.revoke).not.toHaveBeenCalled();
       expect(stale.devices.recordRefusal).toHaveBeenCalledWith(
         { userId: 'user_owner', name: 'Synthetic Owner' },
-        'device_revocation_refused',
         'not_confirmed',
         '127.0.0.1',
         '41',
@@ -364,6 +330,38 @@ describe('device routes (section 26.2)', () => {
       const response = await present(broken.app);
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({ credential: NEXT, expiresInSeconds: 180 * 86_400, ownerRecovery: null });
+    });
+
+    it('shows an Owner recovery on the Owner’s own devices only', async () => {
+      const open = vi.fn(async () => ({ state: 'pending' }));
+      const staff = registry({ present: vi.fn(async () => ({ ok: true as const, credential: NEXT, isOwner: false })) });
+      const { app } = await buildApp({ devices: staff, recovery: { open } });
+      expect((await present(app)).json()).toEqual({ credential: NEXT, expiresInSeconds: 180 * 86_400, ownerRecovery: null });
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('says why a device stopped only when the registry knows it, and never more than the fixed word', async () => {
+      for (const reason of ['removed', 'unused', 'password_changed', 'authenticator_replaced', 'deactivated', 'sign_in_again'] as const) {
+        const { app } = await buildApp({ devices: registry({ present: vi.fn(async () => ({ ok: false as const, reason })) }) });
+        const response = await present(app);
+        expect(response.statusCode).toBe(401);
+        expect(response.json()).toEqual({ error: 'unauthorized', reason });
+      }
+    });
+
+    it('signs a device out with its own credential, and answers anything else generically', async () => {
+      const { app, devices } = await buildApp();
+      const signOut = (payload: object) => app.inject({ method: 'POST', url: '/api/device/sign-out', headers: { 'content-type': 'application/json' }, payload });
+      const done = await signOut({ credential: CREDENTIAL });
+      expect(done.statusCode).toBe(200);
+      expect(done.json()).toEqual({ signedOut: true });
+      expect(done.headers['cache-control']).toBe('no-store');
+      expect(devices.signOut).toHaveBeenCalledWith(CREDENTIAL, '127.0.0.1');
+      for (const payload of [{ credential: NEXT }, {}, { credential: CREDENTIAL, extra: 1 }]) {
+        const response = await signOut(payload);
+        expect(response.statusCode).toBe(401);
+        expect(response.json()).toEqual({ error: 'unauthorized' });
+      }
     });
 
     it('answers every refusal with one generic response', async () => {

@@ -566,7 +566,7 @@ export function registerAuthenticationGuard(app: FastifyInstance, deps: AuthRout
     // Cleanup and challenge routes enforce their own Origin and state checks.
     if (access === 'public' || access === 'session-cleanup' || access === 'mfa-challenge') return;
 
-    // The device credential exchange (section 26.2): no cookie, session, or
+    // The phone and Windows apps (section 26.2, DEC-717): no cookie, session, or
     // Origin is consulted and no identity is filled. The handler establishes
     // the device from the credential in the body, and registration confines
     // the class to POST routes under /api/device/.

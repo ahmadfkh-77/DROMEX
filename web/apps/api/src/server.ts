@@ -17,7 +17,7 @@ import {
 import { createLostRecoveryStore } from './auth/lost-recovery.ts';
 import { registerLostRecoveryRoutes } from './auth/lost-recovery-http.ts';
 import { registerConfirmationRoutes, type ConfirmationFactors } from './auth/confirmation-http.ts';
-import { deriveServerKeys } from './auth/derived-keys.ts';
+import { deriveServerKeys, type ServerKeyPurpose } from './auth/derived-keys.ts';
 import { createOwnerConfirmation } from './auth/owner-confirmation.ts';
 import { createRecoveryAttemptLimit } from './auth/recovery-attempts.ts';
 import { createAuth } from './auth/instance.ts';
@@ -33,7 +33,9 @@ import { createTotpReplayGuard } from './auth/totp-replay.ts';
 import { loadRuntimeConfig, type RuntimeConfig } from './config/runtime.ts';
 import { checkDatabase, createPool } from './db.ts';
 import { registerDeviceRoutes } from './devices/device-http.ts';
+import { createDeviceIdentity } from './devices/device-identity.ts';
 import { createDeviceRegistry } from './devices/device-registry.ts';
+import { createDeviceSignIn } from './devices/device-sign-in.ts';
 import { parseLinkOrigin } from './email/message.ts';
 import type { ResendDependencies } from './email/resend.ts';
 import type { SecretFileOptions } from './email/secret-file.ts';
@@ -55,6 +57,8 @@ export interface BuildServerOptions {
   databaseUrl: string;
   /** Authentication settings. Required now that authentication routes exist. */
   auth: AuthSettings;
+  /** The staff switch (DEC-717). Off unless given: only the Owner may sign in on the apps. */
+  staffDeviceSignIn?: boolean;
   /** Structured request logging. Off in tests, on for the running server. */
   logger?: boolean;
   /** Captures structured logs, so tests can prove what is never written. */
@@ -196,9 +200,10 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     throw cause;
   }
   const signInAttempts = createSignInAttemptGate(passwordAttempts);
-  // Recovery and the Owner's confirmation count apart from sign-in (DEC-710,
-  // DEC-711): the same table, each under its own key.
-  const attemptsFor = (purpose: 'confirmation-attempt' | 'recovery-attempt' | 'recovery-address-attempt') =>
+  // Recovery, the Owner's confirmation, and signing in on a device count apart
+  // from the website's sign-in (DEC-710, DEC-711, DEC-717): the same table,
+  // each under its own key.
+  const attemptsFor = (purpose: Extract<ServerKeyPurpose, `${string}-attempt`>) =>
     createPasswordAttemptLimiter(pool, deriveServerKeys(options.auth.secrets, purpose)[0]!, Date.now, {
       onPruneError: (code) => app.log.error({ errorCode: code }, 'password attempt pruning failed'),
     });
@@ -344,23 +349,31 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerPeopleRoutes(app, { people, confirmation });
   registerInvitationAcceptanceRoutes(app, { acceptance, cookies: authDependencies.cookies });
   registerPasswordResetRoutes(app, { resets, cookies: authDependencies.cookies });
-  // Device sign-in for the Owner's phone and Windows program (section 26.2).
-  // Keys are derived per purpose from every retained authentication secret,
-  // newest first, so a secret rotation keeps existing devices signed in for
-  // as long as the old secret is retained.
-  registerDeviceRoutes(app, {
-    auth: authDependencies,
-    confirmation,
-    recovery: lostRecovery,
-    devices: createDeviceRegistry({
-      pool,
-      audit,
-      keys: {
-        next: deriveServerKeys(options.auth.secrets, 'device-credential-next'),
-        tag: deriveServerKeys(options.auth.secrets, 'device-credential-tag'),
-      },
-    }),
+  // Signing in on the phone and Windows apps (section 26.2, DEC-717). Keys are
+  // derived per purpose from every retained authentication secret, newest
+  // first, so a secret rotation keeps existing devices signed in for as long
+  // as the old secret is retained.
+  const staffAllowed = options.staffDeviceSignIn === true;
+  const devices = createDeviceRegistry({
+    pool,
+    audit,
+    staffAllowed,
+    keys: {
+      next: deriveServerKeys(options.auth.secrets, 'device-credential-next'),
+      tag: deriveServerKeys(options.auth.secrets, 'device-credential-tag'),
+    },
   });
+  const signIn = createDeviceSignIn({
+    // Owns the server-internal, never-routed ability to check a password and a code.
+    identity: createDeviceIdentity({ settings: options.auth, pool, staffAllowed }),
+    registry: devices,
+    replay: authDependencies.replay,
+    ticketKeys: deriveServerKeys(options.auth.secrets, 'device-sign-in-ticket'),
+    attempts: { name: attemptsFor('device-sign-in-name-attempt'), place: attemptsFor('device-sign-in-address-attempt') },
+    audit,
+    targetOf: authDependencies.signInAudit.targetOf,
+  });
+  registerDeviceRoutes(app, { devices, signIn, confirmation, recovery: lostRecovery });
 
   app.addHook('onClose', async () => {
     // Queued reset jobs finish before the pool they use closes.
@@ -401,6 +414,7 @@ export async function buildServerFromConfig(
   const app = await buildServer({
     databaseUrl: config.databaseUrl,
     auth: config.auth,
+    staffDeviceSignIn: config.staffDeviceSignIn,
     ...server,
     ...(email === null ? {} : { email }),
   });

@@ -16,7 +16,16 @@ import type { AuthSecret } from './config.ts';
  * include one.
  */
 
-export type ServerKeyPurpose = 'password-attempt' | 'confirmation-attempt' | 'recovery-attempt' | 'recovery-address-attempt' | 'device-credential-next' | 'device-credential-tag';
+export type ServerKeyPurpose =
+  | 'password-attempt'
+  | 'confirmation-attempt'
+  | 'recovery-attempt'
+  | 'recovery-address-attempt'
+  | 'device-sign-in-name-attempt'
+  | 'device-sign-in-address-attempt'
+  | 'device-sign-in-ticket'
+  | 'device-credential-next'
+  | 'device-credential-tag';
 
 const SALT = Buffer.from('dromex-server-key-v1', 'utf8');
 const KEY_BYTES = 32;

@@ -38,12 +38,12 @@ import type { FastifyInstance, RouteOptions } from 'fastify';
  *                     runs. The route never reads a session, never signs
  *                     anyone in, and establishes everything from the request
  *                     body alone.
- * - `device-credential` reachable only to exchange a device credential for
- *                     the next one (section 26.2, DEC-580). No cookie, session,
- *                     or Origin is consulted and no identity is filled: the
- *                     route establishes the device from the credential in the
- *                     body alone, and must never grant access to any account
- *                     route. Allowed only for POST routes under `/api/device/`,
+ * - `device-credential` reachable only by a phone or Windows app, to get, swap,
+ *                     or give up its device credential (section 26.2, DEC-580,
+ *                     DEC-717). No cookie, session, or Origin is consulted and
+ *                     no identity is filled: the route establishes everything
+ *                     from the body alone, and must never open a session or
+ *                     grant access to any account route. Allowed only for POST routes under `/api/device/`,
  *                     so a device credential route cannot sit beside account
  *                     routes.
  *

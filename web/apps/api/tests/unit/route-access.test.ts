@@ -154,6 +154,9 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/auth/sign-out', 'session-cleanup'],
       ['POST /api/auth/two-factor/verify-totp', 'mfa-challenge'],
       ['POST /api/device/credential', 'device-credential'],
+      ['POST /api/device/sign-in', 'device-credential'],
+      ['POST /api/device/sign-in/code', 'device-credential'],
+      ['POST /api/device/sign-out', 'device-credential'],
       ['POST /api/invitation/complete', 'invitation'],
       ['POST /api/invitation/inspect', 'invitation'],
       ['POST /api/invitation/password', 'invitation'],
@@ -163,7 +166,6 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/owner/accounts/:userId/sessions/:sessionRef/revoke', 'owner'],
       ['POST /api/owner/accounts/:userId/sessions/revoke-all', 'owner'],
       ['POST /api/owner/confirmation', 'owner'],
-      ['POST /api/owner/devices', 'owner'],
       ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
       ['POST /api/owner/invitations', 'owner'],
       ['POST /api/owner/invitations/:id/cancel', 'owner'],
@@ -252,7 +254,6 @@ describe('route access classification (default-deny registration)', () => {
     const target = 'user_synthetic_person';
     for (const [method, url] of [
       ['GET', '/api/owner/devices'],
-      ['POST', '/api/owner/devices'],
       ['POST', '/api/owner/devices/1/revoke'],
       ['GET', '/api/owner/people'],
       ['GET', `/api/owner/people/${target}`],

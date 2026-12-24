@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -672,6 +672,41 @@ describe('DROMEX migration mechanism', () => {
 
     expect(await snapshot()).toEqual(before);
     expect((await pool.query(`SELECT 1 FROM dromex_person_permission_set`)).rowCount).toBe(0);
+  });
+
+  it('applies 0017 over 0016, and a second time, changing no device and no log entry', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0016'));
+    await seedUser(pool, 'kept_owner');
+    await pool.query(
+      `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash, revoked_at, revoked_reason) VALUES
+         ('kept_owner', 'android', 'Kept phone', 1, sha256('kept-1'), NULL, NULL),
+         ('kept_owner', 'windows', 'Old laptop', 1, sha256('kept-2'), CURRENT_TIMESTAMP, 'owner_revoked')`,
+    );
+    await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('device_registered', 'success', 'kept_owner')`);
+    const snapshot = async () => ({
+      devices: (await pool.query(`SELECT * FROM dromex_device ORDER BY id`)).rows,
+      audit: (await pool.query(`SELECT * FROM dromex_audit_event ORDER BY id`)).rows,
+    });
+    const before = await snapshot();
+
+    expect((await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0017'))).applied).toEqual(['0017']);
+    await pool.query(migrations.find((migration) => migration.id === '0017')!.sql);
+
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('lets a device end by signing out, and still refuses an unknown reason (0017, DEC-717)', async () => {
+    await applyMigrations(pool, await loadDromexMigrations());
+    await seedUser(pool, 'device_person');
+    const add = (reason: string) =>
+      pool.query(
+        `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash, revoked_at, revoked_reason)
+         VALUES ('device_person', 'android', 'Phone', 1, sha256($1::bytea), CURRENT_TIMESTAMP, $2)`,
+        [Buffer.from(reason), reason],
+      );
+    for (const reason of ['owner_revoked', 'credential_reuse', 'expired', 'registration_incomplete', 'signed_out']) await add(reason);
+    await expect(add('forgotten')).rejects.toThrow(/dromex_device_revoked_reason_check/);
   });
 
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {

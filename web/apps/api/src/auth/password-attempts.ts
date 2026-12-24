@@ -64,6 +64,12 @@ export interface PasswordAttemptLimiter {
   clear(typedName: string): Promise<void>;
 }
 
+/** For a count shared by many people, such as one per address: a right try is returned instead of forgetting the wrong ones. */
+export interface ReturningAttemptLimiter extends PasswordAttemptLimiter {
+  /** Takes back one attempt without touching the window. Throws on any failure. */
+  giveBack(key: string): Promise<void>;
+}
+
 /** Anything that runs a parameterised statement. */
 export interface AttemptQueryable {
   query(text: string, values: unknown[]): Promise<unknown>;
@@ -96,6 +102,11 @@ const RESERVE = `
 
 const READ_WINDOW = `SELECT window_started_ms FROM dromex_password_attempt WHERE account_key = $1`;
 const CLEAR = `DELETE FROM dromex_password_attempt WHERE account_key = $1`;
+/** A row never holds zero, so the last attempt takes the row with it. */
+const GIVE_BACK = `
+  WITH only_attempt AS (DELETE FROM dromex_password_attempt WHERE account_key = $1 AND failed_count = 1)
+  UPDATE dromex_password_attempt SET failed_count = failed_count - 1
+   WHERE account_key = $1 AND failed_count > 1`;
 const PRUNE = `
   DELETE FROM dromex_password_attempt WHERE account_key IN (
     SELECT account_key FROM dromex_password_attempt
@@ -120,7 +131,7 @@ export function createPasswordAttemptLimiter(
   serverKey: Buffer,
   now: () => number = Date.now,
   options: PasswordAttemptLimiterOptions = {},
-): PasswordAttemptLimiter {
+): ReturningAttemptLimiter {
   if (!Buffer.isBuffer(serverKey) || serverKey.length !== KEY_BYTES) {
     throw new Error('The password attempt limit requires a 32-byte server key.');
   }
@@ -195,6 +206,10 @@ export function createPasswordAttemptLimiter(
 
     async clear(typedName) {
       await db.query(CLEAR, [passwordAttemptKey(serverKey, typedName)]);
+    },
+
+    async giveBack(typedName) {
+      await db.query(GIVE_BACK, [passwordAttemptKey(serverKey, typedName)]);
     },
   };
 }

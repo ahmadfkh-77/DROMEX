@@ -194,20 +194,53 @@ export function decidePresentation(state: DeviceState, parsed: ParsedDeviceCrede
 }
 
 /**
- * Whether the account a device belongs to may use it now: the active Owner
- * (only the Owner uses the apps, DEC-709), with MFA complete, and no
- * authenticator replacement, password change, or Owner sign-out-everywhere
- * since the device was registered. A refusal here changes nothing.
+ * Whether the account a device belongs to may use it now: an active account
+ * with MFA complete, and no authenticator replacement, password change, or
+ * sign-out-everywhere since the device was registered. Anyone but the Owner
+ * also needs the staff switch to be on (DEC-717); leaving it out means off. A
+ * refusal here changes nothing.
  */
 export function deviceUsableFor(
   principal: Pick<Principal, 'status' | 'isOwner' | 'mfaCompletedAt' | 'credentialsChangedAt' | 'sessionsRevokedAt'> | null,
   device: Pick<DeviceState, 'createdAt'>,
+  staffAllowed = false,
 ): boolean {
-  if (principal === null || principal.status !== 'active' || principal.isOwner !== true) return false;
+  if (principal === null || principal.status !== 'active') return false;
+  if (principal.isOwner !== true && staffAllowed !== true) return false;
   if (!(principal.mfaCompletedAt instanceof Date)) return false;
   const registered = device.createdAt.getTime();
   if (!Number.isFinite(registered) || registered < principal.mfaCompletedAt.getTime()) return false;
   if (principal.credentialsChangedAt !== null && registered < principal.credentialsChangedAt.getTime()) return false;
   if (principal.sessionsRevokedAt !== null && registered < principal.sessionsRevokedAt.getTime()) return false;
   return true;
+}
+
+/** Why a device stopped, as the app is told it. */
+export type DeviceStopReason =
+  | 'removed'
+  | 'unused'
+  | 'password_changed'
+  | 'authenticator_replaced'
+  | 'deactivated'
+  | 'sign_in_again';
+
+/**
+ * What to tell the holder of a genuine credential about a device that may no
+ * longer be used (DEC-717, section 28.4). A deactivated person comes first,
+ * whatever else happened, because that is the one reason that locks the app
+ * (DEC-573 (5)). A copied credential is not named: the one asking may be the
+ * one who copied it, and the Owner sees it on the dashboard.
+ */
+export function stopReasonOf(
+  principal: Pick<Principal, 'status' | 'mfaCompletedAt' | 'credentialsChangedAt'> | null,
+  device: Pick<DeviceState, 'createdAt'> & { revokedReason: string | null },
+): DeviceStopReason {
+  if (principal?.status === 'disabled') return 'deactivated';
+  if (device.revokedReason === 'owner_revoked') return 'removed';
+  if (device.revokedReason === 'expired') return 'unused';
+  if (device.revokedReason !== null || principal === null) return 'sign_in_again';
+  const registered = device.createdAt.getTime();
+  if (principal.credentialsChangedAt !== null && registered < principal.credentialsChangedAt.getTime()) return 'password_changed';
+  if (principal.mfaCompletedAt !== null && registered < principal.mfaCompletedAt.getTime()) return 'authenticator_replaced';
+  return 'sign_in_again';
 }

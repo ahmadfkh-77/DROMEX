@@ -8,6 +8,7 @@ import {
   decidePresentation,
   deriveNextCredential,
   deviceUsableFor,
+  stopReasonOf,
   hashDeviceCredential,
   issueFirstCredential,
   parseDeviceCredential,
@@ -189,6 +190,33 @@ describe('who may use a device', () => {
     expect(deviceUsableFor({ ...owner, status: 'disabled' }, device)).toBe(false);
     expect(deviceUsableFor({ ...owner, isOwner: false }, device)).toBe(false);
     expect(deviceUsableFor({ ...owner, mfaCompletedAt: null }, device)).toBe(false);
+  });
+
+  it('admits a person the Owner created only while staff sign-in is on, under the same rules (DEC-717)', () => {
+    const person = { ...owner, isOwner: false };
+    expect(deviceUsableFor(person, device, false)).toBe(false);
+    expect(deviceUsableFor(person, device, true)).toBe(true);
+    expect(deviceUsableFor(owner, device, false)).toBe(true);
+    for (const change of [{ status: 'disabled' as const }, { status: 'pending' as const }, { mfaCompletedAt: null }, { credentialsChangedAt: new Date(NOW) }]) {
+      expect(deviceUsableFor({ ...person, ...change }, device, true)).toBe(false);
+    }
+  });
+
+  it('says why a device stopped, and a deactivated person comes before anything else', () => {
+    const held = { createdAt: device.createdAt, revokedReason: null };
+    const later = new Date(NOW - 1000);
+    expect(stopReasonOf(owner, { ...held, revokedReason: 'owner_revoked' })).toBe('removed');
+    expect(stopReasonOf(owner, { ...held, revokedReason: 'expired' })).toBe('unused');
+    expect(stopReasonOf({ ...owner, credentialsChangedAt: later }, held)).toBe('password_changed');
+    expect(stopReasonOf({ ...owner, mfaCompletedAt: later }, held)).toBe('authenticator_replaced');
+    for (const revokedReason of [null, 'owner_revoked', 'expired', 'credential_reuse'] as const) {
+      expect(stopReasonOf({ ...owner, status: 'disabled', credentialsChangedAt: later }, { ...held, revokedReason })).toBe('deactivated');
+    }
+    // Everything else, a copied credential included, only asks for a new sign-in.
+    for (const revokedReason of [null, 'credential_reuse', 'signed_out', 'registration_incomplete'] as const) {
+      expect(stopReasonOf(owner, { ...held, revokedReason })).toBe('sign_in_again');
+    }
+    expect(stopReasonOf(null, held)).toBe('sign_in_again');
   });
 
   it('refuses a device registered before the authenticator was replaced, the password changed, or every session was ended', () => {

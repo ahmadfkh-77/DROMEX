@@ -78,6 +78,7 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
       [
         'accounts/person-identity.ts',
         'auth/instance.ts',
+        'devices/device-identity.ts',
         'invitations/enrolment-identity.ts',
         'password-reset/reset-identity.ts',
         'provisioning/owner-identity.ts',

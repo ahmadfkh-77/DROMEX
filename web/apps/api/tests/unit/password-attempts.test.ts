@@ -189,6 +189,15 @@ describe('password attempt limiter decisions', () => {
     expect(statements[0]!.values).toEqual([passwordAttemptKey(SERVER_KEY, SYNTHETIC_NAME)]);
   });
 
+  it('gives one attempt back without touching the window, and forgets a name whose only attempt was given back', async () => {
+    const { db, statements } = fakeDatabase([{ rows: [] }]);
+    await createPasswordAttemptLimiter(db, SERVER_KEY, () => NOW).giveBack(SYNTHETIC_NAME);
+    expect(statements).toHaveLength(1);
+    expect(statements[0]!.text).toMatch(/DELETE FROM dromex_password_attempt WHERE account_key = \$1 AND failed_count = 1/);
+    expect(statements[0]!.text).toMatch(/UPDATE dromex_password_attempt SET failed_count = failed_count - 1\s+WHERE account_key = \$1 AND failed_count > 1/);
+    expect(statements[0]!.values).toEqual([passwordAttemptKey(SERVER_KEY, SYNTHETIC_NAME)]);
+  });
+
   it('propagates a database failure, so the caller fails closed', async () => {
     const { db } = fakeDatabase([new Error('synthetic database failure')]);
     await expect(createPasswordAttemptLimiter(db, SERVER_KEY, () => NOW).reserve(SYNTHETIC_NAME)).rejects.toThrow();

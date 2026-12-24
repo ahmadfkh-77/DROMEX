@@ -299,6 +299,8 @@ describe('security audit writer', () => {
       'device_revoked',
       'device_revocation_refused',
       'device_credential_reused',
+      'device_sign_in_failed',
+      'device_sign_in_blocked',
     ]);
   });
 
@@ -317,7 +319,7 @@ describe('security audit writer', () => {
 
   it('names exactly the same event vocabulary in the newest migration as in the writer', async () => {
     const { readFile } = await import('node:fs/promises');
-    const sql = await readFile(new URL('../../migrations/dromex/0016_dromex_person_permissions.sql', import.meta.url), 'utf8');
+    const sql = await readFile(new URL('../../migrations/dromex/0017_dromex_device_app_sign_in.sql', import.meta.url), 'utf8');
     const list = /ADD CONSTRAINT dromex_audit_event_event_type_check CHECK \(event_type IN \(([\s\S]*?)\)\);/.exec(sql);
     expect(list).not.toBeNull();
     const types = [...list![1]!.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);

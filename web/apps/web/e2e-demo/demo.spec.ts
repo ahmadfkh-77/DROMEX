@@ -236,16 +236,20 @@ test('guided demonstration', async ({ browser }) => {
     // ---- Devices -------------------------------------------------------------------------------
     let credential = '';
     let deviceId = '';
-    await step('Register a device (fresh password and code first)', 'NEW', 'The Owner confirms with password and code, registers a phone, and the device receives its own key. The Owner session then ends.', async () => {
-      const r = ownerSession.page;
-      const confirm = await post(r, '/api/owner/confirmation', { password: owner.password, code: await owner.totp!.next() });
-      const reg = await post(r, '/api/owner/devices', { name: 'Demo phone', platform: 'android' });
-      credential = String(reg.body['credential'] ?? '');
-      deviceId = String(reg.body['deviceId'] ?? '');
-      const ended = await get(r, '/api/session');
-      need({ confirmation: [confirm.status, 200], registration: [reg.status, 201], 'key received': [credential !== '', true], 'Owner session after': [ended.status, 401] });
+    await step('Sign in on a phone (name, password, one code)', 'NEW', 'The Owner signs in on a phone with one code, for that device only. The phone receives its own key and nothing that opens the website (DEC-717).', async () => {
+      const phone = anon.page;
+      const first = await post(phone, '/api/device/sign-in', { name: owner.email, password: owner.password });
+      const second = await post(phone, '/api/device/sign-in/code', {
+        signIn: first.body['signIn'],
+        code: await owner.totp!.next(),
+        device: { name: 'Demo phone', platform: 'android', heldBy: null, hasRecords: false },
+      });
+      credential = String(second.body['credential'] ?? '');
+      deviceId = credential.split('.')[1] ?? '';
+      const website = await get(phone, '/api/session');
+      need({ password: [first.status, 200], code: [second.status, 201], 'key received': [credential !== '', true], 'website session on the phone': [website.status, 401] });
       return {
-        observed: `Confirmation answered ${confirm.status}; registration answered ${reg.status}. The device key was received (not shown), and the Owner session then answered ${ended.status}.`,
+        observed: `Name and password answered ${first.status}; the code answered ${second.status}. The device key was received (not shown). The website still answers ${website.status} to that phone.`,
         evidence: () => safeRows('dromex_device', '1 DESC', 5),
       };
     });

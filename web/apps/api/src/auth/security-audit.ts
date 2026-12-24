@@ -124,6 +124,9 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'person_change_failed',
   // What a created person may do (DEC-707, migration 0016).
   'person_permissions_changed',
+  // Signing in on the phone and Windows apps (DEC-717, migration 0017).
+  'device_sign_in_failed',
+  'device_sign_in_blocked',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

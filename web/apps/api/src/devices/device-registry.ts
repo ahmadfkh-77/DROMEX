@@ -11,15 +11,18 @@ import {
   issueFirstCredential,
   parseDeviceCredential,
   repeatCredential,
+  stopReasonOf,
   verifyCredentialTag,
   type DeviceKeys,
   type DeviceState,
+  type DeviceStopReason,
 } from './device-credential.ts';
 
 /**
- * The device registry (section 26.2, DEC-580, DEC-709): the only DROMEX path
- * into `dromex_device`. It registers the Owner's devices, lists and revokes
- * them for the Owner, and exchanges a device credential for the next one.
+ * The device registry (section 26.2, DEC-580, DEC-717): the only DROMEX path
+ * into `dromex_device`. It adds the device somebody has just signed in on,
+ * lists and removes everybody's devices for the Owner, exchanges a device
+ * credential for the next one, and signs a device out.
  *
  * - Every change and its audit event commit together, as account management
  *   does: a registration or a revocation that cannot be audited does not
@@ -45,10 +48,32 @@ import {
 
 export type DevicePlatform = 'android' | 'windows';
 export type DeviceStatus = 'active' | 'revoked' | 'expired' | 'invalidated';
-export type DeviceRevocationReason = 'owner_revoked' | 'credential_reuse' | 'expired' | 'registration_incomplete';
+/** `registration_incomplete` is history: it ended devices added through the website, which is no longer possible. */
+export type DeviceRevocationReason = 'owner_revoked' | 'credential_reuse' | 'expired' | 'registration_incomplete' | 'signed_out';
 
-/** At most this many usable devices per Owner. The Owner uses a phone and a Windows program. */
-export const MAX_ACTIVE_DEVICES = 10;
+/** At most this many usable devices each (DEC-717). */
+export const MAX_ACTIVE_DEVICES = { owner: 10, staff: 3 } as const;
+
+/** Whose device it is. Never an address. */
+export interface DeviceAccount {
+  id: string;
+  name: string;
+  isOwner: boolean;
+}
+
+/** What the app says about itself. */
+export interface NewDevice {
+  name: string;
+  platform: DevicePlatform;
+  /** The account that signed in on this device before, if any. */
+  heldBy: string | null;
+  /** Whether the app already holds records. */
+  hasRecords: boolean;
+}
+
+export type RegisterResult =
+  | { ok: true; credential: string; account: DeviceAccount }
+  | { ok: false; error: 'not_permitted' | 'device_limit' | 'device_taken' };
 
 export interface DeviceView {
   id: string;
@@ -59,40 +84,47 @@ export interface DeviceView {
   expiresAt: string;
   status: DeviceStatus;
   revokedReason: DeviceRevocationReason | null;
+  person: DeviceAccount;
 }
 
 export interface DeviceRegistry {
-  register(
-    actor: SecurityAuditActor,
-    input: { name: string; platform: DevicePlatform },
-    clientAddress: string | null,
-  ): Promise<{ ok: true; deviceId: string; credential: string; expiresAt: Date } | { ok: false; error: 'forbidden' | 'device_limit' }>;
-  /** Revokes a device whose registration could not be completed. */
-  abandonRegistration(actor: SecurityAuditActor, deviceId: string, clientAddress: string | null): Promise<void>;
+  /**
+   * Adds the device a person has just signed in on. `signedInAt` is when their
+   * password was checked: a change to the account since then refuses them.
+   */
+  register(signedIn: { userId: string; signedInAt: Date }, device: NewDevice, clientAddress: string | null): Promise<RegisterResult>;
   list(actor: SecurityAuditActor): Promise<{ ok: true; devices: DeviceView[] } | { ok: false; error: 'forbidden' }>;
   revoke(
     actor: SecurityAuditActor,
     deviceId: string,
     clientAddress: string | null,
   ): Promise<{ ok: true; device: DeviceView } | { ok: false; error: 'forbidden' | 'not_found' | 'not_active' }>;
-  /** Exchanges a device credential for the next one, or refuses. Throws only on a fault. */
-  present(credential: string, clientAddress: string | null): Promise<{ ok: true; credential: string; expiresAt: Date } | { ok: false }>;
-  recordRefusal(
-    actor: SecurityAuditActor,
-    type: 'device_registration_refused' | 'device_revocation_refused',
-    reason: string,
+  /**
+   * Exchanges a device credential for the next one, or refuses. The reason is
+   * given only for a credential this server made for this device; anything
+   * else gets `null`. Throws only on a fault.
+   */
+  present(
+    credential: string,
     clientAddress: string | null,
-    deviceId: string | null,
-  ): Promise<void>;
+  ): Promise<{ ok: true; credential: string; isOwner: boolean } | { ok: false; reason: DeviceStopReason | null }>;
+  /** Ends the device with its own credential. True also when it had already ended. Throws only on a fault. */
+  signOut(credential: string, clientAddress: string | null): Promise<boolean>;
+  /** Records an Owner's refused removal. */
+  recordRefusal(actor: SecurityAuditActor, reason: string, clientAddress: string | null, deviceId: string | null): Promise<void>;
 }
 
 export interface DeviceRegistryDependencies {
   pool: Pool;
   audit: SecurityAudit;
   keys: DeviceKeys;
+  /** The staff switch. */
+  staffAllowed: boolean;
 }
 
 interface PrincipalRow {
+  user_id: string;
+  user_name: string;
   status: Principal['status'];
   is_owner: boolean;
   mfa_completed_at: Date | null;
@@ -116,8 +148,9 @@ interface DeviceRow {
   db_now: Date;
 }
 
-const PRINCIPAL = `SELECT status, is_owner, mfa_completed_at, credentials_changed_at, sessions_revoked_at
-                     FROM dromex_principal WHERE user_id = $1`;
+const PRINCIPAL = `SELECT p.user_id, u.name AS user_name, p.status, p.is_owner, p.mfa_completed_at, p.credentials_changed_at, p.sessions_revoked_at
+                     FROM dromex_principal p JOIN "user" u ON u.id = p.user_id`;
+const ONE_PRINCIPAL = `${PRINCIPAL} WHERE p.user_id = $1`;
 const DEVICE_COLUMNS = `id::text AS id, user_id, platform, name, credential_generation::text AS credential_generation,
                         current_credential_hash, previous_credential_hash, created_at, last_used_at, rotated_at, revoked_at,
                         revoked_reason, clock_timestamp() AS db_now`;
@@ -126,6 +159,8 @@ const DATABASE_ID = /^[1-9][0-9]{0,17}$/;
 function principalOf(row: PrincipalRow | undefined) {
   if (row === undefined) return null;
   return {
+    userId: row.user_id,
+    name: row.user_name,
     status: row.status,
     isOwner: row.is_owner === true,
     mfaCompletedAt: row.mfa_completed_at instanceof Date ? row.mfa_completed_at : null,
@@ -134,7 +169,17 @@ function principalOf(row: PrincipalRow | undefined) {
   };
 }
 
-function isActiveOwner(principal: ReturnType<typeof principalOf>): boolean {
+type DevicePrincipal = NonNullable<ReturnType<typeof principalOf>>;
+
+function accountOf(principal: DevicePrincipal): DeviceAccount {
+  return { id: principal.userId, name: principal.name, isOwner: principal.isOwner };
+}
+
+function actorOf(principal: DevicePrincipal): SecurityAuditActor {
+  return { userId: principal.userId, name: principal.name };
+}
+
+function isActiveOwner(principal: DevicePrincipal | null): principal is DevicePrincipal {
   return principal !== null && principal.status === 'active' && principal.isOwner && principal.mfaCompletedAt !== null;
 }
 
@@ -152,12 +197,12 @@ function stateOf(row: DeviceRow): DeviceState {
   };
 }
 
-function viewOf(row: DeviceRow, principal: ReturnType<typeof principalOf>): DeviceView {
+function viewOf(row: DeviceRow, principal: DevicePrincipal, staffAllowed: boolean): DeviceView {
   const expiresAt = new Date(row.last_used_at.getTime() + DEVICE_IDLE_EXPIRY_MS);
   let status: DeviceStatus = 'active';
   if (row.revoked_at !== null) status = 'revoked';
   else if (row.db_now.getTime() > expiresAt.getTime()) status = 'expired';
-  else if (!deviceUsableFor(principal, { createdAt: row.created_at })) status = 'invalidated';
+  else if (!deviceUsableFor(principal, { createdAt: row.created_at }, staffAllowed)) status = 'invalidated';
   return {
     id: row.id,
     platform: row.platform,
@@ -167,6 +212,7 @@ function viewOf(row: DeviceRow, principal: ReturnType<typeof principalOf>): Devi
     expiresAt: expiresAt.toISOString(),
     status,
     revokedReason: row.revoked_reason,
+    person: accountOf(principal),
   };
 }
 
@@ -202,15 +248,28 @@ async function settle<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): 
   }
 }
 
-export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDependencies): DeviceRegistry {
+export function createDeviceRegistry({ pool, audit, keys, staffAllowed }: DeviceRegistryDependencies): DeviceRegistry {
   if (typeof audit?.record !== 'function') throw new Error('The device registry requires the security audit.');
   if (!Array.isArray(keys?.next) || keys.next.length === 0 || keys.next.length !== keys.tag?.length) {
     throw new Error('The device registry requires aligned server keys.');
   }
 
-  async function lockOwner(client: PoolClient, userId: string) {
-    const { rows } = await client.query<PrincipalRow>(`${PRINCIPAL} FOR UPDATE`, [userId]);
+  async function principalFor(db: Pool | PoolClient, userId: string, lock: 'FOR UPDATE' | 'FOR SHARE' | null) {
+    const { rows } = await db.query<PrincipalRow>(lock === null ? ONE_PRINCIPAL : `${ONE_PRINCIPAL} ${lock} OF p`, [userId]);
     return principalOf(rows[0]);
+  }
+
+  /**
+   * The device a genuine credential names, locked, with its person: principal
+   * first, then device, as every other path locks them. Whose device it is
+   * never changes (the guard trigger), so reading that before the lock is safe.
+   */
+  async function lockDevice(client: PoolClient, deviceId: string) {
+    const { rows: holders } = await client.query<{ user_id: string }>(`SELECT user_id FROM dromex_device WHERE id = $1`, [deviceId]);
+    if (holders[0] === undefined) return null;
+    const principal = await principalFor(client, holders[0].user_id, 'FOR SHARE');
+    const { rows } = await client.query<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE id = $1 FOR UPDATE`, [deviceId]);
+    return rows[0] === undefined ? null : { principal, row: rows[0] };
   }
 
   async function revokeWithin(
@@ -238,24 +297,32 @@ export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDepend
   }
 
   return {
-    async register(actor, input, clientAddress) {
-      return settle(pool, async (client) => {
-        const principal = await lockOwner(client, actor.userId);
-        if (!isActiveOwner(principal)) throw new Outcome({ ok: false as const, error: 'forbidden' as const });
-
-        const { rows: counted } = await client.query<{ n: number }>(
-          `SELECT count(*)::int AS n FROM dromex_device
-            WHERE user_id = $1 AND revoked_at IS NULL
-              AND last_used_at >= CURRENT_TIMESTAMP - make_interval(secs => $2)`,
-          [actor.userId, DEVICE_IDLE_EXPIRY_MS / 1000],
-        );
-        if (counted[0]!.n >= MAX_ACTIVE_DEVICES) {
+    async register({ userId, signedInAt }, device, clientAddress) {
+      return settle(pool, async (client): Promise<RegisterResult> => {
+        const principal = await principalFor(client, userId, 'FOR UPDATE');
+        if (principal === null || !deviceUsableFor(principal, { createdAt: signedInAt }, staffAllowed)) {
+          return { ok: false, error: 'not_permitted' };
+        }
+        const refuse = async (error: 'device_limit' | 'device_taken'): Promise<RegisterResult> => {
           await audit.record(
-            securityEvent('device_registration_refused', 'failure', actor, null, clientAddress, { reason: 'device_limit' }),
+            securityEvent('device_registration_refused', 'failure', actorOf(principal), null, clientAddress, { reason: error, targetUserId: userId }),
             client,
           );
-          return { ok: false as const, error: 'device_limit' as const };
-        }
+          return { ok: false, error };
+        };
+
+        // Choice S4 (section 28.3): a device belongs to the first person who
+        // signs in on it, and one that already held records before that is the
+        // Owner's. The app says so about itself, so this keeps honest apps
+        // apart, not a forged one: a forged app has no records to show anybody.
+        if (device.heldBy !== null ? device.heldBy !== userId : device.hasRecords && !principal.isOwner) return refuse('device_taken');
+
+        // Only devices that still work count: a new password ends the others.
+        const { rows: held } = await client.query<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE user_id = $1 AND revoked_at IS NULL`, [
+          userId,
+        ]);
+        const working = held.filter((row) => viewOf(row, principal, staffAllowed).status === 'active').length;
+        if (working >= (principal.isOwner ? MAX_ACTIVE_DEVICES.owner : MAX_ACTIVE_DEVICES.staff)) return refuse('device_limit');
 
         const { rows: reserved } = await client.query<{ id: string }>(
           `SELECT nextval(pg_get_serial_sequence('dromex_device', 'id'))::text AS id`,
@@ -263,62 +330,45 @@ export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDepend
         );
         const deviceId = reserved[0]!.id;
         const credential = issueFirstCredential(deviceId, keys);
-        const { rows: inserted } = await client.query<{ last_used_at: Date }>(
+        await client.query(
           `INSERT INTO dromex_device (id, user_id, platform, name, credential_generation, current_credential_hash)
            OVERRIDING SYSTEM VALUE
-           VALUES ($1, $2, $3, $4, 1, $5)
-           RETURNING last_used_at`,
-          [deviceId, actor.userId, input.platform, input.name, hashDeviceCredential(credential)],
+           VALUES ($1, $2, $3, $4, 1, $5)`,
+          [deviceId, userId, device.platform, device.name, hashDeviceCredential(credential)],
         );
-        await audit.record(securityEvent('device_registered', 'success', actor, null, clientAddress, { deviceId }), client);
-        return {
-          ok: true as const,
-          deviceId,
-          credential,
-          expiresAt: new Date(inserted[0]!.last_used_at.getTime() + DEVICE_IDLE_EXPIRY_MS),
-        };
-      });
-    },
-
-    async abandonRegistration(actor, deviceId, clientAddress) {
-      if (!DATABASE_ID.test(deviceId)) return;
-      await settle(pool, async (client) => {
-        await lockOwner(client, actor.userId);
-        const { rows } = await client.query<DeviceRow>(
-          `SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE id = $1 AND user_id = $2 FOR UPDATE`,
-          [deviceId, actor.userId],
-        );
-        const row = rows[0];
-        if (row === undefined || row.revoked_at !== null) return;
-        await revokeWithin(client, actor, row, 'registration_incomplete', clientAddress);
+        await audit.record(securityEvent('device_registered', 'success', actorOf(principal), null, clientAddress, { deviceId }), client);
+        return { ok: true, credential, account: accountOf(principal) };
       });
     },
 
     async list(actor) {
-      const { rows: principals } = await pool.query<PrincipalRow>(PRINCIPAL, [actor.userId]);
-      const principal = principalOf(principals[0]);
-      if (!isActiveOwner(principal)) return { ok: false, error: 'forbidden' };
-      const { rows } = await pool.query<DeviceRow>(
-        `SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE user_id = $1 ORDER BY created_at DESC, id DESC`,
-        [actor.userId],
-      );
-      return { ok: true, devices: rows.map((row) => viewOf(row, principal)) };
+      if (!isActiveOwner(await principalFor(pool, actor.userId, null))) return { ok: false, error: 'forbidden' };
+      const { rows: principals } = await pool.query<PrincipalRow>(PRINCIPAL, []);
+      const people = new Map(principals.map((row) => [row.user_id, principalOf(row)!]));
+      const { rows } = await pool.query<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM dromex_device ORDER BY created_at DESC, id DESC`, []);
+      return {
+        ok: true,
+        devices: rows.flatMap((row) => {
+          // A person added between the two reads: their device shows the next time.
+          const person = people.get(row.user_id);
+          return person === undefined ? [] : [viewOf(row, person, staffAllowed)];
+        }),
+      };
     },
 
     async revoke(actor, deviceId, clientAddress) {
       if (!DATABASE_ID.test(deviceId)) return { ok: false, error: 'not_found' };
       return settle(pool, async (client) => {
-        const principal = await lockOwner(client, actor.userId);
-        if (!isActiveOwner(principal)) throw new Outcome({ ok: false as const, error: 'forbidden' as const });
-        const { rows } = await client.query<DeviceRow>(
-          `SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE id = $1 AND user_id = $2 FOR UPDATE`,
-          [deviceId, actor.userId],
-        );
+        const owner = await principalFor(client, actor.userId, 'FOR UPDATE');
+        if (!isActiveOwner(owner)) throw new Outcome({ ok: false as const, error: 'forbidden' as const });
+        const { rows } = await client.query<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE id = $1 FOR UPDATE`, [deviceId]);
         const row = rows[0];
-        if (row === undefined) throw new Outcome({ ok: false as const, error: 'not_found' as const });
+        // For showing only, so read without a lock: locking a second person here could meet another path half way.
+        const person = row === undefined || row.user_id === owner.userId ? owner : await principalFor(client, row.user_id, null);
+        if (row === undefined || person === null) throw new Outcome({ ok: false as const, error: 'not_found' as const });
         if (row.revoked_at !== null) throw new Outcome({ ok: false as const, error: 'not_active' as const });
         const updated = await revokeWithin(client, actor, row, 'owner_revoked', clientAddress);
-        return { ok: true as const, device: viewOf(updated, principal) };
+        return { ok: true as const, device: viewOf(updated, person, staffAllowed) };
       });
     },
 
@@ -326,43 +376,37 @@ export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDepend
       const parsed = parseDeviceCredential(credential);
       // Shape and tag first: a forged credential costs no database work and can
       // never revoke anyone's device.
-      if (parsed === null || !verifyCredentialTag(parsed, keys)) return { ok: false };
+      if (parsed === null || !verifyCredentialTag(parsed, keys)) return { ok: false, reason: null };
 
       let reused: DeviceRow | null = null;
       try {
         return await settle(pool, async (client) => {
-          // Principal first, then device, as every other path locks them. The
-          // owner of a device never changes (the guard trigger), so reading it
-          // before the lock is safe.
-          const { rows: owners } = await client.query<{ user_id: string }>(`SELECT user_id FROM dromex_device WHERE id = $1`, [
-            parsed.deviceId,
-          ]);
-          if (owners[0] === undefined) throw new Outcome({ ok: false as const });
-          const { rows: principals } = await client.query<PrincipalRow>(`${PRINCIPAL} FOR SHARE`, [owners[0].user_id]);
-          const { rows } = await client.query<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM dromex_device WHERE id = $1 FOR UPDATE`, [
-            parsed.deviceId,
-          ]);
-          const row = rows[0];
-          if (row === undefined) throw new Outcome({ ok: false as const });
+          const found = await lockDevice(client, parsed.deviceId);
+          if (found === null) throw new Outcome({ ok: false as const, reason: null });
+          const { principal, row } = found;
           const state = stateOf(row);
+          const stopped = (revokedReason: DeviceRevocationReason | null) => ({
+            ok: false as const,
+            reason: stopReasonOf(principal, { createdAt: row.created_at, revokedReason }),
+          });
           const decision = decidePresentation(state, parsed, row.db_now.getTime());
 
-          if (decision.kind === 'refuse') throw new Outcome({ ok: false as const });
+          if (decision.kind === 'refuse') throw new Outcome(stopped(row.revoked_reason));
           if (decision.kind === 'expired') {
             await revokeWithin(client, null, row, 'expired', clientAddress);
-            return { ok: false as const };
+            return stopped('expired');
           }
           if (decision.kind === 'reuse') {
             reused = row;
             await revokeWithin(client, null, row, 'credential_reuse', clientAddress);
             reused = null;
-            return { ok: false as const };
+            return stopped('credential_reuse');
           }
 
-          if (!deviceUsableFor(principalOf(principals[0]), state)) throw new Outcome({ ok: false as const });
+          if (principal === null || !deviceUsableFor(principal, state, staffAllowed)) throw new Outcome(stopped(null));
 
           const next = decision.kind === 'rotate' ? deriveNextCredential(parsed, keys, 0) : repeatCredential(parsed, state, keys);
-          if (next === null) throw new Outcome({ ok: false as const });
+          if (next === null) throw new Outcome(stopped(null));
 
           const { rows: used } =
             decision.kind === 'rotate'
@@ -383,7 +427,7 @@ export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDepend
                   [row.id],
                 );
           if (used[0] === undefined) throw new Error('A device credential exchange was not applied.');
-          return { ok: true as const, credential: next, expiresAt: new Date(used[0].last_used_at.getTime() + DEVICE_IDLE_EXPIRY_MS) };
+          return { ok: true as const, credential: next, isOwner: principal.isOwner };
         });
       } catch (cause) {
         // Reuse must revoke even when its audit write failed: revoke alone, then report the fault.
@@ -401,9 +445,28 @@ export function createDeviceRegistry({ pool, audit, keys }: DeviceRegistryDepend
       }
     },
 
-    async recordRefusal(actor, type, reason, clientAddress, deviceId) {
+    async signOut(credential, clientAddress) {
+      const parsed = parseDeviceCredential(credential);
+      if (parsed === null || !verifyCredentialTag(parsed, keys)) return false;
+      return settle(pool, async (client) => {
+        const found = await lockDevice(client, parsed.deviceId);
+        if (found === null) return false;
+        const { principal, row } = found;
+        if (row.revoked_at !== null) return true;
+        const decision = decidePresentation(stateOf(row), parsed, row.db_now.getTime());
+        // A credential replaced long ago, or one newer than a restored database holds, is not this device's to end it with.
+        if (decision.kind === 'refuse') return false;
+        const actor = principal === null ? null : actorOf(principal);
+        if (decision.kind === 'reuse') await revokeWithin(client, null, row, 'credential_reuse', clientAddress);
+        else if (decision.kind === 'expired') await revokeWithin(client, null, row, 'expired', clientAddress);
+        else await revokeWithin(client, actor, row, 'signed_out', clientAddress);
+        return decision.kind !== 'reuse';
+      });
+    },
+
+    async recordRefusal(actor, reason, clientAddress, deviceId) {
       await audit.record(
-        securityEvent(type, 'failure', actor, null, clientAddress, { reason, deviceId: deviceId !== null && DATABASE_ID.test(deviceId) ? deviceId : null }),
+        securityEvent('device_revocation_refused', 'failure', actor, null, clientAddress, { reason, deviceId: deviceId !== null && DATABASE_ID.test(deviceId) ? deviceId : null }),
       );
     },
   };

@@ -14,11 +14,10 @@ import {
 import { TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN, settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
 
-// Slice 3 against PostgreSQL (section 26.2, DEC-580, DEC-709): the Owner
-// registers a device from a fresh sign-in, which then ends; the device
-// credential is replaced on every use, a lost reply is answered again, an
-// old credential revokes the device, and the credential never opens an
-// account route. Synthetic accounts in a disposable database only.
+// A device's credential against PostgreSQL (section 26.2, DEC-580): it is
+// replaced on every use, a lost reply is answered again, an old one revokes
+// the device, and it never opens an account route. Signing in on a device is
+// in device-app-sign-in.test.ts. Synthetic accounts in a disposable database only.
 
 let database: EphemeralDatabase;
 let pool: Pool;
@@ -82,12 +81,37 @@ async function confirmedSignIn(user: EnrolledUser): Promise<string> {
   return confirm(user, await signIn(user));
 }
 
-function register(session: string, name = 'Owner phone', platform = 'android') {
-  return app.inject({ method: 'POST', url: '/api/owner/devices', headers: { ...json, cookie: session }, payload: { name, platform } });
+function remove(session: string, deviceId: string) {
+  return app.inject({ method: 'POST', url: `/api/owner/devices/${deviceId}/revoke`, headers: { ...json, cookie: session }, payload: {} });
+}
+
+/** Signs in on a new device with name, password and one code (DEC-717). */
+async function addDevice(user: EnrolledUser): Promise<{ deviceId: string; credential: string }> {
+  const send = (path: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/api/device/${path}`, remoteAddress: nextAddress(), headers: { 'content-type': 'application/json' }, payload });
+  const started = await send('sign-in', { name: user.email, password: user.password });
+  const finished = await send('sign-in/code', {
+    signIn: started.json().signIn,
+    code: await user.totp.next(),
+    device: { name: 'Owner phone', platform: 'android', heldBy: null, hasRecords: true },
+  });
+  expect(finished.statusCode).toBe(201);
+  const { credential } = finished.json() as { credential: string };
+  return { deviceId: credential.split('.')[1]!, credential };
 }
 
 function present(credential: string) {
   return app.inject({ method: 'POST', url: '/api/device/credential', headers: { 'content-type': 'application/json' }, payload: { credential } });
+}
+
+/** A stored device whose credential does not matter, so that no authenticator code has to be waited for. */
+async function storedDevice(user: EnrolledUser): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash)
+     VALUES ($1, 'android', 'Owner phone', 1, sha256('synthetic')) RETURNING id::text AS id`,
+    [user.id],
+  );
+  return rows[0]!.id;
 }
 
 async function deviceRow(id: string) {
@@ -107,15 +131,6 @@ async function deviceEvents() {
   ).rows;
 }
 
-/** Every row of every DROMEX table and the audit trail as text, to prove no credential is stored. */
-async function everythingStored(): Promise<string> {
-  const { rows } = await pool.query<{ t: string }>(
-    `SELECT row_to_json(d)::text AS t FROM dromex_device d
-     UNION ALL SELECT row_to_json(e)::text FROM dromex_audit_event e`,
-  );
-  return rows.map((row) => row.t).join('\n');
-}
-
 describe('device sign-in against PostgreSQL 18.6', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
@@ -133,32 +148,9 @@ describe('device sign-in against PostgreSQL 18.6', () => {
     await database?.drop().catch(() => undefined);
   });
 
-  it('registers a device from a fresh sign-in, ends that session, and stores only hashes', async () => {
-    const user = await owner();
-    const session = await confirmedSignIn(user);
-
-    const response = await register(session);
-    expect(response.statusCode).toBe(201);
-    const { deviceId, credential } = response.json() as { deviceId: string; credential: string };
-    expect(credential).toMatch(/^dxc1\./);
-
-    // The registering session is over on the server, not just in the browser.
-    const after = await app.inject({ method: 'GET', url: '/api/session', headers: { cookie: session } });
-    expect(after.statusCode).toBe(401);
-
-    const stored = await everythingStored();
-    const [, , , secret, tag] = credential.split('.');
-    expect(stored).not.toContain(secret!);
-    expect(stored).not.toContain(tag!);
-    expect(stored).not.toContain(user.email);
-    expect(await deviceEvents()).toEqual([
-      { event_type: 'device_registered', outcome: 'success', reason: null, device_id: deviceId, actor_user_id: user.id },
-    ]);
-  });
-
   it('replaces the credential on use, answers a lost reply again, and revokes the device on an old credential', async () => {
     const user = await owner();
-    const { deviceId, credential: first } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential: first } = await addDevice(user);
 
     const second = (await present(first)).json().credential as string;
     expect(second).not.toBe(first);
@@ -171,7 +163,8 @@ describe('device sign-in against PostgreSQL 18.6', () => {
     // The first credential is now two generations old: someone else holds a copy.
     const reused = await present(first);
     expect(reused.statusCode).toBe(401);
-    expect(reused.json()).toEqual({ error: 'unauthorized' });
+    // It asks for a new sign-in and does not say that a copy was noticed.
+    expect(reused.json()).toEqual({ error: 'unauthorized', reason: 'sign_in_again' });
     expect(await deviceRow(deviceId)).toEqual(expect.objectContaining({ revoked_reason: 'credential_reuse' }));
     expect((await present(third)).statusCode).toBe(401);
     expect((await deviceEvents()).map((event) => [event.event_type, event.reason, event.device_id])).toEqual([
@@ -182,7 +175,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('gives every concurrent use of one credential the same next credential', async () => {
     const user = await owner();
-    const { deviceId, credential } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential } = await addDevice(user);
 
     const replies = await Promise.all(Array.from({ length: 6 }, () => present(credential)));
     expect(replies.map((reply) => reply.statusCode)).toEqual([200, 200, 200, 200, 200, 200]);
@@ -192,7 +185,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('refuses, without revoking or recording theft, a genuine credential newer than a restored database holds', async () => {
     const user = await owner();
-    const { deviceId, credential: first } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential: first } = await addDevice(user);
     const { rows } = await pool.query(`SELECT * FROM dromex_device WHERE id = $1`, [deviceId]);
     const second = (await present(first)).json().credential as string;
     const third = (await present(second)).json().credential as string;
@@ -212,7 +205,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('refuses a forged credential for a real device without touching it', async () => {
     const user = await owner();
-    const { deviceId, credential } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential } = await addDevice(user);
     const forged = credential.slice(0, credential.lastIndexOf('.') + 1) + 'A'.repeat(43);
 
     expect((await present(forged)).statusCode).toBe(401);
@@ -220,32 +213,38 @@ describe('device sign-in against PostgreSQL 18.6', () => {
     expect((await present(credential)).statusCode).toBe(200);
   });
 
-  it('refuses a device change until password and code are given again, for ten minutes only', async () => {
+  it('refuses to remove a device until password and code are given again, for ten minutes only', async () => {
     const user = await owner();
+    const deviceId = await storedDevice(user);
     const session = await signIn(user);
 
     // A sign-in that has just happened is not a confirmation.
-    const first = await register(session);
+    const first = await remove(session, deviceId);
     expect(first.statusCode).toBe(403);
     expect(first.json()).toEqual({ error: 'confirmation_required' });
-    expect((await pool.query(`SELECT 1 FROM dromex_device`)).rowCount).toBe(0);
-    expect(await deviceEvents()).toEqual([
-      expect.objectContaining({ event_type: 'device_registration_refused', outcome: 'failure', reason: 'not_confirmed', actor_user_id: user.id }),
-    ]);
+    expect((await deviceRow(deviceId)).revoked_at).toBeNull();
+    expect((await deviceEvents()).at(-1)).toEqual({
+      event_type: 'device_revocation_refused',
+      outcome: 'failure',
+      reason: 'not_confirmed',
+      device_id: deviceId,
+      actor_user_id: user.id,
+    });
 
     await confirm(user, session);
     await pool.query(`UPDATE dromex_owner_confirmation SET confirmed_at = CURRENT_TIMESTAMP - interval '11 minutes'`);
-    expect((await register(session)).statusCode).toBe(403);
+    expect((await remove(session, deviceId)).statusCode).toBe(403);
 
     await confirm(user, session);
-    expect((await register(session)).statusCode).toBe(201);
+    expect((await remove(session, deviceId)).statusCode).toBe(200);
   });
 
   it('keeps a confirmation to the session that gave it, and limits wrong attempts', async () => {
     const user = await owner();
+    const deviceId = await storedDevice(user);
     const confirmed = await confirmedSignIn(user);
     const other = await signIn(user);
-    expect((await register(other)).statusCode).toBe(403);
+    expect((await remove(other, deviceId)).statusCode).toBe(403);
 
     const wrong = () =>
       app.inject({
@@ -258,12 +257,20 @@ describe('device sign-in against PostgreSQL 18.6', () => {
     for (let attempt = 0; attempt < 10; attempt += 1) expect((await wrong()).statusCode).toBe(403);
     expect((await wrong()).statusCode).toBe(429);
     // The limit on confirming does not end the session already confirmed.
-    expect((await register(confirmed)).statusCode).toBe(201);
+    expect((await remove(confirmed, deviceId)).statusCode).toBe(200);
+  });
+
+  it('no longer adds a device from a website session', async () => {
+    const user = await owner();
+    const session = await confirmedSignIn(user);
+    const response = await app.inject({ method: 'POST', url: '/api/owner/devices', headers: { ...json, cookie: session }, payload: { name: 'Owner phone', platform: 'android' } });
+    expect(response.statusCode).toBe(404);
+    expect((await pool.query(`SELECT 1 FROM dromex_device`)).rowCount).toBe(0);
   });
 
   it('never lets a device credential reach an account route', async () => {
     const user = await owner();
-    const { credential } = (await register(await confirmedSignIn(user))).json() as { credential: string };
+    const { credential } = await addDevice(user);
 
     for (const headers of [{ authorization: `Bearer ${credential}` }, { cookie: `${TEST_COOKIE_NAMES.sessionToken}=${credential}` }]) {
       expect((await app.inject({ method: 'GET', url: '/api/session', headers })).statusCode).toBe(401);
@@ -277,7 +284,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('lists devices for the Owner and removes one from a confirmed sign-in', async () => {
     const user = await owner();
-    const { deviceId, credential } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential } = await addDevice(user);
     const session = await confirmedSignIn(user);
 
     const listed = await app.inject({ method: 'GET', url: '/api/owner/devices', headers: { cookie: session } });
@@ -300,7 +307,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('stops a device registered before the authenticator was replaced, without revoking it', async () => {
     const user = await owner();
-    const { deviceId, credential } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential } = await addDevice(user);
     await pool.query(`UPDATE dromex_principal SET mfa_completed_at = CURRENT_TIMESTAMP + interval '1 second' WHERE user_id = $1`, [user.id]);
 
     expect((await present(credential)).statusCode).toBe(401);
@@ -309,7 +316,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('expires a device after 180 days without use, once, and records it', async () => {
     const user = await owner();
-    const { deviceId, credential } = (await register(await confirmedSignIn(user))).json() as { deviceId: string; credential: string };
+    const { deviceId, credential } = await addDevice(user);
     // The guard keeps last_used_at moving forward; the test steps around it to age the device.
     await pool.query(`ALTER TABLE dromex_device DISABLE TRIGGER dromex_device_guard`);
     await pool.query(`UPDATE dromex_device SET last_used_at = CURRENT_TIMESTAMP - interval '181 days' WHERE id = $1`, [deviceId]);
@@ -325,7 +332,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
 
   it('keeps devices as history: never deleted, a revoked one never changed', async () => {
     const user = await owner();
-    const { deviceId } = (await register(await confirmedSignIn(user))).json() as { deviceId: string };
+    const { deviceId } = await addDevice(user);
 
     await expect(pool.query(`DELETE FROM dromex_device WHERE id = $1`, [deviceId])).rejects.toThrow(/never deleted/);
     await pool.query(`UPDATE dromex_device SET revoked_at = CURRENT_TIMESTAMP, revoked_reason = 'owner_revoked' WHERE id = $1`, [deviceId]);

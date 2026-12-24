@@ -175,6 +175,12 @@ jobs:
         timeout-minutes: 20
         run: node --experimental-strip-types tests/mutation/people-mutants.ts db
 
+      # The same for signing in on the phone and Windows apps (DEC-717).
+      - name: Device sign-in mutation check (database tests must catch deliberate breakage)
+        working-directory: web/apps/api
+        timeout-minutes: 20
+        run: node --experimental-strip-types tests/mutation/device-sign-in-mutants.ts db
+
       # Diagnostic only (CI diagnostics branch): prints test counts, failed test
       # names and any unhandled error as public annotations and a job summary,
       # with connection strings and credential-shaped values redacted. It never

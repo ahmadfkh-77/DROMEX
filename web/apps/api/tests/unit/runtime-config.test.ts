@@ -125,6 +125,15 @@ describe('runtime configuration', () => {
     ).toThrow(/DROMEX_AUTH_ALLOW_INSECURE_COOKIES/);
   });
 
+  it('keeps staff sign-in on devices off unless it is exactly "true" (DEC-717)', () => {
+    expect(loadRuntimeConfig(validEnvironment()).staffDeviceSignIn).toBe(false);
+    expect(loadRuntimeConfig(validEnvironment({ DROMEX_STAFF_DEVICE_SIGN_IN: 'false' })).staffDeviceSignIn).toBe(false);
+    expect(loadRuntimeConfig(validEnvironment({ DROMEX_STAFF_DEVICE_SIGN_IN: 'true' })).staffDeviceSignIn).toBe(true);
+    for (const value of ['yes', '1', 'TRUE', ' true']) {
+      expect(() => loadRuntimeConfig(validEnvironment({ DROMEX_STAFF_DEVICE_SIGN_IN: value }))).toThrow(/DROMEX_STAFF_DEVICE_SIGN_IN/);
+    }
+  });
+
   it('refuses an invalid listening port', () => {
     for (const port of ['abc', '0', '70000', '3000.5']) {
       expect(() => loadRuntimeConfig(validEnvironment({ API_PORT: port }))).toThrow(/API_PORT/);

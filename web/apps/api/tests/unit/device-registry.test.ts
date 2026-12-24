@@ -25,6 +25,8 @@ interface Statement {
 }
 
 const PRINCIPAL_ROW = {
+  user_id: 'user_owner',
+  user_name: 'Synthetic Owner',
   status: 'active',
   is_owner: true,
   mfa_completed_at: new Date(NOW.getTime() - 2 * 86_400_000),
@@ -83,10 +85,10 @@ describe('device registry statements', () => {
     const first = issueFirstCredential('41', KEYS);
 
     const presented = scriptedPool(deviceRow(first));
-    expect((await createDeviceRegistry({ pool: presented.pool, audit, keys: KEYS }).present(first, null)).ok).toBe(true);
+    expect((await createDeviceRegistry({ pool: presented.pool, audit, keys: KEYS, staffAllowed: false }).present(first, null)).ok).toBe(true);
 
     const revoked = scriptedPool(deviceRow(first));
-    expect((await createDeviceRegistry({ pool: revoked.pool, audit, keys: KEYS }).revoke(ACTOR, '41', null)).ok).toBe(true);
+    expect((await createDeviceRegistry({ pool: revoked.pool, audit, keys: KEYS, staffAllowed: false }).revoke(ACTOR, '41', null)).ok).toBe(true);
 
     expect(lockOrder(presented.statements)).toEqual(['principal', 'device']);
     expect(lockOrder(revoked.statements)).toEqual(['principal', 'device']);
@@ -95,13 +97,13 @@ describe('device registry statements', () => {
   it('moves last_used_at forward on the statement clock, never back to the transaction start', async () => {
     const first = issueFirstCredential('41', KEYS);
     const rotated = scriptedPool(deviceRow(first));
-    await createDeviceRegistry({ pool: rotated.pool, audit, keys: KEYS }).present(first, null);
+    await createDeviceRegistry({ pool: rotated.pool, audit, keys: KEYS, staffAllowed: false }).present(first, null);
 
     const second = deriveNextCredential(parseDeviceCredential(first)!, KEYS, 0);
     const repeated = scriptedPool(
       deviceRow(second, { previous_credential_hash: hashDeviceCredential(first), rotated_at: new Date(NOW.getTime() - 60_000) }),
     );
-    await createDeviceRegistry({ pool: repeated.pool, audit, keys: KEYS }).present(first, null);
+    await createDeviceRegistry({ pool: repeated.pool, audit, keys: KEYS, staffAllowed: false }).present(first, null);
 
     for (const { statements } of [rotated, repeated]) {
       const update = statements.find((statement) => /^\s*UPDATE dromex_device/.test(statement.text));
@@ -115,7 +117,7 @@ describe('device registry statements', () => {
     const third = deriveNextCredential(parseDeviceCredential(deriveNextCredential(parseDeviceCredential(first)!, KEYS, 0))!, KEYS, 0);
     const restored = scriptedPool(deviceRow(first));
 
-    expect(await createDeviceRegistry({ pool: restored.pool, audit, keys: KEYS }).present(third, null)).toEqual({ ok: false });
+    expect(await createDeviceRegistry({ pool: restored.pool, audit, keys: KEYS, staffAllowed: false }).present(third, null)).toEqual({ ok: false, reason: 'sign_in_again' });
     expect(restored.statements.some((statement) => /^\s*UPDATE dromex_device/.test(statement.text))).toBe(false);
   });
 });

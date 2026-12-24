@@ -58,6 +58,7 @@ function config(email: EmailSettings): RuntimeConfig {
     port: 3000,
     auth: syntheticAuthSettings({ trustedOrigins: [TEST_TRUSTED_ORIGIN, LINK_ORIGIN] }),
     email,
+    staffDeviceSignIn: false,
   };
 }
 
