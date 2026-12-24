@@ -1,0 +1,185 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phase 5 mockup - Load History lists and PDFs</title><style>
+:root{--brand:#C84B31;--brandDark:#8E2E1B;--navy:#173F67;--cream:#FFF8ED;--bg:#F5F2EC;--ink:#17212B;--muted:#65717D;--line:#DDD7CC;--ok:#287A55;--warn:#9A6512;--danger:#B3261E}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#E4DED2;color:var(--ink);margin:0;padding:24px}
+h1{font-size:20px;color:var(--navy);margin:0 0 6px}h2{font-size:15px;color:var(--navy);margin:26px 0 8px}p.note{color:#4F5B66;font-size:13px;max-width:1000px;margin:0 0 14px;line-height:1.5}
+.boards{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.board{width:380px}.cap{font-size:11px;font-weight:900;letter-spacing:1.2px;color:var(--brand);margin:0 0 4px}.capt{font-size:13px;color:#4F5B66;margin:0 0 10px;line-height:1.4;min-height:54px}
+.phone{background:var(--bg);width:380px;border-radius:26px;border:8px solid #17212B;padding:18px 18px 26px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 22px rgba(0,0,0,.22)}
+.helper{color:var(--muted);font-size:12.5px;line-height:1.45}
+.hdr{display:flex;gap:14px;align-items:center}.back{background:#fff;border-radius:10px;min-height:48px;min-width:56px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}.eyebrow{color:var(--brand);font-size:11px;font-weight:900;letter-spacing:1.4px}.title{font-size:26px;font-weight:900;line-height:1.1}
+.group{background:#fff;border-radius:15px;overflow:hidden}.gh{background:var(--navy);color:var(--bg);padding:14px;display:flex;justify-content:space-between;align-items:center}.gh b{font-size:17px}.gh span{background:var(--brand);border-radius:15px;padding:4px 9px;font-weight:900;font-size:13px}
+.recs{border-top:3px solid var(--brand);border-left:2px solid var(--brand)}.row{padding:13px;border-bottom:1px solid var(--navy);display:flex;gap:10px;background:#FFFEFC}.row.cx{background:#FBF4F3}.rc{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.num{font-size:12px;font-weight:900;color:var(--brandDark)}.dt{font-size:11px;font-weight:800;color:var(--brandDark)}.nm{font-size:16px;font-weight:900}.sm{font-size:12px;color:var(--muted)}.legacy{font-style:italic;font-weight:600;color:#4F5B66}
+.strip{display:flex;gap:6px;margin-top:5px}.cell{flex:1;min-width:0;background:#F5F2EC;border-radius:8px;padding:6px 8px}.cell small{display:block;font-size:8.5px;font-weight:900;letter-spacing:.7px;color:var(--muted)}.cell b{display:block;font-size:12px;overflow-wrap:anywhere}.cell b.nr{font-weight:600;font-style:italic;color:#8A939B}
+.st{font-size:11px;font-weight:900;color:var(--warn);text-align:right}.sg{font-size:10px;color:var(--muted);text-align:right;margin-top:5px}.cxchip{background:#FCE8E6;color:var(--danger);border-radius:8px;padding:3px 7px;font-weight:900;font-size:10px;letter-spacing:.5px;align-self:flex-end}
+.card{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}.ct{font-size:16px;font-weight:900}
+.btn{min-height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:10px 14px;text-align:center}.btn.p{background:var(--brand);color:#fff}.btn.s{background:#fff;border:1px solid var(--navy);color:var(--navy)}.btn.n{background:var(--navy);color:#fff}.btn.off{opacity:.4}
+.opt{display:flex;gap:8px}.opt .x{flex:1;min-height:72px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}.opt .x.sel{background:var(--navy);border-color:var(--navy);color:#fff}.opt b{display:block;font-size:14px}.opt small{display:block;font-size:11px;color:var(--muted);margin-top:3px}.opt .sel small{color:#D8E4ED}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.box{width:26px;height:26px;border-radius:7px;border:2px solid var(--navy);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:14px;flex-shrink:0}.box.on{background:var(--navy)}
+.fb{border-radius:12px;padding:12px;font-size:13px;font-weight:700;line-height:1.4}.fb.i{background:#EAF1F6;color:var(--navy)}.fb.w{background:#FFF3D8;color:#6B4A0E;border:1px solid #E3C681}.fb.ok{background:#E5F3EC;color:var(--ok)}.fb.e{background:#FCE8E6;color:var(--danger)}
+.filter{background:var(--brand);color:var(--cream);border-radius:15px;padding:16px;display:flex;justify-content:space-between;align-items:center}.filter b{font-size:17px}.filter small{display:block;font-size:11px;opacity:.9;margin-top:3px}
+.mini{background:#fff;border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:6px;padding:10px;font-size:11px;line-height:1.45}.mini .nm2{font-size:15px;font-weight:900;color:var(--navy)}.mini.proj{border-top-color:var(--navy)}
+/* A4 pages */
+.page{background:#fff;width:640px;min-height:430px;padding:22px 22px 26px;box-shadow:0 3px 14px rgba(0,0,0,.2);font-size:7.2px;line-height:1.35;position:relative}
+.page.land{width:820px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid var(--brand);padding-bottom:7px;margin-bottom:9px}.ph .co{font-size:13px;font-weight:900;color:var(--navy)}.ph .cl{color:#5A6570;font-size:7px;margin-top:2px}.ph .ti{text-align:right}.ph .ti b{font-size:15px;color:var(--navy);display:block}.ph .ti span{color:#5A6570;font-size:7px}
+.sum{display:flex;gap:6px;margin-bottom:9px}.sum div{flex:1;border:1px solid #E1DACB;border-radius:4px;padding:5px 6px;background:#FBF9F4}.sum small{display:block;font-size:6px;font-weight:900;letter-spacing:.6px;color:var(--muted)}.sum b{font-size:8.5px}
+.bar{background:var(--navy);color:#fff;display:flex;align-items:center;gap:6px;padding:4px 7px;font-weight:900;font-size:8px;border-radius:3px 3px 0 0}.bar i{background:var(--brand);border-radius:8px;min-width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:7px}.bar .r{margin-left:auto;display:flex;gap:4px}.bar .r em{font-style:normal;background:rgba(255,255,255,.16);border-radius:8px;padding:1px 6px;font-size:7px}
+table.g{width:100%;border-collapse:collapse;table-layout:fixed;font-size:6.6px}table.g th{background:#EDF1F6;color:var(--navy);text-align:left;padding:3px 4px;border-bottom:1.2px solid var(--navy);font-size:6.2px;vertical-align:bottom}table.g td{padding:3px 4px;border-bottom:.5px solid #E5E0D5;vertical-align:top;overflow-wrap:anywhere}table.g tr:nth-child(even) td{background:#FAF8F3}table.g .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.g .m{color:#8A939B;font-style:italic}table.g .ln{font-weight:900;color:var(--navy)}
+.tot{display:flex;gap:6px;margin-top:8px}.tot .pill{background:#FBE9E4;color:var(--brandDark);border-radius:8px;padding:2px 8px;font-weight:900;font-size:7.5px}
+.foot{position:absolute;left:22px;right:22px;bottom:8px;display:flex;justify-content:space-between;font-size:6px;color:#7A838C;border-top:.5px solid #DDD7CC;padding-top:3px}
+.ba{display:flex;gap:18px;flex-wrap:wrap}.ba .col{width:380px}.tag{display:inline-block;font-size:9px;font-weight:900;letter-spacing:.8px;border-radius:9px;padding:3px 8px}.tag.b{background:#FCE8E6;color:var(--danger)}.tag.a{background:#E5F3EC;color:var(--ok)}
+table.t2{border-collapse:collapse;width:100%;background:#fff;font-size:12px}table.t2 th,table.t2 td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}table.t2 th{background:#EDF1F6;color:var(--navy)}.yes{color:var(--ok);font-weight:900}.no{color:var(--muted);font-weight:900}
+.spec{background:#fff;border-radius:12px;padding:14px;font-size:12.5px;line-height:1.5;max-width:520px}.spec h3{margin:0 0 6px;font-size:13px;color:var(--navy)}.spec li{margin-bottom:4px}
+</style></head><body>
+<h1>Phase 5 mockup: Load History lists and the PDFs</h1>
+<p class="note">Mockup only, not the app. App screens use the real tokens (orange #C84B31, navy #173F67, cream) and the existing Load History components. PDF pages use the existing PDF look: navy bars with orange index badges, orange header rule, striped rows, Arial. Pages are drawn smaller than real size so the whole width is visible. Load numbers show the real format (ASP-00001, Transaction 20261009-A-00127). <b>Cancelled loads are in no PDF.</b> They stay in the app lists, marked.</p>
+
+<h2>A. In the app</h2>
+<div class="boards">
+
+<div class="board"><p class="cap">BOARD 1 · COMPANY LOADS LIST</p><p class="capt">The two big hub cards and the Supplier Loads screen stay exactly as they are. Only the list opened from "Receipts from your company" gains a strip with SUPPLIER, DRIVER and TRUCK PLATE on each load.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">RECORDS</div><div class="title">Load History</div></div></div>
+<div class="filter"><div><b>Find receipts and loads</b><small>3 matching loads</small></div><b style="font-size:26px">+</b></div>
+<div class="group"><div class="gh"><div><b>Highway Link</b><div style="font-size:11px;color:#E8E2D7">Project receipts</div></div><span>3</span></div>
+<div class="recs">
+<div class="row"><div class="rc"><div style="display:flex;justify-content:space-between"><span class="num">ASP-00001</span><span class="dt">2026-10-09</span></div><span class="sm">Transaction 20261009-A-00127</span><span class="nm">Al Amal Contracting</span><span class="sm">Asphalt, Base Course | 4.167 m³</span>
+<div class="strip"><div class="cell"><small>SUPPLIER</small><b>Plant Company</b></div><div class="cell"><small>DRIVER</small><b>Walid Khoury</b></div><div class="cell"><small>TRUCK PLATE</small><b>B 884211</b></div></div></div><div><div class="st">Unpaid</div><div class="sg">Signed</div></div></div>
+<div class="row"><div class="rc"><div style="display:flex;justify-content:space-between"><span class="num legacy">Legacy load</span><span class="dt">2026-06-12</span></div><span class="sm">Transaction 20260612-A-00041</span><span class="nm">Al Amal Contracting</span><span class="sm">Sand | 18.500 t</span>
+<div class="strip"><div class="cell"><small>SUPPLIER</small><b>Plant Company</b></div><div class="cell"><small>DRIVER</small><b class="nr">Not recorded</b></div><div class="cell"><small>TRUCK PLATE</small><b class="nr">Not recorded</b></div></div></div><div><div class="st">Paid</div><div class="sg">Unsigned</div></div></div>
+<div class="row cx"><div class="rc"><div style="display:flex;justify-content:space-between"><span class="num">ASP-00002</span><span class="dt">2026-10-08</span></div><span class="sm">Transaction 20261008-A-00119</span><span class="nm">Al Amal Contracting</span><span class="sm">Asphalt, Base Course | 12.000 t</span>
+<div class="strip"><div class="cell"><small>SUPPLIER</small><b>Plant Company</b></div><div class="cell"><small>DRIVER</small><b>R. Haddad</b></div><div class="cell"><small>TRUCK PLATE</small><b>112233</b></div></div></div><span class="cxchip">CANCELLED</span></div>
+</div></div>
+<div class="helper">Cancelled loads stay in this list, marked, so no number ever seems to disappear. A load with no driver or plate shows "Not recorded". Nothing is ever blocked or hidden.</div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 2 · LOAD DETAIL</p><p class="capt">The detail shows the same three fields, and the "Print, PDF, and share" card gets the Header company picker, as on the Load confirmed screen.</p>
+<div class="phone">
+<div class="card"><div class="ct">ASP-00001</div>
+<div class="sm" style="font-size:12px;color:var(--muted)">Supplier</div><b>Plant Company</b>
+<div class="sm" style="font-size:12px;color:var(--muted)">Driver / Operator</div><b>Walid Khoury (Driver)</b>
+<div class="sm" style="font-size:12px;color:var(--muted)">Truck plate</div><b>B 884211</b></div>
+<div class="card"><div class="ct">Header company</div><div class="helper">Its name, logo, contact details and signature go on this PDF. Records and numbers do not change. Remembered for this project.</div>
+<div class="opt"><div class="x sel"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="x"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="chk"><div class="box">&nbsp;</div><div class="helper" style="color:var(--ink);font-weight:700">Use for every export in this project</div></div></div>
+<div class="card"><div class="ct">Print, PDF, and share</div><div class="opt"><div class="x sel" style="min-height:48px"><b>58 mm</b></div><div class="x" style="min-height:48px"><b>80 mm</b></div></div>
+<div class="btn n">Bluetooth Print Receipt</div><div class="btn n">Bluetooth Print Delivery Authorization</div><div class="btn p">Create &amp; Share Receipt PDF</div><div class="btn p">Create &amp; Share Delivery Authorization PDF</div></div>
+<div class="fb i">A cancelled load's own receipt can still be opened and printed from its detail. It prints the CANCELLED banner, as today.</div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 3 · EXPORT THE LIST AS A PDF</p><p class="capt">A new "Export PDF" action on the Company Loads list exports exactly the loads matching the filters. The export screen has the Header company picker, the project checkbox and a small header preview.</p>
+<div class="phone">
+<div class="btn s">Export PDF · 2 loads</div>
+<div class="card"><div class="ct" style="font-size:12px;letter-spacing:1px;color:var(--brand)">EXPORT PDF</div><div class="ct">Load History</div>
+<div class="helper">Every active load matching your filters, newest first. Cancelled loads are never included. It is a list only, not an invoice or bill.</div>
+<div class="mini"><div class="nm2">DROMEX Asphalt Co.</div>Beirut industrial zone · +961 1 234 567 · Tax/VAT: 1234567-001<div style="margin-top:4px;font-weight:700">Load History · 1 Oct 2026 – 9 Oct 2026</div></div></div>
+<div class="card"><div class="ct">Header company</div><div class="helper">Its name, logo, contact details and signature go on this PDF. Records and numbers do not change. Remembered for this project.</div>
+<div class="opt"><div class="x"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="x sel"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="chk"><div class="box on">✓</div><div class="helper" style="color:var(--ink);font-weight:700">Use for every export in this project</div></div></div>
+<div class="btn p">Export PDF</div><div class="btn s">Cancel</div>
+<div class="fb w">Your filter is set to Cancelled. PDFs never include cancelled loads, so there is nothing to export. Choose All or Active.</div>
+<div class="helper">The checkbox only appears when your filters point at one project. While the PDF is being made the buttons are disabled.</div>
+</div></div>
+</div>
+
+<h2>B. The PDFs (drawn smaller than real size)</h2>
+<div class="boards">
+
+<div>
+<p class="cap">PDF 1 · TOTALS PDF: COLUMNS</p><p class="capt" style="max-width:640px;min-height:0">Loads History, Customer Deliveries and the load lists inside Project Totals. Date/time, Load No., Item, Supplier, Customer, Driver, Truck plate, Unit, Quantity. Each fact has its own column and no two values share a cell. Fixed layout: the widths add up to exactly 100%, with Supplier, Customer, Driver and Truck equal. Numbers are right-aligned, long names wrap, headings repeat on every page.</p>
+<div class="page">
+<div class="ph"><div><div class="co">DROMEX Asphalt Co.</div><div class="cl">Beirut industrial zone · +961 1 234 567 · Tax/VAT: 1234567-001</div></div><div class="ti"><b>Loads History</b><span>Issued to: Al Amal Contracting<br>9 Oct 2026, 16:20</span></div></div>
+<div class="bar"><i>1</i>Loads history · 4 loads<div class="r"><em>10 t</em><em>4.167 m³</em><em>2 loads</em></div></div>
+<table class="g"><colgroup><col style="width:11%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:6%"><col style="width:15%"></colgroup>
+<thead><tr><th>Date, time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th>Unit</th><th class="n">Quantity</th></tr></thead><tbody>
+<tr><td>9 Oct 2026<br>09:05</td><td class="ln">ASP-00001</td><td>Asphalt, Base Course</td><td>Plant Company</td><td>Al Amal Contracting</td><td>Walid Khoury</td><td>B 884211</td><td>m³</td><td class="n">4.167</td></tr>
+<tr><td>8 Oct 2026<br>14:30</td><td class="ln">ASP-00002</td><td>Asphalt, Base Course</td><td>Plant Company</td><td>Al Amal Contracting</td><td>R. Haddad</td><td>112233</td><td>t</td><td class="n">12.000</td></tr>
+<tr><td>7 Oct 2026<br>11:15</td><td class="ln">SL-000212</td><td>Gravel</td><td>Alpha Quarry</td><td>Al Amal Contracting</td><td>Supplier delivering</td><td>778899</td><td>m³</td><td class="n">8.000</td></tr>
+<tr><td>12 Jun 2026<br>10:00</td><td class="m">Legacy load</td><td>Sand</td><td>Plant Company</td><td>Al Amal Contracting</td><td class="m">Not recorded</td><td class="m">Not recorded</td><td>t</td><td class="n">18.500</td></tr>
+</tbody></table>
+<div class="tot"><span class="pill">Totals per unit, each on its own: 30.500 t</span><span class="pill">12.167 m³</span></div>
+<div style="margin-top:7px;color:#5A6570;font-size:6.2px">Not an invoice or bill. Each unit is totalled on its own and different units are never added together. Cancelled loads are not listed or counted.</div>
+<div class="foot"><span>DROMEX Asphalt Co. · Loads History</span><span>Page 1 of 1</span></div></div>
+</div>
+
+<div>
+<p class="cap">PDF 1B · SAME COLUMNS WITH PRICES</p><p class="capt" style="max-width:640px;min-height:0">With prices, two price columns are added at the end. The base columns keep their order and are only slightly narrower, so a priced and an unpriced export read the same.</p>
+<div class="page">
+<div class="bar"><i>1</i>Loads history · priced<div class="r"><em>2 loads</em></div></div>
+<table class="g"><colgroup><col style="width:9%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:8%"><col style="width:5%"><col style="width:9%"><col style="width:10%"><col style="width:10%"></colgroup>
+<thead><tr><th>Date, time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th>Unit</th><th class="n">Quantity</th><th class="n">Price as recorded</th><th class="n">VAT · Total</th></tr></thead><tbody>
+<tr><td>9 Oct 2026<br>09:05</td><td class="ln">ASP-00001</td><td>Asphalt, Base Course</td><td>Plant Company</td><td>Al Amal Contracting</td><td>Walid Khoury</td><td>B 884211</td><td>m³</td><td class="n">4.167</td><td class="n">$180.00 per m³</td><td class="n">VAT 0% · $750.06</td></tr>
+<tr><td>8 Oct 2026<br>14:30</td><td class="ln">ASP-00002</td><td>Asphalt, Base Course</td><td>Plant Company</td><td>Al Amal Contracting</td><td>R. Haddad</td><td>112233</td><td>t</td><td class="n">12.000</td><td class="n m">No price recorded</td><td class="n">—</td></tr>
+</tbody></table></div>
+</div>
+
+<div>
+<p class="cap">PDF 2 · NEW LOAD HISTORY EXPORT</p><p class="capt" style="max-width:640px;min-height:0">Date/time, Load No., Item, Supplier, Customer, Driver, Truck plate, Quantity, Status. Status is Confirmed, or Corrected with a short note of what changed. A summary strip sits on top, totals per unit follow, and the footer carries the page number.</p>
+<div class="page">
+<div class="ph"><div><div class="co">Al Amal Contracting</div><div class="cl">Zahle, Bekaa · +961 8 555 123</div></div><div class="ti"><b>Load History</b><span>Header company: Project Company<br>9 Oct 2026, 16:20</span></div></div>
+<div class="sum"><div><small>PERIOD</small><b>1 Oct – 9 Oct 2026</b></div><div><small>CUSTOMER</small><b>Al Amal Contracting</b></div><div><small>ITEMS</small><b>All items</b></div><div><small>STATUS</small><b>Active loads</b></div><div><small>LOADS LISTED</small><b>3</b></div></div>
+<div class="bar"><i>1</i>All loads, newest first</div>
+<table class="g"><colgroup><col style="width:11%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:11%"><col style="width:9%"><col style="width:9%"><col style="width:15%"></colgroup>
+<thead><tr><th>Date, time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th class="n">Quantity</th><th>Status</th></tr></thead><tbody>
+<tr><td>9 Oct 2026<br>09:05</td><td class="ln">ASP-00001</td><td>Asphalt, Base Course</td><td>Plant Company</td><td>Al Amal Contracting</td><td>Walid Khoury</td><td>B 884211</td><td class="n">4.167 m³</td><td><b>Corrected</b><br>Truck, price changed</td></tr>
+<tr><td>8 Oct 2026<br>14:30</td><td class="ln">ASP-00003</td><td>Sand</td><td>Plant Company</td><td>Al Amal Contracting</td><td>R. Haddad</td><td>112233</td><td class="n">12.000 t</td><td>Confirmed</td></tr>
+<tr><td>12 Jun 2026<br>10:00</td><td class="m">Legacy load</td><td>Sand</td><td>Plant Company</td><td>Al Amal Contracting</td><td class="m">Not recorded</td><td class="m">Not recorded</td><td class="n">18.500 t</td><td>Confirmed</td></tr>
+</tbody></table>
+<div class="tot"><span class="pill">Active loads only · 30.500 t</span><span class="pill">4.167 m³</span></div>
+<div style="margin-top:7px;color:#5A6570;font-size:6.2px">Each unit is totalled on its own. ASP-00002 was cancelled, so it is not listed or counted. Its number is never reused.</div>
+<div class="foot"><span>Al Amal Contracting · Load History · Export only, no records changed</span><span>Page 1 of 1</span></div></div>
+</div>
+</div>
+
+<h2>C. Alignment in the other PDFs (before and after)</h2>
+<p class="note">Today each PDF sets its own widths. Some add up to more or less than 100%, some change when prices are on, and some right-align the numbers but not their headings. The fix is the same everywhere: fixed layout, widths that add up to 100%, numbers and their headings both right-aligned, long text wrapping, headings repeating on every page. Nothing about what a PDF says changes except where noted.</p>
+<div class="ba">
+<div class="col"><span class="tag b">BEFORE</span><p class="capt" style="min-height:0">Loads History today: 13 + 22 + 19 + 18 + 12 + 11 + 16 = 111%. Item shrinks from 27% to 12% when prices are on, and "Supplier or customer" shares one cell.</p>
+<div class="page" style="width:380px;min-height:0;padding:10px"><table class="g" style="table-layout:auto"><thead><tr><th>Date</th><th>Number and reference</th><th>Supplier or customer</th><th>Item</th><th>Quantity</th></tr></thead><tbody><tr><td>9 Oct</td><td><b>ASP-00001</b><br>Transaction…</td><td>Company load · Al Amal Contracting</td><td>Asphalt</td><td>4.167 m³</td></tr></tbody></table></div></div>
+<div class="col"><span class="tag a">AFTER</span><p class="capt" style="min-height:0">Nine separate columns that add up to 100%. Supplier, Customer, Driver and Truck are equal width; Quantity is right-aligned under a right-aligned heading.</p>
+<div class="page" style="width:380px;min-height:0;padding:10px"><table class="g"><colgroup><col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:9%"><col style="width:6%"><col style="width:14%"></colgroup><thead><tr><th>Date</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Plate</th><th>Unit</th><th class="n">Qty</th></tr></thead><tbody><tr><td>9 Oct</td><td class="ln">ASP-00001</td><td>Asphalt</td><td>Plant Co.</td><td>Al Amal</td><td>Walid K.</td><td>B 88421</td><td>m³</td><td class="n">4.167</td></tr></tbody></table></div></div>
+</div>
+<div class="ba" style="margin-top:14px">
+<div class="col"><span class="tag b">BEFORE · COMPANY LOAD TOTALS</span><p class="capt" style="min-height:0">A "Cancelled" count column in the projects table, a "Cancelled, not counted" section, and "Project and customer" packed in one cell.</p>
+<div class="page" style="width:380px;min-height:0;padding:10px"><table class="g" style="table-layout:auto"><thead><tr><th>Project</th><th class="n">Loads</th><th class="n">Delivered</th><th class="n">Cancelled</th></tr></thead><tbody><tr><td>Highway Link</td><td class="n">12</td><td class="n">180 t</td><td class="n">2</td></tr></tbody></table><div style="margin-top:6px;font-weight:900;color:var(--danger)">Cancelled — not counted (2 loads)</div></div></div>
+<div class="col"><span class="tag a">AFTER · COMPANY LOAD TOTALS</span><p class="capt" style="min-height:0">No cancelled column, section, tile or footer note. Project and Customer are two columns. History keeps only "Corrected 1×".</p>
+<div class="page" style="width:380px;min-height:0;padding:10px"><table class="g"><colgroup><col style="width:34%"><col style="width:22%"><col style="width:22%"><col style="width:22%"></colgroup><thead><tr><th>Project</th><th>Customer</th><th class="n">Loads</th><th class="n">Delivered</th></tr></thead><tbody><tr><td>Highway Link</td><td>Al Amal</td><td class="n">12</td><td class="n">180 t</td></tr></tbody></table></div></div>
+</div>
+<div class="ba" style="margin-top:14px">
+<div class="col"><span class="tag b">BEFORE · DAILY REPORT LOADS</span><p class="capt" style="min-height:0">Quantity is left-aligned, Total is right-aligned under a left-aligned heading, and widths move when the price column appears.</p>
+<div class="page" style="width:380px;min-height:0;padding:10px"><table class="g" style="table-layout:auto"><thead><tr><th>Load number</th><th>Item</th><th>Quantity</th><th>Driver</th><th>Total</th></tr></thead><tbody><tr><td>ASP-00001</td><td>Asphalt</td><td>4.167 m³</td><td>Walid K.</td><td class="n">$750.06</td></tr></tbody></table></div></div>
+<div class="col"><span class="tag a">AFTER · DAILY REPORT LOADS</span><p class="capt" style="min-height:0">Quantity and Total are right-aligned with their headings, with fixed widths that keep every column in place with or without prices.</p>
+<div class="page" style="width:380px;min-height:0;padding:10px"><table class="g"><colgroup><col style="width:22%"><col style="width:22%"><col style="width:18%"><col style="width:20%"><col style="width:18%"></colgroup><thead><tr><th>Load No.</th><th>Item</th><th class="n">Quantity</th><th>Driver</th><th class="n">Total</th></tr></thead><tbody><tr><td class="ln">ASP-00001</td><td>Asphalt</td><td class="n">4.167 m³</td><td>Walid K.</td><td class="n">$750.06</td></tr></tbody></table></div></div>
+</div>
+
+<h2>D. The Header company picker on every export</h2>
+<table class="t2" style="max-width:1000px"><thead><tr><th>Export</th><th>Picker</th><th>Remember for project</th><th>Note</th></tr></thead><tbody>
+<tr><td>Company and Project Totals, Loads History</td><td class="yes">Done (Phase 1)</td><td>Project only</td><td>Columns and alignment fixed in this phase</td></tr>
+<tr><td>Receipt and Delivery Authorization, Load confirmed</td><td class="yes">Done (Phase 3)</td><td>Yes</td><td></td></tr>
+<tr><td>Receipt and Delivery Authorization, Load History detail</td><td class="yes">Added now</td><td>Yes</td><td>Cancelled load still prints with its banner</td></tr>
+<tr><td>New Load History export</td><td class="yes">Added now</td><td>When filters name one project</td><td></td></tr>
+<tr><td>Company Load Totals</td><td class="yes">Added now</td><td>No (company-wide)</td><td>Cancelled gone; Project and Customer split</td></tr>
+<tr><td>Customer Deliveries</td><td class="yes">Added now</td><td>No (per customer)</td><td>Same columns as Loads History</td></tr>
+<tr><td>Daily Project Report</td><td class="yes">Added now</td><td>Yes</td><td>Ministry and custom headers stay as they are</td></tr>
+<tr><td>Project Completion Report</td><td class="yes">Added now</td><td>Yes</td><td></td></tr>
+<tr><td>Diesel Batch Report</td><td class="yes">Added now</td><td>No (company-wide)</td><td></td></tr>
+<tr><td>Issued Invoices, Statements and Bills</td><td class="no">Not added</td><td></td><td>They keep the issuer and logo frozen when issued, so a later choice cannot change an issued document</td></tr>
+<tr><td>Quick Text slips</td><td class="no">Not added</td><td></td><td>A saved slip with its own header snapshot, like an issued document</td></tr>
+<tr><td>Pavement quantity PDF</td><td class="no">Not added</td><td></td><td>It has no company header today (only "DROMEX" and the project)</td></tr>
+</tbody></table>
+
+<h2>E. Summary and two questions</h2>
+<div class="spec"><h3>In plain language</h3><ul>
+<li><b>No migration.</b> This phase changes lists and PDFs only. It reads data that already exists.</li>
+<li><b>Cancelled loads:</b> removed from every list and totals PDF, including Company Load Totals (its Cancelled column, section, tile and note are deleted). They are never deleted: they stay in the app lists and detail with their reason and history, and a cancelled load's own receipt can still be printed.</li>
+<li><b>Excel workbooks</b> keep listing cancelled records marked "Cancelled", because you asked about PDFs only. Tell me if you want them removed there too.</li>
+<li><b>Customer for an incoming delivery</b> is the customer of the project it was delivered to. With no project it shows "Not recorded".</li>
+<li><b>Supplier column</b> reads "Plant Company" for your own loads and the supplier's name for incoming deliveries.</li>
+<li>Project Totals loads lose the "Status" column, since only active loads are listed.</li>
+<li>Old loads with no driver or plate show "Not recorded" everywhere. Nothing is hidden or fails.</li>
+</ul>
+<h3 style="margin-top:12px">Two things for you to confirm</h3>
+<ul><li>OK to leave <b>issued documents, Quick Text slips and the Pavement PDF</b> without the picker, for the reasons in section D?</li>
+<li>The Supplier column on your own loads: the words <b>"Plant Company"</b>, or your actual company name (for example "DROMEX Asphalt Co.")?</li></ul></div>
+</body></html>

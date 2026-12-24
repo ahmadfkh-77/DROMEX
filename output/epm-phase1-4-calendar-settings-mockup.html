@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPM Phase 1 - Calendar settings mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#C84B31;--orange-dark:#9F3622;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--cream2:#F5F2EC;
+  --white:#FFFFFF;--line:#DDD7CC;--muted:#5C6773;
+  --amber:#8A5300;--amber-bg:#FFF4DC;--amber-line:#EFC979;
+  --red:#A61B12;--red-bg:#FDECEA;--red-line:#F0ABA4;
+  --green:#17693B;--green-bg:#E6F4EA;--green-line:#A9D8B8;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{max-width:1320px;margin:0 auto;padding:22px 16px 6px}
+.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}
+.top p{margin:0 0 6px;color:var(--muted);max-width:860px}
+.stamp{display:inline-block;margin:6px 0 0;padding:4px 10px;border-radius:999px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);font-size:12px;font-weight:800}
+.stage{max-width:1320px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.phone-wrap{width:375px;max-width:100%}
+.caption{font-weight:800;color:var(--navy);margin:0 0 3px;font-size:13px}
+.sub{font-size:12px;color:var(--muted);margin:0 0 8px;min-height:32px}
+.phone{width:100%;background:var(--cream2);border-radius:28px;box-shadow:0 10px 30px rgba(20,38,58,.18);overflow:hidden;border:6px solid #1C2530}
+.body{padding:16px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;gap:12px}
+.back{background:#fff;border-radius:12px;min-height:44px;padding:0 14px;display:flex;align-items:center;font-weight:800;border:1px solid var(--line)}
+.eyebrow{font-size:11px;font-weight:900;letter-spacing:.14em;color:var(--orange);text-transform:uppercase;margin:0}
+.title{font-size:26px;font-weight:900;margin:0;line-height:1.1;color:var(--navy)}
+.helper{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:16px;font-weight:900}
+.card.navy{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.card.navy .helper{color:#C9D6E6}
+.card.cream{background:var(--cream);}
+.hero-line{border-top:1px solid #6F8FA9;padding-top:10px;display:flex;justify-content:space-between;gap:10px;font-weight:900}
+.hero-line span:last-child{color:#F2A184}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.metric b{display:block;font-size:22px;color:var(--navy)}
+.metric small{font-size:12px;color:var(--muted);font-weight:700}
+.metric.accent b{color:var(--orange)}
+.tabs{display:flex;gap:6px}
+.tabs span{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:var(--muted)}
+.tabs span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#E3DDD0;border-radius:13px;padding:4px;gap:4px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font-weight:900;color:var(--muted);font-size:14px}
+.seg span.on{background:var(--navy);color:#fff}
+.seg.three{grid-template-columns:1fr 1fr 1fr}
+.btn{min-height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:0 14px;text-align:center;flex-direction:column;line-height:1.15}
+.btn small{font-size:11px;font-weight:600;opacity:.85}
+.btn-primary{background:var(--orange);color:#fff}
+.btn-navy{background:var(--navy);color:#fff}
+.btn-out{border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn-danger{border:1.5px solid var(--red);color:var(--red);background:#fff}
+.btn-dis{opacity:.4}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.task{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.task.blocked{border-color:var(--red-line);background:#FFFBFA}
+.task.done{background:#F6FAF6;border-color:var(--green-line)}
+.tt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tproj{font-size:11px;font-weight:900;letter-spacing:.08em;color:var(--orange);text-transform:uppercase}
+.ttitle{font-size:16px;font-weight:900;margin-top:1px}
+.status{font-size:11px;font-weight:900;padding:4px 9px;border-radius:999px;white-space:nowrap;background:#E8EDF3;color:var(--navy)}
+.status.blocked{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.status.done{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.status.prog{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.meta{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;font-weight:800;border-radius:8px;padding:3px 8px;background:#E8EDF3;color:var(--navy);white-space:nowrap}
+.chip.code{background:var(--navy);color:#fff;font-variant-numeric:tabular-nums}
+.chip.ung{background:#ECE7DD;color:#5C6773}
+.chip.ms{background:var(--orange);color:#fff}
+.chip.calc{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.chip.typed{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts span{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--navy);color:var(--navy);background:#fff;display:flex;align-items:center;font-size:12px;font-weight:900}
+.flabel{font-size:13px;font-weight:800;margin:0 0 5px}
+.opt{font-weight:500;color:var(--muted)}
+.input,.select{min-height:48px;border:1px solid #CFC8BB;border-radius:11px;background:#FFFDF9;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.input.err{border:2px solid var(--red)}
+.input.ro{background:#F1EDE4;color:#5C6773}
+.ph{color:#80868D}
+.chev{color:var(--navy);font-weight:900}
+.fld{display:flex;flex-direction:column}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pri{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pri span{min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--muted)}
+.pri span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.days span{min-height:46px;border-radius:10px;border:1.5px solid var(--navy);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--navy);line-height:1.1}
+.days span small{font-size:9px;font-weight:700}
+.days span.on{background:var(--navy);color:#fff}
+.days span.off{border-color:var(--line);color:#8A929B;background:#F1EDE4}
+.grp{background:var(--navy);color:#fff;border-radius:14px;min-height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:15px}
+.grp small{font-weight:600;color:#C9D6E6;font-size:12px;display:block}
+.grp.open{border-radius:14px 14px 0 0}
+.grp-body{background:var(--cream);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:14px;display:flex;flex-direction:column;gap:12px;margin-top:-12px}
+.note{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.n-amber{background:var(--amber-bg);border:1px solid var(--amber-line);color:#5E3A00}
+.n-green{background:var(--green-bg);border:1px solid var(--green-line);color:#0F4627}
+.n-quiet{background:#EEF2F6;border:1px solid #D3DDE7;color:#24384D}
+.n-err{background:var(--red-bg);border:1px solid var(--red-line);color:var(--red);font-weight:700}
+.empty{border:2px dashed #CFC8BB;border-radius:16px;padding:22px 16px;text-align:center;color:var(--muted);background:#FFFDF9}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.tree{display:flex;flex-direction:column;gap:8px}
+.node{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;gap:10px}
+.node .nm{flex:1;min-width:0}
+.node .nm b{display:block;font-size:15px}
+.node .nm small{color:var(--muted);font-size:12px}
+.node.l2{margin-left:18px}.node.l3{margin-left:36px}.node.l4{margin-left:54px}
+.node.sel{border:2px solid var(--orange)}
+.node.ung{background:#F8F5EE;border-style:dashed}
+.node .cnt{font-size:12px;font-weight:900;color:var(--navy);background:#E8EDF3;border-radius:999px;padding:3px 9px}
+.kebab{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);font-size:18px;background:#fff;flex:none}
+.sheet-bg{background:rgba(8,27,45,.55);padding-top:70px}
+.sheet{background:var(--cream2);border-radius:24px 24px 0 0;padding:18px 16px 26px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{margin:0;font-size:20px;font-weight:900;color:var(--navy)}
+.prev{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.prev b{font-size:17px;color:var(--navy)}
+.opt-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:52px}
+.opt-row .t{flex:1;min-width:0}.opt-row .t b{display:block;font-size:14px}.opt-row .t small{color:var(--muted);font-size:12px}
+.opt-row.sel{border:1.5px solid var(--navy)}
+.calc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.calc .eq{font-size:15px;font-weight:900;color:var(--navy)}
+.calc .fr{display:flex;justify-content:space-between;font-size:13px}
+.calc .fr span:first-child{color:var(--muted)}
+.hol{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #EEE9DF}
+.hol:first-of-type{border-top:0}
+.hol .d{min-width:62px;text-align:center;background:#E8EDF3;border-radius:10px;padding:5px 4px;color:var(--navy);font-weight:900;font-size:12px;line-height:1.15}
+.hol .d b{display:block;font-size:18px}
+.hol .t{flex:1;min-width:0}.hol .t b{display:block;font-size:14px}.hol .t small{color:var(--muted);font-size:12px}
+.tag{font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.tag.off{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.tag.work{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.review{max-width:1320px;margin:6px auto 30px;padding:0 16px}
+.review .card{max-width:860px;margin:0 auto}
+.review ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.cal{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cal.def{border-color:var(--navy)}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ch b{font-size:16px}
+.mini{display:flex;gap:4px}
+.mini i{flex:1;height:22px;border-radius:6px;background:var(--navy);color:#fff;font-style:normal;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.mini i.off{background:#E3DDD0;color:#8A929B}
+.skel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px}
+.skel i{display:block;height:12px;border-radius:6px;background:#E8E2D6}
+.skel i.w1{width:38%}.skel i.w2{width:82%}.skel i.w3{width:60%}.skel i.big{height:20px;width:70%}
+.loading-txt{text-align:center;color:var(--muted);font-weight:700;font-size:13px;padding:6px 0}
+.btn.busy{background:var(--navy);color:#fff;opacity:.6}
+</style></head><body>
+<div class="top">
+<h1>EPM Phase 1 · 4 of 4 · Calendar settings</h1>
+<p>Calendars decide which days count as workdays. <b>Standard (Mon to Sat)</b> exists from the start. Working weekdays are editable per calendar, and holidays are typed in by hand; DROMEX holds no holiday list (DEC-550). Reached from Schedule › ⋯ › Calendars. Mock data only; nothing here is built.</p>
+<span class="stamp">MOCKUP · awaiting Owner approval · DEC-550 · OQ-178 closed</span>
+</div>
+<div class="stage">
+
+<div class="phone-wrap"><p class="caption">A · Calendars</p><p class="sub">One company-wide list (OQ-178). Each project picks a default calendar.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Schedule settings</p><h2 class="title">Calendars</h2></div>
+<p class="helper">A workday is a whole day your crews can work. Durations are counted in workdays on one of these calendars.</p>
+<div class="cal def"><div class="ch"><div><b>Standard (Mon to Sat)</b><div class="meta">Used by 6 activities · default for Aley Road Rehabilitation</div></div><span class="chip code">DEFAULT</span></div>
+<div class="mini"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i class="off">S</i></div>
+<div class="meta">3 holidays or exceptions entered</div>
+<div class="acts"><span>Edit</span><span>Make Default Here</span></div></div>
+<div class="cal"><div class="ch"><div><b>Five-day site</b><div class="meta">Not used yet</div></div></div>
+<div class="mini"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i class="off">S</i><i class="off">S</i></div>
+<div class="meta">0 holidays or exceptions</div>
+<div class="acts"><span>Edit</span><span>Make Default Here</span></div></div>
+<div class="btn btn-primary">+ Add Calendar</div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">B · Edit calendar</p><p class="sub">Tap weekdays to switch them on or off. Exceptions are listed by date.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Edit calendar</p><h2 class="title">Standard (Mon to Sat)</h2></div>
+<div class="card"><h3>Calendar name *</h3><div class="input">Standard (Mon to Sat)</div>
+<h3>Working weekdays</h3>
+<div class="days"><span class="on">Mon</span><span class="on">Tue</span><span class="on">Wed</span><span class="on">Thu</span><span class="on">Fri</span><span class="on">Sat</span><span class="off">Sun</span></div>
+<p class="helper">6 workdays a week.</p></div>
+<div class="card"><h3>Holidays and exceptions</h3>
+<div><div class="hol"><div class="d">NOV<b>18</b>Wed</div><div class="t"><b>Site inspection closure</b><small>2026</small></div><span class="tag off">DAY OFF</span></div>
+<div class="hol"><div class="d">NOV<b>29</b>Sun</div><div class="t"><b>Make-up working Sunday</b><small>2026</small></div><span class="tag work">WORKING DAY</span></div>
+<div class="hol"><div class="d">DEC<b>25</b>Fri</div><div class="t"><b>Christmas</b><small>2026</small></div><span class="tag off">DAY OFF</span></div></div>
+<div class="btn btn-out">+ Add Holiday or Exception</div></div>
+<div class="card"><h3>Check a finish date</h3>
+<div class="two"><div class="fld"><p class="flabel">Start</p><div class="input">Mon 16 Nov</div></div><div class="fld"><p class="flabel">Workdays</p><div class="input"><span class="num">10</span></div></div></div>
+<div class="note n-green">Finishes <b>Fri 27 Nov 2026</b>. Skipped: Sun 22 Nov (weekly rest) and Wed 18 Nov (day off).</div>
+<p class="helper">A planning aid only. It never changes a task's dates by itself.</p></div>
+<div class="btn btn-navy">Save Calendar</div>
+<div class="btn btn-danger">Deactivate Calendar<small>Used by 6 activities, so it is kept, not deleted</small></div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">C · Add holiday or exception</p><p class="sub">Date, name, and whether the day is off or an extra working day.</p>
+<div class="phone"><div class="sheet-bg"><div class="sheet">
+<h2>Add holiday or exception</h2>
+<div class="fld"><p class="flabel">Date *</p><div class="input">Fri 1 Jan 2027<span class="chev">⌄</span></div></div>
+<div class="fld"><p class="flabel">Name *</p><div class="input">New Year</div></div>
+<p class="flabel" style="margin-bottom:0">This day is</p><div class="seg"><span class="on">Day off</span><span>Working day</span></div>
+<div class="note n-quiet">A <b>day off</b> is skipped when counting workdays. A <b>working day</b> counts even if it falls on a rest day, for example a make-up Sunday.</div>
+<div class="btn btn-navy">Add to Calendar</div><div class="btn btn-out">Cancel</div>
+</div></div></div></div>
+
+<div class="phone-wrap"><p class="caption">D · Project default and safeguards</p><p class="sub">The default calendar is chosen per project. A calendar in use can be deactivated, never deleted.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Project schedule</p><h2 class="title">Aley Road Rehabilitation</h2></div>
+<div class="card"><h3>Default calendar for new activities</h3>
+<div class="select"><span>Standard (Mon to Sat)</span><span class="chev">⌄</span></div>
+<p class="helper">Each activity can still choose a different calendar in its Planning section.</p></div>
+<div class="note n-amber">Deactivating <b>Five-day site</b> hides it from new choices. Activities that already use it keep it and still calculate correctly.</div>
+<div class="card"><h3>Edge cases shown to the user</h3>
+<div class="note n-err">Choose at least one working weekday.</div>
+<div class="note n-err">That date is already in this calendar.</div></div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">E · Loading, empty exceptions, saving</p><p class="sub">Calendars loading; a new calendar with no holidays yet; the save in progress.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Schedule settings</p><h2 class="title">Calendars</h2></div>
+<p class="loading-txt">Loading calendars…</p>
+<div class="skel"><i class="big"></i><i class="w2"></i><i class="w3"></i></div>
+<div class="card"><h3>Holidays and exceptions</h3>
+<div class="empty"><b>No holidays entered</b>Add a day off or an extra working day. Until then every working weekday counts.</div>
+<div class="btn btn-out">+ Add Holiday or Exception</div></div>
+<div class="btn busy">Saving calendar…</div>
+</div></div></div>
+
+</div>
+<div class="review"><div class="card"><h3>Please confirm when reviewing</h3><ol>
+<li>OQ-178 (closed): one company-wide calendar list, with a default calendar chosen for each project.</li>
+<li>Holidays are typed one by one; there is no built-in holiday list and no import.</li>
+<li>Calendar and duration help estimate dates only. There is no critical path or dependency logic in this phase.</li>
+</ol></div></div>
+</body></html>

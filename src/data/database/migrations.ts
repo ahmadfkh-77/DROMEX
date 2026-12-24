@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_VERSION = 47;
+export const DATABASE_VERSION = 74;
 
 type TableColumn = { name: string };
 
@@ -1714,6 +1714,982 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     currentVersion = 47;
   }
 
+  if (currentVersion === 47) {
+    // DEC-487. Company Load Number Series: one default LOAD series, optional custom series assigned per
+    // item, counters per prefix and year that only advance, and an immutable history of every issued
+    // number. Existing loads stay legacy loads with no number; nothing is backfilled.
+    const now = new Date().toISOString();
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS load_number_series (
+        id TEXT PRIMARY KEY NOT NULL,
+        prefix TEXT NOT NULL CHECK (length(prefix) BETWEEN 2 AND 5 AND prefix NOT GLOB '*[^A-Z]*'),
+        prefix_key TEXT NOT NULL UNIQUE,
+        display_name TEXT NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (is_default = 0 OR is_active = 1)
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_load_number_series_default ON load_number_series(is_default) WHERE is_default = 1;
+      INSERT OR IGNORE INTO load_number_series (id, prefix, prefix_key, display_name, is_default, is_active, created_at, updated_at)
+        VALUES ('series_load', 'LOAD', 'LOAD', 'Company loads', 1, 1, '${now}', '${now}');
+      CREATE TABLE IF NOT EXISTS load_number_counters (
+        prefix_key TEXT NOT NULL,
+        year INTEGER NOT NULL,
+        next_number INTEGER NOT NULL CHECK (next_number > 0),
+        PRIMARY KEY (prefix_key, year)
+      );
+    `);
+    await addColumnIfMissing(db, 'catalog_items', 'load_number_series_id', 'TEXT REFERENCES load_number_series(id)');
+    await addColumnIfMissing(db, 'loads', 'load_number', 'TEXT');
+    await addColumnIfMissing(db, 'loads', 'load_number_series_id', 'TEXT REFERENCES load_number_series(id)');
+    await addColumnIfMissing(db, 'loads', 'load_number_series_name', 'TEXT');
+    await db.execAsync(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_loads_load_number ON loads(load_number) WHERE load_number IS NOT NULL;
+      CREATE TRIGGER IF NOT EXISTS trg_loads_load_number_immutable BEFORE UPDATE OF load_number ON loads
+        WHEN OLD.load_number IS NOT NULL AND NEW.load_number IS NOT OLD.load_number
+        BEGIN SELECT RAISE(ABORT, 'A generated load number cannot change.'); END;
+      CREATE TABLE IF NOT EXISTS load_number_issues (
+        load_number TEXT PRIMARY KEY NOT NULL,
+        load_id TEXT NOT NULL UNIQUE REFERENCES loads(id),
+        series_id TEXT NOT NULL REFERENCES load_number_series(id),
+        prefix TEXT NOT NULL,
+        year INTEGER NOT NULL,
+        sequence INTEGER NOT NULL CHECK (sequence > 0),
+        item_id TEXT,
+        issued_at TEXT NOT NULL,
+        UNIQUE (prefix, year, sequence)
+      );
+      CREATE TRIGGER IF NOT EXISTS trg_load_number_issues_no_update BEFORE UPDATE ON load_number_issues
+        BEGIN SELECT RAISE(ABORT, 'Issued load-number history cannot change.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_load_number_issues_no_delete BEFORE DELETE ON load_number_issues
+        BEGIN SELECT RAISE(ABORT, 'Issued load-number history cannot be deleted.'); END;
+    `);
+    // DEC-487. Business documents (statements, invoices, bills) and the one shared document-to-record
+    // link table every screen derives inclusion status from. A record may sit in any number of drafts,
+    // but in at most one Issued document of the same kind.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS business_document_settings (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'documents'),
+        legal_name TEXT, trading_name TEXT, address TEXT, phone TEXT, email TEXT, website TEXT,
+        tax_registration_number TEXT, company_registration_number TEXT, currency_code TEXT,
+        bank_details TEXT, payment_terms TEXT, footer_note TEXT,
+        customer_invoice_prefix TEXT NOT NULL DEFAULT 'INV',
+        supplier_bill_prefix TEXT NOT NULL DEFAULT 'BILL',
+        customer_statement_prefix TEXT NOT NULL DEFAULT 'CST',
+        supplier_statement_prefix TEXT NOT NULL DEFAULT 'SST',
+        updated_at TEXT NOT NULL
+      );
+      INSERT OR IGNORE INTO business_document_settings (id, updated_at) VALUES ('documents', '${now}');
+      CREATE TABLE IF NOT EXISTS business_document_counters (
+        prefix_key TEXT NOT NULL,
+        year INTEGER NOT NULL,
+        next_number INTEGER NOT NULL CHECK (next_number > 0),
+        PRIMARY KEY (prefix_key, year)
+      );
+      CREATE TABLE IF NOT EXISTS party_billing_contacts (
+        id TEXT PRIMARY KEY NOT NULL,
+        party_type TEXT NOT NULL CHECK (party_type IN ('customer', 'supplier')),
+        customer_id TEXT UNIQUE REFERENCES customers(id),
+        supplier_id TEXT UNIQUE REFERENCES suppliers(id),
+        billing_name TEXT, contact_person TEXT, address TEXT, phone TEXT, email TEXT,
+        tax_registration_number TEXT, company_registration_number TEXT, notes TEXT,
+        updated_at TEXT NOT NULL,
+        CHECK ((party_type = 'customer' AND customer_id IS NOT NULL AND supplier_id IS NULL) OR (party_type = 'supplier' AND supplier_id IS NOT NULL AND customer_id IS NULL))
+      );
+      CREATE TABLE IF NOT EXISTS document_signers (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        job_title TEXT,
+        department TEXT,
+        signature_json TEXT NOT NULL DEFAULT '[]',
+        signature_updated_at TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS document_signer_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        signer_id TEXT NOT NULL REFERENCES document_signers(id),
+        event TEXT NOT NULL CHECK (event IN ('created', 'updated', 'signature_changed', 'disabled', 'enabled', 'used')),
+        document_id TEXT,
+        details TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_document_signer_events_signer ON document_signer_events(signer_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS business_documents (
+        id TEXT PRIMARY KEY NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('customer_statement', 'customer_invoice', 'supplier_statement', 'supplier_bill')),
+        party_type TEXT NOT NULL CHECK (party_type IN ('customer', 'supplier')),
+        customer_id TEXT REFERENCES customers(id),
+        supplier_id TEXT REFERENCES suppliers(id),
+        party_name TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('Draft', 'Issued', 'Cancelled')),
+        draft_number TEXT NOT NULL UNIQUE,
+        document_number TEXT UNIQUE,
+        period_from TEXT,
+        period_to TEXT,
+        selection_method TEXT NOT NULL CHECK (selection_method IN ('date_range', 'manual', 'filtered')),
+        issue_date TEXT,
+        due_date TEXT,
+        reference TEXT,
+        notes TEXT,
+        issuer_json TEXT,
+        recipient_json TEXT,
+        terms_json TEXT,
+        signer_json TEXT,
+        totals_json TEXT,
+        logo_uri TEXT,
+        status_history_json TEXT NOT NULL DEFAULT '[]',
+        issued_at TEXT,
+        cancelled_at TEXT,
+        cancellation_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((party_type = 'customer' AND customer_id IS NOT NULL AND supplier_id IS NULL AND kind IN ('customer_statement', 'customer_invoice'))
+          OR (party_type = 'supplier' AND supplier_id IS NOT NULL AND customer_id IS NULL AND kind IN ('supplier_statement', 'supplier_bill'))),
+        CHECK (status <> 'Issued' OR document_number IS NOT NULL)
+      );
+      CREATE INDEX IF NOT EXISTS idx_business_documents_customer ON business_documents(customer_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_business_documents_supplier ON business_documents(supplier_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_business_documents_status ON business_documents(status, issue_date DESC);
+      CREATE TABLE IF NOT EXISTS business_document_records (
+        id TEXT PRIMARY KEY NOT NULL,
+        document_id TEXT NOT NULL REFERENCES business_documents(id),
+        document_kind TEXT NOT NULL CHECK (document_kind IN ('customer_statement', 'customer_invoice', 'supplier_statement', 'supplier_bill')),
+        document_status TEXT NOT NULL CHECK (document_status IN ('Draft', 'Issued', 'Cancelled')),
+        issue_date TEXT,
+        record_type TEXT NOT NULL CHECK (record_type IN ('company_load', 'supplier_load')),
+        load_id TEXT REFERENCES loads(id),
+        supplier_load_id TEXT REFERENCES quarry_purchases(id),
+        record_key TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE (document_id, record_key),
+        CHECK ((record_type = 'company_load' AND load_id IS NOT NULL AND supplier_load_id IS NULL AND record_key = 'company_load:' || load_id)
+          OR (record_type = 'supplier_load' AND supplier_load_id IS NOT NULL AND load_id IS NULL AND record_key = 'supplier_load:' || supplier_load_id))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_document_records_one_issued ON business_document_records(record_key, document_kind) WHERE document_status = 'Issued';
+      CREATE INDEX IF NOT EXISTS idx_document_records_record ON business_document_records(record_key, document_status);
+      CREATE INDEX IF NOT EXISTS idx_document_records_document ON business_document_records(document_id, position);
+    `);
+    currentVersion = 48;
+  }
+
+  if (currentVersion === 48) {
+    // DEC-490. The supplier's (Owner's) signature on the Delivery Authorization. Each load keeps its own
+    // copy of the signer, so a later change to the saved signer never alters a printed authorization.
+    // The default signer for new loads lives with the business document settings. Existing loads keep
+    // no supplier signature.
+    await addColumnIfMissing(db, 'loads', 'supplier_signature_json', 'TEXT');
+    await addColumnIfMissing(db, 'business_document_settings', 'delivery_signer_id', 'TEXT REFERENCES document_signers(id)');
+    await addColumnIfMissing(db, 'business_document_settings', 'delivery_signer_display', "TEXT CHECK (delivery_signer_display IS NULL OR delivery_signer_display IN ('name_only', 'name_with_signature'))");
+    currentVersion = 49;
+  }
+
+  if (currentVersion === 49) {
+    // DEC-492. Diesel batches and outside station fills. One batch per diesel delivery after tracking is
+    // started (plus one optional Opening stock batch), numbered DSL-YYYY-NNNNN from a counter that only
+    // advances. The FIFO allocation of fills to batches is derived and cached in fuel_batch_allocations,
+    // rebuilt from the active records; fuel_allocation_events keeps an append-only note of every change to
+    // an earlier fill's allocation. Nothing existing is rewritten: the new fuel_movements columns start
+    // empty (NULL source = a tank fill, as today) and no batch exists until the Owner starts tracking.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS fuel_stations (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL,
+        location TEXT,
+        notes TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_fuel_stations_active_name ON fuel_stations(name_key) WHERE is_active = 1;
+      CREATE TABLE IF NOT EXISTS fuel_batch_settings (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'batches'),
+        started_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS fuel_batch_counters (
+        year INTEGER PRIMARY KEY NOT NULL,
+        next_number INTEGER NOT NULL CHECK (next_number > 0)
+      );
+      CREATE TABLE IF NOT EXISTS fuel_batches (
+        id TEXT PRIMARY KEY NOT NULL,
+        batch_number TEXT NOT NULL UNIQUE,
+        year INTEGER NOT NULL,
+        sequence INTEGER NOT NULL CHECK (sequence > 0),
+        kind TEXT NOT NULL CHECK (kind IN ('delivery', 'opening')),
+        delivery_movement_id TEXT UNIQUE REFERENCES fuel_movements(id),
+        opening_basis TEXT CHECK (opening_basis IS NULL OR opening_basis IN ('dip', 'calculated')),
+        opening_gauge_movement_id TEXT REFERENCES fuel_movements(id),
+        arrived_at TEXT NOT NULL,
+        delivered_litres REAL NOT NULL CHECK (delivered_litres > 0),
+        price_per_litre_usd_cents INTEGER CHECK (price_per_litre_usd_cents IS NULL OR price_per_litre_usd_cents >= 0),
+        invoice_number TEXT,
+        supplier_id TEXT REFERENCES suppliers(id),
+        supplier_name TEXT,
+        status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Cancelled')),
+        cancellation_reason TEXT,
+        cancelled_at TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (year, sequence),
+        CHECK ((kind = 'delivery' AND delivery_movement_id IS NOT NULL AND opening_basis IS NULL)
+          OR (kind = 'opening' AND delivery_movement_id IS NULL AND opening_basis IS NOT NULL))
+      );
+      CREATE INDEX IF NOT EXISTS idx_fuel_batches_arrival ON fuel_batches(arrived_at, batch_number);
+      CREATE TABLE IF NOT EXISTS fuel_batch_allocations (
+        movement_id TEXT NOT NULL REFERENCES fuel_movements(id),
+        batch_id TEXT REFERENCES fuel_batches(id),
+        kind TEXT NOT NULL CHECK (kind IN ('fill', 'cover', 'shortfall', 'adjustment')),
+        litres REAL NOT NULL,
+        position INTEGER NOT NULL,
+        calculated_litres REAL,
+        dip_litres REAL,
+        PRIMARY KEY (movement_id, position)
+      );
+      CREATE INDEX IF NOT EXISTS idx_fuel_batch_allocations_batch ON fuel_batch_allocations(batch_id);
+      CREATE TABLE IF NOT EXISTS fuel_allocation_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        movement_id TEXT NOT NULL,
+        caused_by_movement_id TEXT,
+        before_json TEXT NOT NULL,
+        after_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TRIGGER IF NOT EXISTS trg_fuel_allocation_events_no_update BEFORE UPDATE ON fuel_allocation_events
+        BEGIN SELECT RAISE(ABORT, 'Fuel allocation history cannot change.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_fuel_allocation_events_no_delete BEFORE DELETE ON fuel_allocation_events
+        BEGIN SELECT RAISE(ABORT, 'Fuel allocation history cannot be deleted.'); END;
+    `);
+    await addColumnIfMissing(db, 'fuel_movements', 'fuel_source', "TEXT CHECK (fuel_source IS NULL OR fuel_source IN ('tank', 'station'))");
+    await addColumnIfMissing(db, 'fuel_movements', 'fuel_station_id', 'TEXT REFERENCES fuel_stations(id)');
+    await addColumnIfMissing(db, 'fuel_movements', 'fuel_station_name', 'TEXT');
+    await addColumnIfMissing(db, 'fuel_movements', 'batch_id', 'TEXT REFERENCES fuel_batches(id)');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_fuel_movements_station ON fuel_movements(fuel_station_id, confirmed_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_fuel_movements_batch ON fuel_movements(batch_id);
+    `);
+    currentVersion = 50;
+  }
+
+
+  if (currentVersion === 50) {
+    // Phase 1 (Receipts, Load History and PDFs). Two company headers. The Plant Company is the existing
+    // company_settings row and is not copied or moved: it only gains a registration number and a default
+    // signer. The Project Company is one new row that LINKS to an existing customer by id and adds header
+    // details only; nothing in customers, loads, payments or projects is written. A project may remember
+    // which header its PDFs default to (NULL = Plant Company). Purely additive.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS project_company_profile (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'project'),
+        customer_id TEXT NOT NULL REFERENCES customers(id),
+        logo_uri TEXT,
+        address TEXT,
+        phone TEXT,
+        email TEXT,
+        tax_vat_number TEXT,
+        registration_number TEXT,
+        receipt_footer TEXT,
+        signer_id TEXT REFERENCES document_signers(id),
+        signer_display TEXT CHECK (signer_display IS NULL OR signer_display IN ('name_only', 'name_with_signature')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+    await addColumnIfMissing(db, 'company_settings', 'registration_number', 'TEXT');
+    await addColumnIfMissing(db, 'company_settings', 'header_signer_id', 'TEXT REFERENCES document_signers(id)');
+    await addColumnIfMissing(db, 'company_settings', 'header_signer_display', "TEXT CHECK (header_signer_display IS NULL OR header_signer_display IN ('name_only', 'name_with_signature'))");
+    await addColumnIfMissing(db, 'projects', 'header_company', "TEXT CHECK (header_company IS NULL OR header_company IN ('plant', 'project'))");
+    currentVersion = 51;
+  }
+
+  if (currentVersion === 51) {
+    // Phase 4 (Receipts, Load History and PDFs). Full correction of a confirmed load. Before each correction the
+    // load is saved exactly as it was in this append-only table, so the history always shows what was before and
+    // after. Nothing existing is rewritten: a load that was corrected before this migration simply has no saved
+    // original for those earlier corrections (its readable history in loads.correction_history_json is unchanged).
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS load_versions (
+        id TEXT PRIMARY KEY NOT NULL,
+        load_id TEXT NOT NULL REFERENCES loads(id),
+        version INTEGER NOT NULL CHECK (version > 0),
+        snapshot_json TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        changes_json TEXT NOT NULL,
+        corrected_at TEXT NOT NULL,
+        UNIQUE (load_id, version)
+      );
+      CREATE INDEX IF NOT EXISTS idx_load_versions_load ON load_versions(load_id, version);
+      CREATE TRIGGER IF NOT EXISTS trg_load_versions_no_update BEFORE UPDATE ON load_versions
+        BEGIN SELECT RAISE(ABORT, 'Saved originals of a load cannot change.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_load_versions_no_delete BEFORE DELETE ON load_versions
+        BEGIN SELECT RAISE(ABORT, 'Saved originals of a load cannot be deleted.'); END;
+    `);
+    currentVersion = 52;
+  }
+
+  if (currentVersion === 52) {
+    // DEC-506. A Supplier Load goes to a Destination (project, company site or unassigned), like a fuel fill, and
+    // a diesel batch keeps its own correction history (the Opening stock batch has no delivery row to hold one).
+    // Purely additive: destination_type stays NULL on every existing load, which means "derive it from
+    // project_id" (a project when linked, otherwise unassigned), so no existing record is rewritten.
+    await addColumnIfMissing(db, 'quarry_purchases', 'destination_type', "TEXT CHECK (destination_type IS NULL OR destination_type IN ('project', 'company_site', 'unassigned'))");
+    await addColumnIfMissing(db, 'quarry_purchases', 'company_site_id', 'TEXT REFERENCES company_sites(id)');
+    await addColumnIfMissing(db, 'fuel_batches', 'correction_history_json', "TEXT NOT NULL DEFAULT '[]'");
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_quarry_purchases_site ON quarry_purchases(company_site_id, confirmed_at DESC)');
+    currentVersion = 53;
+  }
+
+  if (currentVersion === 53) {
+    // Steel on Supplier Loads (Step 1). A Supplier Load can carry the number of pieces beside its quantity (for rebar the
+    // quantity is the weight in kg), and the loads of one delivery note share a delivery group id. Purely additive: both
+    // columns stay NULL on every existing load, which reads exactly as before (no pieces, not part of a group).
+    await addColumnIfMissing(db, 'quarry_purchases', 'pieces', 'INTEGER CHECK (pieces IS NULL OR pieces > 0)');
+    await addColumnIfMissing(db, 'quarry_purchases', 'delivery_group_id', 'TEXT');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_quarry_purchases_group ON quarry_purchases(delivery_group_id)');
+    currentVersion = 54;
+  }
+
+  if (currentVersion === 54) {
+    // Steel on Supplier Loads (Step 2, the rebar calculator). A load can keep the bar diameter and length it was
+    // calculated from, the calculated weight (full precision) and where the saved weight came from. Purely additive:
+    // every column stays NULL on every existing load. The steel density and the diameter list live once, in
+    // steel_settings, so no load repeats them and a backup carries them.
+    await addColumnIfMissing(db, 'quarry_purchases', 'diameter_mm', 'REAL CHECK (diameter_mm IS NULL OR diameter_mm > 0)');
+    await addColumnIfMissing(db, 'quarry_purchases', 'length_per_bar_m', 'REAL CHECK (length_per_bar_m IS NULL OR length_per_bar_m > 0)');
+    await addColumnIfMissing(db, 'quarry_purchases', 'calculated_weight_kg', 'REAL CHECK (calculated_weight_kg IS NULL OR calculated_weight_kg > 0)');
+    await addColumnIfMissing(db, 'quarry_purchases', 'weight_source', "TEXT CHECK (weight_source IS NULL OR weight_source IN ('typed', 'calculated'))");
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS steel_settings (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'steel'),
+        density_kg_m3 REAL NOT NULL CHECK (density_kg_m3 > 0),
+        diameters_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      INSERT OR IGNORE INTO steel_settings (id, density_kg_m3, diameters_json, updated_at)
+        VALUES ('steel', 7850, '[8,10,12,14,16,18,20,25,32]', '2026-10-11T00:00:00.000Z');
+    `);
+    currentVersion = 55;
+  }
+
+  if (currentVersion === 55) {
+    // The name on my loads. A company load saves the company name (and details) it was issued with. When the Plant Company is
+    // renamed, the owner can update that saved name on the loads in one explicit, confirmed action; this table is its audit
+    // trail: one row per old name, with the new name, how many loads, whether the address and details were included, and the
+    // owner's note. Purely additive: it is empty until that action is used, and no load is touched by the migration.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS load_company_name_updates (
+        id TEXT PRIMARY KEY NOT NULL,
+        updated_at TEXT NOT NULL,
+        old_name TEXT NOT NULL,
+        new_name TEXT NOT NULL,
+        loads_count INTEGER NOT NULL CHECK (loads_count > 0),
+        details_included INTEGER NOT NULL DEFAULT 0 CHECK (details_included IN (0, 1)),
+        note TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_load_company_name_updates_at ON load_company_name_updates(updated_at DESC);
+    `);
+    currentVersion = 56;
+  }
+
+  if (currentVersion === 56) {
+    // Using batch (diesel). The owner can choose which open batch new fills draw from first. One nullable column on the existing
+    // single-row settings table; empty means "oldest open batch first", exactly as before. No existing row or record is changed.
+    await addColumnIfMissing(db, 'fuel_batch_settings', 'using_batch_id', 'TEXT');
+    currentVersion = 57;
+  }
+
+  if (currentVersion === 57) {
+    // Bitumen batches (Phase B). A batch is one delivery of bitumen in kilograms, numbered BIT-YYYY-NNNNN, with its supplier, grade,
+    // invoice, weighbridge ticket and a snapshot of its price. Purely additive: new tables only, so no existing record is touched.
+    // Grades are a short editable list, seeded once. The asphalt rule and the use of bitumen come in a later phase.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS bitumen_grades (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      INSERT OR IGNORE INTO bitumen_grades (id, name, name_key, is_active, created_at, updated_at) VALUES
+        ('bitumen_grade_60_70', '60/70', '60/70', 1, '2026-10-13T00:00:00.000Z', '2026-10-13T00:00:00.000Z'),
+        ('bitumen_grade_80_100', '80/100', '80/100', 1, '2026-10-13T00:00:00.000Z', '2026-10-13T00:00:00.000Z'),
+        ('bitumen_grade_mc_70', 'MC-70', 'mc-70', 1, '2026-10-13T00:00:00.000Z', '2026-10-13T00:00:00.000Z'),
+        ('bitumen_grade_emulsion', 'Emulsion', 'emulsion', 1, '2026-10-13T00:00:00.000Z', '2026-10-13T00:00:00.000Z');
+      CREATE TABLE IF NOT EXISTS bitumen_batch_counters (
+        year INTEGER PRIMARY KEY NOT NULL,
+        next_number INTEGER NOT NULL CHECK (next_number > 0)
+      );
+      CREATE TABLE IF NOT EXISTS bitumen_settings (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'bitumen'),
+        using_batch_id TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS bitumen_batches (
+        id TEXT PRIMARY KEY NOT NULL,
+        batch_number TEXT NOT NULL UNIQUE,
+        year INTEGER NOT NULL,
+        sequence INTEGER NOT NULL,
+        arrived_at TEXT NOT NULL,
+        delivered_kg REAL NOT NULL CHECK (delivered_kg > 0),
+        grade_id TEXT REFERENCES bitumen_grades(id),
+        grade_name TEXT NOT NULL,
+        supplier_id TEXT REFERENCES suppliers(id),
+        supplier_name TEXT,
+        invoice_number TEXT,
+        ticket_number TEXT,
+        price_basis TEXT CHECK (price_basis IN ('per_ton', 'per_kg', 'whole')),
+        price_usd_cents INTEGER,
+        vat_basis_points INTEGER,
+        subtotal_usd_cents INTEGER,
+        total_usd_cents INTEGER,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Cancelled')),
+        cancellation_reason TEXT,
+        cancelled_at TEXT,
+        correction_history_json TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (year, sequence)
+      );
+      CREATE INDEX IF NOT EXISTS idx_bitumen_batches_arrived ON bitumen_batches(arrived_at);
+      CREATE INDEX IF NOT EXISTS idx_bitumen_batches_supplier ON bitumen_batches(supplier_id);
+    `);
+    currentVersion = 58;
+  }
+
+  if (currentVersion === 58) {
+    // Bitumen use from asphalt loads (Phase C). A rule per ticked item (how much bitumen per how much mix), the rows that record each
+    // load's use of a batch (a use, and later a reversal, correction or move, so nothing is rewritten), and the owner's adjustments of
+    // the real amount left. Purely additive: new tables only. No load, receipt or customer record is touched.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS bitumen_item_rules (
+        item_id TEXT PRIMARY KEY NOT NULL REFERENCES catalog_items(id),
+        is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+        aggregate_kg REAL NOT NULL CHECK (aggregate_kg > 0),
+        bitumen_kg REAL NOT NULL CHECK (bitumen_kg > 0),
+        count_from TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS bitumen_use (
+        id TEXT PRIMARY KEY NOT NULL,
+        load_id TEXT NOT NULL REFERENCES loads(id),
+        batch_id TEXT REFERENCES bitumen_batches(id),
+        kind TEXT NOT NULL CHECK (kind IN ('use', 'correction', 'reversal', 'moved')),
+        kg REAL NOT NULL,
+        mix_kg REAL NOT NULL,
+        rule_aggregate_kg REAL NOT NULL,
+        rule_bitumen_kg REAL NOT NULL,
+        load_number TEXT,
+        load_confirmed_at TEXT,
+        item_name TEXT NOT NULL,
+        note TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_bitumen_use_load ON bitumen_use(load_id);
+      CREATE INDEX IF NOT EXISTS idx_bitumen_use_batch ON bitumen_use(batch_id);
+      CREATE TABLE IF NOT EXISTS bitumen_adjustments (
+        id TEXT PRIMARY KEY NOT NULL,
+        batch_id TEXT NOT NULL REFERENCES bitumen_batches(id),
+        kg REAL NOT NULL,
+        reason TEXT NOT NULL,
+        estimated_before REAL NOT NULL,
+        real_after REAL NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_bitumen_adjustments_batch ON bitumen_adjustments(batch_id);
+    `);
+    currentVersion = 59;
+  }
+
+  if (currentVersion === 59) {
+    // Stock items and batches (Stock, Phase 1). Any Catalog item can be added to Stock; a batch is one delivery of it, in the unit the item
+    // was added with, and a use is recorded by hand against the oldest open batches. A use is never rewritten: cancelling it adds
+    // reversal rows. Bitumen and diesel keep their own tables. Purely additive: new tables only, so no existing record is touched.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS stock_items (
+        item_id TEXT PRIMARY KEY NOT NULL REFERENCES catalog_items(id),
+        item_name TEXT NOT NULL,
+        unit_symbol TEXT NOT NULL,
+        unit_name TEXT NOT NULL,
+        prefix TEXT NOT NULL UNIQUE,
+        next_number INTEGER NOT NULL DEFAULT 1 CHECK (next_number > 0),
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS stock_batches (
+        id TEXT PRIMARY KEY NOT NULL,
+        item_id TEXT NOT NULL REFERENCES stock_items(item_id),
+        batch_number TEXT NOT NULL UNIQUE,
+        sequence INTEGER NOT NULL,
+        arrived_at TEXT NOT NULL,
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        supplier_id TEXT REFERENCES suppliers(id),
+        supplier_name TEXT,
+        invoice_number TEXT,
+        price_basis TEXT CHECK (price_basis IN ('per_unit', 'whole')),
+        price_usd_cents INTEGER,
+        vat_basis_points INTEGER,
+        subtotal_usd_cents INTEGER,
+        total_usd_cents INTEGER,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Cancelled')),
+        cancellation_reason TEXT,
+        cancelled_at TEXT,
+        correction_history_json TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (item_id, sequence)
+      );
+      CREATE INDEX IF NOT EXISTS idx_stock_batches_item ON stock_batches(item_id, arrived_at);
+      CREATE INDEX IF NOT EXISTS idx_stock_batches_supplier ON stock_batches(supplier_id);
+      CREATE TABLE IF NOT EXISTS stock_use (
+        id TEXT PRIMARY KEY NOT NULL,
+        group_id TEXT NOT NULL,
+        item_id TEXT NOT NULL REFERENCES stock_items(item_id),
+        batch_id TEXT NOT NULL REFERENCES stock_batches(id),
+        kind TEXT NOT NULL CHECK (kind IN ('use', 'reversal')),
+        quantity REAL NOT NULL,
+        used_on TEXT NOT NULL,
+        note TEXT,
+        reason TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_stock_use_batch ON stock_use(batch_id);
+      CREATE INDEX IF NOT EXISTS idx_stock_use_item ON stock_use(item_id, used_on);
+      CREATE INDEX IF NOT EXISTS idx_stock_use_group ON stock_use(group_id);
+    `);
+    currentVersion = 60;
+  }
+
+  if (currentVersion === 60) {
+    // Account VAT. Every customer and supplier gets its own VAT choice: No VAT, Universal (the Company Settings rate, followed as it changes) or
+    // Own % (a rate kept in vat_rate_basis_points). Every existing account starts as No VAT, and nothing already recorded is touched: loads,
+    // supplier loads and fuel purchases keep the VAT they were saved with.
+    await addColumnIfMissing(db, 'customers', 'vat_mode', "TEXT NOT NULL DEFAULT 'none' CHECK (vat_mode IN ('none', 'universal', 'custom'))");
+    await addColumnIfMissing(db, 'customers', 'vat_rate_basis_points', 'INTEGER CHECK (vat_rate_basis_points IS NULL OR vat_rate_basis_points BETWEEN 0 AND 10000)');
+    await addColumnIfMissing(db, 'suppliers', 'vat_mode', "TEXT NOT NULL DEFAULT 'none' CHECK (vat_mode IN ('none', 'universal', 'custom'))");
+    await addColumnIfMissing(db, 'suppliers', 'vat_rate_basis_points', 'INTEGER CHECK (vat_rate_basis_points IS NULL OR vat_rate_basis_points BETWEEN 0 AND 10000)');
+    currentVersion = 61;
+  }
+
+  if (currentVersion === 61) {
+    // Waste dump Location. A waste dump and a driver counter belong to a Location: a project or a company site. Both tables held a NOT NULL
+    // project_id, so each is rebuilt with project_id optional beside a new company_site_id (exactly one of the two is set, enforced by a CHECK).
+    // Every existing row is copied across unchanged with its project and a NULL site, so no dump, counter or total moves. A dump at a site keeps
+    // the site's name as it was when counted. Foreign keys are suspended for the swap and the rebuild runs outside any transaction, as in the
+    // foundations rebuild; replaying the step rebuilds the tables again from their own current rows, so it is safe to re-run.
+    await db.execAsync('PRAGMA foreign_keys = OFF;');
+    await db.execAsync(`
+      DROP TABLE IF EXISTS waste_dumps_loc;
+      CREATE TABLE waste_dumps_loc (
+        id TEXT PRIMARY KEY NOT NULL,
+        project_id TEXT REFERENCES projects(id),
+        company_site_id TEXT REFERENCES company_sites(id),
+        company_site_name TEXT,
+        work_date TEXT NOT NULL,
+        dumped_at TEXT NOT NULL,
+        material_type TEXT,
+        dump_location TEXT,
+        truck_profile_id TEXT REFERENCES truck_profiles(id),
+        truck_plate TEXT,
+        driver_profile_id TEXT REFERENCES driver_profiles(id),
+        driver_name TEXT,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Cancelled')),
+        cancellation_reason TEXT,
+        cancelled_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((project_id IS NOT NULL AND company_site_id IS NULL) OR (project_id IS NULL AND company_site_id IS NOT NULL))
+      );
+      INSERT INTO waste_dumps_loc (id, project_id, company_site_id, company_site_name, work_date, dumped_at, material_type, dump_location, truck_profile_id, truck_plate, driver_profile_id, driver_name, notes, status, cancellation_reason, cancelled_at, created_at, updated_at)
+        SELECT id, project_id, NULL, NULL, work_date, dumped_at, material_type, dump_location, truck_profile_id, truck_plate, driver_profile_id, driver_name, notes, status, cancellation_reason, cancelled_at, created_at, updated_at FROM waste_dumps;
+      DROP TABLE waste_dumps;
+      ALTER TABLE waste_dumps_loc RENAME TO waste_dumps;
+      CREATE INDEX IF NOT EXISTS idx_waste_dumps_project_date ON waste_dumps(project_id, work_date DESC, dumped_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_waste_dumps_site_date ON waste_dumps(company_site_id, work_date DESC, dumped_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_waste_dumps_status ON waste_dumps(status, dumped_at DESC);
+
+      DROP TABLE IF EXISTS waste_counter_presets_loc;
+      CREATE TABLE waste_counter_presets_loc (
+        id TEXT PRIMARY KEY NOT NULL,
+        project_id TEXT REFERENCES projects(id),
+        company_site_id TEXT REFERENCES company_sites(id),
+        driver_profile_id TEXT NOT NULL REFERENCES driver_profiles(id),
+        truck_profile_id TEXT NOT NULL REFERENCES truck_profiles(id),
+        material_type TEXT,
+        dump_location TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((project_id IS NOT NULL AND company_site_id IS NULL) OR (project_id IS NULL AND company_site_id IS NOT NULL))
+      );
+      INSERT INTO waste_counter_presets_loc (id, project_id, company_site_id, driver_profile_id, truck_profile_id, material_type, dump_location, notes, created_at, updated_at)
+        SELECT id, project_id, NULL, driver_profile_id, truck_profile_id, material_type, dump_location, notes, created_at, updated_at FROM waste_counter_presets;
+      DROP TABLE waste_counter_presets;
+      ALTER TABLE waste_counter_presets_loc RENAME TO waste_counter_presets;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_waste_counter_presets_project_unique ON waste_counter_presets(project_id, driver_profile_id, truck_profile_id) WHERE project_id IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_waste_counter_presets_site_unique ON waste_counter_presets(company_site_id, driver_profile_id, truck_profile_id) WHERE company_site_id IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_waste_counter_presets_project ON waste_counter_presets(project_id, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_waste_counter_presets_site ON waste_counter_presets(company_site_id, updated_at DESC);
+    `);
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    currentVersion = 62;
+  }
+
+  if (currentVersion === 62) {
+    // Stock usage rules. A rule belongs to one item delivered on receipts (for example Ready-mix C30) and lists the Stock materials one unit of
+    // it uses (7 cement bags, 0.45 t sand per 1 m3). A rule is never edited in place: each change is a new dated version, so loads already
+    // counted keep the amounts they were counted with. Each confirmed load of that item takes its materials out of Stock, oldest batch first;
+    // the rows say which load, which rule version and which amounts, and a cancelled or corrected load is reversed or adjusted by more rows,
+    // never by rewriting one. The owner can type the real amount of one load (an override with a reason). Purely additive: new tables, and new
+    // columns on stock_use that default to a use recorded by hand, so no existing record is touched.
+    await addColumnIfMissing(db, 'stock_use', 'source', "TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'load'))");
+    await addColumnIfMissing(db, 'stock_use', 'load_id', 'TEXT REFERENCES loads(id)');
+    await addColumnIfMissing(db, 'stock_use', 'load_number', 'TEXT');
+    await addColumnIfMissing(db, 'stock_use', 'load_quantity', 'REAL');
+    await addColumnIfMissing(db, 'stock_use', 'load_unit', 'TEXT');
+    await addColumnIfMissing(db, 'stock_use', 'rule_id', 'TEXT');
+    await addColumnIfMissing(db, 'stock_use', 'rule_version_id', 'TEXT');
+    await addColumnIfMissing(db, 'stock_use', 'rule_per_quantity', 'REAL');
+    await addColumnIfMissing(db, 'stock_use', 'rule_amount', 'REAL');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_stock_use_load ON stock_use(load_id);
+      CREATE TABLE IF NOT EXISTS stock_rules (
+        id TEXT PRIMARY KEY NOT NULL,
+        load_item_id TEXT NOT NULL UNIQUE REFERENCES catalog_items(id),
+        load_item_name TEXT NOT NULL,
+        unit_symbol TEXT NOT NULL,
+        is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS stock_rule_versions (
+        id TEXT PRIMARY KEY NOT NULL,
+        rule_id TEXT NOT NULL REFERENCES stock_rules(id),
+        effective_from TEXT NOT NULL,
+        per_quantity REAL NOT NULL CHECK (per_quantity > 0),
+        lines_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_stock_rule_versions_rule ON stock_rule_versions(rule_id, effective_from);
+      CREATE TABLE IF NOT EXISTS stock_use_overrides (
+        id TEXT PRIMARY KEY NOT NULL,
+        load_id TEXT NOT NULL REFERENCES loads(id),
+        stock_item_id TEXT NOT NULL REFERENCES stock_items(item_id),
+        quantity REAL NOT NULL CHECK (quantity >= 0),
+        reason TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_stock_use_overrides_load ON stock_use_overrides(load_id, stock_item_id, created_at);
+    `);
+    currentVersion = 63;
+  }
+
+  if (currentVersion === 63) {
+    // Close a batch by hand. Bitumen, Diesel and Stock batches normally close only when they run out; the Owner can now close one that still
+    // has a little left, with a reason, so the next batch takes over. The leftover is kept in the closure row, never deleted, and a closure
+    // is reopened by stamping reopened_at (the row stays as history). Purely additive: one new table, no existing record is touched.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS batch_closures (
+        id TEXT PRIMARY KEY NOT NULL,
+        batch_kind TEXT NOT NULL CHECK (batch_kind IN ('bitumen', 'diesel', 'stock')),
+        batch_id TEXT NOT NULL,
+        closed_on TEXT NOT NULL,
+        closed_at TEXT NOT NULL,
+        leftover REAL NOT NULL CHECK (leftover >= 0),
+        reason TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        reopened_at TEXT,
+        reopen_reason TEXT
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_batch_closures_open ON batch_closures(batch_kind, batch_id) WHERE reopened_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_batch_closures_batch ON batch_closures(batch_kind, batch_id);
+    `);
+    currentVersion = 64;
+  }
+
+  if (currentVersion === 64) {
+    // Link a Stock batch to the Supplier Load it came from, so a delivery recorded on Supplier Loads can be put into Stock without typing it again.
+    // The batch keeps its own saved numbers (a later correction of the load does not change it). A load links once: the unique index covers
+    // active batches only, so cancelling the batch frees the load to be linked again. Purely additive: one nullable column and one index.
+    await addColumnIfMissing(db, 'stock_batches', 'source_purchase_id', 'TEXT REFERENCES quarry_purchases(id)');
+    await db.execAsync(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_batches_source_purchase ON stock_batches(source_purchase_id) WHERE source_purchase_id IS NOT NULL AND status = 'Active';
+    `);
+    currentVersion = 65;
+  }
+
+  if (currentVersion === 65) {
+    // Road sections for the paved area (DEC-518). A calculation may keep the road sections its area was built from (name, length, width 1,
+    // width 2), as JSON. Its area_m2 stays the total of the sections, so every total that sums area_m2 is unchanged. An older calculation keeps NULL
+    // here and is read exactly as before. Purely additive: one nullable column, no backfill, no existing record is touched.
+    await addColumnIfMissing(db, 'pavement_calculations', 'area_sections_json', 'TEXT');
+    currentVersion = 66;
+  }
+
+  if (currentVersion === 66) {
+    // Contract Quantities per project (DEC-522). A contract item holds one allowed quantity in one unit for a project, linked to Catalog
+    // materials; a removed material link is marked removed and kept. Adjustments and the history are append-only (triggers refuse a change
+    // or a delete), so a used quantity can always be traced. Loads point at the item they count toward through a nullable contract_item_id;
+    // every existing load stays NULL (not linked) and is never touched. Used is read from the loads each time and never stored.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS contract_items (
+        id TEXT PRIMARY KEY NOT NULL,
+        project_id TEXT NOT NULL REFERENCES projects(id),
+        name TEXT NOT NULL,
+        unit_id TEXT NOT NULL REFERENCES measurement_units(id),
+        unit_symbol TEXT NOT NULL,
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        unit_price_usd_cents INTEGER CHECK (unit_price_usd_cents IS NULL OR unit_price_usd_cents >= 0),
+        status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','complete')),
+        completed_on TEXT,
+        cancelled_at TEXT,
+        cancellation_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((status = 'complete') = (completed_on IS NOT NULL))
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_items_project ON contract_items(project_id, created_at);
+      CREATE TABLE IF NOT EXISTS contract_item_materials (
+        contract_item_id TEXT NOT NULL REFERENCES contract_items(id),
+        item_id TEXT NOT NULL REFERENCES catalog_items(id),
+        item_name TEXT NOT NULL,
+        added_at TEXT NOT NULL,
+        removed_at TEXT,
+        PRIMARY KEY (contract_item_id, item_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_item_materials_item ON contract_item_materials(item_id);
+      CREATE TABLE IF NOT EXISTS contract_item_adjustments (
+        id TEXT PRIMARY KEY NOT NULL,
+        contract_item_id TEXT NOT NULL REFERENCES contract_items(id),
+        amount REAL NOT NULL CHECK (amount <> 0),
+        reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_item_adjustments_item ON contract_item_adjustments(contract_item_id, created_at);
+      CREATE TRIGGER IF NOT EXISTS trg_contract_item_adjustments_no_update BEFORE UPDATE ON contract_item_adjustments
+        BEGIN SELECT RAISE(ABORT, 'A contract adjustment cannot change; add a new adjustment instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_contract_item_adjustments_no_delete BEFORE DELETE ON contract_item_adjustments
+        BEGIN SELECT RAISE(ABORT, 'A contract adjustment cannot be deleted; add a new adjustment instead.'); END;
+      CREATE TABLE IF NOT EXISTS contract_item_history (
+        id TEXT PRIMARY KEY NOT NULL,
+        contract_item_id TEXT NOT NULL REFERENCES contract_items(id),
+        kind TEXT NOT NULL CHECK (kind IN ('created','edited','finished','reopened','cancelled','adjusted','load_linked','load_moved','load_unlinked')),
+        reason TEXT,
+        details_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_item_history_item ON contract_item_history(contract_item_id, created_at);
+      CREATE TRIGGER IF NOT EXISTS trg_contract_item_history_no_update BEFORE UPDATE ON contract_item_history
+        BEGIN SELECT RAISE(ABORT, 'Contract item history cannot change.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_contract_item_history_no_delete BEFORE DELETE ON contract_item_history
+        BEGIN SELECT RAISE(ABORT, 'Contract item history cannot be deleted.'); END;
+    `);
+    await addColumnIfMissing(db, 'loads', 'contract_item_id', 'TEXT REFERENCES contract_items(id)');
+    await addColumnIfMissing(db, 'quarry_purchases', 'contract_item_id', 'TEXT REFERENCES contract_items(id)');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_loads_contract_item ON loads(contract_item_id) WHERE contract_item_id IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_quarry_purchases_contract_item ON quarry_purchases(contract_item_id) WHERE contract_item_id IS NOT NULL;
+    `);
+    currentVersion = 67;
+  }
+
+  if (currentVersion === 67) {
+    // DEC-544. The daily who-worked-where sheet: presence and places only (no hours, no pay). One entry per person, truck or machine per day;
+    // the name and role or type are kept as they were when the entry was saved. A typed place is free text for that day and creates no project or site.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS daily_attendance (
+        id TEXT PRIMARY KEY NOT NULL,
+        work_date TEXT NOT NULL,
+        subject_type TEXT NOT NULL CHECK (subject_type IN ('person', 'truck', 'machine')),
+        subject_id TEXT NOT NULL,
+        subject_name TEXT NOT NULL CHECK (length(trim(subject_name)) > 0),
+        subject_detail TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (work_date, subject_type, subject_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_daily_attendance_day ON daily_attendance(work_date);
+      CREATE TABLE IF NOT EXISTS daily_attendance_places (
+        id TEXT PRIMARY KEY NOT NULL,
+        attendance_id TEXT NOT NULL REFERENCES daily_attendance(id) ON DELETE CASCADE,
+        place_type TEXT NOT NULL CHECK (place_type IN ('project', 'company_site', 'typed')),
+        place_id TEXT,
+        place_name TEXT NOT NULL CHECK (length(trim(place_name)) > 0),
+        position INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_daily_attendance_places_entry ON daily_attendance_places(attendance_id, position);
+    `);
+    currentVersion = 68;
+  }
+
+  if (currentVersion === 68) {
+    // Site entries (how a target's used quantity is tracked). Additive only: a tracking mode on the target (every existing target stays
+    // 'automatic', exactly as before), an entries_segment counter, and an append-only table of dated site entries. A segment is one stretch of
+    // manual tracking: switching a target back to automatic starts a new segment, so the old entries stay in the database (never deleted) but stop
+    // counting. Used is read from the entries each time and never stored.
+    await addColumnIfMissing(db, 'contract_items', 'tracking_mode', "TEXT NOT NULL DEFAULT 'automatic' CHECK (tracking_mode IN ('automatic','linked_manual','manual'))");
+    await addColumnIfMissing(db, 'contract_items', 'entries_segment', 'INTEGER NOT NULL DEFAULT 1');
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS contract_item_site_entries (
+        id TEXT PRIMARY KEY NOT NULL,
+        contract_item_id TEXT NOT NULL REFERENCES contract_items(id),
+        entries_segment INTEGER NOT NULL DEFAULT 1,
+        kind TEXT NOT NULL DEFAULT 'entry' CHECK (kind IN ('entry','opening')),
+        entry_date TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount <> 0),
+        note TEXT,
+        created_at TEXT NOT NULL,
+        CHECK (amount > 0 OR length(trim(COALESCE(note, ''))) > 0)
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_item_site_entries_item ON contract_item_site_entries(contract_item_id, entries_segment, entry_date);
+      CREATE TRIGGER IF NOT EXISTS trg_contract_item_site_entries_no_update BEFORE UPDATE ON contract_item_site_entries
+        BEGIN SELECT RAISE(ABORT, 'A site entry cannot change; add a correcting entry instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_contract_item_site_entries_no_delete BEFORE DELETE ON contract_item_site_entries
+        BEGIN SELECT RAISE(ABORT, 'A site entry cannot be deleted; add a correcting entry instead.'); END;
+    `);
+    currentVersion = 69;
+  }
+
+
+  if (currentVersion === 69) {
+    // Bitumen fills (DEC-557): bitumen taken from a batch straight into a truck, in kg. Purely additive: two new tables, so no batch, use row,
+    // closure or adjustment is touched. A fill keeps the truck, destination and batch prices as they were when it was saved. Rows are append-only:
+    // nothing is deleted, the quantity and portions never change, and a fill is cancelled once (with a reason) by stamping it.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS bitumen_fills (
+        id TEXT PRIMARY KEY NOT NULL,
+        fill_date TEXT NOT NULL,
+        confirmed_at TEXT NOT NULL,
+        truck_id TEXT REFERENCES truck_profiles(id),
+        truck_name TEXT NOT NULL CHECK (length(trim(truck_name)) > 0),
+        destination_type TEXT NOT NULL CHECK (destination_type IN ('project', 'company_site', 'unassigned')),
+        project_id TEXT REFERENCES projects(id),
+        project_name TEXT,
+        company_site_id TEXT,
+        company_site_name TEXT,
+        layer_note TEXT,
+        ticket_number TEXT,
+        notes TEXT,
+        total_kg REAL NOT NULL CHECK (total_kg > 0),
+        status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Cancelled')),
+        cancellation_reason TEXT,
+        cancelled_at TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_bitumen_fills_date ON bitumen_fills(fill_date);
+      CREATE TABLE IF NOT EXISTS bitumen_fill_portions (
+        id TEXT PRIMARY KEY NOT NULL,
+        fill_id TEXT NOT NULL REFERENCES bitumen_fills(id),
+        batch_id TEXT NOT NULL REFERENCES bitumen_batches(id),
+        kg REAL NOT NULL CHECK (kg > 0),
+        price_per_kg_usd REAL,
+        position INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_bitumen_fill_portions_fill ON bitumen_fill_portions(fill_id);
+      CREATE INDEX IF NOT EXISTS idx_bitumen_fill_portions_batch ON bitumen_fill_portions(batch_id);
+      CREATE TRIGGER IF NOT EXISTS trg_bitumen_fills_no_delete BEFORE DELETE ON bitumen_fills
+        BEGIN SELECT RAISE(ABORT, 'A fill cannot be deleted; cancel it with a reason instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_bitumen_fill_portions_no_delete BEFORE DELETE ON bitumen_fill_portions
+        BEGIN SELECT RAISE(ABORT, 'A fill cannot be deleted; cancel it with a reason instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_bitumen_fill_portions_no_update BEFORE UPDATE ON bitumen_fill_portions
+        BEGIN SELECT RAISE(ABORT, 'A fill cannot change; cancel it and record a new one.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_bitumen_fills_no_rewrite BEFORE UPDATE ON bitumen_fills
+        WHEN OLD.status = 'Cancelled' OR NEW.total_kg <> OLD.total_kg OR NEW.fill_date <> OLD.fill_date OR NEW.confirmed_at <> OLD.confirmed_at
+          OR NEW.truck_name <> OLD.truck_name OR NEW.destination_type <> OLD.destination_type OR NEW.created_at <> OLD.created_at
+        BEGIN SELECT RAISE(ABORT, 'A fill cannot change; cancel it and record a new one.'); END;
+    `);
+    currentVersion = 70;
+  }
+
+  if (currentVersion === 70) {
+    // Directory groups (DEC-563). A custom directory says what it belongs to: its own list ('own'), a heading the Owner typed
+    // ('title', kept in `title`), or a kind of real record whose directory then GROUPS those records. Each person, truck and
+    // machine stays one row and points at no more than one group through a nullable group_id. Purely additive: every existing
+    // directory reads 'own' with no title and every record has no group, so nothing already stored changes. Each column is
+    // added only if missing, so a run interrupted before user_version is written completes on the next start.
+    await addColumnIfMissing(db, 'custom_directories', 'belongs_to', "TEXT NOT NULL DEFAULT 'own' CHECK (belongs_to IN ('own','title','driver','operator','worker','truck','machine'))");
+    await addColumnIfMissing(db, 'custom_directories', 'title', 'TEXT');
+    await addColumnIfMissing(db, 'driver_profiles', 'group_id', 'TEXT REFERENCES custom_directories(id)');
+    await addColumnIfMissing(db, 'truck_profiles', 'group_id', 'TEXT REFERENCES custom_directories(id)');
+    await addColumnIfMissing(db, 'machine_profiles', 'group_id', 'TEXT REFERENCES custom_directories(id)');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_driver_profiles_group ON driver_profiles(group_id);
+      CREATE INDEX IF NOT EXISTS idx_truck_profiles_group ON truck_profiles(group_id);
+      CREATE INDEX IF NOT EXISTS idx_machine_profiles_group ON machine_profiles(group_id);
+    `);
+    currentVersion = 71;
+  }
+
+  if (currentVersion === 71) {
+    // Sub-projects (DEC-585). A sub-project is a location inside a project: an ordinary projects row that names its main
+    // project, so every record already keyed on project_id works for it. Purely additive: every existing project stays a
+    // main project (NULL) and nothing already stored changes.
+    await addColumnIfMissing(db, 'projects', 'parent_project_id', 'TEXT REFERENCES projects(id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_projects_parent ON projects(parent_project_id)');
+    currentVersion = 72;
+  }
+
+  if (currentVersion === 72) {
+    // DEC-585 step B. A company load keeps the location name apart so its receipt prints Project and Location as two
+    // lines. Additive: loads confirmed earlier stay NULL and print exactly as before.
+    await addColumnIfMissing(db, 'loads', 'sub_project_name', 'TEXT');
+    currentVersion = 73;
+  }
+
+  if (currentVersion === 73) {
+    // DEC-586 (step C). Whole-project Quantity Targets. Purely additive: two new tables and one empty column on contract_items.
+    // whole_target_id groups a sub-project target under a whole-project target. (DEC-589: the General link columns this unreleased
+    // migration once added, general_project_id and merged_into_id, were removed with the General target feature.)
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS contract_whole_targets (
+        id TEXT PRIMARY KEY NOT NULL,
+        project_id TEXT NOT NULL REFERENCES projects(id),
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        unit_id TEXT NOT NULL REFERENCES measurement_units(id),
+        unit_symbol TEXT NOT NULL,
+        total_mode TEXT NOT NULL CHECK (total_mode IN ('sum','set')),
+        set_quantity REAL CHECK (set_quantity IS NULL OR set_quantity > 0),
+        status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','complete')),
+        completed_on TEXT,
+        cancelled_at TEXT,
+        cancellation_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((total_mode = 'set') = (set_quantity IS NOT NULL)),
+        CHECK ((status = 'complete') = (completed_on IS NOT NULL))
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_whole_targets_project ON contract_whole_targets(project_id, created_at);
+      CREATE TABLE IF NOT EXISTS contract_whole_target_history (
+        id TEXT PRIMARY KEY NOT NULL,
+        whole_target_id TEXT NOT NULL REFERENCES contract_whole_targets(id),
+        kind TEXT NOT NULL,
+        reason TEXT,
+        details_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_contract_whole_target_history ON contract_whole_target_history(whole_target_id, created_at);
+      CREATE TRIGGER IF NOT EXISTS trg_contract_whole_target_history_no_update BEFORE UPDATE ON contract_whole_target_history
+        BEGIN SELECT RAISE(ABORT, 'Whole-project target history cannot change.'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_contract_whole_target_history_no_delete BEFORE DELETE ON contract_whole_target_history
+        BEGIN SELECT RAISE(ABORT, 'Whole-project target history cannot be deleted.'); END;
+    `);
+    await addColumnIfMissing(db, 'contract_items', 'whole_target_id', 'TEXT REFERENCES contract_whole_targets(id)');
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_contract_items_whole ON contract_items(whole_target_id) WHERE whole_target_id IS NOT NULL;
+    `);
+    currentVersion = 74;
+  }
 
   await db.execAsync(`PRAGMA user_version = ${currentVersion}`);
 }

@@ -1,0 +1,182 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Company Totals PDF redesign - mockup v2</title><style>
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;color:#17212B;font-size:9pt;line-height:1.35;background:#E4E1DA;margin:0;padding:6mm}
+.callout{max-width:210mm;margin:0 auto 6mm;background:#FFF3D8;border-left:4px solid #C84B31;padding:3mm 4mm;font-size:9.5pt}
+.callout li{margin:1mm 0}
+.label{max-width:210mm;margin:0 auto 2mm;font-weight:700;color:#173F67;font-size:11pt}
+.label span{font-weight:400;color:#5A6570}
+.page{background:#fff;max-width:210mm;margin:0 auto 12mm;padding:10mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+table{width:100%;border-collapse:collapse}
+.num{text-align:right;white-space:nowrap}
+.muted{color:#5A6570;font-size:7.5pt}
+.legacy{font-style:italic;color:#5A6570}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:24mm;height:12mm;border-radius:2mm;background:#173F67;color:#E9803A;font:700 12pt Georgia,serif}
+.notes{border:.3mm solid #9AA5B1;padding:2.5mm 3.5mm;font-size:7.5pt;color:#3C4854;margin-top:5mm}
+.notes b{color:#17212B}.notes ol{margin:1mm 0 0;padding-left:4mm}.notes li{margin:.4mm 0}
+
+/* ===== D: Formal statement (full grid) ===== */
+.d .title{border:.4mm solid #17212B}
+.d .title td{padding:3mm 4mm;vertical-align:middle;border-right:.3mm solid #9AA5B1}
+.d .title td:last-child{border-right:none}
+.d .title h1{margin:0;font-size:19pt;color:#173F67;text-align:center;letter-spacing:.3px}
+.d .title .sub{text-align:center;color:#5A6570;font-size:8.5pt}
+.d .co{font-weight:700;margin-top:1mm}.d .contact{font-size:7.5pt;color:#5A6570}
+.d .meta td{padding:1.2mm 0}.d .meta td:first-child{color:#5A6570;padding-right:3mm}
+.d .filters{margin-top:2mm;border:.3mm solid #9AA5B1}
+.d .filters td{padding:1.6mm 3mm;border-right:.3mm solid #9AA5B1;width:25%}
+.d .filters td:last-child{border-right:none}
+.d .filters small{display:block;font-size:6.5pt;text-transform:uppercase;letter-spacing:.7px;color:#5A6570}
+.d .filters b{font-size:9pt}
+.d .sec{margin:5mm 0 1.5mm;display:flex;align-items:baseline;gap:3mm;border-bottom:.5mm solid #173F67;padding-bottom:1mm}
+.d .sec b{font-size:11pt;color:#173F67}.d .sec span{color:#5A6570;font-size:8.5pt}
+.d .sec i{font-style:normal;margin-left:auto;font-weight:700;color:#173F67}
+.d .grid th{background:#173F67;color:#fff;font-size:7.5pt;text-align:left;padding:1.7mm 2mm;border:.3mm solid #173F67}
+.d .grid td{padding:1.7mm 2mm;border:.3mm solid #B8C0C9;vertical-align:top}
+.d .grid tr.grp td{background:#E8EDF3;font-weight:700;color:#173F67}
+.d .grid tr.tot td{background:#F1F3F5;font-weight:700;border-top:.5mm solid #17212B}
+.d .grid td.ind{padding-left:6mm}
+.d .grid tbody tr:nth-child(even):not(.grp):not(.tot) td{background:#F8F9FA}
+
+/* ===== E: Panels with one summary strip ===== */
+.e .head{display:flex;justify-content:space-between;align-items:center;padding-bottom:3mm;border-bottom:.8mm solid #C84B31}
+.e .co{font-weight:700;margin-top:1mm}.e .contact{font-size:7.5pt;color:#5A6570}
+.e h1{margin:0;font-size:19pt;color:#173F67;text-align:right}
+.e .when{text-align:right;color:#5A6570;font-size:8.5pt}
+.e .fl{margin:3mm 0;font-size:8.5pt;color:#3C4854}.e .fl b{color:#17212B}
+.e .strip{display:flex;border:.3mm solid #9AA5B1}
+.e .strip div{flex:1;padding:2.5mm 4mm;border-right:.3mm solid #9AA5B1}.e .strip div:last-child{border-right:none}
+.e .strip small{display:block;font-size:6.5pt;text-transform:uppercase;letter-spacing:.7px;color:#5A6570}
+.e .strip b{font-size:15pt;color:#173F67}
+.e .panel{border:.4mm solid #173F67;margin-top:5mm}
+.e .ph{display:flex;align-items:center;background:#173F67;color:#fff;padding:2mm 3.5mm}
+.e .ph b{font-size:11.5pt;flex:1}.e .ph .n{background:#C84B31;width:6mm;height:6mm;border-radius:1mm;margin-right:3mm;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.e .ph .f{border-left:.3mm solid rgba(255,255,255,.4);padding-left:4mm;margin-left:4mm;font-size:7pt;text-transform:uppercase;letter-spacing:.6px;color:#C9D6E4}
+.e .ph .f strong{display:block;font-size:10.5pt;color:#fff;text-transform:none;letter-spacing:0}
+.e .cap{font-size:7.5pt;font-weight:700;color:#173F67;text-transform:uppercase;letter-spacing:.7px;padding:2.5mm 3.5mm 1mm}
+.e table.t{margin-bottom:1mm}
+.e .t th{font-size:7.5pt;text-align:left;color:#17212B;padding:1.4mm 3.5mm;border-top:.3mm solid #9AA5B1;border-bottom:.3mm solid #9AA5B1;background:#F1F3F5}
+.e .t td{padding:1.6mm 3.5mm;border-bottom:.2mm solid #DDE1E6;vertical-align:top}
+.e .t tr.grp td{font-weight:700;background:#fff;border-bottom:.2mm solid #DDE1E6}
+.e .t td.ind{padding-left:8mm}
+.e .t.loads th,.e .t.loads td{padding-left:2mm;padding-right:2mm}
+
+/* ===== F: Engineering form (everything in one grid) ===== */
+.f table.form{border:.4mm solid #17212B}
+.f .form td,.f .form th{border:.3mm solid #9AA5B1;padding:1.6mm 2.2mm;vertical-align:top;text-align:left}
+.f .form .band td{background:#17212B;color:#fff;font-weight:700;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;padding:1.6mm 2.2mm}
+.f .form .band td.r{text-align:right;font-weight:400;text-transform:none;letter-spacing:0}
+.f .form .colh th{background:#E8EDF3;color:#173F67;font-size:7.5pt}
+.f .form .lab{background:#F1F3F5;color:#5A6570;font-size:7pt;text-transform:uppercase;letter-spacing:.6px;width:17%}
+.f .form h1{margin:0;font-size:18pt;color:#173F67;text-align:center}
+.f .form .grp td{background:#F6EEE6;font-weight:700}
+.f .form td.ind{padding-left:6mm}
+.f .form .big{font-size:13pt;font-weight:700;color:#173F67}
+.f .form .tot td{background:#F1F3F5;font-weight:700}
+.f .gap td{border:none;height:3mm;padding:0}
+</style></head><body>
+
+<div class="callout"><b>Mockup v2 - Company Totals PDF redesign (nothing is built yet).</b> Understood: the first set was too empty and not organised. These three are the opposite: everything sits in a visible grid, with ruled tables, labelled cells and a clear order. Same data as your screenshot.
+<ul><li><b>D Formal statement</b> - title block, labelled filter cells, one <b>summary table</b> with a totals row, then full-grid tables with a dark header row. Reads like a bank or engineering statement.</li>
+<li><b>E Panels</b> - closest to today's layout, but cleaned: <b>one</b> summary strip, one panel per material with Delivered and Used shown <b>once</b> in the panel header, ruled tables, no Contents box, no pills.</li>
+<li><b>F Engineering form</b> - the whole report is one ruled form with dark section bands, like a site or quantity-survey sheet. The most rigid and the most "document" looking.</li></ul>
+All three drop the Contents list and the repeated Delivered/Used figures, move the "not an invoice or bill" line into numbered notes at the bottom, and make the Loads table fit the page. No numbers, filters or price rules change.</div>
+
+<!-- ================= D ================= -->
+<div class="label">D. Formal statement <span>- grid tables, summary table, labelled cells</span></div>
+<div class="page d">
+  <table class="title"><tr>
+    <td style="width:32%"><span class="logo">DROMEX</span><div class="co">DROMEX S.A.R.L</div><div class="contact">Kfour-Nabatieh · +9613062293</div></td>
+    <td><h1>COMPANY TOTALS</h1><div class="sub">Loads delivered and recorded use</div></td>
+    <td style="width:26%"><table class="meta"><tr><td>Date</td><td><b>19 Oct 2026</b></td></tr><tr><td>Time</td><td><b>17:40</b></td></tr><tr><td>Page</td><td><b>1 / 2</b></td></tr></table></td></tr></table>
+  <table class="filters"><tr><td><small>Period</small><b>All recorded dates</b></td><td><small>Material</small><b>Cement bags</b></td><td><small>Project</small><b>Ain Qana - Jbaa</b></td><td><small>Prices</small><b>Not shown</b></td></tr></table>
+
+  <div class="sec"><b>Summary</b><span>by material and unit</span></div>
+  <table class="grid"><thead><tr><th>Material</th><th>Unit</th><th class="num">Delivered</th><th class="num">Used on site</th><th class="num">Delivered − used</th><th class="num">Records</th></tr></thead><tbody>
+    <tr><td>Cement bags</td><td>Qty</td><td class="num">10</td><td class="num">5</td><td class="num">5</td><td class="num">2</td></tr>
+    <tr class="tot"><td colspan="5">Total records</td><td class="num">2</td></tr></tbody></table>
+
+  <div class="sec"><b>1. Cement bags</b><span>Delivered, by project and supplier</span><i>10 Qty</i></div>
+  <table class="grid"><thead><tr><th style="width:50%">Project · supplier</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>
+    <tr class="grp"><td colspan="4">Ain Qana - Jbaa</td></tr>
+    <tr><td class="ind">DROMEX S.A.R.L</td><td>Qty</td><td class="num">10 Qty</td><td class="num">2</td></tr></tbody></table>
+
+  <div class="sec"><b>2. Cement bags</b><span>Recorded on site, Daily Reports</span><i>5 Qty</i></div>
+  <table class="grid"><thead><tr><th style="width:40%">Project</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered − used</th></tr></thead><tbody>
+    <tr><td>Ain Qana - Jbaa</td><td>Qty</td><td class="num">5 Qty</td><td class="num">—</td><td class="num">5 Qty</td></tr></tbody></table>
+
+  <div class="sec"><b>3. Loads delivered</b><span>every load in this total</span><i>2 loads</i></div>
+  <table class="grid"><thead><tr><th>Date · time</th><th>Load No.</th><th>Supplier</th><th>Customer</th><th>Driver · truck</th><th class="num">Qty</th></tr></thead><tbody>
+    <tr><td>8 Sep 2026<div class="muted">11:02</div></td><td><span class="legacy">Legacy load</span><div class="muted">20260908-0150-00007</div></td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>Mahmoud doughman<div class="muted">M358645</div></td><td class="num">5 Qty</td></tr>
+    <tr><td>16 Sep 2026<div class="muted">10:03</div></td><td><span class="legacy">Legacy load</span><div class="muted">20260916-0150-00013</div></td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>Mahmoud doughman<div class="muted">M319355</div></td><td class="num">5 Qty</td></tr>
+    <tr class="tot"><td colspan="5">Total</td><td class="num">10 Qty</td></tr></tbody></table>
+
+  <div class="notes"><b>Notes</b><ol><li>This is a record of the loads delivered. It is not an invoice or bill and changes no record or document status.</li><li>Each unit is totalled on its own; different units are never added together.</li><li>Use is recorded per project in Daily Reports, not per supplier. “Delivered − used” is not an inventory balance.</li></ol></div>
+</div>
+
+<!-- ================= E ================= -->
+<div class="label">E. Panels <span>- today's structure, cleaned: one strip, one panel per material</span></div>
+<div class="page e">
+  <div class="head"><div><span class="logo">DROMEX</span><div class="co">DROMEX S.A.R.L</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div>
+    <div><h1>Company Totals</h1><div class="when">19 Oct 2026 · 17:40</div></div></div>
+  <div class="fl"><b>Period:</b> All recorded dates &nbsp;·&nbsp; <b>Material:</b> Cement bags &nbsp;·&nbsp; <b>Project:</b> Ain Qana - Jbaa</div>
+  <div class="strip"><div><small>Materials</small><b>1</b></div><div><small>Records</small><b>2</b></div><div><small>Loads delivered</small><b>2</b></div></div>
+
+  <div class="panel">
+    <div class="ph"><span class="n">1</span><b>Cement bags</b><span class="f">Delivered<strong>10 Qty</strong></span><span class="f">Used on site<strong>5 Qty</strong></span></div>
+    <div class="cap">Delivered · by project and supplier</div>
+    <table class="t"><thead><tr><th style="width:55%">Project · supplier</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr></thead><tbody>
+      <tr class="grp"><td colspan="4">Ain Qana - Jbaa</td></tr>
+      <tr><td class="ind">DROMEX S.A.R.L</td><td>Qty</td><td class="num">10 Qty</td><td class="num">2</td></tr></tbody></table>
+    <div class="cap">Recorded on site · Daily Reports</div>
+    <table class="t"><thead><tr><th style="width:40%">Project</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered − used</th></tr></thead><tbody>
+      <tr><td>Ain Qana - Jbaa</td><td>Qty</td><td class="num">5 Qty</td><td class="num">—</td><td class="num">5 Qty</td></tr></tbody></table>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span class="n">2</span><b>Loads delivered</b><span class="f">Loads<strong>2</strong></span><span class="f">Quantity<strong>10 Qty</strong></span></div>
+    <table class="t loads"><thead><tr><th>Date · time</th><th>Load No.</th><th>Supplier</th><th>Customer</th><th>Driver · truck</th><th class="num">Qty</th></tr></thead><tbody>
+      <tr><td>8 Sep 2026<div class="muted">11:02</div></td><td><span class="legacy">Legacy load</span><div class="muted">20260908-0150-00007</div></td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>Mahmoud doughman<div class="muted">M358645</div></td><td class="num">5 Qty</td></tr>
+      <tr><td>16 Sep 2026<div class="muted">10:03</div></td><td><span class="legacy">Legacy load</span><div class="muted">20260916-0150-00013</div></td><td>DROMEX S.A.R.L</td><td>Fakih Brothers Co. S.A.R.L</td><td>Mahmoud doughman<div class="muted">M319355</div></td><td class="num">5 Qty</td></tr></tbody></table>
+  </div>
+  <div class="notes"><b>Notes</b><ol><li>A record of the loads delivered; not an invoice or bill. It changes no record or document status.</li><li>Each unit is totalled on its own. Use is recorded per project in Daily Reports, not per supplier; “Delivered − used” is not an inventory balance.</li></ol></div>
+</div>
+
+<!-- ================= F ================= -->
+<div class="label">F. Engineering form <span>- one ruled sheet with dark section bands</span></div>
+<div class="page f">
+  <table class="form">
+    <tr><td rowspan="3" style="width:26%"><span class="logo">DROMEX</span><div style="font-weight:700;margin-top:1mm">DROMEX S.A.R.L</div><div class="muted">Kfour-Nabatieh · +9613062293</div></td>
+      <td colspan="3" rowspan="3" style="vertical-align:middle"><h1>COMPANY TOTALS</h1></td>
+      <td class="lab">Date</td><td><b>19 Oct 2026</b></td></tr>
+    <tr><td class="lab">Time</td><td><b>17:40</b></td></tr>
+    <tr><td class="lab">Page</td><td><b>1 / 2</b></td></tr>
+    <tr><td class="lab">Period</td><td>All recorded dates</td><td class="lab">Material</td><td>Cement bags</td><td class="lab">Project</td><td>Ain Qana - Jbaa</td></tr>
+    <tr class="gap"><td colspan="6"></td></tr>
+
+    <tr class="band"><td colspan="6">Summary</td></tr>
+    <tr><td class="lab">Materials</td><td class="big">1</td><td class="lab">Records</td><td class="big">2</td><td class="lab">Loads</td><td class="big">2</td></tr>
+    <tr><td class="lab">Delivered</td><td class="big" colspan="2">10 Qty</td><td class="lab">Used on site</td><td class="big" colspan="2">5 Qty</td></tr>
+    <tr class="gap"><td colspan="6"></td></tr>
+
+    <tr class="band"><td colspan="5">1 · Cement bags — Delivered, by project and supplier</td><td class="r">10 Qty</td></tr>
+    <tr class="colh"><th colspan="3">Project · supplier</th><th>Unit</th><th class="num">Delivered</th><th class="num">Records</th></tr>
+    <tr class="grp"><td colspan="6">Ain Qana - Jbaa</td></tr>
+    <tr><td class="ind" colspan="3">DROMEX S.A.R.L</td><td>Qty</td><td class="num">10 Qty</td><td class="num">2</td></tr>
+    <tr class="gap"><td colspan="6"></td></tr>
+
+    <tr class="band"><td colspan="5">2 · Cement bags — Recorded on site, Daily Reports</td><td class="r">5 Qty</td></tr>
+    <tr class="colh"><th colspan="2">Project</th><th>Unit</th><th class="num">Used</th><th class="num">Transported</th><th class="num">Delivered − used</th></tr>
+    <tr><td colspan="2">Ain Qana - Jbaa</td><td>Qty</td><td class="num">5 Qty</td><td class="num">—</td><td class="num">5 Qty</td></tr>
+    <tr class="gap"><td colspan="6"></td></tr>
+
+    <tr class="band"><td colspan="5">3 · Loads delivered</td><td class="r">2 loads</td></tr>
+    <tr class="colh"><th>Date · time</th><th>Load No.</th><th>Supplier → Customer</th><th>Driver</th><th>Truck</th><th class="num">Qty</th></tr>
+    <tr><td>8 Sep 2026 <span class="muted">11:02</span></td><td><span class="legacy">Legacy</span><div class="muted">20260908-0150-00007</div></td><td>DROMEX S.A.R.L<div class="muted">→ Fakih Brothers Co. S.A.R.L</div></td><td>Mahmoud doughman</td><td>M358645</td><td class="num">5 Qty</td></tr>
+    <tr><td>16 Sep 2026 <span class="muted">10:03</span></td><td><span class="legacy">Legacy</span><div class="muted">20260916-0150-00013</div></td><td>DROMEX S.A.R.L<div class="muted">→ Fakih Brothers Co. S.A.R.L</div></td><td>Mahmoud doughman</td><td>M319355</td><td class="num">5 Qty</td></tr>
+    <tr class="tot"><td colspan="5">Total</td><td class="num">10 Qty</td></tr>
+    <tr class="gap"><td colspan="6"></td></tr>
+    <tr><td class="lab">Notes</td><td colspan="5" class="muted" style="font-size:7.5pt">A record of the loads delivered; not an invoice or bill, and it changes no record or document status. Each unit is totalled on its own. Use is recorded per project in Daily Reports, not per supplier; “Delivered − used” is not an inventory balance.</td></tr>
+  </table>
+</div>
+
+</body></html>

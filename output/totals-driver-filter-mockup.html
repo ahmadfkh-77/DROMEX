@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Totals by driver - mockup</title>
+<style>
+:root{--navy:#173F67;--orange:#C84B31;--ink:#1F2933;--mut:#52606D;--line:#9FB0C2}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#e8ecf1;margin:0;padding:16px;color:var(--ink);font-size:12px}
+.callout{max-width:210mm;margin:0 auto 10px;background:#fff;border-left:4px solid var(--orange);padding:10px 14px;line-height:1.45}
+.callout li{margin:3px 0}
+.label{max-width:210mm;margin:14px auto 4px;font-weight:700;color:var(--navy)}
+.phone{width:360px;margin:0 auto 6px;background:#fff;border:1px solid #c9d2dc;padding:14px 16px 18px}
+.phone h3{margin:0 0 2px;font-size:15px;color:var(--navy)}.hint{color:var(--mut);font-size:11px;margin:0 0 10px;line-height:1.4}
+.fl{font-size:10px;letter-spacing:.5px;color:var(--mut);text-transform:uppercase;margin:12px 0 5px;border-bottom:1px solid #d3dbe4;padding-bottom:3px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #e1e6ec}
+.cb{width:18px;height:18px;border:2px solid var(--navy);border-radius:3px;display:inline-block;flex:none;text-align:center;line-height:14px;font-size:13px;color:#fff}
+.cb.on{background:var(--navy)}.row b{display:block}.row small{color:var(--mut)}.row .q{margin-left:auto;text-align:right;font-weight:700;color:var(--navy)}
+.links{display:flex;gap:14px;font-size:12px;color:var(--orange);font-weight:700;margin:4px 0 6px}
+.btn{margin-top:14px;background:var(--navy);color:#fff;text-align:center;padding:12px;border-radius:8px;font-weight:700}
+.page{width:210mm;min-height:200mm;margin:0 auto 8px;background:#fff;padding:12mm 12mm 16mm;box-shadow:0 1px 6px rgba(0,0,0,.25);font-size:8.5pt}
+.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:.8mm solid var(--orange);padding-bottom:3mm;margin-bottom:4mm}
+.logo{display:inline-block;background:var(--navy);color:#fff;font-weight:700;padding:3px 8px;margin-bottom:3px}.co{font-weight:700;color:var(--navy);font-size:11pt}.ct{color:var(--mut);font-size:8pt}
+h1{margin:0;text-align:right;font-size:20pt;color:var(--navy)}.sb{text-align:right;font-weight:700;color:var(--navy)}.wh{text-align:right;color:var(--mut);font-size:8pt}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);border:.35mm solid var(--line);margin-bottom:4mm}.keys div{padding:2mm 3mm;border-right:.35mm solid var(--line)}.keys div:last-child{border:none}
+.keys small{display:block;font-size:6.5pt;letter-spacing:.5px;color:var(--mut);text-transform:uppercase}.keys b{font-size:9.5pt}
+.box{border:.35mm solid var(--line);margin-bottom:4mm}
+.bar{display:flex;align-items:baseline;gap:3mm;background:var(--navy);color:#fff;padding:2.7mm 3.5mm;border-bottom:.8mm solid var(--orange)}.bar b{font-size:11pt}.bar .r{margin-left:auto}
+table{width:100%;border-collapse:collapse}th{font-size:7.5pt;color:var(--navy);text-align:left;padding:2mm 2.5mm;border-bottom:.5mm solid var(--navy)}
+td{padding:2mm 2.5mm;border-bottom:.25mm solid #e1e6ec}.num{text-align:right}tr:nth-child(even) td{background:#f5f7fa}
+.grp td{background:#e9eef4!important;font-weight:700;color:var(--navy);border-top:.3mm solid var(--navy)}
+.sub td{font-weight:700;color:var(--navy);background:#fff!important;border-top:.3mm solid var(--navy)}
+.tot td{font-weight:700;font-size:10pt;color:var(--navy);background:#DDF7F5!important;border-top:.45mm solid var(--navy)}
+.big{padding:4mm;display:flex;align-items:baseline;gap:6mm}.big .n{font-size:26pt;font-weight:700;color:var(--navy)}.big .u{font-size:12pt;color:var(--navy);font-weight:700}.big span{color:var(--mut)}
+.notes{color:var(--mut);font-size:7.5pt;margin-top:4mm}.notes h4{margin:0;color:var(--navy);text-transform:uppercase;letter-spacing:.5px;font-size:7.5pt}.notes ol{margin:1mm 0 0;padding-left:4mm}
+</style></head><body>
+<div class="callout"><b>Mockup - Totals filtered by driver (nothing is built yet).</b>
+<ul>
+<li><b>It is a Totals PDF, not a Customer statement.</b> It comes out of the Totals export, with the same Totals look, and does not create a statement, invoice or any document record.</li>
+<li><b>Drivers on the PDF:</b> a multi-select list. You tick the drivers you want listed. The list is built from the drivers and trucks that actually delivered in the filtered period, so a driver typed for one load only can be picked too.</li>
+<li><b>One Total number</b> at the top, then a <b>Drivers table</b> under it with each driver's loads, a subtotal per driver and its own total. The wording is only "Total" and "Drivers".</li>
+<li>Nothing ticked = every driver is listed, exactly as the PDF is today.</li></ul></div>
+
+<div class="label">1 - The export screen: the new "Drivers on the PDF" choice</div>
+<div class="phone">
+<h3>Totals · Customer</h3><p class="hint">Al Amal Contracting · Highway Link · Asphalt · 1 Oct – 29 Oct 2026</p>
+<div class="fl">Drivers on the PDF</div>
+<p class="hint">Tick the drivers to list. The total delivered always counts every truck.</p>
+<div class="links"><span>Select all</span><span>Clear</span></div>
+<div class="row"><span class="cb on">✓</span><div><b>Walid Khoury</b><small>B 884211 · 4 loads</small></div><span class="q">100 t</span></div>
+<div class="row"><span class="cb on">✓</span><div><b>Ali Kazem</b><small>B 551200 · 3 loads</small></div><span class="q">75 t</span></div>
+<div class="row"><span class="cb on">✓</span><div><b>Rami Saleh</b><small>T 221870 · 3 loads</small></div><span class="q">75 t</span></div>
+<div class="row"><span class="cb"></span><div><b>Hassan Trans</b><small>Outside · M 355965 · 6 loads</small></div><span class="q">150 t</span></div>
+<div class="row"><span class="cb"></span><div><b>Mahmoud D.</b><small>Outside · typed for the load · 4 loads</small></div><span class="q">100 t</span></div>
+<div class="fl">Total number on the PDF</div>
+<div class="row"><span class="cb on" style="border-radius:50%;line-height:13px">●</span><div><b>Whole amount delivered</b><small>All trucks, own and outside · 500 t</small></div></div>
+<div class="row"><span class="cb" style="border-radius:50%"></span><div><b>Selected drivers only</b><small>Only the drivers ticked above · 250 t</small></div></div>
+<p class="hint" style="margin-top:8px">3 drivers selected · 10 of 20 loads · 250 t of 500 t</p>
+<div class="btn">Export Totals PDF</div>
+</div>
+
+<div class="label">2 - The PDF: Totals look, one total number, only the selected drivers listed</div>
+<div class="page">
+<div class="head"><div><span class="logo">DROMEX</span><div class="co">DROMEX S.A.R.L</div><div class="ct">Kfour-Nabatieh</div></div><div><h1>Totals</h1><div class="sb">Al Amal Contracting</div><div class="wh">22 Oct 2026, 10:30</div></div></div>
+<div class="keys"><div><small>Period</small><b>1 Oct – 29 Oct 2026</b></div><div><small>Project</small><b>Highway Link</b></div><div><small>Material</small><b>Asphalt</b></div><div><small>Drivers listed</small><b>3 selected</b></div></div>
+
+<div class="box"><div class="bar"><b>1&nbsp; Total</b><span class="r">Highway Link</span></div>
+<div class="big"><span class="n">500</span><span class="u">t</span><span>20 loads</span></div></div>
+
+<div class="box"><div class="bar"><b>2&nbsp; Drivers</b><span class="r">3 drivers · 10 loads · 250 t</span></div>
+<table><thead><tr><th style="width:15%">Load</th><th style="width:16%">Date, time</th><th style="width:30%">Driver · truck</th><th style="width:15%">Ticket</th><th class="num">Quantity</th></tr></thead><tbody>
+<tr class="grp"><td colspan="5">Walid Khoury · B 884211</td></tr>
+<tr><td>ASP-00101</td><td>2 Oct 08:10</td><td>Walid Khoury · B 884211</td><td>5101</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00104</td><td>4 Oct 09:40</td><td>Walid Khoury · B 884211</td><td>5107</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00109</td><td>9 Oct 07:55</td><td>Walid Khoury · B 884211</td><td>5118</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00115</td><td>14 Oct 10:20</td><td>Walid Khoury · B 884211</td><td>5131</td><td class="num">25 t</td></tr>
+<tr class="sub"><td colspan="4">Walid Khoury · 4 loads</td><td class="num">100 t</td></tr>
+<tr class="grp"><td colspan="5">Ali Kazem · B 551200</td></tr>
+<tr><td>ASP-00102</td><td>2 Oct 09:05</td><td>Ali Kazem · B 551200</td><td>5103</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00110</td><td>9 Oct 08:30</td><td>Ali Kazem · B 551200</td><td>5119</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00118</td><td>16 Oct 09:15</td><td>Ali Kazem · B 551200</td><td>5140</td><td class="num">25 t</td></tr>
+<tr class="sub"><td colspan="4">Ali Kazem · 3 loads</td><td class="num">75 t</td></tr>
+<tr class="grp"><td colspan="5">Rami Saleh · T 221870</td></tr>
+<tr><td>ASP-00103</td><td>3 Oct 08:45</td><td>Rami Saleh · T 221870</td><td>5105</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00112</td><td>11 Oct 09:10</td><td>Rami Saleh · T 221870</td><td>5124</td><td class="num">25 t</td></tr>
+<tr><td>ASP-00120</td><td>18 Oct 10:00</td><td>Rami Saleh · T 221870</td><td>5149</td><td class="num">25 t</td></tr>
+<tr class="sub"><td colspan="4">Rami Saleh · 3 loads</td><td class="num">75 t</td></tr>
+<tr class="tot"><td colspan="4">Total · 10 loads</td><td class="num">250 t</td></tr></tbody></table></div>
+
+<div class="notes"><h4>Notes</h4><ol><li>The Total counts every active load of this customer and project in the period, whichever truck carried it.</li><li>Cancelled loads are not included. This PDF is an export only: it changes no record.</li></ol></div>
+</div>
+
+<div class="label">3 - Same PDF with "Selected drivers only" chosen: the Total is the drivers' amount</div>
+<div class="page" style="min-height:0">
+<div class="box"><div class="bar"><b>1&nbsp; Total</b><span class="r">Highway Link</span></div>
+<div class="big"><span class="n">250</span><span class="u">t</span><span>10 loads</span></div></div>
+<p style="color:#52606D;font-size:8pt;margin:3mm 0 0">The Drivers table follows below, exactly as on the previous page.</p>
+</div>
+</body></html>

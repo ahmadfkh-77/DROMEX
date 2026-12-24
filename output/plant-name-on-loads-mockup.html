@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Plant name on my loads - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#14263A;--cream:#FFF8ED;--cream2:#F5F2EC;--white:#fff;--line:#E4DED3;--muted:#6B7280;--green:#1E7B45;--green-bg:#E7F4EC;--amber:#9A6200;--amber-bg:#FFF4DC;--amber-line:#F1CF83}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0;color:var(--muted);max-width:780px}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+[data-g][hidden]{display:none!important}
+.phone{width:390px;max-width:100%;background:var(--cream);border-radius:30px;border:8px solid #1b1b1f;padding:16px 14px 24px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}
+.ptitle{font-size:21px;font-weight:700;color:var(--navy);margin:2px 0 12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.step{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);margin-bottom:8px}
+.sn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px}
+.lbl{font-size:13px;font-weight:600;margin:8px 0 4px}.opt{font-weight:500;color:var(--muted);font-size:12px}
+.field{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600}
+.field.ph{color:#9aa0a8;font-weight:500}.field small{color:var(--muted);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{border:1.5px solid var(--navy);border-radius:14px;padding:12px;margin-bottom:10px;background:#FBFCFE}
+.item h4{margin:0 0 6px;font-size:14px;color:var(--navy);display:flex;justify-content:space-between;gap:8px}
+.item h4 span{font-size:12px;color:var(--muted);font-weight:600}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.tot b{font-variant-numeric:tabular-nums}
+.big{background:var(--navy);color:#FFF8ED;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}
+.big b{font-size:24px}.big small{color:#C9D6E6;display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.btn{min-height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;margin-top:8px;border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn.p{background:var(--orange);border-color:var(--orange);color:#fff}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber)}
+.chip.g{background:var(--green-bg);border-color:#9fd2b3;color:var(--green)}
+.grp{border-left:3px solid var(--orange);padding-left:10px;margin:6px 0 10px;font-size:12px;color:var(--muted)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1.5px solid var(--ink)}
+.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}.tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.sub td{font-weight:700;background:var(--cream2)}.tbl tr.grand td{font-weight:700;background:var(--navy);color:#fff;border:0}
+.tbl th.n{text-align:right}
+.page{width:620px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:26px 28px 20px;color:#111;min-height:760px}
+.page h2{margin:0;font-size:20px;color:var(--navy)}.page .meta{display:flex;justify-content:space-between;color:#555;font-size:12px;margin:2px 0 12px;border-bottom:2px solid var(--orange);padding-bottom:8px}
+.blk{margin:12px 0 4px;background:var(--navy);color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;display:flex;justify-content:space-between;font-size:13px}
+.foot{display:flex;justify-content:space-between;color:#777;font-size:11px;margin-top:22px;border-top:1px solid #ddd;padding-top:6px}
+.flow{width:100%;max-width:1200px;background:#fff;border-radius:16px;padding:12px;border:1px solid var(--line);overflow:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:8px 4px}.legend i{display:inline-block;width:26px;height:12px;border-radius:4px;vertical-align:middle;margin-right:6px}
+</style>
+</head><body>
+<style>
+.dlg{position:relative;background:rgba(20,38,58,.55);border-radius:22px;padding:22px 14px;margin:-8px}
+.dlg .sheet{background:#fff;border-radius:18px;padding:16px}
+.dlg h4{margin:0 0 6px;font-size:16px;color:var(--navy)}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--cream2);border:1px solid var(--line);color:var(--ink)}
+.old{background:#F1F1F1;color:#555;border:1px solid #D4D4D4;border-radius:6px;padding:0 6px;font-weight:700}
+.nw{background:var(--green-bg);color:var(--green);border:1px solid #9fd2b3;border-radius:6px;padding:0 6px;font-weight:700}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.box2{width:22px;height:22px;border:2px solid var(--navy);border-radius:6px;flex:0 0 22px}.box2.on{background:var(--navy)}
+.pdfm{width:560px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.22);padding:20px 22px;font-family:Arial,sans-serif;font-size:11px}
+.pdfm table{width:100%;border-collapse:collapse;table-layout:fixed}.pdfm th{text-align:left;color:#173F67;font-size:9.5px;border-bottom:1.5px solid #173F67;padding:4px}.pdfm td{padding:4px;border-bottom:1px solid #EAE3D7}
+.pdfm .bx{display:flex;gap:10px;margin-bottom:10px}.pdfm .bx div{flex:1;border:1px solid #e3d6c2;background:#fff8ed;padding:8px 10px;border-left:3px solid #173f67}.pdfm .bx small{display:block;color:#65717d;font-size:9px;letter-spacing:.06em}
+.hi{background:#FDECEA}.ok{background:#E7F4EC}
+.ask{background:#FDECEA;border:1px solid #F3B4AE;border-radius:12px;padding:12px 14px;max-width:360px}.ask h4{margin:0 0 6px;color:#B42318}
+</style>
+<div class="top"><h1>My loads show the current Plant Company name - mockup</h1>
+<p>Phase A: PDFs, Excel and totals always print the current Plant Company name for my own loads. Phase B: one reusable action in Company setups that updates the name saved on my loads. Example: the plant was "DROMEX" and is now "DROMEX S.A.R.L."; 380 loads say DROMEX and 32 say DROMEX Asphalt. Nothing is built yet.</p>
+<div class="tabs"><button aria-pressed="true" data-t="a">1 Company setups card</button><button aria-pressed="false" data-t="b">2 Preview and confirm</button><button aria-pressed="false" data-t="c">3 Done and history</button><button aria-pressed="false" data-t="d">4 PDFs before and after (A)</button><button aria-pressed="false" data-t="e">5 What changes and what does not</button></div></div>
+
+<div class="stage" data-g="a"><div><p class="cap">Settings › Company setups</p><div class="phone"><div class="eyebrow">COMPANY SETUPS</div><div class="ptitle">Two companies</div>
+<div class="card"><div class="step">01 · Plant Company</div><b style="font-size:17px">DROMEX S.A.R.L.</b><div class="note">Your main company. It makes the receipts.</div><div class="btn">Open Plant Company</div></div>
+<div class="card"><div class="step">02 · Project Company</div><b style="font-size:17px">Al Amal Contracting</b><div class="btn">Open Project Company</div></div>
+<div class="card" style="border:2px solid var(--navy)"><div class="step">03 · Name on my loads <span class="pill" style="margin-left:6px">NEW</span></div>
+<div class="note" style="margin:0 0 8px">Loads you made before a rename still carry the old company name. PDFs and Excel already print the current name. This updates the name saved on the loads themselves.</div>
+<div class="tot" style="border:0"><span>Current Plant Company</span><b>DROMEX S.A.R.L.</b></div><div class="tot"><span>Loads with another name</span><b>412</b></div><div class="tot"><span class="small">DROMEX</span><b>380</b></div><div class="tot"><span class="small">DROMEX Asphalt</span><b>32</b></div>
+<div class="btn p">Update the name on my loads…</div></div></div></div>
+<div style="max-width:340px"><p class="cap">Notes</p><div class="box" style="background:#fff;border:1px solid #e4ded3;border-radius:14px;padding:14px"><ul style="margin:0 0 0 18px;padding:0"><li>The counts are read from your loads, so the screen is always current.</li><li>When every load already has the current name the button is off and reads "All loads already carry this name".</li><li>You can use it again after any later rename.</li></ul></div></div></div>
+
+<div class="stage" data-g="b" hidden><div><p class="cap">After tapping "Update the name on my loads…"</p><div class="phone"><div class="dlg"><div class="sheet"><h4>Update the name on 412 loads?</h4>
+<div class="tot" style="border:0"><span>From</span><span><span class="old">DROMEX</span> 380 · <span class="old">DROMEX Asphalt</span> 32</span></div><div class="tot"><span>To</span><b class="nw">DROMEX S.A.R.L.</b></div>
+<div class="chk"><div class="box2"></div><div><b>Also update the address, phone, email, Tax/VAT number and receipt footer</b><div class="note">Off by default. Turn it on only if these changed with the new name. They are copied from the Plant Company profile.</div></div></div>
+<div class="lbl">Note <span class="opt">optional</span></div><div class="field ph">Company renamed to DROMEX S.A.R.L.</div>
+<div class="warn" style="background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0"><b>Make a backup first.</b> This changes saved loads and cannot be undone except by restoring a backup.<div style="color:var(--navy);font-weight:700;margin-top:4px">Create a backup now</div></div>
+<div class="chk"><div class="box2 on"></div><div><b>I have made a backup</b></div></div>
+<div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0">Cancel</div><div class="btn p" style="flex:1.4;margin:0">Update 412 loads</div></div></div></div></div></div>
+<div style="max-width:360px"><p class="cap">Safeguards</p><div class="ask"><h4>What it will not touch</h4>Customer names, outside supplier names, issued documents, load numbers, quantities, prices, dates, payments and signatures. Cancelled loads are updated too, so the history reads the same.</div></div></div>
+
+<div class="stage" data-g="c" hidden><div><p class="cap">After updating</p><div class="phone"><div class="eyebrow">COMPANY SETUPS</div><div class="ptitle">Name on my loads</div>
+<div class="card" style="background:var(--green-bg);border-color:#9fd2b3"><b>412 loads now carry DROMEX S.A.R.L.</b><div class="note">Saved 11 Oct 2026, 16:40. Nothing else changed.</div></div>
+<div class="card"><div class="tot" style="border:0"><span>Loads with another name</span><b>0</b></div><div class="btn" style="opacity:.45">All loads already carry this name</div></div>
+<div class="card"><div class="step">History of updates</div>
+<table class="tbl"><tr><td>11 Oct 2026 16:40</td><td><span class="old">DROMEX</span> → <span class="nw">DROMEX S.A.R.L.</span></td><td class="n">380</td></tr><tr><td>11 Oct 2026 16:40</td><td><span class="old">DROMEX Asphalt</span> → <span class="nw">DROMEX S.A.R.L.</span></td><td class="n">32</td></tr></table><div class="note">Note: Company renamed to DROMEX S.A.R.L. The history stays even after later updates.</div></div></div></div>
+<div style="max-width:340px"><p class="cap">Audit</p><div class="ask" style="background:#fff;border-color:#e4ded3"><h4 style="color:var(--navy)">Every update is recorded</h4>Date and time, old name, new name, number of loads, your note, and whether the address and details were included. It is part of the backup.</div></div></div>
+
+<div class="stage" data-g="d" hidden><div><p class="cap">Project Totals PDF · Phase A (same for Totals, Load History and Excel)</p>
+<div class="pdfm"><b>BEFORE · each load keeps the name it was issued with</b><div class="bx" style="margin-top:8px"><div><small>SUPPLIER</small><b>Multiple suppliers (2)</b><br><span style="color:#65717d">DROMEX · DROMEX S.A.R.L.</span></div></div>
+<table><tr><th>Load</th><th>Supplier</th><th>Customer</th></tr><tr><td>ASP-00001</td><td class="hi">DROMEX</td><td>Al Amal Contracting</td></tr><tr><td>ASP-00002</td><td class="hi">DROMEX</td><td>Al Amal Contracting</td></tr><tr><td>ASP-00415</td><td>DROMEX S.A.R.L.</td><td>Al Amal Contracting</td></tr></table></div><div style="height:14px"></div>
+<div class="pdfm"><b>AFTER · the current Plant Company name on every row</b><div class="bx" style="margin-top:8px"><div><small>SUPPLIER</small><b>DROMEX S.A.R.L.</b></div></div>
+<table><tr><th>Load</th><th>Supplier</th><th>Customer</th></tr><tr><td>ASP-00001</td><td class="ok">DROMEX S.A.R.L.</td><td>Al Amal Contracting</td></tr><tr><td>ASP-00002</td><td class="ok">DROMEX S.A.R.L.</td><td>Al Amal Contracting</td></tr><tr><td>ASP-00415</td><td class="ok">DROMEX S.A.R.L.</td><td>Al Amal Contracting</td></tr></table></div></div>
+<div style="max-width:360px"><p class="cap">Where Phase A applies</p><div class="ask" style="background:#fff;border-color:#e4ded3"><h4 style="color:var(--navy)">Own loads only</h4><ul style="margin:0 0 0 18px;padding:0"><li>Totals and Project Totals PDFs and the Supplier box.</li><li>Company Totals and Project Totals screens: one row, one name.</li><li>Load History PDF and the Excel loads sheet.</li><li>Outside suppliers always show their own name.</li><li>The Header company picker still changes only the header and signature.</li></ul><p class="small" style="margin:8px 0 0">The load list and detail in the app show the saved name until Phase B updates it. After Phase B both agree.</p></div></div></div>
+
+<div class="stage" data-g="e" hidden><div style="max-width:620px"><div class="ask" style="max-width:none"><h4>Please confirm</h4><b>1.</b> Should Phase B also update address, phone, email, Tax/VAT and receipt footer (the checkbox, off by default)?<br><b>2.</b> Include cancelled loads (my recommendation: yes, so the history reads the same)?</div>
+<div class="card" style="margin-top:12px"><b>Phase A (read-only)</b><ul style="margin:6px 0 0 18px;padding:0"><li>Supplier = the current Plant Company name for own loads, in every PDF, Excel and total.</li><li>If the Plant Company name is empty, the name saved on the load is used.</li><li>No data is written. No migration.</li></ul></div>
+<div class="card"><b>Phase B (writes data, once per click)</b><ul style="margin:6px 0 0 18px;padding:0"><li>Changes only the company name saved on my own loads (and, if ticked, the address, phone, email, Tax/VAT and receipt footer saved on them).</li><li>Preview count, backup reminder, confirmation, optional note.</li><li>One audit entry per old name, kept in the app and in backups. New migration for the history table, additive.</li><li>All or nothing: if anything fails nothing changes.</li></ul></div>
+<div class="card"><b>Not changed by either</b><ul style="margin:6px 0 0 18px;padding:0"><li>Customer names, outside supplier names, load numbers, quantities, prices, payments, signatures, dates.</li><li>The Header company picker, Company setups wording, and the Project Company.</li></ul></div></div></div>
+
+<script>
+const tabs=[...document.querySelectorAll('.tabs button')];
+tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-g]').forEach(g=>g.hidden=g.dataset.g!==b.dataset.t);}));
+</script>
+</body></html>

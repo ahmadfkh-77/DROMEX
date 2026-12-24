@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Supplier Totals - Totals by material (mockup)</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#e8ecf1;margin:0;padding:16px;color:#1F2933;font-size:12px}
+.page{width:620px;background:#fff;margin:0 auto 18px;padding:18px 28px;border:1px solid #c9d2dc}
+.cap{max-width:620px;margin:0 auto 6px;font-weight:700;color:#173F67}
+.bar{display:flex;align-items:baseline;gap:10px;background:#173F67;color:#fff;padding:10px 14px;border-bottom:3px solid #C84B31}
+.bar b{font-size:17px}.bar span.r{margin-left:auto;font-size:13px}
+table{width:100%;border-collapse:collapse;border:1px solid #9FB0C2;border-top:0}
+th{font-size:10.5px;color:#173F67;text-align:left;padding:7px 8px;border-bottom:2px solid #173F67}
+td{padding:7px 8px;border-bottom:1px solid #e1e6ec}
+.n{text-align:right}.sub td{font-weight:700;color:#173F67;letter-spacing:.5px;border-bottom:2px solid #173F67;background:#fff}
+tr:nth-child(even) td{background:#f5f7fa}.sub td{background:#fff!important}
+.note{color:#52606D;font-size:11px;margin:8px 0}
+</style></head><body>
+<div class="cap">Page 2 - the last loads of box 1, then the totals start</div>
+<div class="page">
+<div class="bar"><b>1&nbsp; Ain Qana - Jbaa</b><span>Project</span><span class="r">14 loads · 14 materials</span></div>
+<table><thead><tr><th>Load</th><th>Date, time</th><th>Material</th><th>Driver · truck</th><th>Ticket</th><th class="n">Quantity</th><th>Status</th></tr></thead>
+<tbody><tr><td>SUP-00033</td><td>9 Sep 09:10</td><td>Rock</td><td>Ali · B 884211</td><td>4478</td><td class="n">14 m³</td><td>Active</td></tr>
+<tr><td>SUP-00034</td><td>9 Sep 10:40</td><td>Cement bags</td><td>Supplier delivering</td><td>4480</td><td class="n">200 bag</td><td>Active</td></tr></tbody></table>
+<p class="note">(loads continue to the end of the list)</p></div>
+
+<div class="cap">Page 3 - after the change: the totals are their own table, with only 3 columns</div>
+<div class="page">
+<div class="bar"><b>1&nbsp; Ain Qana - Jbaa</b><span>Project</span><span class="r">14 loads · 14 materials</span></div>
+<table><thead><tr><th style="width:60%">Totals by material</th><th class="n">Loads</th><th class="n">Quantity</th></tr></thead><tbody>
+<tr><td>Base course</td><td class="n">3</td><td class="n">62 t</td></tr>
+<tr><td>Gravel 3/4</td><td class="n">1</td><td class="n">21 t</td></tr>
+<tr><td>Crushed stone 1/2</td><td class="n">1</td><td class="n">20 t</td></tr>
+<tr><td>Sand</td><td class="n">1</td><td class="n">12 m³</td></tr>
+<tr><td>Cement bags</td><td class="n">1</td><td class="n">200 bag</td></tr>
+<tr><td>Rebar 16 mm</td><td class="n">1</td><td class="n">860 kg</td></tr>
+<tr><td>Road marking paint</td><td class="n">1</td><td class="n">120 L</td></tr>
+</tbody></table>
+<p class="note">No Load, Date, Driver · truck, Ticket or Status headings here: a total has no single value for them.</p>
+</div>
+</body></html>

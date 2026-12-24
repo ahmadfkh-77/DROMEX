@@ -1,4 +1,12 @@
+import {formatFuelPriceUsd} from "../../domain/fuel";
+import {useExportHeader} from '../components/useExportHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
+import type {BusinessDocumentRepository} from '../../data/repositories/BusinessDocumentRepository';
+import {deriveInclusion,inclusionLabel,type DocumentLink} from '../../domain/businessDocuments';
+import {loadNumberLabel} from '../../domain/loadNumberSeries';
+import {MAIN_OWN_RECORDS_LABEL} from '../../domain/projectPlace';
+import {completionFileName,completionNotReadyText,completionPlaces,completionReadiness} from '../../domain/projectCompletionScope';
 import { ActivityIndicator, Alert, Animated, Image, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import type { ProjectReportRepository } from '../../data/repositories/ProjectReportRepository';
@@ -15,8 +23,12 @@ import {
 import {describeWallConsumptionQuantity,formatCubicMetres,formatVolumeCalculation,supportsVolumeCalculation,wallConsumptionPurposeLabel,wallMaterialLabels,wallSystemLabels} from '../../domain/walls';
 import {baseStatusLabels} from '../../domain/wallBase';
 import {describeFoundationQuantity,hasLegacyMaterialRecord} from '../../domain/foundations';
-import {describeFoundationSectionPreference,parseFoundationSectionPreference,serializeFoundationSectionPreference,FOUNDATION_SECTION_PREFERENCE_KEY} from '../../domain/reportSectionPreferences';
+import {CONTRACT_SECTION_PREFERENCE_KEY,CONTRACT_WHOLE_PROJECT_PREFERENCE_KEY,WALL_SECTION_PREFERENCE_KEY,describeContractSectionPreference,describeContractWholeProjectPreference,describeFoundationSectionPreference,describeWallSectionPreference,parseFoundationSectionPreference,parseSectionPreference,serializeFoundationSectionPreference,serializeSectionPreference,FOUNDATION_SECTION_PREFERENCE_KEY} from '../../domain/reportSectionPreferences';
+import {contractDailyEmpty,contractDailyHint,contractTrackingLabel,type ContractDayReport} from '../../domain/contractQuantities';
+import { RecordSelect } from '../components/RecordSelect';
 import { SearchableSelect } from '../components/SearchableSelect';
+import type { GroupRecordKind } from '../../domain/directoryGroups';
+import { presenceRecordId } from '../../domain/groupedPicker';
 import {CustomResourcePicker} from '../components/CustomResourcePicker';
 import {SupervisorSignoffPicker} from '../components/SupervisorSignoffPicker';
 import {CollapsibleFilterCard} from '../components/CollapsibleFilterCard';
@@ -32,17 +44,25 @@ import { colors } from '../theme';
 
 const HISTORY_PAGE=20;
 
-export function ReportsScreen({ repository,businessReportRepository,onBack,onOpenPdfSettings,initialBusinessFilters,initialProjectId,initialReportId,startNewReport=false }: { repository: ProjectReportRepository;businessReportRepository:BusinessReportRepository;onOpenPdfSettings:()=>void;onBack: () => void;initialBusinessFilters?:Partial<BusinessReportFilters>;initialProjectId?:string|null;initialReportId?:string|null;startNewReport?:boolean }) {
+export function ReportsScreen({ repository,businessReportRepository,onBack,onOpenPdfSettings,initialBusinessFilters,initialProjectId,initialReportId,startNewReport=false,documents }: { repository: ProjectReportRepository;businessReportRepository:BusinessReportRepository;onOpenPdfSettings:()=>void;onBack: () => void;initialBusinessFilters?:Partial<BusinessReportFilters>;initialProjectId?:string|null;initialReportId?:string|null;startNewReport?:boolean;
+  /** DEC-500. Shows each linked load's document status from the shared links (never printed on the report). */
+  documents?:BusinessDocumentRepository }) {
   const [setup, setSetup] = useState<ProjectReportSetup | null>(null);
   const [setupStatus, setSetupStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [setupError, setSetupError] = useState<string | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const [project, setProject] = useState<ReportProject | null>(null);
+  // Phase 5. The Header company for the Daily Report and Completion PDFs, remembered per project when ticked.
+  const exportHeader = useExportHeader(project?.id);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [reports, setReports] = useState<DailyProjectReport[]>([]);
+  // Step D (D6). On a main project with locations the history lists every location's reports; `reports` stays this project's own.
+  const [familyReports, setFamilyReports] = useState<DailyProjectReport[]>([]);
+  const [placeFilter, setPlaceFilter] = useState('all');
   const [draft, setDraft] = useState<DailyProjectReportDraft | null>(null);
   const [linkedLoads, setLinkedLoads] = useState<LinkedProjectLoad[]>([]);
+  const [loadLinks, setLoadLinks] = useState<Record<string, DocumentLink[]>>({});
   const [linkedQuarryLoads,setLinkedQuarryLoads]=useState<LinkedQuarryLoad[]>([]);
   const [linkedFuelFills,setLinkedFuelFills]=useState<LinkedFuelFill[]>([]);
   const [linkedWasteDumps, setLinkedWasteDumps] = useState<LinkedWasteDump[]>([]);
@@ -53,6 +73,12 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
   // DEC-471. A stored app preference, not a per-report column: the Owner can keep foundation data out
   // of issued exports while that workflow is still being finished. Defaults to included.
   const [includeFoundationSection,setIncludeFoundationSection]=useState(true);
+  // DEC-537. Quantity Target progress as of the work date, read live like every other linked section, and three more stored switches
+  // of the same kind (Wall Construction, Quantity Targets, the whole-project row). All default to included.
+  const [contractProgress,setContractProgress]=useState<ContractDayReport|null>(null);
+  const [includeWallSection,setIncludeWallSection]=useState(true);
+  const [includeContractSection,setIncludeContractSection]=useState(true);
+  const [includeContractWholeProject,setIncludeContractWholeProject]=useState(true);
   const [error, setError] = useState<string | null>(null); const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting,setExporting]=useState<BusinessReportKind|null>(null);
@@ -82,6 +108,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     }
   }, [repository]);
   useEffect(() => { void refreshSetup(); }, [refreshSetup]);
+  const tree=useProjectTree();
   useEffect(()=>{if(!setup||!initialProjectId||initializedProject.current===initialProjectId)return;const selected=setup.projects.find(value=>value.id===initialProjectId);if(!selected)return;initializedProject.current=initialProjectId;setSelectedProjectId(selected.id);setProject(selected);if(startNewReport&&selected.status==='active')void openNewReport(selected);},[initialProjectId,setup,startNewReport]);
   useEffect(() => {
     void businessReportRepository.getReportData().then(data => {
@@ -95,6 +122,8 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     }).catch(()=>setBusinessFilterOptions({customers:[],suppliers:[],items:[]}));
   },[businessReportRepository]);
   useEffect(() => { if (project) void repository.listReports(project.id).then(setReports); }, [project, repository]);
+  const wholeProject = Boolean(project) && tree.hasSubProjects(project!.id);
+  useEffect(() => { setPlaceFilter('all'); if (project && wholeProject) void repository.listReports(project.id, 'family').then(setFamilyReports); else setFamilyReports([]); }, [project, wholeProject, repository, reports]);
   useEffect(()=>{setHistoryVisible(HISTORY_PAGE);setPdfChoiceId(null);},[project?.id]);
   useEffect(()=>{if(!initialReportId||initializedReport.current===initialReportId)return;const report=reports.find(value=>value.id===initialReportId);if(report){initializedReport.current=initialReportId;editReport(report);}},[initialReportId,reports]);
   useEffect(() => {
@@ -102,10 +131,18 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     else setLinkedLoads([]);
   }, [draft?.projectId, draft?.workDate, repository]);
   useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedQuarryLoads(draft.projectId,draft.workDate).then(setLinkedQuarryLoads);else setLinkedQuarryLoads([]);},[draft?.projectId,draft?.workDate,repository]);
+  // DEC-500. Document status of each linked load, read from the shared links; shown in the editor only.
+  useEffect(()=>{if(!documents)return;const keys=[...linkedLoads.map(load=>`company_load:${load.id}`),...linkedQuarryLoads.map(load=>`supplier_load:${load.id}`)];if(!keys.length){setLoadLinks({});return;}let active=true;documents.inclusionFor(keys).then(found=>{if(active)setLoadLinks(found);}).catch(()=>{});return()=>{active=false;};},[documents,linkedLoads,linkedQuarryLoads]);
   useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedFuelFills(draft.projectId,draft.workDate).then(setLinkedFuelFills);else setLinkedFuelFills([]);},[draft?.projectId,draft?.workDate,repository]);
   useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedWallWork(draft.projectId,draft.workDate).then(setLinkedWallWork);else setLinkedWallWork([]);},[draft?.projectId,draft?.workDate,repository]);
   useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedFoundationActivity(draft.projectId,draft.workDate).then(setLinkedFoundationActivity);else setLinkedFoundationActivity([]);},[draft?.projectId,draft?.workDate,repository]);
   useEffect(()=>{void Storage.getItem(FOUNDATION_SECTION_PREFERENCE_KEY).then(value=>setIncludeFoundationSection(parseFoundationSectionPreference(value))).catch(()=>setIncludeFoundationSection(true));},[]);
+  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedContractProgress(draft.projectId,draft.workDate).then(setContractProgress).catch(()=>setContractProgress(null));else setContractProgress(null);},[draft?.projectId,draft?.workDate,repository]);
+  useEffect(()=>{
+    void Storage.getItem(WALL_SECTION_PREFERENCE_KEY).then(value=>setIncludeWallSection(parseSectionPreference(value))).catch(()=>setIncludeWallSection(true));
+    void Storage.getItem(CONTRACT_SECTION_PREFERENCE_KEY).then(value=>setIncludeContractSection(parseSectionPreference(value))).catch(()=>setIncludeContractSection(true));
+    void Storage.getItem(CONTRACT_WHOLE_PROJECT_PREFERENCE_KEY).then(value=>setIncludeContractWholeProject(parseSectionPreference(value))).catch(()=>setIncludeContractWholeProject(true));
+  },[]);
   useEffect(() => {
     if (draft?.projectId && draft.workDate) void repository.listLinkedWasteDumps(draft.projectId, draft.workDate).then(setLinkedWasteDumps);
     else setLinkedWasteDumps([]);
@@ -118,6 +155,8 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
 
   async function openNewReport(selectedProject: ReportProject) {
     setError(null); setMessage(null);
+    // DEC-585. A main project with sub-projects opens its history only; each location has its own report.
+    if(tree.needsSubProject(selectedProject.id))return;
     // DEC-417: a new report inherits the project's current agency as a snapshot, taken once, right
     // now. Not gated on showConsultingAgency -- the switch itself still defaults to Off; inheriting
     // a name never turns the header on by itself.
@@ -136,6 +175,13 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     }
   }
 
+  // Step D (D6). A report of another place opens in that place, exactly as picking it in the project box does.
+  function openFromHistory(report: DailyProjectReport) {
+    if (!project || report.projectId === project.id) { editReport(report); return; }
+    const next = setup?.projects.find((value) => value.id === report.projectId);
+    if (!next) { setError('This report belongs to a project that is no longer available here.'); return; }
+    setReports([]); setMessage(null); setError(null); setProject(next); editReport(report);
+  }
   function editReport(report: DailyProjectReport) {
     const { createdAt: _createdAt, updatedAt: _updatedAt, ...editable } = report;
     setError(null); setMessage(null); setDraft(editable);
@@ -152,23 +198,52 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save the report.'); }
     finally { setBusy(false); }
   }
+  /** The company a report PDF prints: the chosen Header company's name, logo and contact details; the ministry, agency and custom headers of the report stay as set in PDF Settings. */
+  async function reportCompany() {
+    const chosen = await exportHeader.resolve();
+    return chosen ? { ...setup!.company, name: chosen.list.companyName, logoUri: chosen.list.logoUri, address: chosen.header.address, phone: chosen.header.phone, email: chosen.header.email } : setup!.company;
+  }
+  /** DEC-537. Stores one of the three issued-output switches; the on-screen sections are never hidden by them. */
+  function toggleSectionPreference(kind:SectionPreferenceKind,value:boolean){
+    const [setter,key]=kind==='wall'?[setIncludeWallSection,WALL_SECTION_PREFERENCE_KEY]:kind==='contract'?[setIncludeContractSection,CONTRACT_SECTION_PREFERENCE_KEY]:[setIncludeContractWholeProject,CONTRACT_WHOLE_PROJECT_PREFERENCE_KEY];
+    setter(value);void Storage.setItem(key,serializeSectionPreference(value));
+  }
   async function shareReport(report: DailyProjectReport,includePrices=false) {
-    if (!project) return; setBusy(true); setError(null); setMessage(null);
-    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity] = await Promise.all([repository.listLinkedLoads(project.id, report.workDate),repository.listLinkedQuarryLoads(project.id,report.workDate),repository.listLinkedWasteDumps(project.id, report.workDate),repository.listLinkedFuelFills(project.id,report.workDate),repository.listLinkedWallWork(project.id,report.workDate),repository.listLinkedFoundationActivity(project.id,report.workDate)]); await exportAndShareProjectReport(report, project, loads, quarry, waste, fuel, setup!.company,includePrices,wallWork,includeFoundationSection?foundationActivity:[]); setMessage(includePrices?'PDF with prices created.':'PDF without prices created.'); setPdfChoiceId(null); }
+    if (!project) return;
+    // Step D (D6). A report of another place exports with its own project, never the main project's.
+    const owner = (setup?.projects.find((value) => value.id === report.projectId) ?? project)!;
+    setBusy(true); setError(null); setMessage(null);
+    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareProjectReport(report, owner, loads, quarry, waste, fuel, await reportCompany(),includePrices,wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(includePrices?'PDF with prices created.':'PDF without prices created.'); setPdfChoiceId(null); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not export project report.'); }
     finally { setBusy(false); }
   }
   async function shareReportExcel(report: DailyProjectReport) {
-    if (!project || !setup) return;if(dailyExportingId){exportController.current?.abort();setExportProgress(current=>current?{...current,message:'Cancelling and removing incomplete output'}:current);return;}const controller=new AbortController();exportController.current=controller;setDailyExportingId(report.id);setExportProgress({stage:'preparing',completed:0,total:Math.max(1,report.photos.length),percent:1,message:'Preparing daily report'});setBusy(true); setError(null); setMessage(null);
-    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity] = await Promise.all([repository.listLinkedLoads(project.id, report.workDate),repository.listLinkedQuarryLoads(project.id,report.workDate),repository.listLinkedWasteDumps(project.id, report.workDate),repository.listLinkedFuelFills(project.id,report.workDate),repository.listLinkedWallWork(project.id,report.workDate),repository.listLinkedFoundationActivity(project.id,report.workDate)]); await exportAndShareDailyReportWorkbook(report, project, loads, quarry, waste, fuel, setup.company,{locale:workbookLocale,signal:controller.signal,onProgress:setExportProgress},wallWork,includeFoundationSection?foundationActivity:[]); setMessage(`Daily report Excel created in ${workbookLocale==='ar'?'Arabic RTL':'English LTR'}.`); }
+    if (!project || !setup) return;
+    // Step D (D6). A report of another place exports with its own project, never the main project's.
+    const owner = (setup?.projects.find((value) => value.id === report.projectId) ?? project)!;
+    if(dailyExportingId){exportController.current?.abort();setExportProgress(current=>current?{...current,message:'Cancelling and removing incomplete output'}:current);return;}const controller=new AbortController();exportController.current=controller;setDailyExportingId(report.id);setExportProgress({stage:'preparing',completed:0,total:Math.max(1,report.photos.length),percent:1,message:'Preparing daily report'});setBusy(true); setError(null); setMessage(null);
+    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareDailyReportWorkbook(report, owner, loads, quarry, waste, fuel, setup.company,{locale:workbookLocale,signal:controller.signal,onProgress:setExportProgress},wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(`Daily report Excel created in ${workbookLocale==='ar'?'Arabic RTL':'English LTR'}.`); }
     catch (cause) { if(cause instanceof Error&&cause.name==='AbortError')setMessage('Daily report Excel export cancelled. No incomplete workbook was kept.');else setError(cause instanceof Error ? cause.message : 'Could not export the daily report Excel workbook.'); }
     finally { if(exportController.current===controller)exportController.current=null;setDailyExportingId(null);setExportProgress(null);setBusy(false); }
   }
   async function shareCompletion() {
-    if (!project || project.status !== 'completed') return; setBusy(true); setError(null); setMessage(null);
+    if (!project) return;
+    // Step D. A main project with locations prints the whole project, once the main project and every location are completed.
+    // The project list names a location "Main · Location"; the PDF and its file name use the bare location name, as the screen does.
+    const bare = (value: { id: string; name: string; status: 'active' | 'completed' }) => ({ id: value.id, status: value.status, name: tree.byId.get(value.id)?.name ?? value.name });
+    const locations = tree.hasSubProjects(project.id) ? setup?.projects.filter(value => value.id !== project.id && tree.mainIdOf(value.id) === project.id).map(bare) ?? [] : [];
+    const whole = locations.length > 0;
+    if (whole ? !completionReadiness(project, locations).ready : project.status !== 'completed') return;
+    setBusy(true); setError(null); setMessage(null);
     try {
-      const [allReports, loads, waste] = await Promise.all([repository.listReports(project.id), repository.listProjectLoads(project.id), repository.listProjectWasteDumps(project.id)]);
-      await exportAndShareProjectCompletion(project, allReports, loads, waste, setup!.company);
+      const scope = whole ? 'family' as const : 'own' as const;
+      const [allReports, loads, waste, contractFinal] = await Promise.all([repository.listReports(project.id, scope), repository.listProjectLoads(project.id, scope), repository.listProjectWasteDumps(project.id, scope), repository.listProjectContractFinal(project.id)]);
+      // DEC-599. A whole project prints every location's targets in the D5 groups, not only the main project's own.
+      const contractWhole = whole && includeContractSection ? await repository.listProjectContractWhole(project.id) : null;
+      const mainId = tree.mainIdOf(project.id), mainName = mainId !== project.id ? tree.byId.get(mainId)?.name ?? null : null;
+      const places = whole ? completionPlaces(project.id, MAIN_OWN_RECORDS_LABEL, [...locations].sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1).map(value => ({ id: value.id, name: value.name })), [...allReports, ...loads, ...waste].some(value => value.projectId === project.id)) : undefined;
+      const fileName = whole ? completionFileName(project, { kind: 'whole' }) : mainName ? completionFileName({ name: tree.byId.get(project.id)?.name ?? project.name }, { kind: 'location', mainName }) : undefined;
+      await exportAndShareProjectCompletion(project, allReports, loads, waste, await reportCompany(), { report: includeContractSection ? contractFinal : null, includeWholeProject: includeContractWholeProject, whole: contractWhole }, { places, fileName });
       setMessage('Completed project PDF created and ready to share.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not export the completed project report.'); }
     finally { setBusy(false); }
@@ -177,24 +252,33 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
 
   if (setupStatus === 'error') return <ScrollView contentContainerStyle={styles.content}><Header eyebrow="OPERATIONS" title="Reports" onBack={onBack}/><View style={styles.errorState}><Text style={styles.errorStateTitle}>Could not load reports</Text><Text style={styles.errorStateText}>{setupError}</Text><TouchableOpacity style={styles.retryButton} onPress={()=>void refreshSetup()} accessibilityRole="button"><Text style={styles.retryButtonText}>Retry</Text></TouchableOpacity></View></ScrollView>;
   if (!setup) return <ScrollView contentContainerStyle={styles.content}><Header eyebrow="OPERATIONS" title="Reports" onBack={onBack}/><View style={styles.centerState}><ActivityIndicator size="large" color={colors.brand}/><Text style={styles.helper}>Loading reports…</Text></View></ScrollView>;
-  if (draft && project) return <DailyReportEditor setup={setup} project={project} draft={draft} onOpenPdfSettings={onOpenPdfSettings} reports={reports} linkedLoads={linkedLoads} linkedQuarryLoads={linkedQuarryLoads} linkedFuelFills={linkedFuelFills} linkedWasteDumps={linkedWasteDumps} linkedWallWork={linkedWallWork} linkedFoundationActivity={linkedFoundationActivity} includeFoundationSection={includeFoundationSection} onToggleFoundationSection={value=>{setIncludeFoundationSection(value);void Storage.setItem(FOUNDATION_SECTION_PREFERENCE_KEY,serializeFoundationSectionPreference(value));}} busy={busy} error={error} reducedMotion={reducedMotion} onChange={setDraft} onSave={() => void save()} onBack={() => setDraft(null)} onOpenReport={editReport}/>;
+  if (draft && project) return <DailyReportEditor setup={setup} project={project} draft={draft} onOpenPdfSettings={onOpenPdfSettings} reports={reports} loadLinks={loadLinks} linkedLoads={linkedLoads} linkedQuarryLoads={linkedQuarryLoads} linkedFuelFills={linkedFuelFills} linkedWasteDumps={linkedWasteDumps} linkedWallWork={linkedWallWork} linkedFoundationActivity={linkedFoundationActivity} includeFoundationSection={includeFoundationSection} onToggleFoundationSection={value=>{setIncludeFoundationSection(value);void Storage.setItem(FOUNDATION_SECTION_PREFERENCE_KEY,serializeFoundationSectionPreference(value));}} contractProgress={contractProgress} includeWallSection={includeWallSection} includeContractSection={includeContractSection} includeContractWholeProject={includeContractWholeProject} onToggleSectionPreference={toggleSectionPreference} busy={busy} error={error} reducedMotion={reducedMotion} onChange={setDraft} onSave={() => void save()} onBack={() => setDraft(null)} onOpenReport={editReport}/>;
   if (project) {
-    const visibleReports=reports.slice(0,historyVisible);
-    const remaining=reports.length-visibleReports.length;
+    const familyId=tree.mainIdOf(project.id),inFamily=tree.hasSubProjects(familyId),needsSub=tree.needsSubProject(project.id);
+    const wholeLocations=wholeProject?setup.projects.filter(value=>value.id!==project.id&&tree.mainIdOf(value.id)===project.id).map(value=>({status:value.status,name:tree.byId.get(value.id)?.name??value.name})):[],wholeReady=completionReadiness(project,wholeLocations);
+    const placeName=(id:string)=>id===project.id?MAIN_OWN_RECORDS_LABEL:tree.byId.get(id)?.name??'';
+    const places=wholeProject?[...[...tree.byId.values()].filter(value=>value.parentProjectId===project.id).map(value=>value.id).sort((a,b)=>placeName(a).toLowerCase()<placeName(b).toLowerCase()?-1:1),...(familyReports.some(value=>value.projectId===project.id)?[project.id]:[])]:[];
+    const listed=wholeProject?familyReports.filter(value=>placeFilter==='all'||value.projectId===placeFilter):reports;
+    const visibleReports=listed.slice(0,historyVisible);
+    const remaining=listed.length-visibleReports.length;
     return (
     <ScrollView contentContainerStyle={styles.content}>
       <Header eyebrow="PROJECT REPORTS" title={project.name} onBack={() => { setProject(null); setReports([]); setMessage(null); }} />
-      <IdentityCard project={project} subtitle={`${reports.length} report${reports.length===1?'':'s'} on file`}/>
+      <IdentityCard project={project} subtitle={`${listed.length} report${listed.length===1?'':'s'} on file`}/>
       <WorkbookLanguagePicker locale={workbookLocale} onChange={setWorkbookLocale}/>
+      {inFamily?<ProjectPicker previousId={familyId} label="Project" options={setup.projects.filter(value=>tree.mainIdOf(value.id)===familyId).map(value=>({id:value.id,label:value.id===familyId?`${value.name} · all locations`:value.name,detail:`${value.customerName} · ${value.status}`}))} selectedId={project.id} onSelect={id=>{const next=setup.projects.find(value=>value.id===id);if(next&&next.id!==project.id){setReports([]);setMessage(null);setError(null);setProject(next);}}}/>:null}
       {error ? <Text style={styles.error}>{error}</Text> : null}{message ? <Text style={styles.success}>{message}</Text> : null}
-      {project.status === 'active' ? <TouchableOpacity style={styles.primary} onPress={() => void openNewReport(project)} accessibilityRole="button"><Text style={styles.primaryText}>Make Daily Report</Text><Text style={styles.primaryHint}>The project is selected automatically · draft autosaves locally</Text></TouchableOpacity> : <><Text style={styles.notice}>This project is completed. Its reports remain available, but a new report cannot be created until the project is reactivated.</Text><TouchableOpacity style={styles.completionExport} disabled={busy} onPress={()=>void shareCompletion()} accessibilityRole="button"><Text style={styles.completionExportTitle}>{busy?'Creating final PDF…':'Create Full Project PDF'}</Text><Text style={styles.completionExportHint}>Start-to-finish summary, daily timeline, loads, waste, working time, issues, people, equipment, and photos</Text></TouchableOpacity></>}
-      <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Report history</Text><Text style={styles.historyCount}>{reports.length}</Text></View>
+      {needsSub&&project.status === 'active'?<Text style={styles.helper}>{SUB_PROJECT_ISSUE}</Text>:null}
+      {project.status === 'active' && !needsSub ? <TouchableOpacity style={styles.primary} onPress={() => void openNewReport(project)} accessibilityRole="button"><Text style={styles.primaryText}>Make Daily Report</Text><Text style={styles.primaryHint}>The project is selected automatically · draft autosaves locally</Text></TouchableOpacity> : null}{project.status === 'completed' || wholeProject ? <>{project.status === 'completed' ? <Text style={styles.notice}>This project is completed. Its reports remain available, but a new report cannot be created until the project is reactivated.</Text> : null}{wholeProject ? <Text style={wholeReady.ready ? styles.helper : styles.notice}>{wholeReady.ready ? `All ${wholeLocations.length} location${wholeLocations.length === 1 ? '' : 's'} and the main project are completed.` : completionNotReadyText(wholeReady.waiting)}</Text> : null}{exportHeader.picker}<SectionSwitch value={includeContractSection} onChange={value=>toggleSectionPreference('contract',value)} label="Include Quantity Targets" hint={describeContractSectionPreference(includeContractSection)}/><SectionSwitch value={includeContractWholeProject} disabled={!includeContractSection} onChange={value=>toggleSectionPreference('contractWhole',value)} label="Include whole-project completion" hint={describeContractWholeProjectPreference(includeContractWholeProject)}/><TouchableOpacity style={[styles.completionExport, wholeProject && !wholeReady.ready && {opacity:.45}]} disabled={busy || (wholeProject && !wholeReady.ready)} onPress={()=>void shareCompletion()} accessibilityRole="button" accessibilityState={{disabled: busy || (wholeProject && !wholeReady.ready)}}><Text style={styles.completionExportTitle}>{busy?'Creating final PDF…':'Create Full Project PDF'}</Text><Text style={styles.completionExportHint}>{wholeProject ? 'Whole project: every location in one report, with the location on every day, load and dump' : 'Start-to-finish summary, daily timeline, loads, waste, working time, issues, people, equipment, and photos'}</Text></TouchableOpacity></> : null}
+      <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Report history</Text><Text style={styles.historyCount}>{listed.length}</Text></View>
+      {wholeProject?<View style={styles.placeChips}>{[{id:'all',label:'All locations'},...places.map(id=>({id,label:placeName(id)}))].map(chip=><TouchableOpacity key={chip.id} style={[styles.placeChip,placeFilter===chip.id&&styles.placeChipOn]} onPress={()=>{setPlaceFilter(chip.id);setHistoryVisible(HISTORY_PAGE);}} accessibilityRole="button" accessibilityState={{selected:placeFilter===chip.id}}><Text style={[styles.placeChipText,placeFilter===chip.id&&styles.placeChipTextOn]}>{chip.label}</Text></TouchableOpacity>)}</View>:null}
       {visibleReports.length ? <>{visibleReports.map((report) => {
         const exportingThis=dailyExportingId===report.id;
         const choosingPdf=pdfChoiceId===report.id;
         return <View key={report.id} style={styles.reportCard}>
-          <TouchableOpacity onPress={() => editReport(report)} disabled={busy} accessibilityRole="button">
+          <TouchableOpacity onPress={() => openFromHistory(report)} disabled={busy} accessibilityRole="button">
             <View style={styles.reportCardHeader}><Text style={styles.reportCardTitle}>{report.workDate}</Text><Text style={styles.openText}>Open</Text></View>
+            {wholeProject?<Text style={styles.reportPlace}>{placeName(report.projectId)}</Text>:null}
             <Text style={styles.reportDescription} numberOfLines={3}>{report.workDescription||'No work description recorded'}</Text>
             <View style={styles.reportCounts}><Text style={styles.reportCountText}>{report.workers.length} workers</Text><Text style={styles.reportCountText}>{report.drivers.length} drivers</Text><Text style={styles.reportCountText}>{(report.operators??[]).length} operators</Text><Text style={styles.reportCountText}>{report.materials.length} materials</Text><Text style={styles.reportCountText}>{report.photos.length} photos</Text></View>
             <Text style={styles.helper}>Saved {new Date(report.updatedAt).toLocaleString()}</Text>
@@ -209,6 +293,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
             <PdfChoiceCard label="No Prices" recommended selected={!pdfChoicePrices} onPress={()=>setPdfChoicePrices(false)}/>
             <PdfChoiceCard label="With Prices" selected={pdfChoicePrices} onPress={()=>setPdfChoicePrices(true)}/>
             <Text style={styles.pdfChoiceExplain}>No Prices removes prices, VAT, and financial totals from the generated document only. Stored records are not changed.</Text>
+            {exportHeader.picker}
             <TouchableOpacity style={styles.pdfChoiceConfirm} disabled={busy} onPress={()=>void shareReport(report,pdfChoicePrices)} accessibilityRole="button"><Text style={styles.pdfChoiceConfirmText}>{busy?'Creating…':`Generate ${pdfChoicePrices?'With':'No'} Prices PDF`}</Text></TouchableOpacity>
           </View>:null}
         </View>;
@@ -227,7 +312,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
       <View style={styles.projectSelector}>
         <View style={styles.projectSelectorHeader}><View style={styles.projectSelectorCopy}><Text style={styles.projectSelectorEyebrow}>PROJECT ACCESS</Text><Text style={styles.projectSelectorTitle}>Select a project</Text><Text style={styles.projectSelectorHint}>Search once, then open its complete daily-report history.</Text></View><DoubleDiagonalMark contrast /></View>
         <View style={styles.projectSelectorBody}>
-        <SearchableSelect
+        <ProjectPicker
           label="Project *"
           options={setup.projects.map((value) => ({ id: value.id, label: value.name, detail: `${value.customerName} · ${value.status}` }))}
           selectedId={selectedProjectId}
@@ -289,7 +374,22 @@ function summarizePpe(safetyPeople:{name:string;type:SafetyParticipantType;label
   return {compliant,missing,notChecked,total:safetyPeople.length};
 }
 
-function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linkedQuarryLoads, linkedFuelFills, linkedWasteDumps, linkedWallWork, linkedFoundationActivity, includeFoundationSection, onToggleFoundationSection, busy, error, reducedMotion, onChange, onSave, onBack, onOpenReport, onOpenPdfSettings }: { onOpenPdfSettings:()=>void; linkedWallWork:LinkedWallWork[]; linkedFoundationActivity:LinkedFoundationActivity[]; includeFoundationSection:boolean; onToggleFoundationSection:(value:boolean)=>void; setup: ProjectReportSetup; project: ReportProject; draft: DailyProjectReportDraft; reports:DailyProjectReport[]; linkedLoads: LinkedProjectLoad[]; linkedQuarryLoads:LinkedQuarryLoad[]; linkedFuelFills:LinkedFuelFill[]; linkedWasteDumps: LinkedWasteDump[]; busy: boolean; error: string | null; reducedMotion:boolean; onChange: (draft: DailyProjectReportDraft) => void; onSave: () => void; onBack: () => void; onOpenReport:(report:DailyProjectReport)=>void }) {
+type SectionPreferenceKind='wall'|'contract'|'contractWhole';
+const targetQty=(value:number)=>String(Number(value.toFixed(3)));
+
+/** DEC-537. The include checkbox of a Daily Report section, drawn like the Foundation Construction one. */
+function SectionSwitch({value,onChange,label,hint,disabled=false}:{value:boolean;onChange:(value:boolean)=>void;label:string;hint:string;disabled?:boolean}){
+  return <TouchableOpacity style={[styles.foundationToggle,disabled&&{opacity:.5}]} onPress={()=>onChange(!value)} disabled={disabled}
+    accessibilityRole="switch" accessibilityState={{checked:value,disabled}} accessibilityLabel={label}>
+    <View style={[styles.foundationToggleBox,value&&styles.foundationToggleBoxOn]}>{value?<Text style={styles.foundationToggleMark}>✓</Text>:null}</View>
+    <View style={styles.flex}>
+      <Text style={styles.foundationToggleLabel}>{label}</Text>
+      <Text style={styles.foundationToggleHint}>{hint}</Text>
+    </View>
+  </TouchableOpacity>;
+}
+
+function DailyReportEditor({ setup, project, draft, reports, loadLinks={}, linkedLoads, linkedQuarryLoads, linkedFuelFills, linkedWasteDumps, linkedWallWork, linkedFoundationActivity, includeFoundationSection, onToggleFoundationSection, contractProgress, includeWallSection, includeContractSection, includeContractWholeProject, onToggleSectionPreference, busy, error, reducedMotion, onChange, onSave, onBack, onOpenReport, onOpenPdfSettings }: { contractProgress:ContractDayReport|null; includeWallSection:boolean; includeContractSection:boolean; includeContractWholeProject:boolean; onToggleSectionPreference:(kind:SectionPreferenceKind,value:boolean)=>void; loadLinks?:Record<string,DocumentLink[]>; onOpenPdfSettings:()=>void; linkedWallWork:LinkedWallWork[]; linkedFoundationActivity:LinkedFoundationActivity[]; includeFoundationSection:boolean; onToggleFoundationSection:(value:boolean)=>void; setup: ProjectReportSetup; project: ReportProject; draft: DailyProjectReportDraft; reports:DailyProjectReport[]; linkedLoads: LinkedProjectLoad[]; linkedQuarryLoads:LinkedQuarryLoad[]; linkedFuelFills:LinkedFuelFill[]; linkedWasteDumps: LinkedWasteDump[]; busy: boolean; error: string | null; reducedMotion:boolean; onChange: (draft: DailyProjectReportDraft) => void; onSave: () => void; onBack: () => void; onOpenReport:(report:DailyProjectReport)=>void }) {
   const [materialItemId, setMaterialItemId] = useState(''); const [materialUnitId, setMaterialUnitId] = useState('');
   const [materialQuantity, setMaterialQuantity] = useState(''); const [materialMovement, setMaterialMovement] = useState<'used' | 'transported'>('used');
   const [mediaError,setMediaError]=useState<string|null>(null);
@@ -313,7 +413,7 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
   const notesFilledCount=[draft.notes,draft.problemsDelaysIncidents,draft.weatherSiteConditions,draft.nextWorkPlanned].filter(value=>value.trim()).length;
   const loadsCount=linkedLoads.length+linkedQuarryLoads.length;
   const wallRecordCount=linkedWallWork.reduce((sum,wall)=>sum+wall.entries.length,0);
-  const sectionsWithEntries=[Boolean(draft.workDescription.trim()),peopleCount>0,ppeSummary.compliant+ppeSummary.missing>0,draft.materials.length>0,loadsCount>0,linkedFuelFills.length>0,linkedWasteDumps.length>0,wallRecordCount>0,linkedFoundationActivity.length>0,notesFilledCount>0,draft.photos.length>0,minutes!=null].filter(Boolean).length;
+  const sectionsWithEntries=[Boolean(draft.workDescription.trim()),peopleCount>0,ppeSummary.compliant+ppeSummary.missing>0,draft.materials.length>0,loadsCount>0,Boolean(contractProgress?.targets.length),linkedFuelFills.length>0,linkedWasteDumps.length>0,wallRecordCount>0,linkedFoundationActivity.length>0,notesFilledCount>0,draft.photos.length>0,minutes!=null].filter(Boolean).length;
   const ppeBadge=ppeSummary.total===0?'No entries':ppeSummary.missing>0?`${ppeSummary.missing} missing PPE`:ppeSummary.notChecked===ppeSummary.total?'Not checked':ppeSummary.compliant===ppeSummary.total?`${ppeSummary.compliant} compliant`:`${ppeSummary.compliant} compliant · ${ppeSummary.notChecked} not checked`;
   const signoffState=useMemo(()=>consultantSignoffState(draft),[draft]);
   const hasConsultantData=Boolean(draft.consultantName.trim())||draft.consultantSignaturePaths.length>0;
@@ -336,7 +436,7 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Header eyebrow="DAILY REPORT" title={project.name} onBack={onBack} />
       <IdentityCard project={project} workDate={draft.workDate}/>
-      <View style={styles.progressStrip}><Text style={styles.progressStripText}>Sections with entries: <Text style={styles.progressStripNumber}>{sectionsWithEntries}</Text> of 12</Text></View>
+      <View style={styles.progressStrip}><Text style={styles.progressStripText}>Sections with entries: <Text style={styles.progressStripNumber}>{sectionsWithEntries}</Text> of 13</Text></View>
       {duplicateReport?<View style={styles.duplicateWarning}><Text style={styles.duplicateWarningTitle}>A report already exists for {draft.workDate}</Text><Text style={styles.duplicateWarningText}>Saving will not create a second report for this project and date — the repository keeps one report per day. Open the existing report instead to continue editing it.</Text><TouchableOpacity style={styles.duplicateWarningButton} onPress={()=>onOpenReport(duplicateReport)} accessibilityRole="button"><Text style={styles.duplicateWarningButtonText}>Open Existing Report</Text></TouchableOpacity></View>:null}
       {error ? <View style={styles.errorBox}>{error.split('\n').map((line,index)=><Text key={index} style={styles.errorLine}>{line}</Text>)}</View> : null}
 
@@ -347,11 +447,11 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
 
       <LedgerSection number="02" title="People and Equipment" badge={peopleCount>0?`${peopleCount} present`:'No entries'} open={openSections.has('people')} onToggle={()=>toggleSection('people')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Choose saved records from a dropdown or type names and plates manually. Both methods can be combined; all fields are optional.</Text>
-        <PresenceField label="Workers" options={setup.presenceOptions.workers} values={draft.workers} onChange={(value) => update('workers', value)} />
-        <PresenceField label="Drivers" options={setup.presenceOptions.drivers} values={draft.drivers} onChange={(value) => update('drivers', value)} />
-        <PresenceField label="Operators" options={setup.presenceOptions.operators} values={draft.operators??[]} onChange={(value) => update('operators', value)} />
-        <PresenceField label="Truck plates" options={setup.presenceOptions.truckPlates} values={draft.truckPlates} onChange={(value) => update('truckPlates', value)} />
-        <PresenceField label="Machines" options={setup.presenceOptions.machines} values={draft.machines} onChange={(value) => update('machines', value)} />
+        <PresenceField label="Workers" options={setup.presenceOptions.workers} kind="person" values={draft.workers} onChange={(value) => update('workers', value)} />
+        <PresenceField label="Drivers" options={setup.presenceOptions.drivers} kind="person" values={draft.drivers} onChange={(value) => update('drivers', value)} />
+        <PresenceField label="Operators" options={setup.presenceOptions.operators} kind="person" values={draft.operators??[]} onChange={(value) => update('operators', value)} />
+        <PresenceField label="Truck plates" options={setup.presenceOptions.truckPlates} kind="truck" values={draft.truckPlates} onChange={(value) => update('truckPlates', value)} />
+        <PresenceField label="Machines" options={setup.presenceOptions.machines} kind="machine" values={draft.machines} onChange={(value) => update('machines', value)} />
         <Text style={styles.sectionHint}>Additional resources from your own directories. Each choice is saved into this report as it reads today.</Text>
         <CustomResourcePicker options={setup.customDirectories} value={draft.customResources??[]} onChange={(value) => update('customResources', value)} />
       </LedgerSection>
@@ -374,26 +474,51 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
       <LedgerSection number="05" title="Loads Delivered" badge={loadsCount?`${loadsCount} load${loadsCount===1?'':'s'}`:'No loads'} open={openSections.has('loads')} onToggle={()=>toggleSection('loads')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Automatically linked, read-only deliveries for this project and work date.</Text>
         <View style={styles.sourceGroupHeading}><View style={[styles.sourceDot,styles.sourceDotCompany]}/><Text style={styles.sourceGroupTitle}>DROMEX / Company Loads · {linkedLoads.length}</Text></View>
-        {linkedLoads.length ? linkedLoads.map((load) => <LoadRow key={load.id} source="company" name={load.itemName} quantity={load.quantity} unit={load.unitSymbol} reference={load.transactionNumber} driver={load.driverName} truck={load.truckPlate} total={load.finalTotalUsd}/>) : <Text style={styles.helper}>No matching receipt loads for this date.</Text>}
+        {linkedLoads.length ? linkedLoads.map((load) => <LoadRow key={load.id} source="company" name={load.itemName} quantity={load.quantity} unit={load.unitSymbol} reference={`${loadNumberLabel(load.loadNumber)} · Transaction ${load.transactionNumber}`} driver={load.driverName} truck={load.truckPlate} total={load.finalTotalUsd} status={loadLinks[`company_load:${load.id}`]?inclusionLabel(deriveInclusion(loadLinks[`company_load:${load.id}`]!)):undefined}/>) : <Text style={styles.helper}>No matching receipt loads for this date.</Text>}
         <View style={styles.sourceGroupHeading}><View style={[styles.sourceDot,styles.sourceDotSupplier]}/><Text style={styles.sourceGroupTitle}>Supplier Loads · {linkedQuarryLoads.length}</Text></View>
-        {linkedQuarryLoads.length?linkedQuarryLoads.map(load=><LoadRow key={load.id} source="supplier" name={load.itemName} quantity={load.quantity} unit={load.unitSymbol} reference={`${load.purchaseNumber} · ${load.supplierName}`} deliveryLabel={load.deliveryLabel} truck={load.truckPlate??undefined} time={new Date(load.confirmedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} ticket={load.supplierTicketNumber??undefined} notes={load.notes??undefined} total={load.finalTotalUsd}/>):<Text style={styles.helper}>No active supplier loads linked to this project and date.</Text>}
+        {linkedQuarryLoads.length?linkedQuarryLoads.map(load=><LoadRow key={load.id} status={loadLinks[`supplier_load:${load.id}`]?inclusionLabel(deriveInclusion(loadLinks[`supplier_load:${load.id}`]!)):undefined} source="supplier" name={load.itemName} quantity={load.quantity} unit={load.unitSymbol} reference={`${load.purchaseNumber} · ${load.supplierName}`} deliveryLabel={load.deliveryLabel} truck={load.truckPlate??undefined} time={new Date(load.confirmedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} ticket={load.supplierTicketNumber??undefined} notes={load.notes??undefined} total={load.finalTotalUsd}/>):<Text style={styles.helper}>No active supplier loads linked to this project and date.</Text>}
       </LedgerSection>
 
-      <LedgerSection number="06" title="Fuel Used" badge={linkedFuelFills.length?`${linkedFuelFills.length} fill${linkedFuelFills.length===1?'':'s'}`:'No fills'} open={openSections.has('fuel')} onToggle={()=>toggleSection('fuel')} reducedMotion={reducedMotion}>
+      {/* DEC-537. Quantity Targets: read-only progress as of this work date, with the two stored switches for issued output. */}
+      <LedgerSection number="06" title="Quantity Targets" badge={contractProgress?.summary.itemCount?(contractProgress.targets.length?`${contractProgress.targets.length} target${contractProgress.targets.length===1?'':'s'}`:'No targets today'):'No targets'} open={openSections.has('contracts')} onToggle={()=>toggleSection('contracts')} reducedMotion={reducedMotion}>
+        <Text style={styles.sectionHint}>{contractDailyHint(contractProgress?.hasLinkedManual)}</Text>
+        <SectionSwitch value={includeContractSection} onChange={value=>onToggleSectionPreference('contract',value)} label="Include in PDF and Excel exports" hint={describeContractSectionPreference(includeContractSection)}/>
+        <SectionSwitch value={includeContractWholeProject} disabled={!includeContractSection} onChange={value=>onToggleSectionPreference('contractWhole',value)} label="Include whole-project completion" hint={describeContractWholeProjectPreference(includeContractWholeProject)}/>
+        {contractProgress?.summary.itemCount?<>
+          {contractProgress.targets.length?contractProgress.targets.map(target=>{
+            const {item,usage}=target;const tone=usage.warning==='over'?colors.danger:usage.warning==='near'?colors.warning:colors.brand;
+            return <View key={item.id} style={styles.recordRow}>
+              <View style={styles.recordTop}><Text style={styles.recordName}>{item.name}  <Text style={{fontSize:10,fontWeight:'900',color:usage.tracking==='manual'?'#D9571F':usage.tracking==='linked_manual'?'#B7791F':'#1E7B4B'}}>{contractTrackingLabel(usage.tracking)}</Text></Text><Text style={[styles.recordStrongValue,{color:tone}]}>{usage.percentUsed.toFixed(1)}%</Text></View>
+              <View style={{height:8,borderRadius:4,backgroundColor:'#ECE7DD',overflow:'hidden'}}><View style={{height:8,width:`${Math.min(100,Math.max(0,usage.percentUsed))}%`,backgroundColor:tone}}/></View>
+              <Text style={styles.recordMeta}>Used today {targetQty(target.usedToday)} {item.unitSymbol} · Total used {targetQty(usage.used)} {item.unitSymbol}</Text>
+              <Text style={styles.recordMeta}>Target {targetQty(item.quantity)} {item.unitSymbol} · {usage.overContract?`over by ${targetQty(usage.overBy)} ${item.unitSymbol}`:`${targetQty(usage.remaining)} ${item.unitSymbol} remaining`}</Text>
+              {target.notCountedToday?<Text style={styles.recordMeta}>{target.notCountedToday} load{target.notCountedToday===1?'':'s'} in another unit not counted</Text>:null}
+            </View>;
+          }):<Text style={styles.helper}>{contractDailyEmpty(contractProgress.hasLinkedManual)}</Text>}
+          {contractProgress.summary.overallPercentUsed!==null?<View style={styles.recordRow}>
+            <View style={styles.recordTop}><Text style={styles.recordName}>Whole project · {contractProgress.summary.itemCount} target{contractProgress.summary.itemCount===1?'':'s'}</Text><Text style={styles.recordStrongValue}>{contractProgress.summary.overallPercentUsed.toFixed(1)}%</Text></View>
+            <Text style={styles.recordMeta}>{contractProgress.summary.overallBasis==='value'?'Weighted by target value, because every target has a price.':'Average of the targets, because not every target has a price.'}</Text>
+          </View>:null}
+        </>:<Text style={styles.helper}>No quantity targets recorded for this project.</Text>}
+      </LedgerSection>
+
+      <LedgerSection number="07" title="Fuel Used" badge={linkedFuelFills.length?`${linkedFuelFills.length} fill${linkedFuelFills.length===1?'':'s'}`:'No fills'} open={openSections.has('fuel')} onToggle={()=>toggleSection('fuel')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Automatically linked from active equipment fills for this project and work date. Costs use the immutable price saved on each fill.</Text>
         <View style={styles.totalsCard}><Text style={styles.totalsValue}>{linkedFuelFills.reduce((sum,fill)=>sum+fill.litres,0).toFixed(2)} L</Text><Text style={styles.totalsLabel}>TOTAL FUEL · ${linkedFuelFills.reduce((sum,fill)=>sum+(fill.consumptionCostUsd??0),0).toFixed(2)}</Text></View>
         {linkedFuelFills.some(fill=>fill.consumptionCostUsd==null)?<Text style={styles.notice}>{linkedFuelFills.filter(fill=>fill.consumptionCostUsd==null).reduce((sum,fill)=>sum+fill.litres,0).toFixed(2)} L is unpriced and excluded from the cost total.</Text>:null}
-        {linkedFuelFills.length?linkedFuelFills.map(fill=><View key={fill.id} style={styles.recordRow}><View style={styles.recordTop}><Text style={styles.recordName}>{fill.equipmentName}</Text><Text style={styles.recordStrongValue}>{fill.litres.toFixed(2)}{' '}<Text style={styles.materialUnit}>L</Text></Text></View><Text style={styles.recordMeta}>{new Date(fill.confirmedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · {fill.pricePerLitreUsd==null?'Unpriced':`$${fill.pricePerLitreUsd.toFixed(2)}/L · $${fill.consumptionCostUsd?.toFixed(2)}`}</Text>{fill.odometerReading?<Text style={styles.recordMeta}>Odometer {fill.odometerReading}</Text>:null}{fill.notes?<Text style={styles.recordMeta}>{fill.notes}</Text>:null}</View>):<Text style={styles.helper}>No active fuel fills linked to this project and date.</Text>}
+        {linkedFuelFills.length?linkedFuelFills.map(fill=><View key={fill.id} style={styles.recordRow}><View style={styles.recordTop}><Text style={styles.recordName}>{fill.equipmentName}</Text><Text style={styles.recordStrongValue}>{fill.litres.toFixed(2)}{' '}<Text style={styles.materialUnit}>L</Text></Text></View><Text style={styles.recordMeta}>{new Date(fill.confirmedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · {fill.pricePerLitreUsd==null?'Unpriced':`${formatFuelPriceUsd(fill.pricePerLitreUsd)}/L · $${fill.consumptionCostUsd?.toFixed(2)}`}</Text>{fill.odometerReading?<Text style={styles.recordMeta}>Odometer {fill.odometerReading}</Text>:null}{fill.notes?<Text style={styles.recordMeta}>{fill.notes}</Text>:null}</View>):<Text style={styles.helper}>No active fuel fills linked to this project and date.</Text>}
       </LedgerSection>
 
-      <LedgerSection number="07" title="Waste Dumps" badge={linkedWasteDumps.length?`${linkedWasteDumps.length} dump${linkedWasteDumps.length===1?'':'s'}`:'No dumps'} open={openSections.has('waste')} onToggle={()=>toggleSection('waste')} reducedMotion={reducedMotion}>
+      <LedgerSection number="08" title="Waste Dumps" badge={linkedWasteDumps.length?`${linkedWasteDumps.length} dump${linkedWasteDumps.length===1?'':'s'}`:'No dumps'} open={openSections.has('waste')} onToggle={()=>toggleSection('waste')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Automatically linked from active Waste Dump records for this project and work date. Cancelled dumps are excluded.</Text>
         <View style={styles.totalsCard}><Text style={styles.totalsValue}>{linkedWasteDumps.length}</Text><Text style={styles.totalsLabel}>TOTAL DUMPS</Text></View>
         {linkedWasteDumps.length ? linkedWasteDumps.map((dump) => <View key={dump.id} style={styles.recordRow}><Text style={styles.recordName}>{dump.materialType}</Text><Text style={styles.recordMeta}>{dump.dumpLocation} · {new Date(dump.dumpedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</Text><Text style={styles.recordMeta}>{[dump.driverName,dump.truckPlate].filter(Boolean).join(' · ') || 'No driver or truck selected'}</Text></View>) : <Text style={styles.helper}>No completed waste dumps linked to this project and date.</Text>}
       </LedgerSection>
 
-      <LedgerSection number="08" title="Wall Construction" badge={wallRecordCount?`${wallRecordCount} record${wallRecordCount===1?'':'s'} · ${linkedWallWork.length} wall${linkedWallWork.length===1?'':'s'}`:'No wall work'} open={openSections.has('walls')} onToggle={()=>toggleSection('walls')} reducedMotion={reducedMotion}>
+      <LedgerSection number="09" title="Wall Construction" badge={wallRecordCount?`${wallRecordCount} record${wallRecordCount===1?'':'s'} · ${linkedWallWork.length} wall${linkedWallWork.length===1?'':'s'}`:'No wall work'} open={openSections.has('walls')} onToggle={()=>toggleSection('walls')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Automatically linked from Wall Construction records for this project whose used-on date is this work date. Corrections made on the wall appear here and in later exports.</Text>
+        {/* DEC-537. Same stored switch as Foundation Construction: only issued output changes, never the records. */}
+        <SectionSwitch value={includeWallSection} onChange={value=>onToggleSectionPreference('wall',value)} label="Include in PDF and Excel exports" hint={describeWallSectionPreference(includeWallSection)}/>
         {linkedWallWork.length?linkedWallWork.map(wall=><View key={wall.wallId} style={styles.wallGroup}>
           <View style={styles.recordTop}><Text style={styles.recordName}>{wall.wallName}</Text><Text style={styles.recordMeta}>{wallSystemLabels[wall.system]}</Text></View>
           {wall.entries.map(entry=>{const purpose=wallConsumptionPurposeLabel(entry);return <View key={entry.id} style={styles.wallEntry}>
@@ -407,7 +532,7 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
 
       {/* DEC-470. Foundations get their own section rather than riding along inside Wall Construction:
           a foundation exists before any wall does, and one may never have a wall at all. */}
-      <LedgerSection number="09" title="Foundation Construction" badge={linkedFoundationActivity.length?`${linkedFoundationActivity.length} foundation${linkedFoundationActivity.length===1?'':'s'}`:'No foundation work'} open={openSections.has('foundations')} onToggle={()=>toggleSection('foundations')} reducedMotion={reducedMotion}>
+      <LedgerSection number="10" title="Foundation Construction" badge={linkedFoundationActivity.length?`${linkedFoundationActivity.length} foundation${linkedFoundationActivity.length===1?'':'s'}`:'No foundation work'} open={openSections.has('foundations')} onToggle={()=>toggleSection('foundations')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Foundations with activity on this work date that have no wall linked to them yet. The structural envelope is capacity, not consumption: actual Stone and concrete are recorded through Lifts.</Text>
         {/* DEC-471. Excluding the section only affects issued output; the records stay exactly as entered. */}
         <TouchableOpacity style={styles.foundationToggle} onPress={()=>onToggleFoundationSection(!includeFoundationSection)}
@@ -430,26 +555,26 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
         </View>):<Text style={styles.helper}>No foundation activity recorded for this project and date.</Text>}
       </LedgerSection>
 
-      <LedgerSection number="10" title="Site Notes" badge={notesFilledCount?`${notesFilledCount} of 4 added`:'No entries'} open={openSections.has('notes')} onToggle={()=>toggleSection('notes')} reducedMotion={reducedMotion}>
+      <LedgerSection number="11" title="Site Notes" badge={notesFilledCount?`${notesFilledCount} of 4 added`:'No entries'} open={openSections.has('notes')} onToggle={()=>toggleSection('notes')} reducedMotion={reducedMotion}>
         <NoteCard label="General notes" value={draft.notes} onChangeText={(value) => update('notes', value)} />
         <NoteCard label="Problems, delays, or incidents" value={draft.problemsDelaysIncidents} onChangeText={(value) => update('problemsDelaysIncidents', value)} attention/>
         <NoteCard label="Weather and site conditions" value={draft.weatherSiteConditions} onChangeText={(value) => update('weatherSiteConditions', value)} />
         <NoteCard label="Next work planned" value={draft.nextWorkPlanned} onChangeText={(value) => update('nextWorkPlanned', value)} />
       </LedgerSection>
 
-      <LedgerSection number="11" title="Photos" badge={draft.photos.length?`${draft.photos.length} photo${draft.photos.length===1?'':'s'}`:'No photos'} open={openSections.has('photos')} onToggle={()=>toggleSection('photos')} reducedMotion={reducedMotion}>
+      <LedgerSection number="12" title="Photos" badge={draft.photos.length?`${draft.photos.length} photo${draft.photos.length===1?'':'s'}`:'No photos'} open={openSections.has('photos')} onToggle={()=>toggleSection('photos')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Optional camera or library photos. Maximum 20.</Text>
         {mediaError?<Text style={styles.error}>{mediaError}</Text>:null}<View style={styles.photoActions}><TouchableOpacity style={styles.secondary} onPress={()=>void addPhoto('camera')} accessibilityRole="button"><Text style={styles.secondaryText}>Take photo</Text></TouchableOpacity><TouchableOpacity style={styles.secondary} onPress={()=>void addPhoto('library')} accessibilityRole="button"><Text style={styles.secondaryText}>Choose photo</Text></TouchableOpacity></View><View style={styles.photoGrid}>{draft.photos.map((uri,index)=><View key={uri} style={styles.photoItem}><Image source={{uri}} style={styles.photo}/><TouchableOpacity style={styles.removePhotoWrap} onPress={()=>update('photos',draft.photos.filter((_,photoIndex)=>photoIndex!==index))} accessibilityRole="button"><Text style={styles.remove}>Remove</Text></TouchableOpacity></View>)}</View>
       </LedgerSection>
 
-      <LedgerSection number="12" title="Working Time" badge={minutes!=null?`Net ${Math.floor(minutes/60)}h ${minutes%60}m`:'No entries'} open={openSections.has('time')} onToggle={()=>toggleSection('time')} reducedMotion={reducedMotion}>
+      <LedgerSection number="13" title="Working Time" badge={minutes!=null?`Net ${Math.floor(minutes/60)}h ${minutes%60}m`:'No entries'} open={openSections.has('time')} onToggle={()=>toggleSection('time')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Optional times for {draft.workDate}. Every daily report keeps its own start, end, and break. Tap a time to scroll to it.</Text>
         <View style={styles.twoColumns}><View style={styles.flex}><TimePickerField label="Start time" value={draft.workStartTime} onChange={(value) => update('workStartTime', value)} placeholder="For example 07:00" /></View><View style={styles.flex}><TimePickerField label="End time" value={draft.workEndTime} onChange={(value) => update('workEndTime', value)} placeholder="For example 17:00" /></View></View>
         <Field label="Break for this day (minutes)" value={draft.breakMinutes} onChangeText={(value) => update('breakMinutes', value)} keyboardType="number-pad" placeholder="For example 60" />
         <View style={styles.totalsCard}><Text style={styles.totalsValue}>{minutes != null ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : '—'}</Text><Text style={styles.totalsLabel}>NET WORKING TIME</Text></View>
       </LedgerSection>
 
-      <LedgerSection number="13" title="Consultant Sign-off" badge={signoffBadge} badgeTone={signoffState==='incomplete'?'warning':'neutral'} open={openSections.has('consultant')} onToggle={()=>toggleSection('consultant')} reducedMotion={reducedMotion}>
+      <LedgerSection number="14" title="Consultant Sign-off" badge={signoffBadge} badgeTone={signoffState==='incomplete'?'warning':'neutral'} open={openSections.has('consultant')} onToggle={()=>toggleSection('consultant')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Optional. When on, the consultant can add their name and digital signature here, before or after generating the PDF. Turning this off never deletes name or signature data already saved — it only hides it from the next PDF.</Text>
         <View style={styles.chipWrap} accessibilityRole="radiogroup" accessibilityLabel="Consultant sign-off on this report"><Choice label="Off" selected={!draft.consultantSignoffEnabled} onPress={()=>update('consultantSignoffEnabled',false)}/><Choice label="On" selected={draft.consultantSignoffEnabled} onPress={()=>update('consultantSignoffEnabled',true)}/></View>
         {draft.consultantSignoffEnabled?<Text style={styles.sectionHint} accessibilityRole="text">On the PDF, the consultant name and signature appear at the end, just before Photo Evidence. The consulting agency is a separate header controlled in PDF Headers below.{consultingAgency?'':' No consulting agency name is configured, so no agency line is printed — add one in More → Settings → Consulting agency.'}</Text>:null}
@@ -463,7 +588,7 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
 
       {/* DEC-402. One section, three independent controls: three separate numbered sections would
           make the common case, all headers off, longer to scroll past rather than shorter. */}
-      <LedgerSection number="14" title="PDF Headers" badge={headerBadge} badgeTone={headersOnButUnconfigured?'warning':'neutral'} open={openSections.has('headers')} onToggle={()=>toggleSection('headers')} reducedMotion={reducedMotion}>
+      <LedgerSection number="15" title="PDF Headers" badge={headerBadge} badgeTone={headersOnButUnconfigured?'warning':'neutral'} open={openSections.has('headers')} onToggle={()=>toggleSection('headers')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Optional. These print at the top of page one only, never on later pages, and each is off by default so every other report stays unbranded. The values themselves are saved once in PDF Settings and shared by every project.</Text>
         <HeaderControl
           label="Show Ministry"
@@ -496,7 +621,7 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
 
       {/* DEC-479. Saved supervisors who sign off this report, in order. Independent of the Consultant
           Sign-off above and of every PDF header: none of them reads or changes this section. */}
-      <LedgerSection number="15" title="Supervisor Sign-off" badge={(draft.supervisorSignoffs??[]).length?`${(draft.supervisorSignoffs??[]).length} supervisor${(draft.supervisorSignoffs??[]).length===1?'':'s'}`:'None'} open={openSections.has('supervisors')} onToggle={()=>toggleSection('supervisors')} reducedMotion={reducedMotion}>
+      <LedgerSection number="16" title="Supervisor Sign-off" badge={(draft.supervisorSignoffs??[]).length?`${(draft.supervisorSignoffs??[]).length} supervisor${(draft.supervisorSignoffs??[]).length===1?'':'s'}`:'None'} open={openSections.has('supervisors')} onToggle={()=>toggleSection('supervisors')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Optional. Prints at the very end of the PDF. Each supervisor signs off by name or with their saved signature, copied into this report now so later profile changes never alter it.</Text>
         <SupervisorSignoffPicker supervisors={setup.supervisors} value={draft.supervisorSignoffs??[]} onChange={(value)=>update('supervisorSignoffs',value)}/>
       </LedgerSection>
@@ -514,12 +639,13 @@ function DailyReportEditor({ setup, project, draft, reports, linkedLoads, linked
   );
 }
 
-function LoadRow({source,name,quantity,unit,reference,driver,truck,deliveryLabel,time,ticket,notes,total}:{source:'company'|'supplier';name:string;quantity:number;unit:string;reference:string;driver?:string;truck?:string;deliveryLabel?:string;time?:string;ticket?:string;notes?:string;total?:number|null}){
+function LoadRow({source,name,quantity,unit,reference,driver,truck,deliveryLabel,time,ticket,notes,total,status}:{source:'company'|'supplier';name:string;quantity:number;unit:string;reference:string;driver?:string;truck?:string;deliveryLabel?:string;time?:string;ticket?:string;notes?:string;total?:number|null;status?:string}){
   const accent=source==='company'?colors.brand:colors.navy;
   const showDriverTruck=source==='company'&&Boolean(driver&&truck);
   return <View style={[styles.loadRow,{borderLeftColor:accent}]}>
     <View style={styles.recordTop}><Text style={styles.recordName}>{name}</Text><Text style={styles.recordStrongValue}>{quantity}{' '}<Text style={styles.materialUnit}>{unit}</Text></Text></View>
     <Text style={styles.recordMeta}>{reference}{time?` · ${time}`:''}</Text>
+    {status?<Text style={styles.recordMeta}>Invoices & Bills: {status}</Text>:null}
     {source==='supplier'&&deliveryLabel?<Text style={styles.recordMeta}>{deliveryLabel==='Supplier Delivering'?`Supplier Delivering${truck?` · ${truck}`:''}`:`${deliveryLabel}${truck?` · ${truck}`:''}`}</Text>:null}
     {showDriverTruck?<Text style={styles.recordMeta}>{driver} · {truck}</Text>:null}
     {ticket?<Text style={styles.recordMeta}>Ticket {ticket}</Text>:null}
@@ -548,11 +674,11 @@ function WorkbookLanguagePicker({locale,onChange}:{locale:WorkbookLocale;onChang
 function BusinessWorkbookOption({kind,busy,disabled,progress,onPress}:{kind:BusinessReportKind;busy:boolean;disabled:boolean;progress:WorkbookProgress|null;onPress:()=>void}){const descriptions:Record<BusinessReportKind,string>={loads:'Confirmed load quantities, sales, VAT, payments, balances, and signatures.',customers:'Customer rollups, payment events, and carried-forward opening balances.',quarry:'Supplier rollups, purchase details, quantities, VAT, balances, and payments.',fuel:'Current balance, chronological movements, financial details, and equipment totals.',projects:'Project summaries, daily-report index, people/equipment context, and materials.',analysis:'All analysis-ready raw sheets, executive summary, and data dictionary in one file.'};return <TouchableOpacity activeOpacity={.7} disabled={disabled&&!busy} style={[styles.workbookOption,disabled&&!busy&&styles.workbookDisabled]} onPress={onPress}><View style={styles.workbookIcon}><Text style={styles.workbookIconText}>X</Text></View><View style={styles.flex}><Text style={styles.workbookTitle}>{businessReportLabels[kind]}</Text><Text style={styles.workbookDescription}>{descriptions[kind]}</Text>{busy?<><View style={styles.exportProgressTrack}><View style={[styles.exportProgressFill,{width:`${Math.max(2,progress?.percent??2)}%`}]}/></View><Text style={styles.workbookFormat}>{progress?.percent??1}% · {progress?.message??'Preparing workbook'}</Text><Text style={styles.cancelExport}>Tap to cancel safely</Text></>:<Text style={styles.workbookFormat}>XLSX · Offline · Shareable</Text>}</View><Text style={styles.workbookArrow}>{busy?'×':'›'}</Text></TouchableOpacity>}
 function ReportMenu({title,summary,tone,open,onToggle,children}:{title:string;summary:string;tone:'cream'|'orange'|'navy';open:boolean;onToggle:()=>void;children:React.ReactNode}){return <View style={styles.reportMenu}><TouchableOpacity activeOpacity={.72} style={[styles.reportMenuHeader,tone==='cream'?styles.reportMenuCream:tone==='orange'?styles.reportMenuOrange:styles.reportMenuNavy]} onPress={onToggle} accessibilityRole="button" accessibilityState={{expanded:open}}>{title==='Active Projects'?<DoubleDiagonalMark/>:null}<View style={styles.flex}><Text style={[styles.reportMenuTitle,tone!=='cream'&&styles.reportMenuTitleLight]}>{title}</Text><Text style={[styles.reportMenuSummary,tone!=='cream'&&styles.reportMenuSummaryLight]}>{summary}</Text></View><Text style={[styles.reportMenuMark,tone!=='cream'&&styles.reportMenuMarkLight]}>{open?'×':'+'}</Text></TouchableOpacity>{open?<View style={styles.reportMenuBody}>{children}</View>:null}</View>}
 function Field({ label, required, ...props }: { label: string; required?:boolean; value: string; onChangeText: (value: string) => void; placeholder?: string; multiline?: boolean; keyboardType?: 'default' | 'decimal-pad' | 'number-pad' }) { return <View style={styles.field}><Text style={[styles.fieldLabel,required&&!props.value.trim()&&styles.fieldLabelRequired]}>{label}</Text><TextInput style={[styles.input, props.multiline && styles.multiline]} placeholderTextColor="#89939B" {...props} /></View>; }
-function PresenceField({ label, options, values, onChange }: { label: string; options: { id: string; label: string; detail?: string }[]; values: string[]; onChange: (values: string[]) => void }) {
+function PresenceField({ label, kind, options, values, onChange }: { label: string; kind: GroupRecordKind; options: { id: string; label: string; detail?: string }[]; values: string[]; onChange: (values: string[]) => void }) {
   const [text, setText] = useState(values.join(', ')); const [focused, setFocused] = useState(false);
   useEffect(() => { if (!focused) setText(values.join(', ')); }, [focused, values]);
   const lowerLabel = label.toLocaleLowerCase('en-US');
-  return <View style={styles.presenceField}><View style={styles.presenceFieldHeading}><Text style={styles.presenceFieldLabel}>{label}</Text><View style={styles.roleBadge}><Text style={styles.roleBadgeText}>{values.length}</Text></View></View><SearchableSelect label={`Add saved ${lowerLabel}`} options={options} selectedId="" onSelect={(id) => { const selected = options.find((option) => option.id === id); if (selected) onChange(addPresence(values, selected.label)); }} placeholder={options.length ? `Choose ${lowerLabel}` : `No saved ${lowerLabel} yet`} /><View style={styles.field}><Text style={styles.fieldLabel}>{`Or type ${lowerLabel}`}</Text><TextInput style={[styles.input, styles.multiline]} value={text} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); onChange(splitPresence(text)); }} onChangeText={(value) => { setText(value); onChange(splitPresence(value)); }} multiline placeholder="Separate entries with commas or new lines" placeholderTextColor="#89939B" /></View></View>;
+  return <View style={styles.presenceField}><View style={styles.presenceFieldHeading}><Text style={styles.presenceFieldLabel}>{label}</Text><View style={styles.roleBadge}><Text style={styles.roleBadgeText}>{values.length}</Text></View></View><RecordSelect kind={kind} recordIdOf={(id) => presenceRecordId(kind, id)} label={`Add saved ${lowerLabel}`} options={options} selectedId="" onSelect={(id) => { const selected = options.find((option) => option.id === id); if (selected) onChange(addPresence(values, selected.label)); }} placeholder={options.length ? `Choose ${lowerLabel}` : `No saved ${lowerLabel} yet`} /><View style={styles.field}><Text style={styles.fieldLabel}>{`Or type ${lowerLabel}`}</Text><TextInput style={[styles.input, styles.multiline]} value={text} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); onChange(splitPresence(text)); }} onChangeText={(value) => { setText(value); onChange(splitPresence(value)); }} multiline placeholder="Separate entries with commas or new lines" placeholderTextColor="#89939B" /></View></View>;
 }
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) { return <TouchableOpacity style={[styles.drChip, selected && styles.drChipSelected]} onPress={onPress} accessibilityRole="button" accessibilityState={{selected}}><Text style={[styles.drChipText, selected && styles.drChipTextSelected]}>{label}</Text></TouchableOpacity>; }
 
@@ -680,6 +806,7 @@ const styles = StyleSheet.create({
   projectContext: { backgroundColor: '#202D37', borderRadius: 16, padding: 17, gap: 4 }, projectContextTitle: { color: '#FFF', fontWeight: '900', fontSize: 17 },
   primary: { minHeight:48,backgroundColor: colors.brand, borderRadius: 16, padding: 18, gap: 4 }, primaryText: { color: '#FFF', fontWeight: '900', fontSize: 20 }, primaryHint: { color: '#F7D9D1', fontSize: 13 },
   reportCard: { backgroundColor: colors.surface, borderRadius: 15, padding: 16, gap: 8 }, reportCardHeader:{flexDirection:'row',alignItems:'flex-start',gap:10},reportCardTitle:{flex:1,minWidth:0,color:colors.ink,fontSize:16,fontWeight:'700'}, exportOption:{backgroundColor:colors.surface,borderRadius:15,padding:16,gap:7,overflow:'hidden'},exportHeader:{flexDirection:'row',alignItems:'flex-start',gap:8},exportTitle:{flex:1,minWidth:0,color:colors.ink,fontSize:16,fontWeight:'900'},statusBadge:{flexShrink:0,alignSelf:'flex-start',fontSize:9,fontWeight:'900',letterSpacing:.7,paddingHorizontal:8,paddingVertical:5,borderRadius:10,overflow:'hidden'},ready:{color:colors.success,backgroundColor:'#E5F3EC'},planned:{color:'#8A5B12',backgroundColor:'#FFF3D8'},exportFormat:{color:colors.brandDark,fontSize:12,fontWeight:'900',flexShrink:1}, empty: { borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed', borderRadius: 15, padding: 16, gap: 5 },
+  placeChips:{flexDirection:'row',flexWrap:'wrap',gap:6},placeChip:{borderRadius:999,borderWidth:1,borderColor:'#C9D6E0',backgroundColor:'#EEF3F8',paddingHorizontal:12,paddingVertical:7},placeChipOn:{backgroundColor:colors.navy,borderColor:colors.navy},placeChipText:{color:colors.navy,fontSize:12,fontWeight:'800'},placeChipTextOn:{color:'#FFF'},reportPlace:{color:colors.navy,fontSize:12,fontWeight:'800'},
   historyHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},historyCount:{color:colors.brandDark,backgroundColor:'#FBE9E4',paddingHorizontal:10,paddingVertical:6,borderRadius:13,fontWeight:'700',fontSize:11},
   reportCounts:{flexDirection:'row',flexWrap:'wrap',gap:8},reportCountText:{color:colors.muted,fontSize:11,fontWeight:'600',backgroundColor:'#F5F2EC',paddingHorizontal:8,paddingVertical:4,borderRadius:8},
   openText: { flexShrink:0,color:colors.brandDark,fontWeight:'700',backgroundColor:'#E8F3FB',paddingHorizontal:9,paddingVertical:5,borderRadius:10,overflow:'hidden',fontSize:11 }, reportDescription: { color: colors.ink, fontSize: 14, lineHeight: 20 }, notice: { color: colors.warning, backgroundColor: '#FFF3D8', padding: 13, borderRadius: 11, lineHeight: 19 },

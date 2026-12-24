@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phase C: Bitumen use from asphalt loads - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC;--red:#B3261E;--redbg:#FBE9E7}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:940px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}.step{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);margin-bottom:6px}
+.lbl{font-size:13px;font-weight:600;margin:8px 0 4px}.opt{font-weight:500;color:var(--muted);font-size:12px}.field{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600}.field small{color:var(--muted)}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{min-height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;border:1.5px solid var(--navy);color:var(--navy);background:#fff;padding:0 14px;text-align:center;margin-top:8px}.btn.p{background:var(--orange);border-color:var(--orange);color:#fff}.btn.d{border-color:var(--red);color:var(--red)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}.chip.g{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.w{background:var(--amberbg);border-color:#F1CF83;color:var(--amber)}.chip.r{background:var(--redbg);border-color:#EBB5B0;color:var(--red)}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}.sm{font-size:12px;color:var(--muted)}.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.kv:first-of-type{border-top:0}.kv span{color:var(--muted)}
+.item{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:#fff}.item.on{border-color:var(--navy);background:#FBFCFE}.item h4{margin:0 0 6px;font-size:14px;color:var(--navy);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sw{width:44px;height:26px;border-radius:99px;background:#CFC5B3;position:relative;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}.sw.on{background:var(--green)}.sw.on::after{left:21px}
+.ratebox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.ratebox .field{min-height:42px;width:100px}
+.batch{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}.nums{display:grid;grid-template-columns:repeat(3,1fr)}.nums div{padding:9px 12px;border-left:1px solid var(--line)}.nums div:first-child{border-left:0}.nums small{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}.nums b{font-size:15px;font-variant-numeric:tabular-nums}.nums b.o{color:var(--orange)}
+.bar{height:8px;background:#E8DED0;margin:0 14px 12px;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
+.use{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.use:first-of-type{border-top:0}.use .d{flex:1;min-width:0}.use b{font-size:14px}.use .k{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.use .k.rev{color:var(--red);text-decoration:line-through}.use .k.add{color:var(--green)}
+.sheet{background:#fff;border-radius:20px;border:1px solid var(--line);padding:16px}.sheet h3{margin:0 0 6px;color:var(--navy);font-size:17px}.box{background:#EEF2F7;border:1px solid #C7D3E2;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.box.w{background:var(--amberbg);border-color:#F1CF83}
+.opt2{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;display:flex;justify-content:space-between;gap:10px}.opt2.on{border-color:var(--navy);background:#EEF2F7}
+.pg{width:760px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:30px 34px 24px;font-size:11px;line-height:1.35;margin:0 auto}
+.pg .head{display:flex;justify-content:space-between;border-bottom:2px solid var(--orange);padding-bottom:10px;margin-bottom:8px}.pg h1{font-size:21px;color:var(--navy);margin:0;text-align:right}.pg .band{background:var(--navy);color:#FFF8ED;font-weight:700;letter-spacing:.6px;padding:5px 10px;margin:11px 0 6px;border-radius:5px;font-size:11px}
+.pg .summary{display:flex;gap:7px}.pg .summary div{flex:1;border:1px solid #E3DBCD;border-radius:6px;background:#FBF9F4;padding:5px 8px}.pg .summary span{display:block;color:#5A6570;font-size:8.5px;font-weight:700;text-transform:uppercase}.pg .figs{display:flex;gap:7px}.pg .figs div{flex:1;border:1px solid #CFC5B3;border-radius:6px;padding:7px 9px;text-align:right}.pg .figs span{display:block;text-align:left;font-size:8.5px;text-transform:uppercase;color:#5A6570;font-weight:700}.pg .figs b{font-size:16px}.pg .figs small{display:block;color:#5A6570;font-size:10px}.pg .figs .st{background:#FBE9E4;border-color:#E9B7A9}
+.pg table{width:100%;border-collapse:collapse;table-layout:fixed}.pg th{text-align:left;color:var(--navy);font-size:9.5px;border-bottom:1.5px solid var(--navy);padding:4px 5px}.pg td{padding:5px;border-bottom:1px solid #EAE3D7;vertical-align:top}.pg .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pg th.n{text-align:right}.pg tr.tot td{font-weight:700;color:var(--navy);border-top:1.5px solid var(--navy);border-bottom:0}.pg .mu{color:#5A6570;font-size:10px}.pg .note{color:#5A6570;font-size:9.5px;margin-top:9px}
+.side{width:360px;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}.side h3{margin:0 0 6px;color:var(--navy);font-size:15px}.side li{margin:5px 0}
+.flow{width:100%;max-width:1000px;background:#fff;border-radius:16px;padding:12px;border:1px solid var(--line);overflow:auto}
+</style></head><body>
+<div class="top"><h1>Phase C: Bitumen use from asphalt loads - mockup</h1>
+<p>Every asphalt load you confirm on a receipt takes bitumen out of a batch, using a rule you set: for example 1.6 t of mix needs 50 kg of bitumen. The batch then shows an <b>estimated</b> use and what is left, and you can correct it with the real amount. Example: BIT-2026-00001, 20,000 kg, rule 50 kg per 1.6 t.</p>
+<div class="tabs" role="group"><button aria-pressed="true" data-t="a">1 Asphalt items and rules</button><button aria-pressed="false" data-t="b">2 Batch with use</button><button aria-pressed="false" data-t="c">3 Move a load</button><button aria-pressed="false" data-t="d">4 Adjust the real amount</button><button aria-pressed="false" data-t="e">5 Cancelled and uncounted loads</button><button aria-pressed="false" data-t="f">6 How it works</button><button aria-pressed="false" data-t="g">7 PDF with use</button></div></div>
+
+<div class="stage" data-g="a"><div><p class="cap">Bitumen Tracking › Asphalt rules</p><div class="phone"><div class="eyebrow">Bitumen</div><div class="ptitle">Asphalt items and rules</div>
+<div class="card"><div class="step">Items that use bitumen</div><p class="sm" style="margin:0 0 8px">Tick each asphalt item. Loads of ticked items take bitumen from a batch automatically. Other loads are ignored.</p>
+<div class="item on"><h4>Asphalt Mix – Base <span class="sw on"></span></h4><div class="sm">ASP series</div><div class="ratebox"><span>Every</span><div class="field">1.6<small>t</small></div><span>of mix needs</span><div class="field">50<small>kg</small></div></div><div class="hint">= 3.125% bitumen · count loads from <b>13 Oct 2026</b></div></div>
+<div class="item on"><h4>Asphalt Mix – Wearing <span class="sw on"></span></h4><div class="sm">ASP series</div><div class="ratebox"><span>Every</span><div class="field">1.6<small>t</small></div><span>of mix needs</span><div class="field">56<small>kg</small></div></div><div class="hint">= 3.5% bitumen · count loads from <b>13 Oct 2026</b></div></div>
+<div class="item"><h4>Asphalt Mix – Binder <span class="sw"></span></h4><div class="sm">ASP series · not counted</div></div>
+<div class="btn">Add all items from a series…</div></div>
+<p class="hint">Changing a rule applies only to loads counted afterwards. Loads already counted keep the rule they used. "Count loads from" stops old loads from being taken out of a new batch.</p></div></div></div>
+
+<div class="stage" data-g="b" hidden><div><p class="cap">Batch detail, with use</p><div class="phone"><div class="eyebrow">Bitumen</div><div class="ptitle">BIT-2026-00001</div>
+<div class="batch"><div style="padding:12px 14px"><span class="chip g">Open · In use</span> <span class="chip">60/70</span></div><div class="nums" style="border-top:1px solid var(--line)"><div><small>Delivered</small><b>20,000 kg</b></div><div><small>Est. used</small><b class="o">2,000 kg</b></div><div><small>Est. left</small><b class="o">18,000 kg</b></div></div><div class="bar"><i style="width:10%"></i></div></div>
+<div class="card"><div class="step">Use from asphalt loads <span class="chip">estimated</span></div>
+<div class="use"><div class="d"><b>ASP-00123</b> · Base<br><span class="sm">Tue 13 Oct · 40.0 t × 50 kg per 1.6 t</span><br><span class="sm" style="color:var(--navy);font-weight:700">Move to another batch ›</span></div><div class="k">1,250 kg</div></div>
+<div class="use"><div class="d"><b>ASP-00122</b> · Base<br><span class="sm">Tue 13 Oct · 24.0 t × 50 kg per 1.6 t</span></div><div class="k">750 kg</div></div>
+<div class="use"><div class="d"><b>ASP-00121</b> · Wearing <span class="chip r">Cancelled</span><br><span class="sm">Tue 13 Oct · 32.0 t · use reversed</span></div><div class="k rev">1,120 kg</div></div>
+<div class="kv"><span>Estimated use</span><b>2,000 kg</b></div></div>
+<div class="card"><div class="step">Adjustments</div><div class="kv"><span>None yet</span><b>0 kg</b></div></div>
+<div class="btn p">Adjust the real amount left</div><div class="btn">Export PDF</div>
+<p class="hint">Used and left are labelled <b>estimated</b> because they come from the rule, not from a weighing.</p></div></div></div>
+
+<div class="stage" data-g="c" hidden><div><p class="cap">Move a load to another batch</p><div class="phone"><div class="sheet"><h3>Move ASP-00123</h3><p class="sm" style="margin:0 0 6px">1,250 kg of bitumen (40.0 t of Base mix) is taken from BIT-2026-00001.</p>
+<div class="opt2"><div><b>BIT-2026-00001</b><br><span class="sm">20,000 kg delivered · current batch</span></div><span class="chip g">current</span></div>
+<div class="opt2 on"><div><b>BIT-2026-00002</b><br><span class="sm">8,000 kg delivered · 8,000 kg left</span></div><span class="chip">choose</span></div>
+<div class="box">Both batches are recalculated. The load keeps its rule and its 1,250 kg.</div>
+<div class="btn p">Move this load to BIT-2026-00002</div><div class="btn">Cancel</div></div></div></div></div>
+
+<div class="stage" data-g="d" hidden><div><p class="cap">Adjust the real amount left</p><div class="phone"><div class="sheet"><h3>Adjust BIT-2026-00001</h3>
+<div class="kv" style="border-top:0"><span>Delivered</span><b>20,000 kg</b></div><div class="kv"><span>Estimated used</span><b>2,000 kg</b></div><div class="kv"><span>Estimated left</span><b>18,000 kg</b></div>
+<div class="lbl">Real amount left (kg) *</div><div class="field">17,900<small>kg</small></div><div class="hint">From weighing or dipping the tank.</div>
+<div class="box w"><b>Adjustment: −100 kg</b><br>The batch will show 17,900 kg left. Later loads continue to take bitumen from this new figure.</div>
+<div class="lbl">Reason *</div><div class="field" style="min-height:70px;align-items:flex-start;padding-top:10px">Weighed the tank on 15 Oct</div>
+<div class="btn p">Save adjustment</div><div class="btn">Cancel</div><p class="hint">The adjustment is kept as its own line in the batch history and in the PDF. It never edits a load.</p></div></div></div></div>
+
+<div class="stage" data-g="e" hidden><div><p class="cap">Cancelled and corrected loads</p><div class="phone"><div class="eyebrow">Bitumen</div><div class="ptitle">History of use</div>
+<div class="card"><div class="use"><div class="d"><b>ASP-00121</b> · Wearing<br><span class="sm">Counted Tue 13 Oct · 32.0 t · 1,120 kg</span></div><div class="k">1,120 kg</div></div>
+<div class="use"><div class="d"><b>ASP-00121 cancelled</b><br><span class="sm">Wed 14 Oct · reversed automatically</span></div><div class="k add">+1,120 kg</div></div>
+<div class="use"><div class="d"><b>ASP-00118</b> · Base <span class="chip w">Corrected</span><br><span class="sm">Load corrected from 20.0 t to 24.0 t</span></div><div class="k">+150 kg</div></div></div>
+<div class="card"><div class="step">Needs attention</div>
+<div class="box w"><b>ASP-00130 · Base</b><br>Quantity is in m³, so bitumen cannot be calculated. Not counted. <span style="color:var(--navy);font-weight:700">Open load ›</span></div>
+<div class="box w"><b>ASP-00131 · Base</b><br>No open bitumen batch had enough left. 300 kg are not covered. Record a delivery or adjust a batch.</div></div>
+<p class="hint">Nothing is rewritten: a cancelled or corrected load adds a visible reversal line, so the batch figure stays true and you can see why.</p></div></div></div>
+
+<div class="stage" data-g="f" hidden><div class="flow"><svg viewBox="0 0 980 360" width="100%" role="img" aria-label="How bitumen use is counted" font-family="Noto Sans,Arial" font-size="13">
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8z" fill="#173F67"/></marker></defs>
+<g fill="#fff" stroke="#173F67" stroke-width="1.5"><rect x="10" y="30" width="150" height="62" rx="12"/><rect x="200" y="30" width="170" height="62" rx="12"/><rect x="410" y="30" width="170" height="62" rx="12"/><rect x="620" y="30" width="170" height="62" rx="12"/><rect x="820" y="30" width="150" height="62" rx="12"/></g>
+<g fill="#173F67" text-anchor="middle"><text x="85" y="56">Receipt</text><text x="85" y="74">confirmed</text><text x="285" y="56">Is the item ticked</text><text x="285" y="74">in the rules?</text><text x="495" y="56">Mix in tons from the</text><text x="495" y="74">load (kg or t)</text><text x="705" y="56">Apply the rule:</text><text x="705" y="74">mix ÷ 1.6 t × 50 kg</text><text x="895" y="56">Bitumen kg</text><text x="895" y="74">for this load</text></g>
+<g stroke="#173F67" stroke-width="1.8" fill="none" marker-end="url(#a)"><path d="M160 61H200"/><path d="M370 61H410"/><path d="M580 61H620"/><path d="M790 61H820"/></g>
+<text x="285" y="118" fill="#9A6512" text-anchor="middle">No: ignored</text>
+<g fill="#EEF2F7" stroke="#173F67" stroke-width="1.5"><rect x="620" y="150" width="170" height="62" rx="12"/><rect x="820" y="150" width="150" height="62" rx="12"/></g>
+<g fill="#173F67" text-anchor="middle"><text x="705" y="176">Which batch?</text><text x="705" y="194">the one in use</text><text x="895" y="176">Saved with the rule</text><text x="895" y="194">and batch used</text></g>
+<g stroke="#173F67" stroke-width="1.8" fill="none" marker-end="url(#a)"><path d="M895 92V150"/><path d="M790 181H820"/></g>
+<g fill="#FFF4DC" stroke="#9A6512" stroke-width="1.5"><rect x="410" y="150" width="170" height="62" rx="12"/><rect x="200" y="150" width="170" height="62" rx="12"/></g>
+<g fill="#7a4d0b" text-anchor="middle"><text x="495" y="176">Batch runs out?</text><text x="495" y="194">next open batch</text><text x="285" y="176">Nothing left?</text><text x="285" y="194">shown as uncovered</text></g>
+<g stroke="#9A6512" stroke-width="1.8" fill="none" marker-end="url(#a)"><path d="M620 181H580"/><path d="M410 181H370"/></g>
+<g fill="#FBE9E7" stroke="#B3261E" stroke-width="1.5"><rect x="10" y="260" width="360" height="62" rx="12"/><rect x="410" y="260" width="560" height="62" rx="12"/></g>
+<g fill="#B3261E" text-anchor="middle"><text x="190" y="286">Load cancelled or corrected</text><text x="190" y="304">a reversal line is added</text></g>
+<g fill="#173F67" text-anchor="middle"><text x="690" y="286">Batch shows: delivered − estimated use ± adjustments</text><text x="690" y="304">= estimated left. You can correct it with the real amount.</text></g>
+<g stroke="#B3261E" stroke-width="1.8" fill="none" marker-end="url(#a)"><path d="M370 291H410"/></g>
+</svg>
+<div class="side" style="width:100%;margin-top:10px"><h3>When counting happens</h3><ul><li>New loads are counted when you open Bitumen Tracking or Home, and <b>just before you switch the batch in use</b>, so loads confirmed earlier stay with the batch that was in use then.</li><li>Only loads confirmed on or after the item's "count loads from" date are counted, and only for ticked items.</li><li>The mix quantity is the load's net weight, or its quantity when the unit is tons or kg. A load in another unit (for example m³) is not counted and is listed under Needs attention.</li></ul></div></div></div>
+
+<div class="stage" data-g="g" hidden><div class="pg">
+<div class="head"><div><b style="font-size:15px;color:var(--navy)">DROMEX S.A.R.L.</b><br><span class="mu">Kfour-Nabatieh · +9613062293</span></div><div><h1>Bitumen Batch Report</h1><div class="mu" style="text-align:right">15 Oct 2026, 11:20</div></div></div>
+<div class="summary"><div><span>Batch</span><b>BIT-2026-00001</b></div><div><span>Supplier</span><b>Khayat Al Sabouri</b></div><div><span>Grade</span><b>60/70</b></div><div><span>Arrived</span><b>Mon 12 Oct 2026</b></div><div><span>Status</span><b>Open · In use</b></div></div>
+<div class="band">BATCH FIGURES (ESTIMATED USE)</div>
+<div class="figs"><div><span>Delivered</span><b>20,000 kg</b><small>20 t</small></div><div><span>Est. used</span><b>2,000 kg</b><small>from 2 asphalt loads</small></div><div><span>Adjustments</span><b>−100 kg</b><small>weighed 15 Oct</small></div><div class="st"><span>Est. remaining</span><b>17,900 kg</b><small>17.9 t</small></div></div>
+<div class="band">USE FROM ASPHALT LOADS</div>
+<table><colgroup><col style="width:16%"/><col style="width:22%"/><col style="width:13%"/><col style="width:27%"/><col style="width:22%"/></colgroup><thead><tr><th>Date</th><th>Load</th><th class="n">Mix</th><th>Rule</th><th class="n">Bitumen</th></tr></thead><tbody>
+<tr><td>13 Oct 2026</td><td>ASP-00123<br><span class="mu">Asphalt Mix – Base</span></td><td class="n">40 t</td><td>50 kg per 1.6 t</td><td class="n">1,250 kg</td></tr>
+<tr><td>13 Oct 2026</td><td>ASP-00122<br><span class="mu">Asphalt Mix – Base</span></td><td class="n">24 t</td><td>50 kg per 1.6 t</td><td class="n">750 kg</td></tr>
+<tr><td>13 Oct 2026</td><td>ASP-00121<br><span class="mu">cancelled · reversed 14 Oct</span></td><td class="n">32 t</td><td>56 kg per 1.6 t</td><td class="n">0 kg</td></tr>
+<tr class="tot"><td colspan="4">Estimated use</td><td class="n">2,000 kg</td></tr></tbody></table>
+<div class="band">ADJUSTMENTS</div>
+<table><colgroup><col style="width:18%"/><col style="width:56%"/><col style="width:26%"/></colgroup><thead><tr><th>Date</th><th>Reason</th><th class="n">Kg</th></tr></thead><tbody><tr><td>15 Oct 2026</td><td>Weighed the tank on 15 Oct: 17,900 kg left</td><td class="n">−100</td></tr></tbody></table>
+<p class="note">Use is an estimate from each load's quantity and the rule in force when the load was counted. Cancelled loads are reversed and not counted. This is a report of one bitumen batch, not an invoice or bill.</p></div></div>
+
+<div class="stage"><div class="side"><h3>What Phase C builds</h3><ul>
+<li><b>Asphalt rules:</b> tick the items that use bitumen, with a rule for each (default 1.6 t : 50 kg), editable at any time. A shortcut ticks all items of a series such as ASP.</li>
+<li><b>Automatic use</b> from confirmed loads of ticked items, taken from the batch in use, then the next open batch if it runs out. Each count keeps the rule and batch it used.</li>
+<li><b>Move a load</b> to another batch from the batch screen.</li>
+<li><b>Cancelled or corrected loads</b> add a visible reversal line, so the batch stays true.</li>
+<li><b>Adjust the real amount</b> with a reason. It is its own line in the history and the PDF.</li>
+<li>Batch figures read <b>Est. used</b> and <b>Est. left</b>. The batch PDF gains the use and adjustments sections.</li>
+<li><b>Needs attention</b> lists loads that could not be counted: a unit that is not weight, or no bitumen left.</li>
+<li>New tables only (migration 59). No load, receipt or customer record is changed.</li>
+</ul></div></div>
+<script>document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.stage[data-g]').forEach(s=>s.hidden=s.dataset.g!==b.dataset.t);});</script>
+</body></html>

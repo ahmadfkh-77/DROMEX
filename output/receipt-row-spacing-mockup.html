@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Receipt row spacing mockup</title><style>
+*{box-sizing:border-box}body{font-family:Arial,'Noto Naskh Arabic',sans-serif;background:#ECE7DD;color:#17212B;margin:0;padding:24px}
+h1{font-size:18px;color:#173F67;margin:0 0 4px}p.note{color:#5A6570;margin:0 0 18px;max-width:980px;font-size:13px}
+.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.slip{background:#fff;width:302px;padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:12.5px}
+.slip h2{margin:0;text-align:center;font-size:17px;color:#173F67}.c{text-align:center;color:#4F5B66;font-size:11px}
+.cap{font-size:11px;font-weight:700;color:#C84B31;margin:0 0 2px;letter-spacing:.4px;text-transform:uppercase}.cap2{font-size:11px;color:#5A6570;margin:0 0 8px}
+hr{border:0;border-top:1px dashed #9AA3AB}.kv{display:flex;justify-content:space-between;gap:8px}.kv span:first-child{color:#5A6570}.kv b{text-align:right}
+.hl{background:#FFF3D8;margin:0 -16px;padding:0 16px;border-top:1px solid #EAD9AE;border-bottom:1px solid #EAD9AE}.hl span:first-child{color:#17212B;font-weight:700}.hl b{font-size:15px}
+.sig{border-bottom:1px solid #17212B}.mono{font-variant-numeric:tabular-nums}
+/* A: current, dense */ .a{line-height:1.25}.a .kv{padding:0}.a hr{margin:6px 0}.a .sig{height:30px;margin-top:10px}.a .hl{padding-top:3px;padding-bottom:3px}
+/* B: comfortable */ .b{line-height:1.45}.b .kv{padding:4px 0}.b hr{margin:9px 0}.b .sig{height:40px;margin-top:14px}.b .hl{padding-top:6px;padding-bottom:6px}
+/* C: maximum */ .c3{line-height:1.6}.c3 .kv{padding:8px 0;border-bottom:1px dotted #D5D0C6}.c3 .kv:last-of-type{border-bottom:0}.c3 hr{margin:12px 0}.c3 .sig{height:52px;margin-top:18px}.c3 .hl{padding-top:9px;padding-bottom:9px;margin-bottom:2px}
+.len{margin-top:10px;font-size:11px;color:#5A6570}
+</style></head><body>
+<h1>Receipt row spacing (mockup, not the app)</h1>
+<p class="note">Same receipt in three spacings, 58 mm paper. <b>A</b> is today's tight layout. <b>B</b> adds comfortable space between rows. <b>C</b> is the most open version. Spacing on the Bluetooth slip is blank lines between rows; the PDF and in-app review use the same rhythm. Pick one, or tell me a level in between.</p>
+<div class="row">
+
+<div><div class="cap">A · Compact (today)</div><div class="cap2">~24 printed lines</div>
+<div class="slip a"><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut · +961 1 234 567<br>Tax/VAT 1234567-001</div><hr>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Transaction</span><b class="mono">20261005-A-00123</b></div><div class="kv"><span>Date</span><b>5 Oct 2026 · 09:05</b></div><hr>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b>Zahle, km 12</b></div><hr>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course</b></div><div class="kv"><span>Quantity</span><b>18.500 t</b></div><div class="kv"><span>Driver / Truck</span><b>R. Haddad / 112233</b></div><hr><div>Driver signature</div><div class="sig"></div></div></div>
+
+<div><div class="cap">B · Comfortable (recommended)</div><div class="cap2">~34 printed lines</div>
+<div class="slip b"><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut · +961 1 234 567<br>Tax/VAT 1234567-001</div><hr>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Transaction</span><b class="mono">20261005-A-00123</b></div><div class="kv"><span>Date</span><b>5 Oct 2026 · 09:05</b></div><hr>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b>Zahle, km 12</b></div><hr>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course</b></div><div class="kv"><span>Quantity</span><b>18.500 t</b></div><div class="kv"><span>Driver / Truck</span><b>R. Haddad / 112233</b></div><hr><div>Driver signature</div><div class="sig"></div></div></div>
+
+<div><div class="cap">C · Maximum spacing</div><div class="cap2">~44 printed lines</div>
+<div class="slip c3"><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut · +961 1 234 567<br>Tax/VAT 1234567-001</div><hr>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Transaction</span><b class="mono">20261005-A-00123</b></div><div class="kv"><span>Date</span><b>5 Oct 2026 · 09:05</b></div><hr>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b>Zahle, km 12</b></div><hr>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course</b></div><div class="kv"><span>Quantity</span><b>18.500 t</b></div><div class="kv"><span>Driver / Truck</span><b>R. Haddad / 112233</b></div><hr><div>Driver signature</div><div class="sig"></div></div></div>
+</div>
+<p class="note" style="margin-top:18px">Longer slips use more paper and print slower; C is about double A's length. Long names and Arabic still wrap on their own lines without breaking a row.</p>
+</body></html>

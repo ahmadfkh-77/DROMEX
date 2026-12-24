@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mockup</title><style>
+    @page{size:A4;margin:12mm 11mm 16mm;@bottom-left{content:"Company Daily Report · Friday 6 November 2026";font-size:7.5pt;color:#5A6570}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7.5pt;color:#5A6570}}
+    @media screen{body{max-width:210mm;margin:0 auto;padding:12mm}}
+    
+    *{box-sizing:border-box}
+    body{font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#1F2933;font-size:9pt;line-height:1.35}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:.8mm solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+    .logo{max-width:40mm;max-height:18mm;object-fit:contain;display:block;margin-bottom:1.5mm}
+    h1{font-size:20pt;color:#173F67;margin:0;text-align:right;font-weight:700}
+    .head-right{text-align:right}
+    .subtitle{color:#1F2933;font-size:11pt;font-weight:700;margin-top:1mm}
+    .when{color:#52606D;font-size:8.5pt;margin-top:1mm}
+    .meta{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .note-plain{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .contact{font-size:8pt;color:#52606D;margin-top:.5mm;overflow-wrap:anywhere}
+    .tiles{display:flex;border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .tile{flex:1;padding:2.8mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .tile:last-child{border-right:none}
+    .tile b{display:block;font-size:14pt;color:#173F67;margin-top:.5mm;font-variant-numeric:tabular-nums}
+    .figure-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+    .contents{border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .contents h3{margin:0;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .contents ol{list-style:none;margin:0;padding:0}
+    .contents li{display:flex;align-items:baseline;gap:3mm;padding:1.9mm 3.5mm;border-top:.2mm solid #D5DDE5}
+    .contents li:first-child{border-top:none}
+    .contents-index{flex:0 0 6mm;font-weight:700;color:#173F67}
+    .contents-name{flex:1;font-weight:700}
+    .contents-figures{text-align:right;color:#3E4C59}
+    .block{border:.35mm solid #9FB0C2;margin:0 0 6mm;background:#FFFFFF}
+    .block-bar{display:flex;align-items:baseline;gap:3mm;background:#173F67;color:#FFFFFF;padding:2.7mm 3.5mm;border-bottom:.8mm solid #C84B31;break-after:avoid;break-inside:avoid}
+    .block-index{flex:0 0 auto;font-weight:700;font-size:11pt}
+    .block-name{flex:1;font-size:11.5pt;font-weight:700}
+    .block-figures{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1mm 4mm;font-size:8.5pt;color:#DCE6F0}
+    .block-body{padding:3mm 3.5mm 4mm}
+    .table-block .block-body{padding:0}
+    .pill{display:inline-block;white-space:nowrap}
+    .contents .pill{margin-left:2mm}
+    .figures{display:flex;flex-wrap:wrap;border:.35mm solid #9FB0C2;margin:1mm 0 3mm;break-inside:avoid;break-after:avoid;width:fit-content;max-width:100%}
+    .figure{display:flex;align-items:stretch;border-right:.35mm solid #9FB0C2}
+    .figure:last-child{border-right:none}
+    .figure.side{flex-direction:column;justify-content:center;min-width:30mm;padding:2mm 3mm}
+    .figure-unit{display:flex;align-items:center;padding:2mm 3mm;border-right:.35mm solid #9FB0C2;font-weight:700;color:#173F67;font-size:10pt}
+    .figure-cell{padding:2mm 3mm;min-width:26mm;border-right:.35mm solid #9FB0C2}
+    .figure-cell:last-child{border-right:none}
+    .figure-cell b,.figure.side b{display:block;font-size:11.5pt;color:#173F67;font-variant-numeric:tabular-nums}
+    .spaced{margin-top:1.5mm}
+    .sub{font-size:8.5pt;color:#173F67;margin:4mm 0 1mm;text-transform:uppercase;letter-spacing:.5px;break-after:avoid}
+    .lead{margin:0 0 2mm;color:#3E4C59}
+    table{width:100%;border-collapse:collapse}
+    thead{display:table-header-group}
+    tr{break-inside:avoid}
+    th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm;vertical-align:bottom}
+    td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top;overflow-wrap:anywhere}
+    tbody tr:nth-child(even) td{background:#F5F7FA}
+    tbody tr.group-row td{background:#EAF0F6;font-weight:700;color:#1F2933;padding-top:2mm}
+    tbody tr.total-row td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}
+    tbody tr.sub-row td{background:#FFFFFF;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#173F67;border-top:.35mm solid #9FB0C2;padding-top:2mm}
+    tr.bar-row th{padding:0;border:none;font-weight:400;text-align:left}
+    td.indent{padding-left:5mm}
+    .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .nowrap{white-space:nowrap}
+    .wrap{white-space:normal}
+    .muted{color:#6B7681;font-size:7.5pt;font-weight:400}
+    .missing{color:#6B7681;font-style:italic;font-weight:400}
+    .empty{margin:0;color:#6B7681;font-style:italic}
+    .panel{border:.35mm solid #9FB0C2;margin:0 0 5mm;background:#FFFFFF}
+    .panel-head{display:flex;justify-content:space-between;gap:3mm;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .panel-head span{font-weight:400;text-transform:none;letter-spacing:0;color:#3E4C59}
+    .keys{display:flex;flex-wrap:wrap}
+    .keys div{flex:1 1 30%;min-width:0;padding:2.4mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .keys div:last-child{border-right:none}
+    .keys b{display:block;font-size:9pt;color:#1F2933;overflow-wrap:anywhere}
+    .block-body .note{padding:2mm 3.5mm;margin:0}
+    .notes{color:#52606D;font-size:7.5pt;margin-top:5mm}
+    .notes h4{margin:0;color:#173F67;text-transform:uppercase;letter-spacing:.5px;font-size:7.5pt}
+    .notes ol{margin:1mm 0 0;padding-left:4mm}
+    .notes li{margin:.4mm 0}
+    h1.title-left{text-align:left;font-size:18pt}
+    .mat{border:.3mm solid #9FB0C2;margin:0 0 4mm}
+    .mat-head{display:flex;justify-content:space-between;gap:3mm;background:#DBE6F1;color:#173F67;font-weight:700;padding:1.8mm 2.5mm;break-after:avoid}
+    .mat-figures{font-weight:400;color:#173F67;text-align:right}
+    .sub-head{background:#EAF0F6;font-weight:700;padding:1.2mm 2.5mm;border-top:.2mm solid #9FB0C2;border-bottom:.2mm solid #9FB0C2;break-after:avoid}
+    table.rec,table.sum{margin:0;table-layout:fixed;width:100%}
+    .block-body{padding:3mm 3.5mm 0}
+    .empty-day{margin:10mm 0;font-size:11pt;color:#52606D}
+  </style></head><body><h2 style="font:700 14px sans-serif;padding:4mm">Change 1 · Both a Customer and a Supplier column in every load table (company loads show the company name from Settings under Supplier)</h2><section class="block"><div class="block-bar"><span class="block-index">3.</span><span class="block-name">Toul building</span><span class="block-figures">Project</span></div><div class="block-body"><div class="mat"><div class="mat-head"><span>Concrete mix (M³)</span><span class="mat-figures">Company loads 3 M³ · 1 load</span></div><table class="rec"><colgroup><col style="width:8%"/><col style="width:12%"/><col style="width:16%"/><col style="width:16%"/><col style="width:11%"/><col style="width:13%"/><col style="width:24%"/></colgroup><thead><tr><th>Time</th><th>Load no.</th><th>Customer</th><th>Supplier</th><th class="num">Quantity</th><th>Truck</th><th>Driver</th></tr></thead><tbody><tr><td>14:27</td><td>CONC-00014</td><td>Toul Co.</td><td>DROMEX Contracting</td><td class="num nowrap">3 M³</td><td>CONCRETE MIXER BLUE</td><td>Bou Hussien</td></tr><tr class="total-row"><td colspan="4">Total concrete mix, company loads</td><td class="num nowrap">3 M³</td><td colspan="2"></td></tr></tbody></table></div></div></section><section class="block"><div class="block-bar"><span class="block-index">4.</span><span class="block-name">Zebdine -Choukine Road</span><span class="block-figures">Project · contract target included</span></div><div class="block-body"><div class="mat"><div class="mat-head"><span>BaseCourse (M³)</span><span class="mat-figures">Supplier loads 40 M³ · 2 loads</span></div><table class="rec"><colgroup><col style="width:8%"/><col style="width:12%"/><col style="width:16%"/><col style="width:16%"/><col style="width:11%"/><col style="width:13%"/><col style="width:24%"/></colgroup><thead><tr><th>Time</th><th>Load no.</th><th>Customer</th><th>Supplier</th><th class="num">Quantity</th><th>Truck</th><th>Driver</th></tr></thead><tbody><tr><td>14:11</td><td>SUP-…00252</td><td>Zebdine Municipality</td><td>Amin zaitoun</td><td class="num nowrap">20 M³</td><td>M358645</td><td>Bou Hussien</td></tr><tr><td>14:59</td><td>SUP-…00255</td><td>Zebdine Municipality</td><td>Amin zaitoun</td><td class="num nowrap">20 M³</td><td>M355965</td><td>Mohamad mohsen</td></tr><tr class="total-row"><td colspan="4">Total basecourse, supplier loads</td><td class="num nowrap">40 M³</td><td colspan="2"></td></tr></tbody></table></div></div></section><h2 style="font:700 14px sans-serif;padding:4mm">Change 2 · Loads to a customer with no project get their own box, like a project</h2><section class="block"><div class="block-bar"><span class="block-index">5.</span><span class="block-name">Hamdan Trading</span><span class="block-figures">Customer · no project</span></div><div class="block-body"><div class="mat"><div class="mat-head"><span>Asphalt (tons)</span><span class="mat-figures">Company loads 12 tons · 1 load</span></div><table class="rec"><colgroup><col style="width:8%"/><col style="width:12%"/><col style="width:16%"/><col style="width:16%"/><col style="width:11%"/><col style="width:13%"/><col style="width:24%"/></colgroup><thead><tr><th>Time</th><th>Load no.</th><th>Customer</th><th>Supplier</th><th class="num">Quantity</th><th>Truck</th><th>Driver</th></tr></thead><tbody><tr><td>10:05</td><td>ASP-00062</td><td>Hamdan Trading</td><td>DROMEX Contracting</td><td class="num nowrap">12 tons</td><td>M333299</td><td>Ali kazem</td></tr><tr class="total-row"><td colspan="4">Total asphalt, company loads</td><td class="num nowrap">12 tons</td><td colspan="2"></td></tr></tbody></table></div><div class="mat"><div class="mat-head"><span>BaseCourse (M³)</span><span class="mat-figures">Company loads 20 M³ · 1 load</span></div><table class="rec"><colgroup><col style="width:8%"/><col style="width:12%"/><col style="width:16%"/><col style="width:16%"/><col style="width:11%"/><col style="width:13%"/><col style="width:24%"/></colgroup><thead><tr><th>Time</th><th>Load no.</th><th>Customer</th><th>Supplier</th><th class="num">Quantity</th><th>Truck</th><th>Driver</th></tr></thead><tbody><tr><td>11:40</td><td>BC-00031</td><td>Hamdan Trading</td><td>DROMEX Contracting</td><td class="num nowrap">20 M³</td><td>M358645</td><td>Bou Hussien</td></tr><tr class="total-row"><td colspan="4">Total basecourse, company loads</td><td class="num nowrap">20 M³</td><td colspan="2"></td></tr></tbody></table></div></div></section><h2 style="font:700 14px sans-serif;padding:4mm">Change 3 · Totals by material: Material, Amount, Loads, Unit</h2><section class="block"><div class="block-bar"><span class="block-index">6.</span><span class="block-name">Totals by material</span><span class="block-figures">All places · different units are never added together</span></div><div class="block-body"><div class="mat"><div class="mat-head"><span>Company loads</span><span class="mat-figures"></span></div><table class="sum"><colgroup><col style="width:46%"/><col style="width:18%"/><col style="width:16%"/><col style="width:20%"/></colgroup><thead><tr><th>Material</th><th class="num">Amount</th><th class="num">Loads</th><th>Unit</th></tr></thead><tbody><tr><td>Asphalt</td><td class="num">60</td><td class="num">2</td><td>tons</td></tr><tr><td>BaseCourse</td><td class="num">20</td><td class="num">1</td><td>M³</td></tr></tbody></table></div></div></section></body></html>

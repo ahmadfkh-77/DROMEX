@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create sheet project dropdown - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1100px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1100px;margin:0 auto 24px}
+.col{width:340px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:rgba(8,27,45,.55);border:8px solid #17212B;border-radius:28px;height:700px;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:flex-end}
+.sheet{background:#F5F2EC;border-radius:26px 26px 0 0;padding:14px 14px 18px;max-height:96%;overflow:hidden;position:relative}
+.handle{width:48px;height:5px;border-radius:3px;background:#C6BFB4;margin:0 auto 10px}
+.hd{display:flex;align-items:flex-start;gap:10px}.hd>div{flex:1}
+.eb{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.4px}
+.ti{font-size:22px;font-weight:900;margin-top:2px}
+.x{width:42px;height:42px;border-radius:13px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;color:#173F67}
+.pbar{margin:10px 0 6px;min-height:54px;background:#fff;border:1.5px solid #DDD7CC;border-radius:14px;padding:8px 14px;display:flex;align-items:center;gap:10px}
+.pbar.focus{border-color:#173F67}
+.pbar small{display:block;color:#65717D;font-size:10px;font-weight:800;letter-spacing:1}
+.pbar b{display:block;color:#173F67;font-size:16px}.pbar b.none{color:#65717D;font-weight:700}
+.pbar .grow{flex:1}.pbar .dd{color:#C84B31;font-size:18px;font-weight:900}
+.list{background:#fff;border:1.5px solid #173F67;border-radius:14px;margin-bottom:10px;overflow:hidden}
+.srch{padding:10px 14px;border-bottom:1px solid #EEE9DF;color:#65717D;font-size:13px}
+.opt{padding:11px 14px;border-bottom:1px solid #F0EBE0;display:flex;align-items:center;gap:8px}
+.opt b{font-size:14px}.opt i{font-style:normal;color:#65717D;font-size:11px}
+.opt.sel{background:#FBE6DF}.opt.sel:after{content:"✓";margin-left:auto;color:#C84B31;font-weight:900}
+.opt.none b{color:#65717D}
+.sec{display:flex;align-items:center;gap:8px;margin:10px 0 7px}
+.sec span{color:#65717D;font-size:11px;font-weight:900;letter-spacing:1.2px}.sec:after{content:"";flex:1;height:1px;background:#DDD7CC}
+.grid{display:flex;flex-wrap:wrap;gap:8px}
+.tile{flex:1 1 47%;min-height:62px;background:#fff;border:1px solid #DDD7CC;border-radius:16px;padding:10px;display:flex;align-items:center;gap:9px;position:relative}
+.tile.p{flex-basis:100%;border:2px solid #C84B31;background:#FFF8ED;min-height:68px}
+.bd{width:36px;height:36px;border-radius:11px;background:#E1EAF3;flex:none}
+.tile.p .bd{background:#FBE6DF}.tile.t .bd{background:#E3F1F2}
+.tile b{display:block;font-size:13px}.tile i{display:block;font-style:normal;color:#65717D;font-size:11px;line-height:1.3}
+.tag2{position:absolute;top:5px;right:6px;font-size:9px;font-weight:800;color:#9A6512;background:#FFF4DC;border:1px solid #E8CB8A;border-radius:99px;padding:0 6px}
+.for{font-size:10px;font-weight:800;color:#C84B31;margin-top:2px;display:block}
+.dim{opacity:.35}
+.toast{background:#173F67;color:#fff;border-radius:12px;padding:9px 12px;font-size:12px;margin-top:10px}
+.mini{background:#fff;border:1px solid #DDD7CC;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:12px}
+.mini b{color:#173F67}
+</style></head><body>
+
+<div class="callout"><b>Mockup - the + Create sheet: choose the project inside the sheet (nothing is built yet).</b>
+<br><b>What happens today (read from the code):</b>
+<ul>
+<li>In the sheet, <b>Choose / Change</b> closes it and sends you to the Projects list. Tapping a project there opens its Project Command Center, so you land on the wrong screen and must press <b>+</b> again to see the actions.</li>
+<li><b>Project A then Make Receipt opens Project B:</b> Make Receipt first restores your saved unfinished receipt draft, and a project already stored in that draft wins over the one you just picked. (<code>MakeReceiptScreen.tsx</code> line 85 only applies the chosen project when the draft has none.) So an old draft that was for project B silently overrides project A.</li>
+<li>Some actions ignore the chosen project completely: Fuel Delivery, Equipment Fill and Quick Text (fuel and Quick Text open on their own project, or none).</li></ul>
+<b>Proposal:</b> the PROJECT bar becomes a <b>dropdown inside the sheet</b> (searchable list of active projects, plus "No project"). Picking one just fills the bar; you stay in the sheet and tap the action. The chosen project is passed to <b>every</b> action that has a project, and each tile that will use it shows <b>"for Project A"</b>, so what you tapped is what you get. If an action finds an older unfinished draft for a different project, it asks instead of silently switching (see frame 4).</div>
+
+<div class="row">
+<div class="col"><div class="cap">1. Sheet opens <span>(no project yet)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="sheet"><div class="handle"></div>
+ <div class="hd"><div><div class="eb">CREATE</div><div class="ti">What are you recording?</div></div><div class="x">×</div></div>
+ <div class="pbar"><div class="grow"><small>PROJECT</small><b class="none">Choose a project</b></div><span class="dd">⌄</span></div>
+ <div class="sec"><span>LOADS AND DOCUMENTS</span></div>
+ <div class="grid"><div class="tile p"><span class="bd"></span><div><b>Make Receipt</b><i>An outgoing load and its documents</i></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Quick Text</b><i>A printable company document</i></div></div></div>
+ <div class="sec"><span>SITE WORK</span></div>
+ <div class="grid"><div class="tile"><span class="bd"></span><div><b>Daily Report</b><i>Today’s work, people, photos</i></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Scheduled Work</b><i>Plan work under a project</i></div></div>
+  <div class="tile dim"><span class="bd"></span><div><b>Project Issue</b><i>Needs a project</i></div><span class="tag2">Pick project</span></div>
+  <div class="tile dim"><span class="bd"></span><div><b>Site Photo</b><i>Needs a project</i></div><span class="tag2">Pick project</span></div></div>
+</div></div></div>
+
+<div class="col"><div class="cap">2. Tap the bar: dropdown opens <span>(stays in the sheet)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="sheet"><div class="handle"></div>
+ <div class="hd"><div><div class="eb">CREATE</div><div class="ti">What are you recording?</div></div><div class="x">×</div></div>
+ <div class="pbar focus"><div class="grow"><small>PROJECT</small><b class="none">Choose a project</b></div><span class="dd">⌃</span></div>
+ <div class="list"><div class="srch">⌕ Search projects…</div>
+  <div class="opt none"><b>No project</b><i>for work not tied to one</i></div>
+  <div class="opt"><b>Project A</b><i>Customer 1 · active</i></div>
+  <div class="opt"><b>Project B</b><i>Customer 2 · active</i></div>
+  <div class="opt"><b>Ain Qana - Jbaa</b><i>Fakih Brothers · active</i></div>
+  <div class="opt"><b>Haret Saida</b><i>Plant Company · active</i></div></div>
+ <div class="sec"><span>LOADS AND DOCUMENTS</span></div>
+ <div class="grid"><div class="tile p dim"><span class="bd"></span><div><b>Make Receipt</b></div></div></div>
+</div></div></div>
+
+<div class="col"><div class="cap">3. Project A chosen <span>(actions say "for Project A")</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="sheet"><div class="handle"></div>
+ <div class="hd"><div><div class="eb">CREATE</div><div class="ti">What are you recording?</div></div><div class="x">×</div></div>
+ <div class="pbar"><div class="grow"><small>PROJECT</small><b>Project A</b></div><span class="dd">⌄</span></div>
+ <div class="sec"><span>LOADS AND DOCUMENTS</span></div>
+ <div class="grid"><div class="tile p"><span class="bd"></span><div><b>Make Receipt</b><i>An outgoing load and its documents</i><span class="for">for Project A</span></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Quick Text</b><i>A printable company document</i><span class="for">for Project A</span></div></div></div>
+ <div class="sec"><span>SITE WORK</span></div>
+ <div class="grid"><div class="tile"><span class="bd"></span><div><b>Daily Report</b><span class="for">for Project A</span></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Scheduled Work</b><span class="for">for Project A</span></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Waste Dump</b><span class="for">for Project A</span></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Project Issue</b><span class="for">for Project A</span></div></div>
+  <div class="tile"><span class="bd"></span><div><b>Site Photo</b><span class="for">for Project A</span></div></div></div>
+ <div class="sec"><span>MATERIAL AND FUEL</span></div>
+ <div class="grid"><div class="tile t"><span class="bd"></span><div><b>Supplier Load</b><span class="for">for Project A</span></div></div>
+  <div class="tile t"><span class="bd"></span><div><b>Equipment Fill</b><span class="for">for Project A</span></div></div></div>
+</div></div></div>
+
+<div class="col"><div class="cap">4. Old draft for another project <span>(only when it happens)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="sheet" style="padding-bottom:20px"><div class="handle"></div>
+ <div class="eb">MAKE RECEIPT</div><div class="ti" style="font-size:20px">You have an unfinished receipt</div>
+ <div class="mini">Saved draft: <b>Project B</b> · cement bags · started 16 Oct</div>
+ <div class="mini">You chose: <b>Project A</b></div>
+ <div class="toast" style="background:#C84B31">Start a new receipt for Project A</div>
+ <div class="toast" style="background:#fff;color:#173F67;border:1.5px solid #173F67">Continue the Project B draft</div>
+ <p style="color:#65717D;font-size:11px;line-height:1.4">Starting a new one keeps the old draft in the Draft Center; nothing is deleted.</p>
+</div></div></div>
+</div>
+
+<div class="callout"><b>Decisions I need from you</b>
+<ul><li><b>Project A chosen, old draft is for Project B:</b> ask like frame 4 (recommended), or always start fresh for Project A and keep the old draft in the Draft Center, or always continue the old draft?</li>
+<li><b>"No project":</b> keep it as a choice for Make Receipt, Quick Text, Fuel and Supplier Load, which work without a project?</li>
+<li><b>The Projects list:</b> tapping a project there still opens its Command Center (unchanged). Only the + sheet changes.</li></ul>
+<b>Smallest phase:</b> (1) the sheet dropdown and passing the project to all actions; (2) the draft-conflict prompt. No database change, so no migration and no backup impact. UI-only, tests in <code>createActions</code> and a small unit test for the draft/project decision.</div>
+</body></html>

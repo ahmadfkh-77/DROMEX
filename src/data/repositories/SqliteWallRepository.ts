@@ -7,6 +7,7 @@ import {describeWallStageLock,validateWallWorkDate,type CuringLifecycle} from '.
 import {sortedLayers,validateWallLayers,type WallLayer,type WallLayerDraft} from '../../domain/wallDiagram';
 import {aggregateActiveQuantity,buildFoundationComposition,defaultStoneCorePosition,validateCompositionRecordDraft,validateFoundationVolumeAgainstStone,validateStoneCapacity,validateStoneCoreOffsets,type FoundationComposition,type FoundationCompositionCorrectionDraft,type FoundationCompositionMode,type FoundationCompositionRecord,type FoundationCompositionRecordDraft,type StoneCoreMode,type StoneCoreOffsets,type StoneCorePosition} from '../../domain/wallFoundation';
 import type {WallRepository} from './WallRepository';
+import {projectNameSql,resolveRecordProject} from './projectPlace';
 
 type LayerRow={id:string;wall_id:string;phase_order:number;name:string;material_key:string|null;bottom_thickness_m:number;top_thickness_m:number;note:string|null;created_at:string;updated_at:string|null};
 type SectionRow={id:string;project_id:string;name:string;name_key:string;location:string|null;description:string|null;created_at:string;updated_at:string|null};
@@ -15,7 +16,7 @@ type CompositionRow={id:string;foundation_id:string;material_type:FoundationComp
 type WallRow={id:string;project_id:string;project_name:string;base_required?:number;foundation_id:string|null;name:string;system:Wall['system'];purpose:Wall['purpose'];length_m:number;height_m:number;bottom_thickness_m:number;top_thickness_m:number;deduction_m3:number;allowance_percent:number;net_volume_m3:number;planned_volume_m3:number;notes:string|null;created_at:string;updated_at:string};
 export type WallConsumptionRow={id:string;wall_id:string;used_on:string;material_type:WallConsumption['type'];concrete_purpose:WallConsumption['concretePurpose'];custom_purpose_id:string|null;custom_purpose_label:string|null;finished_volume_m3:number|null;cement_bags:number|null;cement_bag_kg:number|null;sand_quantity:number|null;sand_unit:WallConsumption['sandUnit'];gravel_quantity:number|null;gravel_unit:WallConsumption['gravelUnit'];water_litres:number|null;admixture_quantity:number|null;admixture_unit:WallConsumption['admixtureUnit'];stone_quantity:number|null;stone_unit:WallConsumption['stoneUnit'];rebar_diameter_mm:number|null;rebar_count:number|null;rebar_length_each_m:number|null;total_rebar_length_m:number|null;total_rebar_kg:number|null;rebar_grade:string|null;notes:string|null;volume_length_m:number|null;volume_height_m:number|null;volume_bottom_thickness_m:number|null;volume_top_thickness_m:number|null;volume_deduction_m3:number|null;volume_gross_m3:number|null;volume_net_m3:number|null;correction_history_json:string|null;created_at:string;updated_at:string|null};
 const id=(prefix:string)=>`${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`;
-const wallSelect=`SELECT w.*,p.name project_name FROM walls w JOIN projects p ON p.id=w.project_id WHERE p.is_archived=0`;
+const wallSelect=`SELECT w.*,${projectNameSql('p')} project_name FROM walls w JOIN projects p ON p.id=w.project_id WHERE p.is_archived=0`;
 const wall=(row:WallRow):Wall=>({id:row.id,projectId:row.project_id,projectName:row.project_name,name:row.name,system:row.system,purpose:row.purpose,lengthM:row.length_m,heightM:row.height_m,bottomThicknessM:row.bottom_thickness_m,topThicknessM:row.top_thickness_m,deductionM3:row.deduction_m3,allowancePercent:row.allowance_percent,netVolumeM3:row.net_volume_m3,plannedVolumeM3:row.planned_volume_m3,notes:row.notes??'',baseRequired:row.base_required===1,foundationId:row.foundation_id,createdAt:row.created_at,updatedAt:row.updated_at});
 const layerFromRow=(row:LayerRow):WallLayer=>({id:row.id,wallId:row.wall_id,phaseOrder:row.phase_order,name:row.name,materialKey:row.material_key,bottomThicknessM:row.bottom_thickness_m,topThicknessM:row.top_thickness_m,note:row.note??'',createdAt:row.created_at,updatedAt:row.updated_at});
 const sectionFromRow=(row:SectionRow):ConstructionSection=>({id:row.id,projectId:row.project_id,name:row.name,location:row.location??'',description:row.description??'',createdAt:row.created_at,updatedAt:row.updated_at});
@@ -32,7 +33,7 @@ export const wallConsumptionFromRow=(row:WallConsumptionRow):WallConsumption=>({
 
 export class SqliteWallRepository implements WallRepository{
   constructor(private readonly db:SQLiteDatabase){}
-  async getSetup():Promise<WallSetup>{const rows=await this.db.getAllAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:Project['status'];notes:string|null}>(`SELECT p.id,p.customer_id,c.name customer_name,p.name,p.location,p.status,p.notes FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.is_archived=0 ORDER BY CASE p.status WHEN 'active' THEN 0 ELSE 1 END,p.name COLLATE NOCASE`);return{projects:rows.map(row=>({id:row.id,customerId:row.customer_id,customerName:row.customer_name,name:row.name,location:row.location,status:row.status,notes:row.notes}))};}
+  async getSetup():Promise<WallSetup>{const rows=await this.db.getAllAsync<{id:string;customer_id:string;customer_name:string;name:string;location:string;status:Project['status'];notes:string|null}>(`SELECT p.id,p.customer_id,c.name customer_name,${projectNameSql('p')} name,p.location,p.status,p.notes FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.is_archived=0 ORDER BY CASE p.status WHEN 'active' THEN 0 ELSE 1 END,${projectNameSql('p')} COLLATE NOCASE`);return{projects:rows.map(row=>({id:row.id,customerId:row.customer_id,customerName:row.customer_name,name:row.name,location:row.location,status:row.status,notes:row.notes}))};}
   async listWalls(projectId?:string|null){const rows=projectId?await this.db.getAllAsync<WallRow>(`${wallSelect} AND w.project_id=? ORDER BY w.updated_at DESC`,projectId):await this.db.getAllAsync<WallRow>(`${wallSelect} ORDER BY w.updated_at DESC`);return rows.map(wall);}
   async getWall(wallId:string):Promise<WallDetail>{
     const found=await this.db.getFirstAsync<WallRow>(`${wallSelect} AND w.id=?`,wallId);if(!found)throw new Error('Wall was not found.');
@@ -53,6 +54,9 @@ export class SqliteWallRepository implements WallRepository{
       if(linked)throw new Error('This foundation already has a wall linked to it. Choose a different foundation, or open the existing wall.');
       foundationId=foundation.id;
     }
+    // DEC-585. An edit keeps its project, and a wall built on an existing foundation follows that foundation.
+    const stored=wallId?await this.db.getFirstAsync<{project_id:string}>('SELECT project_id FROM walls WHERE id=?',wallId):null;
+    await resolveRecordProject(this.db,draft.projectId,stored?.project_id??(foundationId?draft.projectId:null));
     const result=calculateWallVolume(draft.lengthM,draft.heightM,draft.bottomThicknessM,draft.topThicknessM,draft.deductionM3,draft.allowancePercent),now=new Date().toISOString(),recordId=wallId??id('wall'),notes=draft.notes.trim()||null;
     await this.db.withTransactionAsync(async()=>{
       if(wallId){
@@ -191,7 +195,7 @@ export class SqliteWallRepository implements WallRepository{
   async createConstructionSection(draft:ConstructionSectionDraft):Promise<ConstructionSection>{
     const existing=await this.listConstructionSections(draft.projectId);
     const issue=validateConstructionSectionDraft(draft,existing)[0];if(issue)throw new Error(issue);
-    const exists=await this.db.getFirstAsync<{id:string}>('SELECT id FROM projects WHERE id=?',draft.projectId);if(!exists)throw new Error('Project was not found.');
+    await resolveRecordProject(this.db,draft.projectId);
     const now=new Date().toISOString(),recordId=id('section'),name=normalizeSectionName(draft.name);
     await this.db.withTransactionAsync(async()=>{
       await this.db.runAsync('INSERT INTO construction_sections (id,project_id,name,name_key,location,description,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',recordId,draft.projectId,name,sectionNameKey(name),draft.location.trim()||null,draft.description.trim()||null,now,now);
@@ -235,10 +239,11 @@ export class SqliteWallRepository implements WallRepository{
   /** DEC-464. A Foundation is created independently -- before any wall ever exists for it. */
   async createFoundation(draft:FoundationDraft):Promise<Foundation>{
     const issue=validateFoundationDraft(draft)[0];if(issue)throw new Error(issue);
-    const project=await this.db.getFirstAsync<{id:string}>('SELECT id FROM projects WHERE id=?',draft.projectId);if(!project)throw new Error('Project was not found.');
     const section=await this.db.getFirstAsync<{id:string;project_id:string}>('SELECT id,project_id FROM construction_sections WHERE id=?',draft.constructionSectionId);
     if(!section)throw new Error('Construction Section was not found.');
     if(section.project_id!==draft.projectId)throw new Error('The selected Construction Section belongs to a different project.');
+    // DEC-585. A foundation inside an existing section follows that section, also a General one.
+    await resolveRecordProject(this.db,draft.projectId,section.project_id);
     const volume=calculateFoundationVolume(draft),now=new Date().toISOString(),recordId=id('foundation');
     const purposeLabel=await this.purposeLabel(draft.customPurposeId,null);
     await this.db.withTransactionAsync(async()=>{

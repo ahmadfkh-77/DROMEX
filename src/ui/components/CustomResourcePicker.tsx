@@ -6,6 +6,7 @@ import {
 } from '../../domain/customDirectories';
 import {colors} from '../theme';
 import {SearchableSelect} from './SearchableSelect';
+import {listedResourceOptions} from '../../domain/directoryManage';
 
 /**
  * DEC-478. Selects entries from each Owner-defined directory for one Daily Report. Selecting copies the
@@ -15,10 +16,12 @@ import {SearchableSelect} from './SearchableSelect';
  */
 export function CustomResourcePicker({options,value,onChange}:{options:CustomDirectoryOption[];value:CustomResourceSnapshot[];onChange:(next:CustomResourceSnapshot[])=>void}){
   const order=options.map(option=>option.directory.id);
+  // DEC-563. A directory that groups saved records offers only the names not yet moved; with none left it is not listed.
+  const listed=listedResourceOptions(options,value.map(snapshot=>snapshot.directoryId));
   const archivedGroups=value.filter(group=>!options.some(option=>option.directory.id===group.directoryId));
-  if(!options.length&&!archivedGroups.length)return <Text style={styles.helper}>No custom directories yet. Create groups such as Engineers or Generators in People & Equipment → Custom directories.</Text>;
+  if(!listed.length&&!archivedGroups.length)return <Text style={styles.helper}>No custom directories yet. Create groups such as Engineers or Generators in People & Equipment → Custom directories.</Text>;
   return <View style={styles.list}>
-    {options.map(option=>{
+    {listed.map(option=>{
       const group=value.find(snapshot=>snapshot.directoryId===option.directory.id);
       const available=option.entries.filter(entry=>!group?.entries.some(selected=>selected.entryId===entry.id));
       return <View key={option.directory.id} style={styles.group}>

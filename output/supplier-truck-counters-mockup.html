@@ -1,0 +1,118 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supplier truck counters - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1200px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1200px;margin:0 auto 24px}
+.col{width:340px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:720px;overflow:hidden;position:relative}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{padding:14px;height:calc(100% - 46px);overflow:hidden}
+h3{margin:0;font-size:19px}
+.sumline{color:#65717D;font-size:12px;margin:3px 0 10px}
+.chips{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.chip{border:1.5px solid #CFC6B6;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:800;color:#3C4854;background:#fff}
+.chip.on{background:#173F67;border-color:#173F67;color:#fff}
+.grp{margin-bottom:12px}
+.gh{display:flex;align-items:baseline;gap:8px;margin:0 2px 6px}
+.gh b{font-size:13px;color:#C84B31}.gh span{color:#65717D;font-size:11px;margin-left:auto}
+.cn{background:#fff;border:1px solid #DDD7CC;border-radius:14px;margin-bottom:7px;overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:10px 11px}
+.top .m{flex:1;min-width:0}
+.top .m b{display:block;font-size:13px;color:#173F67}
+.top .m i{display:block;font-style:normal;font-size:11px;color:#65717D;margin-top:1px}
+.top .m em{display:inline-block;font-style:normal;font-size:11px;font-weight:800;color:#8E2E1B;margin-top:2px}
+.trips{min-width:46px;text-align:center;background:#173F67;color:#fff;border-radius:11px;padding:4px 6px;line-height:1.1}
+.trips b{display:block;font-size:17px}.trips small{font-size:8px;letter-spacing:.7px}
+.qty{font-size:12px;font-weight:800;white-space:nowrap;min-width:52px;text-align:right}
+.acts{display:flex;gap:6px;padding:0 11px 10px}
+.plus{flex:1;background:#C84B31;color:#fff;border-radius:10px;text-align:center;padding:8px;font-weight:800;font-size:13px}
+.more{width:40px;border:1.5px solid #CFC6B6;border-radius:10px;text-align:center;padding:6px 0;font-weight:900;color:#3C4854}
+.fin{border:1.5px solid #17212B;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px}
+.tl{border-top:1px solid #EEE9DF;background:#FBF9F4}
+.tr{display:flex;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid #F0EBE0;font-size:12px}
+.tr:last-child{border-bottom:none}
+.tr .n{width:20px;height:20px;border-radius:6px;background:#E8EDF3;color:#173F67;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center}
+.tr .t{color:#65717D}.tr b{margin-left:auto}
+.tr .lk{color:#C84B31;font-weight:800;margin-left:6px}
+.tr.cx{opacity:.5;text-decoration:line-through}
+.done{border:1px dashed #B9B09C;border-radius:14px;padding:10px 12px;margin-top:6px;color:#65717D}
+.done .h{display:flex;justify-content:space-between;font-weight:800;font-size:12px;color:#3C4854}
+.done .r{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-top:1px solid #E8E3D8;margin-top:6px}
+.done .r b{color:#17212B}.done .r u{color:#C84B31;font-weight:800;text-decoration:none}
+.sheetbg{position:absolute;inset:0;background:rgba(8,27,45,.55);display:flex;align-items:flex-end}
+.sheet{background:#F5F2EC;border-radius:22px 22px 0 0;padding:16px;width:100%}
+.sheet h4{margin:0 0 4px;font-size:18px}.sheet p{margin:0 0 10px;color:#65717D;font-size:12px;line-height:1.45}
+.box{background:#fff;border:1px solid #DDD7CC;border-radius:12px;padding:9px 12px;margin-bottom:12px;font-size:13px}
+.bt{border-radius:12px;padding:12px;text-align:center;font-weight:800;margin-top:8px}
+.bt.p{background:#173F67;color:#fff}.bt.s{border:1.5px solid #173F67;color:#173F67}
+.lab{font-size:12px;font-weight:700;margin:8px 0 4px}
+.fl{background:#fff;border:1.5px solid #D9D2C5;border-radius:12px;padding:11px 12px;font-size:14px}
+</style></head><body>
+
+<div class="callout"><b>Mockup - Supplier Loads: Today's truck counters, with Finish, order and Edit (nothing is built yet).</b>
+<br><b>How it works today (read from the code):</b>
+<ul>
+<li>A counter is not stored; it is built from today's confirmed supplier loads, one per <b>destination + supplier + item + unit + driver/truck</b> (<code>quarryDailyCounters</code>). Each +1 Trip saves one new Supplier Load.</li>
+<li>So a counter stays on the list <b>all day</b> with its big +1 button, even when that truck is finished. With several trucks and places it becomes one long list of identical big cards, ordered only by last trip time, with nothing telling you which place a card belongs to.</li>
+<li>A trip can already be corrected or cancelled, but only from the Supplier Loads history, with a reason. Not from the counter.</li></ul>
+<b>What the mockup adds:</b>
+<ul>
+<li><b>Finish</b> on each counter: it moves to a collapsed <b>Finished today</b> box (totals kept, no +1 button), with <b>Resume</b> to undo. It is the same day only, so tomorrow starts clean. A <b>Finish all</b> option closes every counter at the end of the day.</li>
+<li><b>Grouped by destination</b> with the trips and quantity per place, a summary line for the day, and <b>place chips</b> to show one place at a time. Compact rows replace the big cards; the +1 Trip button stays on every open counter.</li>
+<li><b>Edit</b>: tap a counter to see its trips (number, time, quantity). Each trip has <b>Edit</b> (the same reasoned correction the history already uses) and <b>Cancel</b>. Nothing is rewritten silently; cancelled trips stay visible, struck through, and drop out of the totals.</li></ul></div>
+
+<div class="row">
+<div class="col"><div class="cap">1. Counters grouped by place <span>(closed)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div><div class="body">
+ <h3>Today's truck counters</h3><div class="sumline">4 trucks · 12 trips · 240 M³ · 2 places</div>
+ <div class="chips"><span class="chip on">All places</span><span class="chip">Majbal</span><span class="chip">Zebdine - Choukine Road</span></div>
+ <div class="grp"><div class="gh"><b>Majbal</b><span>3 trips · 60 M³</span></div>
+  <div class="cn"><div class="top"><div class="m"><b>M355965 · Mohamad mohsen</b><em>Gravel</em><i>Maher Madi</i></div><div class="trips"><b>1</b><small>TRIP</small></div><div class="qty">20 M³</div></div><div class="acts"><div class="plus">+1 Trip</div><div class="more">⋯</div></div></div>
+  <div class="cn"><div class="top"><div class="m"><b>M358645 · Bou Hussien</b><em>Gravel</em><i>Maher Madi</i></div><div class="trips"><b>2</b><small>TRIPS</small></div><div class="qty">40 M³</div></div><div class="acts"><div class="plus">+1 Trip</div><div class="more">⋯</div></div></div></div>
+ <div class="grp"><div class="gh"><b>Zebdine - Choukine Road</b><span>9 trips · 180 M³</span></div>
+  <div class="cn"><div class="top"><div class="m"><b>M355965 · Mohamad mohsen</b><em>BaseCourse</em><i>Choukine supplier</i></div><div class="trips"><b>4</b><small>TRIPS</small></div><div class="qty">80 M³</div></div><div class="acts"><div class="plus">+1 Trip</div><div class="more">⋯</div></div></div>
+  <div class="cn"><div class="top"><div class="m"><b>M358645 · Bou Hussien</b><em>BaseCourse</em><i>Choukine supplier</i></div><div class="trips"><b>5</b><small>TRIPS</small></div><div class="qty">100 M³</div></div></div></div>
+</div></div></div>
+
+<div class="col"><div class="cap">2. One counter opened <span>(trips, Edit, Cancel, Finish)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div><div class="body">
+ <h3>Today's truck counters</h3><div class="sumline">4 trucks · 12 trips · 240 M³ · 2 places</div>
+ <div class="grp"><div class="gh"><b>Zebdine - Choukine Road</b><span>9 trips · 180 M³</span></div>
+  <div class="cn"><div class="top"><div class="m"><b>M355965 · Mohamad mohsen</b><em>BaseCourse</em><i>Choukine supplier</i></div><div class="trips"><b>4</b><small>TRIPS</small></div><div class="qty">80 M³</div></div>
+   <div class="tl">
+    <div class="tr"><span class="n">1</span><span class="t">07:42</span><b>20 M³</b><span class="lk">Edit</span><span class="lk">Cancel</span></div>
+    <div class="tr"><span class="n">2</span><span class="t">09:15</span><b>20 M³</b><span class="lk">Edit</span><span class="lk">Cancel</span></div>
+    <div class="tr cx"><span class="n">3</span><span class="t">10:30</span><b>20 M³</b><span class="lk">Cancelled</span></div>
+    <div class="tr"><span class="n">4</span><span class="t">11:48</span><b>20 M³</b><span class="lk">Edit</span><span class="lk">Cancel</span></div>
+    <div class="tr"><span class="n">5</span><span class="t">13:05</span><b>20 M³</b><span class="lk">Edit</span><span class="lk">Cancel</span></div></div>
+   <div class="acts" style="padding-top:10px"><div class="plus">+1 Trip</div><div class="fin">Finish</div></div></div>
+  <div class="cn"><div class="top"><div class="m"><b>M358645 · Bou Hussien</b><em>BaseCourse</em><i>Choukine supplier</i></div><div class="trips"><b>5</b><small>TRIPS</small></div><div class="qty">100 M³</div></div></div></div>
+ <p style="font-size:11px;color:#65717D;line-height:1.4">Edit opens the same correction the history uses, with a reason. A cancelled trip stays listed and is left out of the totals.</p>
+</div></div></div>
+
+<div class="col"><div class="cap">3. Finish a counter <span>(and Finished today)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div><div class="body">
+ <h3>Today's truck counters</h3><div class="sumline">2 open · 2 finished · 12 trips · 240 M³</div>
+ <div class="grp"><div class="gh"><b>Majbal</b><span>3 trips · 60 M³</span></div>
+  <div class="cn"><div class="top"><div class="m"><b>M355965 · Mohamad mohsen</b><em>Gravel</em><i>Maher Madi</i></div><div class="trips"><b>1</b><small>TRIP</small></div><div class="qty">20 M³</div></div><div class="acts"><div class="plus">+1 Trip</div><div class="more">⋯</div></div></div></div>
+ <div class="done"><div class="h"><span>Finished today · 2</span><span>⌄</span></div>
+  <div class="r"><span><b>Bou Hussien</b> · BaseCourse<br>Zebdine - Choukine Road</span><span style="text-align:right"><b>5 trips · 100 M³</b><br><u>Resume</u></span></div>
+  <div class="r"><span><b>Bou Hussien</b> · Gravel<br>Majbal</span><span style="text-align:right"><b>2 trips · 40 M³</b><br><u>Resume</u></span></div></div>
+ <div class="sheetbg"><div class="sheet"><h4>Finish this counter?</h4><p>No more trips will be added to it today. The trips already recorded stay exactly as they are. You can resume it from Finished today.</p>
+  <div class="box"><b>M355965 · Mohamad mohsen</b><br>BaseCourse · Zebdine - Choukine Road<br>4 trips · 80 M³</div>
+  <div class="bt p">Finish counter</div><div class="bt s">Keep it open</div></div></div>
+</div></div></div>
+</div>
+
+<div class="callout"><b>Decisions I need from you</b>
+<ul>
+<li><b>Finish is for today only</b> (a new day starts with no finished counters). Is that right, or should a finished counter stay finished until you resume it?</li>
+<li><b>Edit a trip</b> reuses the existing reasoned correction (quantity, supplier, item and so on, with a reason, history kept). Do you also want a quick "change quantity" without a reason for trips from today?</li>
+<li><b>Grouping by place and the chips</b>: keep (recommended), or only a flat list with Finish?</li>
+</ul>
+<b>Technical notes (for the phase plan):</b> Finish would be stored as a small per-day setting, not on the supplier loads, so no confirmed load is touched; it needs one small forward migration if kept in the database, or a stored preference if you prefer none (it would then be included in backups like other preferences). The decision between the two goes in the phase plan. UI plus a pure function change in <code>quarryDailyCounters</code> grouping; tests for grouping, finish and totals excluding cancelled trips; no APK until you approve.</div>
+</body></html>

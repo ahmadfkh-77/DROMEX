@@ -1,0 +1,189 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phase 2 mockup - Make Receipt</title><style>
+:root{--brand:#C84B31;--brandDark:#8E2E1B;--navy:#173F67;--cream:#FFF8ED;--bg:#F5F2EC;--ink:#17212B;--muted:#65717D;--line:#DDD7CC;--ok:#287A55;--warn:#9A6512;--danger:#B3261E;--result:#087F8C;--resultDark:#04545D;--resultSoft:#DDF7F5}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#E4DED2;color:var(--ink);margin:0;padding:24px}
+h1{font-size:20px;color:var(--navy);margin:0 0 6px}p.note{color:#4F5B66;font-size:13px;max-width:1000px;margin:0 0 20px;line-height:1.5}
+.boards{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.board{width:380px}.cap{font-size:11px;font-weight:900;letter-spacing:1.2px;color:var(--brand);margin:0 0 4px}.capt{font-size:13px;color:#4F5B66;margin:0 0 10px;line-height:1.4;min-height:54px}
+.phone{background:var(--bg);width:380px;border-radius:26px;border:8px solid #17212B;padding:20px 20px 28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 6px 22px rgba(0,0,0,.22)}
+.helper{color:var(--muted);font-size:12.5px;line-height:1.45}
+.sec{display:flex;flex-direction:column;gap:10px}.sh{display:flex;gap:12px;align-items:flex-start}.sn{width:34px;height:34px;border-radius:17px;background:var(--navy);color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.st{font-size:18px;font-weight:900}.sx{font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px}
+.card{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.field label{display:block;font-size:13px;font-weight:800;margin-bottom:5px}.input{min-height:46px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.input.ph{color:#89939B}.chev{color:var(--muted);font-weight:900}.err{border-color:var(--danger)}
+.methods{display:flex;gap:8px}.m{flex:1;min-height:66px;border:1px solid var(--line);border-radius:12px;padding:11px;background:#fff}.m.sel{background:var(--navy);border-color:var(--navy);color:#fff}.m b{display:block;font-size:13px}.m small{display:block;font-size:11px;color:var(--muted);margin-top:3px}.m.sel small{color:#D8E4ED}
+.lbl{font-size:11px;font-weight:900;letter-spacing:1px;color:var(--navy)}
+.seg{display:flex;background:#EEEAE2;border-radius:11px;padding:4px;gap:4px}.seg .o{flex:1;min-height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--muted);text-align:center;padding:0 6px}.seg .o.on{background:var(--navy);color:#fff}
+.row{display:flex;gap:10px}.grow{flex:1;min-width:0}
+.metric{background:var(--resultSoft);border:1px solid var(--result);border-radius:12px;padding:12px}.metric b{display:block;font-size:20px;color:var(--resultDark)}.metric small{font-size:11px;color:var(--resultDark);font-weight:700}
+.metric.plain{background:#fff;border-color:var(--line)}.metric.plain b{color:var(--ink)}.metric.acc{background:var(--brand);border-color:var(--brand)}.metric.acc b,.metric.acc small{color:#fff}
+.note-chip{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.6px;border-radius:9px;padding:4px 8px;background:#FFF3D8;color:var(--warn)}.note-chip.ok{background:#E5F3EC;color:var(--ok)}.note-chip.new{background:#FBE9E4;color:var(--brandDark)}
+.btn{min-height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:10px 14px;text-align:center}.btn.p{background:var(--brand);color:#fff}.btn.s{background:#fff;border:1px solid var(--navy);color:var(--navy)}.btn.n{background:var(--navy);color:#fff}
+.fb{border-radius:12px;padding:12px;font-size:13px;font-weight:700;line-height:1.4}.fb.w{background:#FFF3D8;color:#6B4A0E;border:1px solid #E3C681}.fb.e{background:#FCE8E6;color:var(--danger)}.fb.i{background:#EAF1F6;color:var(--navy)}
+.pad{height:150px;border:1px solid var(--line);border-radius:12px;background:#fff;position:relative;display:flex;align-items:center;justify-content:center}.pad small{position:absolute;bottom:7px;color:#9AA3AA;font-size:11px}
+.sigcard{border:1px solid var(--line);border-radius:12px;padding:12px;background:#FCFBF8;display:flex;flex-direction:column;gap:6px}.sigprev{height:64px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.box{width:26px;height:26px;border-radius:7px;border:2px solid var(--navy);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:14px;flex-shrink:0}.box.on{background:var(--navy)}
+.sticky{position:sticky;background:#FFFDF8;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px}.sticky .c{flex:1}.sticky .c b{display:block;font-size:11px;letter-spacing:.6px;color:var(--brand)}.sticky .c span{font-size:12px;font-weight:800}.sticky .btn{flex:1.25}
+.slip{background:#fff;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:12px;line-height:1.45}.slip h2{margin:0;text-align:center;font-size:16px;color:var(--navy)}.slip .c{text-align:center;color:#4F5B66;font-size:10.5px}.slip hr{border:0;border-top:1px dashed #9AA3AB;margin:7px 0}
+.kv{display:flex;justify-content:space-between;gap:8px}.kv span:first-child{color:#5A6570}.kv b{text-align:right}.hl{background:#FFF3D8;margin:0 -14px;padding:4px 14px;border-top:1px solid #EAD9AE;border-bottom:1px solid #EAD9AE}.ttl{text-align:center;font-weight:900;letter-spacing:.8px;color:var(--navy);margin:2px 0}
+.sigl{border-top:1px solid #AAA;margin-top:6px;padding-top:2px;text-align:center;font-size:10px;color:#222}.dp{text-align:center;font-size:10px;font-weight:900;color:var(--brand);letter-spacing:1px}
+.spec{background:#fff;border-radius:12px;padding:14px;font-size:12.5px;line-height:1.5;max-width:380px}.spec h3{margin:0 0 6px;font-size:13px;color:var(--navy)}.spec li{margin-bottom:4px}
+.hdr{display:flex;gap:14px;align-items:center}.back{background:#fff;border-radius:10px;min-height:48px;min-width:56px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}.eyebrow{color:var(--brand);font-size:11px;font-weight:900;letter-spacing:1.4px}.title{font-size:26px;font-weight:900;line-height:1.1}
+</style></head><body>
+<h1>Phase 2 mockup: Make Receipt</h1>
+<p class="note">Mockup only, not the app. Same Make Receipt layout, tokens and components as today (numbered sections, sticky "Preview Documents" bar, SearchableSelect fields, result-teal quantity cards). Changes: <b>(1)</b> a direct quantity can use a conversion; <b>(2)</b> driver name and truck plate can be typed and are not saved; <b>(3)</b> a new section <b>04 Signatures</b>. The weighbridge method, the 4-step tracker, the confirm flow and numbering are unchanged. Load numbers show the real format (ASP-00001, Transaction 20261009-A-00127).</p>
+<div class="boards">
+
+<!-- 1 -->
+<div class="board"><p class="cap">BOARD 1 · SECTION 02 · SAVED OR TYPED</p><p class="capt">Driver and Truck each get a clear choice: pick a saved one (as today) or type it for this load only. Typed values are never added to People or Trucks.</p>
+<div class="phone">
+<div class="sec"><div class="sh"><div class="sn">02</div><div><div class="st">Load information</div><div class="sx">Choose weighed or direct quantity, then record what moved and who carried it.</div></div></div>
+<div class="card">
+<div class="lbl">QUANTITY METHOD</div>
+<div class="methods"><div class="m"><b>Weighbridge</b><small>Empty and full kg</small></div><div class="m sel"><b>Direct quantity</b><small>Pieces, metres, bundles…</small></div></div>
+<div class="field"><label>Load-enabled item *</label><div class="input">Asphalt, Base Course <span class="chev">▾</span></div></div>
+<div class="lbl">DRIVER / OPERATOR *</div>
+<div class="seg"><div class="o on">Saved person</div><div class="o">Type a name</div></div>
+<div class="seg" style="background:none;padding:0"><div class="o on" style="background:var(--navy)">All</div><div class="o">Drivers</div><div class="o">Operators</div></div>
+<div class="field"><div class="input">R. Haddad <span class="chev">▾</span></div></div>
+<div class="lbl">TRUCK *</div>
+<div class="seg"><div class="o on">Saved truck</div><div class="o">Type a plate</div></div>
+<div class="field"><div class="input">112233 <span class="chev">▾</span></div></div>
+</div></div></div></div>
+
+<!-- 2 -->
+<div class="board"><p class="cap">BOARD 2 · TYPED, NOT SAVED</p><p class="capt">The same section when a driver arrives without a saved name or plate. A clear "Not saved" note shows under each typed value.</p>
+<div class="phone">
+<div class="card">
+<div class="lbl">DRIVER / OPERATOR *</div>
+<div class="seg"><div class="o">Saved person</div><div class="o on">Type a name</div></div>
+<div class="field"><label>Driver name *</label><div class="input">Walid Khoury</div></div>
+<div><span class="note-chip">NOT SAVED</span> <span class="helper">Used on this load only. It is not added to People.</span></div>
+<div class="lbl">TRUCK *</div>
+<div class="seg"><div class="o">Saved truck</div><div class="o on">Type a plate</div></div>
+<div class="field"><label>Truck plate *</label><div class="input">B 884211</div></div>
+<div><span class="note-chip">NOT SAVED</span> <span class="helper">Used on this load only. It is not added to Trucks.</span></div>
+<div class="fb i">Switching back to "Saved" keeps what you typed until you confirm, in case you change your mind.</div>
+</div>
+<div class="card"><div class="lbl">IF A NAME OR PLATE IS LEFT EMPTY</div>
+<div class="fb e">• Type the driver or operator name.<br>• Type the truck plate.</div></div>
+</div></div>
+
+<!-- 3 -->
+<div class="board"><p class="cap">BOARD 3 · DIRECT QUANTITY + CONVERSION</p><p class="capt">With a direct quantity the Conversion field now works. Only conversions that start from the unit you entered are offered. "No conversion" is the default and behaves exactly as today.</p>
+<div class="phone">
+<div class="sec"><div class="sh"><div class="sn">02</div><div><div class="st">Load information</div></div></div>
+<div class="card">
+<div class="field"><label>Quantity *</label><div class="input">10</div></div>
+<div class="field"><label>Unit *</label><div class="input">Metric ton · t <span class="chev">▾</span></div></div>
+<div class="metric"><b>10 t</b><small>Receipt quantity (entered)</small></div>
+</div></div>
+<div class="sec"><div class="sh"><div class="sn">03</div><div><div class="st">Conversion and price</div><div class="sx">Optionally convert the entered quantity, then calculate the optional sale value.</div></div></div>
+<div class="card">
+<div class="field"><label>Conversion <span class="note-chip new">NOW WORKS</span></label><div class="input">Ton to cubic metre <span class="chev">▾</span></div></div>
+<div class="helper">1 t = 0.4167 m³ · 10 t becomes 4.167 m³</div>
+<div class="metric"><b>4.167 m³</b><small>Converted quantity, used for price</small></div>
+<div class="field"><label>Price per converted unit (m³) USD (optional)</label><div class="input">180.00</div></div>
+<div class="row"><div class="metric plain grow"><b>$750.06</b><small>Subtotal</small></div><div class="metric plain grow"><b>$0.00</b><small>VAT 0%</small></div></div>
+<div class="metric acc"><b>$750.06</b><small>Final total</small></div>
+</div></div>
+</div></div>
+
+<!-- 4 -->
+<div class="board"><p class="cap">BOARD 4 · CONVERSION OPTIONS AND EMPTY STATE</p><p class="capt">What the Conversion field shows for other cases. Weighbridge loads are unchanged: they still require a conversion.</p>
+<div class="phone">
+<div class="card"><div class="lbl">CONVERSION PICKER (direct, unit = ton)</div>
+<div class="input" style="flex-direction:column;align-items:stretch;gap:8px"><div style="font-weight:800">No conversion</div><div class="helper">Price per entered unit (t)</div></div>
+<div class="input" style="flex-direction:column;align-items:stretch;gap:2px"><div style="font-weight:800">Ton to cubic metre</div><div class="helper">1 t = 0.4167 m³</div></div>
+<div class="input" style="flex-direction:column;align-items:stretch;gap:2px"><div style="font-weight:800">Ton to kilogram</div><div class="helper">1 t = 1000 kg</div></div></div>
+<div class="card"><div class="lbl">NO CONVERSION FROM THIS UNIT</div>
+<div class="fb i">No conversion starts from "piece". The quantity is used as entered.</div>
+<div class="btn s">Units &amp; Conversions</div></div>
+<div class="card"><div class="lbl">UNIT CHANGED AFTER CHOOSING</div>
+<div class="fb w">The unit changed, so the conversion was cleared. Choose a conversion again if you still need one.</div></div>
+<div class="card"><div class="lbl">WEIGHBRIDGE (UNCHANGED)</div>
+<div class="field"><label>Conversion *</label><div class="input">Kilograms to tonnes <span class="chev">▾</span></div></div>
+<div class="helper">Required, exactly as today.</div></div>
+</div></div>
+
+<!-- 5 -->
+<div class="board"><p class="cap">BOARD 5 · SECTION 04 · SIGNATURES</p><p class="capt">New section after Conversion and price. Supplier signs automatically from the saved signer. The driver signs on a pad, or you choose name only. Neither blocks Preview.</p>
+<div class="phone">
+<div class="sec"><div class="sh"><div class="sn">04</div><div><div class="st">Signatures</div><div class="sx">Signed here, so nothing is left to do in Load History.</div></div></div>
+<div class="card">
+<div class="lbl">SUPPLIER</div>
+<div class="sigcard"><div class="sigprev"><svg width="130" height="46" viewBox="0 0 140 50"><path d="M6 36 C 20 4, 34 4, 40 30 S 62 44, 74 18 S 100 8, 134 30" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+<b style="font-size:14px">M. Fakih · Owner</b><span class="note-chip ok">AUTO-SIGNED</span>
+<div class="helper">Auto-signed from the saved company signature (Plant Company default signer). Change it in Company setups.</div></div>
+<div class="lbl">DRIVER</div>
+<div class="seg"><div class="o on">Draw signature</div><div class="o">Name only</div></div>
+<div class="pad"><svg width="220" height="90" viewBox="0 0 220 90"><path d="M12 60 C 30 10, 50 10, 58 50 S 90 78, 110 30 S 160 8, 205 56" fill="none" stroke="#17212B" stroke-width="2.6" stroke-linecap="round"/></svg><small>Driver signs here</small></div>
+<div class="row"><div class="grow btn s">Clear Signature</div></div>
+<div class="helper">Page scrolling pauses while you sign. The signature prints on the Delivery Authorization.</div>
+</div></div>
+</div></div>
+
+<!-- 6 -->
+<div class="board"><p class="cap">BOARD 6 · NAME ONLY AND MISSING SIGNER</p><p class="capt">The choices and edge cases of section 04.</p>
+<div class="phone">
+<div class="card"><div class="lbl">DRIVER · NAME ONLY</div>
+<div class="seg"><div class="o">Draw signature</div><div class="o on">Name only</div></div>
+<div class="fb i">No drawn signature. The Delivery Authorization prints the driver's name with "Signed by name". A signature can still be added later in Load History.</div></div>
+<div class="card"><div class="lbl">SUPPLIER · NO SIGNER SAVED</div>
+<div class="empty" style="border:1px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">No supplier signature</b><div class="helper">No default signer is set, so the supplier line is left off the Delivery Authorization.</div><div class="btn s">Open Company setups</div></div></div>
+<div class="card"><div class="lbl">SUPPLIER · SIGNER DISABLED</div>
+<div class="fb w">The default signer was disabled in Authorized signers. The supplier line will be left off until you choose another.</div></div>
+<div class="card"><div class="lbl">PAD LEFT EMPTY</div>
+<div class="helper">Leaving the pad empty is allowed. The load confirms Unsigned, and the old "Driver signature" card in Load History still lets you sign later.</div></div>
+</div></div>
+
+<!-- 7 -->
+<div class="board"><p class="cap">BOARD 7 · STICKY BAR AND FINAL REVIEW</p><p class="capt">The sticky "Preview Documents" bar and the 4-step tracker are unchanged. The review now lists the signatures and shows the converted quantity.</p>
+<div class="phone">
+<div class="sticky"><div class="c"><b>STEP 4 OF 4</b><span>Ready for document review</span></div><div class="btn p">Preview Documents</div></div>
+<div class="card"><div class="lbl" style="font-size:16px;color:var(--ink);letter-spacing:0">Everything correct?</div>
+<div class="helper">Confirming assigns the permanent transaction number. The record cannot return to Draft.</div>
+<div class="kv"><span class="helper">Customer</span><b>Al Amal Contracting</b></div>
+<div class="kv"><span class="helper">Project / destination</span><b>Highway Link</b></div>
+<div class="kv"><span class="helper">Item</span><b>Asphalt, Base Course</b></div>
+<div class="kv"><span class="helper">Driver / truck</span><b>Walid Khoury · B 884211</b></div>
+<div class="kv"><span class="helper"></span><span class="note-chip">NOT SAVED</span></div>
+<div class="kv"><span class="helper">Quantity</span><b>10 t → 4.167 m³</b></div>
+<div class="kv"><span class="helper">Price</span><b style="color:var(--brandDark)">$750.06</b></div>
+<div class="kv"><span class="helper">Supplier signature</span><b>M. Fakih (auto)</b></div>
+<div class="kv"><span class="helper">Driver signature</span><b>Drawn</b></div></div>
+<div class="btn p">Confirm This Load</div><div class="btn s">Return to Entry</div>
+</div></div>
+
+<!-- 8 -->
+<div class="board"><p class="cap">BOARD 8 · DOCUMENTS (58 mm)</p><p class="capt">Receipt and Delivery Authorization for a direct load with a conversion and a typed driver. Both signatures print on the authorization.</p>
+<div class="phone" style="gap:16px">
+<div class="slip"><div class="dp">DRAFT PREVIEW</div><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut industrial zone<br>+961 1 234 567 · Tax/VAT: 1234567-001</div><hr>
+<div class="ttl">RECEIPT</div>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Transaction</span><b>20261009-A-00127</b></div>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Item</span><b>Asphalt, Base Course</b></div>
+<div class="kv"><span>Entered</span><b>10 t</b></div><div class="kv"><span>Conversion</span><b>1 t = 0.4167 m³</b></div><div class="kv"><span>Quantity</span><b>4.167 m³</b></div>
+<div class="kv"><span>Unit price</span><b>$180.00</b></div><div class="kv"><span>Final total</span><b>$750.06</b></div></div>
+<div class="slip"><h2>DROMEX Asphalt Co.</h2><hr><div class="ttl">DELIVERY AUTHORIZATION</div>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div>
+<div class="kv"><span>Driver</span><b>Walid Khoury</b></div><div class="kv"><span>Truck plate</span><b>B 884211</b></div>
+<div class="kv"><span>Entered</span><b>10 t</b></div><div class="kv"><span>Quantity</span><b>4.167 m³</b></div>
+<div class="sigl"><svg width="120" height="34" viewBox="0 0 220 90"><path d="M12 60 C 30 10, 50 10, 58 50 S 90 78, 110 30 S 160 8, 205 56" fill="none" stroke="#111" stroke-width="3"/></svg><br>Driver signature: Walid Khoury</div>
+<div class="sigl"><svg width="120" height="34" viewBox="0 0 140 50"><path d="M6 36 C 20 4, 34 4, 40 30 S 62 44, 74 18 S 100 8, 134 30" fill="none" stroke="#111" stroke-width="2.4"/></svg><br>Supplier signature: M. Fakih<br>Owner · DROMEX</div></div>
+</div></div>
+
+<!-- SPEC -->
+<div class="board"><p class="cap">WHAT THIS PHASE CHANGES</p>
+<div class="spec"><h3>In plain language</h3><ul>
+<li><b>Direct + conversion:</b> the conversion must start from the unit you entered. The price is per converted unit. The record keeps the entered quantity, the conversion and the converted quantity.</li>
+<li><b>Typed driver / plate:</b> the record keeps the typed name and plate only. No person or truck is created. The existing links on the load stay empty for these loads, exactly like older loads.</li>
+<li><b>Setup warning:</b> no longer demands a saved driver and truck, because typing is allowed.</li>
+<li><b>Signatures:</b> supplier signature is copied from the saved signer when you confirm. Driver strokes are saved with the load. Name only leaves it Unsigned, as today.</li>
+<li><b>No migration</b> is needed: the load columns for all of this already exist.</li>
+<li>Numbering, weighbridge loads, correction and Load History are untouched in this phase.</li>
+</ul>
+<h3 style="margin-top:12px">One question for you</h3>
+<ul><li>Which signer is the supplier signature? I propose the <b>Plant Company default signer</b> from Phase 1, and if none is set, the existing Delivery Authorization default signer.</li></ul>
+</div></div>
+
+</div></body></html>

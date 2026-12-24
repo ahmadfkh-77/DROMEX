@@ -2,7 +2,7 @@
   "expo": {
     "name": "DROMEX",
     "slug": "dromex",
-    "version": "0.19.0",
+    "version": "0.30.0",
     "icon": "./assets/dromex-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -14,10 +14,11 @@
     },
     "android": {
       "package": "com.dromex.management",
-      "versionCode": 22,
+      "versionCode": 55,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/dromex-icon.png",
-        "backgroundColor": "#082D63"
+        "foregroundImage": "./assets/dromex-icon-foreground.png",
+        "monochromeImage": "./assets/dromex-icon-monochrome.png",
+        "backgroundColor": "#0B2A5B"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -57,6 +58,7 @@
       "eas": {
         "projectId": "5a17f5d3-2891-4157-b480-bdd265dcfb11"
       }
-    }
+    },
+    "owner": "drofk12"
   }
 }

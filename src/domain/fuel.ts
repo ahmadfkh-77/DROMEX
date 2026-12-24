@@ -1,3 +1,4 @@
+import {noVatChoice,type AccountVat,type VatChoice} from './accountVat';
 export type FuelMovementType='gauge'|'delivery'|'fill';
 // DEC-392. Diesel is the stored, balanced fuel; gasoline is fill-only and never affects the tank.
 export type FuelType='diesel'|'gasoline';
@@ -7,29 +8,37 @@ export const fuelTypeLabels:Record<FuelType,string>={diesel:'Diesel',gasoline:'G
 export type FuelDestinationType='project'|'company_site'|'unassigned';
 export const fuelDestinationLabels:Record<FuelDestinationType,string>={project:'Project',company_site:'Company Site',unassigned:'Unassigned'};
 export const fuelDestinationOptions:{id:FuelDestinationType;label:string}[]=(['project','company_site','unassigned'] as const).map(id=>({id,label:fuelDestinationLabels[id]}));
+// DEC-505. Where an equipment fill's fuel came from. A missing value on a stored fill means the tank, as
+// every fill before outside station fills existed. A station fill never touches the tank or a batch.
+export type FuelSource='tank'|'station';
+export const fuelSourceLabels:Record<FuelSource,string>={tank:'From tank',station:'Outside station'};
+export type FuelStation={id:string;name:string;location:string|null;notes:string|null;isActive:boolean;createdAt:string;updatedAt:string};
+export type FuelStationDraft={name:string;location:string;notes:string};
 export type CompanySite={id:string;name:string;isActive:boolean;createdAt:string;updatedAt:string};
 // DEC-393. Reasoned correction audit, mirroring the company-load and supplier-load model.
 export type FuelCorrectionChange={field:string;originalValue:string|null;newValue:string|null};
 export type FuelCorrectionEntry={correctedAt:string;correctedBy:string;reason:string;changes:FuelCorrectionChange[]};
 export type FuelMovementStatus='Active'|'Cancelled';
 export type FuelEquipmentType='machine'|'truck';
-export type FuelOption={id:string;name:string;detail?:string;startDate?:string;endDate?:string|null};
+export type FuelOption={id:string;name:string;detail?:string;startDate?:string;endDate?:string|null;/** A supplier's account VAT, so a new purchase can start from it. */vat?:AccountVat};
 export type FuelPriceRecord={id:string;fuelType:FuelType;pricePerLitreUsd:number;effectiveAt:string;changedBy:string;reason:string|null;createdAt:string};
-export type FuelSetup={suppliers:FuelOption[];machines:FuelOption[];trucks:FuelOption[];equipment:FuelOption[];projects:FuelOption[];companySites:CompanySite[];vatRatePercent:number;currentFuelPrice:FuelPriceRecord|null;fuelPriceHistory:FuelPriceRecord[];fuelPrices:Record<FuelType,{current:FuelPriceRecord|null;history:FuelPriceRecord[]}>};
-export type FuelMovement={id:string;type:FuelMovementType;fuelType:FuelType;correctionHistory:FuelCorrectionEntry[];confirmedAt:string;litres:number;previousBalanceLitres:number|null;differenceLitres:number|null;supplierId:string|null;supplierName:string|null;equipmentType?:FuelEquipmentType;equipmentId:string|null;equipmentName:string|null;projectId:string|null;projectName:string|null;destinationType?:FuelDestinationType|null;companySiteId?:string|null;companySiteName?:string|null;companySiteIsActive?:boolean|null;ticketNumber:string|null;odometerReading:string|null;reason:string|null;notes:string|null;fuelPriceHistoryId:string|null;pricePerLitreUsd:number|null;priceOverrideReason:string|null;consumptionCostUsd:number|null;subtotalUsd:number|null;vatRatePercent:number|null;vatAmountUsd:number|null;finalTotalUsd:number|null;paymentStatus:string;status:FuelMovementStatus;cancellationReason:string|null;cancelledAt:string|null;balanceAfterLitres:number};
+export type FuelBatchTracking={started:boolean;startedAt:string|null};
+export type FuelSetup={fuelStations:FuelStation[];batchTracking:FuelBatchTracking;suppliers:FuelOption[];machines:FuelOption[];trucks:FuelOption[];equipment:FuelOption[];projects:FuelOption[];companySites:CompanySite[];vatRatePercent:number;currentFuelPrice:FuelPriceRecord|null;fuelPriceHistory:FuelPriceRecord[];fuelPrices:Record<FuelType,{current:FuelPriceRecord|null;history:FuelPriceRecord[]}>};
+export type FuelMovement={fuelSource?:FuelSource|null;fuelStationId?:string|null;fuelStationName?:string|null;batchId?:string|null;id:string;type:FuelMovementType;fuelType:FuelType;correctionHistory:FuelCorrectionEntry[];confirmedAt:string;litres:number;previousBalanceLitres:number|null;differenceLitres:number|null;supplierId:string|null;supplierName:string|null;equipmentType?:FuelEquipmentType;equipmentId:string|null;equipmentName:string|null;projectId:string|null;projectName:string|null;destinationType?:FuelDestinationType|null;companySiteId?:string|null;companySiteName?:string|null;companySiteIsActive?:boolean|null;ticketNumber:string|null;odometerReading:string|null;reason:string|null;notes:string|null;fuelPriceHistoryId:string|null;pricePerLitreUsd:number|null;priceOverrideReason:string|null;consumptionCostUsd:number|null;subtotalUsd:number|null;vatRatePercent:number|null;vatAmountUsd:number|null;finalTotalUsd:number|null;paymentStatus:string;status:FuelMovementStatus;cancellationReason:string|null;cancelledAt:string|null;balanceAfterLitres:number};
 export type FuelOverview={currentBalanceLitres:number;hasKnownBalance:boolean;latestGauge:FuelMovement|null;movements:FuelMovement[]};
 export type ProjectEquipmentFuelUsage={equipmentId:string|null;equipmentName:string;totalLitres:number;totalCostUsd:number;unpricedLitres:number;fillCount:number;fills:FuelMovement[]};
 export type FuelMovementFilters={projectId?:string;equipmentId?:string;type?:FuelMovementType|'all';status?:FuelMovementStatus|'all';fromDate?:string;toDate?:string};
-export type FuelDeliveryDraft={recordDate:string;litres:string;supplierId:string;ticketNumber:string;pricePerLitreUsd:string;updateCurrentPrice:boolean;notes:string};
+export type FuelDeliveryDraft={recordDate:string;litres:string;supplierId:string;ticketNumber:string;pricePerLitreUsd:string;updateCurrentPrice:boolean;notes:string;/** No VAT (the start), Universal or Own %. It starts from the supplier's account. Left out, it is No VAT. */vat?:VatChoice};
 // destinationType and companySiteId are optional so a draft saved before DEC-438 still resolves:
 // its destination is derived from projectId.
-export type FuelFillDraft={recordDate:string;fuelType:FuelType;litres:string;equipmentType:FuelEquipmentType;equipmentId:string;destinationType?:FuelDestinationType;projectId:string;companySiteId?:string;odometerReading:string;pricePerLitreUsd:string;priceOverrideReason:string;notes:string};
+export type FuelFillDraft={fuelSource?:FuelSource;stationId?:string;receiptNumber?:string;batchId?:string;recordDate:string;fuelType:FuelType;litres:string;equipmentType:FuelEquipmentType;equipmentId:string;destinationType?:FuelDestinationType;projectId:string;companySiteId?:string;odometerReading:string;pricePerLitreUsd:string;priceOverrideReason:string;notes:string};
 export type FuelGaugeDraft={recordDate:string;actualLitres:string;reason:string;notes:string};
 export type FuelPriceDraft={fuelType:FuelType;pricePerLitreUsd:string;reason:string};
 export type FuelFillCorrectionDraft=FuelFillDraft&{correctionReason:string};
-export type FuelDeliveryCorrectionDraft=Omit<FuelDeliveryDraft,'updateCurrentPrice'>&{correctionReason:string};
-export const emptyFuelDelivery:FuelDeliveryDraft={recordDate:localDateKey(new Date()),litres:'',supplierId:'',ticketNumber:'',pricePerLitreUsd:'',updateCurrentPrice:true,notes:''};
-export const emptyFuelFill:FuelFillDraft={recordDate:localDateKey(new Date()),fuelType:'diesel',litres:'',equipmentType:'machine',equipmentId:'',destinationType:'unassigned',projectId:'',companySiteId:'',odometerReading:'',pricePerLitreUsd:'',priceOverrideReason:'',notes:''};
+/** Left out, a correction keeps the VAT the delivery was saved with. */
+export type FuelDeliveryCorrectionDraft=Omit<FuelDeliveryDraft,'updateCurrentPrice'|'vat'>&{vat?:VatChoice;correctionReason:string};
+export const emptyFuelDelivery:FuelDeliveryDraft={recordDate:localDateKey(new Date()),litres:'',supplierId:'',ticketNumber:'',pricePerLitreUsd:'',updateCurrentPrice:true,notes:'',vat:noVatChoice};
+export const emptyFuelFill:FuelFillDraft={fuelSource:'tank',stationId:'',receiptNumber:'',batchId:'',recordDate:localDateKey(new Date()),fuelType:'diesel',litres:'',equipmentType:'machine',equipmentId:'',destinationType:'unassigned',projectId:'',companySiteId:'',odometerReading:'',pricePerLitreUsd:'',priceOverrideReason:'',notes:''};
 export const emptyFuelGauge:FuelGaugeDraft={recordDate:localDateKey(new Date()),actualLitres:'',reason:'',notes:''};
 export const emptyFuelPrice:FuelPriceDraft={fuelType:'diesel',pricePerLitreUsd:'',reason:''};
 
@@ -37,18 +46,31 @@ const decimal=(value:string)=>Number(value.trim().replace(',','.'));
 const decimalFormat=(value:string)=>/^\d+([.,]\d+)?$/.test(value.trim());
 export function validatePositiveLitres(value:string):number{const parsed=decimal(value);if(!decimalFormat(value)||!Number.isFinite(parsed)||parsed<=0)throw new Error('Litres must be a number greater than zero.');return parsed;}
 export function validateGaugeLitres(value:string):number{const parsed=decimal(value);if(!decimalFormat(value)||!Number.isFinite(parsed)||parsed<0)throw new Error('Actual gauge litres must be a number zero or greater.');return parsed;}
-export function validateFuelPrice(value:string,required=false):number|null{if(!value.trim()){if(required)throw new Error('Fuel price per litre is required.');return null;}const parsed=decimal(value);if(!Number.isFinite(parsed)||parsed<0||!/^\d+([.,]\d{1,2})?$/.test(value.trim()))throw new Error('Price per litre must be zero or greater with no more than two decimals.');return parsed;}
+/** A fuel price per litre keeps up to five decimals (1.43550). Money totals are still rounded to cents. */
+export const FUEL_PRICE_DECIMALS=5;
+export function validateFuelPrice(value:string,required=false):number|null{if(!value.trim()){if(required)throw new Error('Fuel price per litre is required.');return null;}const parsed=decimal(value);if(!Number.isFinite(parsed)||parsed<0||!/^\d+([.,]\d{1,5})?$/.test(value.trim()))throw new Error('Price per litre must be zero or greater with no more than five decimals.');return parsed;}
+/**
+ * The price columns are named `..._usd_cents` and hold the price in cents. Fractions of a cent are kept (1.43550 per litre
+ * is stored as 143.55), so older whole-cent prices are unchanged and need no migration.
+ */
+export const fuelPriceToStored=(pricePerLitreUsd:number):number=>Math.round(pricePerLitreUsd*100000)/1000;
+export const fuelPriceFromStored=(storedCents:number):number=>Math.round(storedCents*1000)/100000;
+/** A price per litre with at least two decimals and no padding zeros beyond them: 1.44, 1.4355, 1.43551. */
+export function formatFuelPrice(pricePerLitreUsd:number):string{return pricePerLitreUsd.toFixed(FUEL_PRICE_DECIMALS).replace(/(\.\d{2}\d*?)0+$/,'$1');}
+export const formatFuelPriceUsd=(pricePerLitreUsd:number):string=>`$${formatFuelPrice(pricePerLitreUsd)}`;
 export function calculateFuelDelivery(litres:number,priceText:string,vatRatePercent:number){const price=validateFuelPrice(priceText);if(price==null)return{pricePerLitreUsd:null,subtotalUsd:null,vatAmountUsd:null,finalTotalUsd:null};const subtotal=Math.round(litres*price*100)/100;const vat=Math.round(subtotal*vatRatePercent)/100;return{pricePerLitreUsd:price,subtotalUsd:subtotal,vatAmountUsd:vat,finalTotalUsd:Math.round((subtotal+vat)*100)/100};}
 export function calculateFuelFillCost(litres:number,priceText:string):{pricePerLitreUsd:number|null;consumptionCostUsd:number|null}{const price=validateFuelPrice(priceText);return{pricePerLitreUsd:price,consumptionCostUsd:price==null?null:Math.round(litres*price*100)/100};}
 
 // The tank holds diesel only (DEC-392), so the running balance is computed from diesel movements
 // alone. A gasoline fill is a purchase-and-consume event with no stock effect: it passes through
-// carrying the diesel balance unchanged, and never contributes previous/difference litres.
-export function applyFuelLedger(movements:Omit<FuelMovement,'balanceAfterLitres'>[]):FuelMovement[]{let balance=0;return [...movements].sort((a,b)=>a.confirmedAt.localeCompare(b.confirmedAt)).map(movement=>{let previousBalanceLitres=movement.previousBalanceLitres;let differenceLitres=movement.differenceLitres;if(movement.status==='Active'&&movement.fuelType==='diesel'){if(movement.type==='gauge'){previousBalanceLitres=balance;differenceLitres=movement.litres-balance;balance=movement.litres;}else if(movement.type==='delivery')balance+=movement.litres;else balance-=movement.litres;}return{...movement,previousBalanceLitres,differenceLitres,balanceAfterLitres:balance};});}
+// carrying the diesel balance unchanged, and never contributes previous/difference litres. An outside
+// station fill (DEC-505) is the same: the fuel never entered the tank.
+export function applyFuelLedger(movements:Omit<FuelMovement,'balanceAfterLitres'>[]):FuelMovement[]{let balance=0;return [...movements].sort((a,b)=>a.confirmedAt.localeCompare(b.confirmedAt)).map(movement=>{let previousBalanceLitres=movement.previousBalanceLitres;let differenceLitres=movement.differenceLitres;if(movement.status==='Active'&&movement.fuelType==='diesel'&&movement.fuelSource!=='station'){if(movement.type==='gauge'){previousBalanceLitres=balance;differenceLitres=movement.litres-balance;balance=movement.litres;}else if(movement.type==='delivery')balance+=movement.litres;else balance-=movement.litres;}return{...movement,previousBalanceLitres,differenceLitres,balanceAfterLitres:balance};});}
 
-export function groupProjectFuelByEquipment(movements:FuelMovement[],projectId:string):ProjectEquipmentFuelUsage[]{
-  const groups=new Map<string,ProjectEquipmentFuelUsage>();
-  movements.filter(value=>value.type==='fill'&&value.status==='Active'&&value.projectId===projectId).forEach(fill=>{const key=`${fill.equipmentType}:${fill.equipmentId??`name:${fill.equipmentName??'Unknown equipment'}`}`;const current=groups.get(key)??{equipmentId:key,equipmentName:fill.equipmentName??'Unknown equipment',totalLitres:0,totalCostUsd:0,unpricedLitres:0,fillCount:0,fills:[]};current.totalLitres+=fill.litres;current.totalCostUsd+=fill.consumptionCostUsd??0;if(fill.consumptionCostUsd==null)current.unpricedLitres+=fill.litres;current.fillCount+=1;current.fills.push(fill);groups.set(key,current);});
+/** `projectId` may be a list: the whole family of a main project (Step D, D7). */
+export function groupProjectFuelByEquipment(movements:FuelMovement[],projectId:string|readonly string[]):ProjectEquipmentFuelUsage[]{
+  const groups=new Map<string,ProjectEquipmentFuelUsage>(),ids=typeof projectId==='string'?[projectId]:projectId;
+  movements.filter(value=>value.type==='fill'&&value.status==='Active'&&value.projectId!=null&&ids.includes(value.projectId)).forEach(fill=>{const key=`${fill.equipmentType}:${fill.equipmentId??`name:${fill.equipmentName??'Unknown equipment'}`}`;const current=groups.get(key)??{equipmentId:key,equipmentName:fill.equipmentName??'Unknown equipment',totalLitres:0,totalCostUsd:0,unpricedLitres:0,fillCount:0,fills:[]};current.totalLitres+=fill.litres;current.totalCostUsd+=fill.consumptionCostUsd??0;if(fill.consumptionCostUsd==null)current.unpricedLitres+=fill.litres;current.fillCount+=1;current.fills.push(fill);groups.set(key,current);});
   return [...groups.values()].map(group=>({...group,fills:[...group.fills].sort((a,b)=>b.confirmedAt.localeCompare(a.confirmedAt))})).sort((a,b)=>b.totalLitres-a.totalLitres||a.equipmentName.localeCompare(b.equipmentName));
 }
 

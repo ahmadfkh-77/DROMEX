@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,7 +13,12 @@ import {
 
 import type { ProfileRepository } from '../../data/repositories/ProfileRepository';
 import type { FinancialRepository } from '../../data/repositories/FinancialRepository';
+import type { CompanyTotalsRepository } from '../../data/repositories/CompanyTotalsRepository';
+import type { RecordSnapshot } from '../../domain/businessDocuments';
 import type { FinancialOverview } from '../../domain/financials';
+import { CustomerDeliveries } from '../components/customers/CustomerDeliveries';
+import { AccountVatCard } from '../components/AccountVatControl';
+import type { AccountVatDraft } from '../../domain/accountVat';
 import {
   findPotentialCustomerDuplicates,
   type Customer,
@@ -46,10 +51,28 @@ export function CustomersScreen({
   repository,
   financialRepository,
   onBack,
+  onOpenDocuments,
+  totals,
+  onOpenRecord,
+  initialCustomerId,
+  onFocusCustomer,
+  projectCompanyCustomerId,
+  onOpenProjectCompany,
 }: {
   repository: ProfileRepository;
   financialRepository: FinancialRepository;
   onBack: () => void;
+  /** DEC-500. Opens Invoices & Bills for one customer. */
+  onOpenDocuments?: (customer: { id: string; name: string }) => void;
+  /** Customer Deliveries (what was delivered to this customer); omitted, the page shows no deliveries section. */
+  totals?: CompanyTotalsRepository;
+  onOpenRecord?: (record: RecordSnapshot) => void;
+  /** The customer page to reopen after returning from a load, and a callback that reports which one is open. */
+  initialCustomerId?: string | null;
+  onFocusCustomer?: (customerId: string | null) => void;
+  /** DEC-507. The customer that is the Project Company, and the way to open its header setup for any customer. */
+  projectCompanyCustomerId?: string | null;
+  onOpenProjectCompany?: (customerId: string) => void;
 }) {
   const reducedMotion = useReducedMotion();
   const [loaded, setLoaded] = useState(false);
@@ -58,6 +81,9 @@ export function CustomersScreen({
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<Customer | null>(null);
+  const [companyVat, setCompanyVat] = useState(0);
+  useEffect(() => { void repository.getCompanySettings().then((settings) => setCompanyVat(settings.vatRatePercent)).catch(() => undefined); }, [repository]);
+  const pendingCustomerId = useRef(initialCustomerId ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [financials, setFinancials] = useState<FinancialOverview | null>(null);
@@ -68,13 +94,16 @@ export function CustomersScreen({
     const [next, nextFinancials] = await Promise.all([repository.listCustomers(), financialRepository.getOverview()]);
     setCustomers(next);
     setFinancials(nextFinancials);
-    setSelected((current) => next.find((customer) => customer.id === current?.id) ?? null);
+    setSelected((current) => next.find((customer) => customer.id === (current?.id ?? pendingCustomerId.current)) ?? null);
+    pendingCustomerId.current = null;
     setLoaded(true);
   }, [financialRepository, repository]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => { onFocusCustomer?.(selected?.id ?? null); }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const query = search.trim().toLocaleLowerCase('en-US');
   const byName = (a: Customer, b: Customer) => a.name.localeCompare(b.name);
@@ -125,6 +154,17 @@ export function CustomersScreen({
       setSelected(created);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create customer.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveVat(customer: Customer, vat: AccountVatDraft): Promise<void> {
+    setBusy(true);
+    try {
+      const updated = await repository.setCustomerVat(customer.id, vat);
+      await refresh();
+      setSelected(updated);
     } finally {
       setBusy(false);
     }
@@ -185,6 +225,7 @@ export function CustomersScreen({
               <Text style={styles.heroTitle} numberOfLines={2}>{selected.name}</Text>
               <View style={styles.pillRow}>
                 <View style={styles.typePill}><Text style={styles.typePillText}>{selected.isOwnCompany ? 'Own company' : selected.type === 'company' ? 'Company' : 'Individual'}</Text></View>
+                {projectCompanyCustomerId === selected.id ? <View style={styles.typePill}><Text style={styles.typePillText}>Project Company</Text></View> : null}
                 <View style={[styles.statusPill, selected.isActive ? styles.statusPillActive : styles.statusPillInactive]}>
                   <View style={[styles.statusDot, selected.isActive ? styles.statusDotActive : styles.statusDotInactive]} />
                   <Text style={[styles.statusPillText, selected.isActive ? styles.statusPillTextActive : styles.statusPillTextInactive]}>{selected.isActive ? 'Active' : 'Inactive'}</Text>
@@ -217,6 +258,10 @@ export function CustomersScreen({
           ) : null}
         </View>
 
+        <AccountVatCard key={`${selected.id}-${selected.vat.mode}-${selected.vat.ratePercent}`} vat={selected.vat} universalRatePercent={companyVat} busy={busy} onSave={(vat) => saveVat(selected, vat)} />
+
+        {totals && onOpenRecord ? <CustomerDeliveries customer={{ id: selected.id, name: selected.name }} totals={totals} profiles={repository} onOpenRecord={onOpenRecord} onOpenPayments={() => setShowCustomerFinancials(true)} /> : null}
+
         <Text style={styles.sectionTitle}>Customer balance</Text>
         <View style={styles.balanceGrid}>
           <ResultTile label="Records" value={String(customerTargets.length)} />
@@ -237,6 +282,30 @@ export function CustomersScreen({
             <Text style={styles.financeButtonLabel}>Open payments & balances</Text>
             <Text style={styles.financeButtonHint}>Organized by project, direct purchases, and opening balances →</Text>
           </TouchableOpacity>
+          {onOpenDocuments ? (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.financeButton}
+              onPress={() => onOpenDocuments({ id: selected.id, name: selected.name })}
+              accessibilityRole="button"
+              accessibilityLabel={`Open invoices and bills for ${selected.name}`}
+            >
+              <Text style={styles.financeButtonLabel}>Invoices & Bills</Text>
+              <Text style={styles.financeButtonHint}>Invoices issued and customer statements →</Text>
+            </TouchableOpacity>
+          ) : null}
+          {onOpenProjectCompany && selected.isActive ? (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.financeButton}
+              onPress={() => onOpenProjectCompany(selected.id)}
+              accessibilityRole="button"
+              accessibilityLabel={projectCompanyCustomerId === selected.id ? `Edit Project Company details of ${selected.name}` : `Use ${selected.name} as the Project Company`}
+            >
+              <Text style={styles.financeButtonLabel}>{projectCompanyCustomerId === selected.id ? 'Edit Project Company details' : 'Use as Project Company'}</Text>
+              <Text style={styles.financeButtonHint}>{projectCompanyCustomerId === selected.id ? 'Logo, address, phone and email printed in the PDF header →' : 'Its logo, address and details head the PDFs of its projects →'}</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </ScrollView>
     );

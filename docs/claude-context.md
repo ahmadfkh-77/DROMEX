@@ -750,6 +750,146 @@ values on its next save.
 - **Known follow-up**: the workbook's supplier Total Billed still excludes supplier Open Balances (predates
   DEC-482, recorded in DEC-486 and the SRS).
 
+## Release — DROMEX 0.20.0, Android build 28 (2026-10-04)
+
+- **Branch**: `feature/android-receipts-diesel-batches`, from `feature/android-totals-documents-load-series`
+  (build 25). Not merged into `main`. Its decisions were renumbered DEC-500 to DEC-505 on 2026-10-04 (from
+  DEC-487 to DEC-492) so they no longer clash with the web branch, which uses DEC-487 to DEC-491.
+- **Scope**: receipt Load No. and centred contact details (DEC-504); diesel batches, FIFO allocation, dip
+  adjustments, overfill, Opening stock, outside station fills, the Fuel Batches tab, batch page, project
+  Equipment Fuel view, Diesel Batch Report PDF and workbook sheets (migration 50, DEC-505); the History and
+  Usage tabs in the day-card design with per-destination PDFs (first amendment); the Company Settings logo,
+  name and contacts on the report header (second amendment).
+- **Upgrade safety**: `tests/upgrade-from-build22-and-build25.test.ts` upgrades real build-22 (v47) and
+  build-25 (v49) databases and proves every existing row unchanged, fuel read identically, old receipts
+  reprinted unchanged and load numbering continued.
+- **Tests**: 137 files, 1,858 tests green; typecheck clean.
+- **EAS build**: `004bbcf9-3caf-4079-baf1-2df2194edc3b`, built from commit `605375d` with eas-cli 24.7.0;
+  profile `preview`, APK, account `drofk12`. Remote credentials reused unchanged
+  (`Using Keystore from configuration: Build Credentials wtQXwzktVi (default)`), so it installs in place.
+- **Artifact**: `output/DROMEX-0.20.0-build28.apk`, 83,923,714 bytes (~80 MB). SHA-256:
+  `52b9382ee592af96c87fcc1988dcec2e5744905b1cf14898b0f4b1b7c844bffa`. Ignored by `output/*.apk` and
+  untracked (DEC-396). Preview builds 26 (`c8a23985…`, SHA-256 `04ce9983…`) and 27 (`d651352c…`,
+  SHA-256 `871cb379…`) are kept beside it.
+- **Accepted.** The Owner installed build 28 in place and accepted it on 2026-10-04. Build 28 is now the
+  accepted internal artifact; build 22 stays the previous accepted installer; builds 23 to 27 are superseded.
+
+## Release — DROMEX 0.22.0, Android build 30 (2026-10-09)
+
+- **Branch**: `feature/android-receipts-history-pdfs` (pushed; not merged into `main`). Feature commit `0fb63c1`, release
+  commit `1874730` (`app.json` and `package.json` only: 0.21.0 to 0.22.0, version code 29 to 30).
+- **Scope (DEC-506)**: diesel batches carry a supplier, invoice number and optional price (Unpriced, never $0), with each
+  supplier's own Diesel deliveries block (litres only); Edit Batch with free supplier/invoice/price, a reason for litres
+  and date, litres never below what was used, and a visible Edit history; a Supplier filter and one date range for the
+  batch list, totals and PDF, plus an export panel with its own filters and new Excel columns; Supplier Loads use a
+  Destination (project, company site or unassigned) instead of Linked project, with site loads under the site's name and
+  never in a project's totals; Export PDF inside an opened supplier on the Supplier Loads page ("Totals" and the
+  supplier's name, every load listed with its number); Customize header (logo, name, details) on list PDFs. Migration 53
+  (additive): `quarry_purchases.destination_type`, `quarry_purchases.company_site_id`, `fuel_batches.correction_history_json`.
+- **Upgrade safety**: the build 22 and build 25 upgrade fixtures still show every existing row identical; a project-linked
+  Supplier Load written by an earlier build reads, totals and numbers exactly as before; backup then restore keeps batch
+  suppliers, edit history and load destinations.
+- **Tests**: 153 files, 2,057 tests green; typecheck clean. One earlier full run showed 7 failures that did not repeat in
+  three later runs; the cause was not found.
+- **EAS build**: `ce169ac9-f7f3-4225-b06e-7b5b2dc2ccf2`, built with eas-cli 24.7.0 from the working tree at `1874730`;
+  profile `preview`, APK, account `drofk12`. Remote credentials reused unchanged
+  (`Using Keystore from configuration: Build Credentials wtQXwzktVi (default)`), so it should install in place.
+- **Artifact**: `output/DROMEX-0.22.0-build30.apk`, 84,111,678 bytes (~80 MB). SHA-256:
+  `78f3b225dd6866c6c77c44503d7218b47d814965c913750bea2a7e5435733858`. Ignored by `output/*.apk` and untracked (DEC-396);
+  earlier installers in `output/` are untouched.
+- **Not yet accepted.** Physical-device review and an in-place install over build 29 are pending. The phone screens were
+  checked by the type checker and source tests only, not rendered on a device.
+
+## Release — DROMEX 0.22.0, Android build 31 (2026-10-09)
+
+- **Why**: build 30 showed "v0.21.0 · build 29" on Home because `src/appVersion.ts` was not bumped with `app.json`
+  (the app was 0.22.0 / 30 underneath). Build 31 fixes the label and adds DEC-507. Build 30 is superseded.
+- **Branch**: `feature/android-receipts-history-pdfs`. Commits `724b815` (DEC-507) and `4816c84` (release: version code 31,
+  `src/appVersion.ts` 0.22.0 / 31). Not pushed at the time of the build; not merged into `main`.
+- **Scope (DEC-507)**: the own-company customer can be the Project Company (preselected when nothing is saved); "Use as
+  Project Company" / "Edit Project Company details" and a Project Company pill on the Customers page; projects of the
+  Project Company customer start on that header on every PDF picker (a remembered choice still wins); the daily
+  project report headings read Loads delivered, Fuel used, Waste dumps completed and Wall construction.
+- **Tests**: 154 files, 2,062 tests green; typecheck clean.
+- **EAS build**: `efc3fd2b-6b17-46ed-b9d2-d18bec47301d`, eas-cli 24.7.0; profile `preview`, APK, account `drofk12`. Remote
+  credentials reused unchanged (`Build Credentials wtQXwzktVi (default)`), so it should install in place.
+- **Artifact**: `output/DROMEX-0.22.0-build31.apk`, 84,113,298 bytes (~80 MB). SHA-256:
+  `571a2f8ef66fee7bc2592c82e71a9c0214658c88b5e2ab2bedb6df3e9f17ccb7`. Ignored by `output/*.apk` and untracked (DEC-396). Its
+  JavaScript bundle contains "Use as Project Company" and no "that day" headings.
+- **Not yet accepted.** Physical-device review and the in-place install over build 30 are pending.
+
+## Release — DROMEX 0.22.0, Android build 32 (2026-10-10)
+
+- **Why**: saving the Plant Company in Company Settings overwrote the own-company customer's name and details, so the
+  customer carried the plant's name. Build 32 adds DEC-508: the customer is named from the Project Company setup
+  (a Company name field for the own-company customer), and Company Settings only creates that customer when none
+  exists. Builds 30 and 31 are superseded.
+- **Branch**: `feature/android-receipts-history-pdfs`. Commits `c034b98` (DEC-508) and `ef0ebeb` (release: version code 32).
+  Not pushed at the time of the build; not merged into `main`.
+- **Tests**: 154 files, 2,067 tests green; typecheck clean.
+- **EAS build**: `b5fcc539-cdc4-429b-87c4-a13614467dd3`, eas-cli 24.7.0; profile `preview`, APK, account `drofk12`. Remote
+  credentials reused unchanged, so it should install in place.
+- **Artifact**: `output/DROMEX-0.22.0-build32.apk`, 84,114,294 bytes (~80 MB). SHA-256:
+  `130f405b2887cdcca8da172f043f84a68281ab5f69eb466024937c3849850283`. Ignored by `output/*.apk` and untracked (DEC-396).
+- **Not yet accepted.** The Owner will test it on 2026-10-10. An own-company customer already overwritten with the plant's
+  name keeps it until the Project Company name is saved.
+
+## Build 39 — DROMEX 0.23.0, Android version code 39 (built 2026-10-17, not yet accepted)
+
+- **Artifact**: `output/DROMEX-0.23.0-build39.apk` (84,461,074 bytes, SHA-256 `0e9a268d566b9985dfb19e567fe19ab0e8da231b0dc4b8490ba915dbe3286e7f`), package `com.dromex.management`, versionCode 39, versionName 0.23.0. EAS build `408ed80e-06e4-43cc-bab2-70e92bb4b89d` (profile `preview`, account drofk12), built from commit `63b40b5`.
+- **Signing**: certificate SHA-256 `a4b21ecf…33e8`, the same as build 37, so it installs in place over earlier builds and keeps the data.
+- **Contents**: everything under "Unreleased work after build 38" below, including migrations 57 to 64 (the last is closing a batch by hand, DEC-516). Database version 64.
+- **Status**: awaiting the Owner's phone testing. `output/*.apk` is git-ignored; the earlier accepted installer `output/DROMEX-0.20.0-build28.apk` is unchanged.
+- **Commits not pushed at the time of writing**: `cfde1d5`, `9d38268`, `63b40b5` (and this note).
+
+## Unreleased work after build 38 — feature branch, no build made (2026-10-15 to 2026-10-17)
+
+- **Branch**: `feature/android-receipts-history-pdfs`. Source version is still 0.22.0 / version code 38; no APK was built, and the Owner wants these updates collected and built together at the end. Nothing here is merged into `main`.
+- **Migrations 57 to 64** (all additive except 62, which rebuilds two tables): 57 diesel batch to use first; 58 bitumen batches; 59 bitumen use from asphalt loads; 60 Stock items, batches and use (DEC-510); 61 account VAT choice (DEC-511); 62 waste dumps at a project or company site (DEC-514); 63 Stock usage rules (DEC-515); 64 close a batch by hand, one `batch_closures` table for Bitumen, Diesel and Stock (DEC-516).
+- **Commits, oldest first**: `8bfa796` (57), `e1ed22e` (58), `60bd567` (59), `5380d23` Company Totals PDF lists loads, `fd1fd01` fuel price with five decimals (DEC-509), `9ff3f45` Stock (60), `28e6714` VAT (61), `60a26c9` New Supplier Load in four steps (DEC-512), `ae5ac99` Create sheet (DEC-513), `64fd1a5` this file's build 32 note, `f799fce` VAT change on a saved load, `acecff4` waste dumps by Location (62), `1570ed1` Stock reports as PDF and Excel, `e1e1e3d` site-dump rule confirmed. The Stock usage rules (63) follow in the next commit.
+- **Tests**: 184 files, 2,444 tests green (one backup test needed a rerun alone because of a 5-second timeout under load); typecheck clean after closing a batch by hand.
+- **Behaviour changes to know about**: VAT is no longer added automatically (DEC-511); receipts hide VAT lines for a load without VAT; a fuel correction keeps the saved VAT; supplier loads and the Create sheet look different; waste screens ask for a Location.
+- **Close this batch** (DEC-516, not yet committed when written): the same Close and Reopen cards on Bitumen, Diesel and Stock; Diesel recalculates its allocation from the records, so a closed batch sets its leftover aside.
+- **Not built yet**: a production batch for precast work (OQ-169). The mockups are in `output/` and are untracked.
+- **Owner rules kept**: no APK without approval; push only on request (the branch was pushed on 2026-10-17 up to `64fd1a5`); explicit paths when staging; `output/arabic-header-sample.html` is never staged.
+- **Not yet accepted.** Physical-device review of every item above is pending.
+
+## After build 39 — committed on the feature branch, not built (2026-10-19)
+
+- **Source is still 0.23.0 / version code 39.** No APK has been made for these commits, and the Expo free build quota resets on 2026-11-01.
+- **Supplier Load to Stock link** (DEC-517, migration 65): `22166d9` (repository and rules), `cf1d79e` (Stock screens: Add batch switch, loads picker, source line), `157d2c1` (Stock deliveries block on the supplier page and the In Stock tag). One load becomes one batch; a linked load cannot be cancelled until its batch is; the batch keeps its own numbers. Database version 65.
+- **New Supplier Load step 1 as an open form** (`1f111cc`, no migration): WHEN, WHO and WHERE groups, underlined fields through an opt-in `variant="open"`, and one Project / Company Site / Unassigned switch. Steps 2 to 4 still use the striped card.
+- **Supplier truck counters** (`6728427`, no migration): grouped by place with a day summary and place chips; Finish, Resume and Finish all keep a per-day stored preference (`dromex.supplier-counters-finished.v1`) and never touch a Supplier Load; each trip has Edit, which opens the existing reasoned correction.
+- **Asphalt Calculator redesign** (DEC-518, DEC-519, migration 66): Phase A (road-section rules, migration 66 `area_sections_json`, saving) and Phase B (the three pages, the Road sections editor and the rule note, More tools and Saved pages) and Phase C (the seven tools as pages, with `src/domain/pavementTools.ts` holding their unchanged formulas) are done; Phase D is done (the PDF lists each calculation's road sections and their total; the workbook gets an Area Sections sheet, and a trailing Calculation ID on Pavement Calculations only when a calculation has sections), so the redesign awaits device review. The mockup is `docs/design/pavement-calculator-redesign-mockup.html`. Database version 66.
+- **Report PDF look** (DEC-520): Phase 1 done: `buildTotalsHtml` (Company, Customer, Project, Supplier Totals and Loads History) uses the shared theme in `src/services/pdfTheme.ts`: square boxes, navy bars with an orange rule, no badges or pills, Total rows, Notes, Page x of y, section bar repeated in load-list table headers, the yellow notice removed. Phase 2 done: the supplier Totals PDF (materials table grouped by category, Totals by material under each destination), Load History and Waste Dump History PDFs use the same theme. Not checked on a phone.
+- **Tests**: 187 files, 2,475 tests green before the Asphalt Calculator work; typecheck clean.
+- **Not done**: the + Create sheet project dropdown and the draft-conflict fix for Make Receipt (the Owner dropped it; the cause is that a saved receipt draft's project wins over the one just chosen, `MakeReceiptScreen.tsx` line 85); the open-form look for steps 2 to 4; a Company Totals PDF redesign (the Owner chose to keep it as it is).
+- **Not yet accepted.** Physical-device review is pending. Mockups for this work are in `output/` and are untracked.
+
+## Build 53 — DROMEX 0.30.0, Android version code 53 (built 2026-11-18, not yet accepted)
+
+- **Artifact**: `output/DROMEX-0.30.0-build53.apk` (84,584,455 bytes, SHA-256 `90d437c98e0d38f54d2052e79fd9aac05c02c827600d0c5ce93cbd21e96358fc`), package `com.dromex.management`, versionName 0.30.0. EAS build `fd020723-fd3f-438d-ac48-95e1eb96ddfd` (profile `preview`, account drofk12), built from commit `f97dd73` with the existing EAS signing credentials. Checked only as a structurally valid ZIP; not installed on a device.
+- **Why 53 and not 52**: `output/DROMEX-0.30.0-build52.apk` (made 2026-11-14) predates the Bitumen Record Fill work and was left untouched. The version code was raised to 53 in `app.json` and `src/appVersion.ts`.
+- **New since build 52**: Bitumen Record Fill (DEC-557, migration 70, database version 70): fills from a batch into a truck, in kg, oldest open batch first and split across batches, cancelled with a reason (never edited or deleted), with the fills section on the Bitumen Batch Report PDF; Quantity Target tracking modes and site entries (DEC-556, migration 69); bitumen fills data and rules (commit `701b90b`); Company Daily Report with Customer and Supplier columns and a box for loads to a customer with no project (`3054862`).
+- **Open**: OQ-180 (backdating a fill against batch closure, batch edit and cancel rules, project reports). Two cost assumptions await the Owner: a whole-batch price is spread over the delivered kg, and VAT is left out of a fill's cost. EPM Phase 1 will take migration 71 (DEC-548 amended); no EPM code exists.
+- **Status**: awaiting the Owner's phone testing of the Record Fill screens and the Bitumen Batch Report PDF. `output/*.apk` is git-ignored; the accepted installer remains `output/DROMEX-0.20.0-build28.apk`. Nothing is merged into `main`.
+
+## Build 54 — DROMEX 0.30.0, Android version code 54 (built 2026-11-26, not yet accepted)
+
+- **Artifact**: `output/DROMEX-0.30.0-build54.apk` (84,607,319 bytes, SHA-256 `7b21bde77f4d61fb854105becd3a482ef3ff38fa2f4e4402297e2fe5a4186f8c`), package `com.dromex.management`, versionName 0.30.0. EAS build `ec73db01-ded6-4495-8401-3c6d167f5c3a` (profile `preview`, account drofk12, eas-cli 24.7.0), built from commit `c046d47` with the existing EAS signing credentials. Checked only as a structurally valid ZIP; not installed on a device.
+- **Why 54 and not 53**: `output/DROMEX-0.30.0-build53.apk` predates the Quantity Target screens and was left untouched. The version code was raised in `app.json` and `src/appVersion.ts`.
+- **New since build 53** (DEC-556, no new migration; database version stays 70): the Quantity Target screens for the three tracking modes (target form, badges, Log used quantity sheet, Site entries list, From loads box); changing how used is tracked with a preview, a confirmation and a reason (Automatic to a manual mode saves an Opening value, a manual mode back to Automatic stops the entries counting without deleting them); the Quantity Targets PDF and Excel Site entries column and section; the AUTOMATIC / LINKED MANUAL / MANUAL badge in the Daily Report, Company Daily Report, Project Totals PDF and Completed Project Report and the Tracking column in the two Excel sheets. Commits `e1d5a4d`, `03d367f`, `17ccfec`.
+- **Tests**: typecheck clean, 240 files and 3,175 tests green before the build.
+- **Open**: none of the new screens or PDFs has been run on a device. Whether the Site entries section should cap its list, and whether entries should be checked against a project completion date, are undecided. Automatic to Manual stays refused while materials are linked (use Linked manual).
+- **Status**: awaiting the Owner's phone testing. `output/*.apk` is git-ignored; the accepted installer remains `output/DROMEX-0.20.0-build28.apk`. The release commit `c046d47` is not pushed. Nothing is merged into `main`.
+
+## Build 55 — DROMEX 0.30.0, Android version code 55 (built 2026-12-11, not yet accepted)
+
+- **Artifact**: `output/DROMEX-0.30.0-build55.apk` (84,831,375 bytes, SHA-256 `56d20447b3ce6ca31252ed5ff9a28b9e18f518a4d303bf26bf51bef9b247d677`), package `com.dromex.management`, versionCode 55, versionName 0.30.0. EAS build `1e7c619e-eb97-4801-9161-c6e732828aee` (profile `preview`, account drofk12, eas-cli 24.7.0), built from commit `ddaf6d4` plus the uncommitted version code change in `app.json` and `src/appVersion.ts`. Same signing certificate as build 54 (SHA-256 `a4b21ecf…33e8`); ZIP structure checked; not installed on a device.
+- **New since build 54**: the update batch, phases 1 to 5, including receipts printed as a picture (DEC-562), groups for drivers, trucks and machines (DEC-563, database version 71), and faster backup and restore with the fix that lets app-made backups be opened again (DEC-564).
+- **Tests**: typecheck clean, 256 files and 3,344 tests green before the build.
+- **Status**: awaiting the Owner's phone testing and approval of a printed receipt and of the backup progress box.
+
 ## Standing rules this project expects every session to follow
 
 Everything in `CLAUDE.md`'s "Operating rules" applies without exception, notably:

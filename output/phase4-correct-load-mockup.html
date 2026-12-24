@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phase 4 mockup - Correct this load</title><style>
+:root{--brand:#C84B31;--brandDark:#8E2E1B;--navy:#173F67;--cream:#FFF8ED;--bg:#F5F2EC;--ink:#17212B;--muted:#65717D;--line:#DDD7CC;--ok:#287A55;--warn:#9A6512;--danger:#B3261E;--result:#087F8C;--resultDark:#04545D;--resultSoft:#DDF7F5}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#E4DED2;color:var(--ink);margin:0;padding:24px}
+h1{font-size:20px;color:var(--navy);margin:0 0 6px}p.note{color:#4F5B66;font-size:13px;max-width:1000px;margin:0 0 20px;line-height:1.5}
+.boards{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.board{width:380px}.cap{font-size:11px;font-weight:900;letter-spacing:1.2px;color:var(--brand);margin:0 0 4px}.capt{font-size:13px;color:#4F5B66;margin:0 0 10px;line-height:1.4;min-height:54px}
+.phone{background:var(--bg);width:380px;border-radius:26px;border:8px solid #17212B;padding:20px 20px 28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 6px 22px rgba(0,0,0,.22)}
+.helper{color:var(--muted);font-size:12.5px;line-height:1.45}
+.hdr{display:flex;gap:14px;align-items:center}.back{background:#fff;border-radius:10px;min-height:48px;min-width:56px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}.eyebrow{color:var(--brand);font-size:11px;font-weight:900;letter-spacing:1.4px}.title{font-size:26px;font-weight:900;line-height:1.1}
+.sec{display:flex;flex-direction:column;gap:10px}.sh{display:flex;gap:12px;align-items:flex-start}.sn{width:34px;height:34px;border-radius:17px;background:var(--navy);color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0}.st{font-size:18px;font-weight:900}.sx{font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px}
+.card{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}.card.navy{background:var(--navy);color:var(--cream)}.card.navy .helper{color:#D8E4ED}.ct{font-size:16px;font-weight:900}
+.field label{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;margin-bottom:5px;flex-wrap:wrap}.input{min-height:46px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}.input.ph{color:#89939B}.chev{color:var(--muted);font-weight:900}
+.input.chg{border:2px solid var(--brand);background:#FFFAF7}.input.lock{background:#F3F0EA;color:#7A838C;border-style:dashed}.was{font-size:11.5px;color:var(--muted);margin-top:4px}.was s{color:var(--danger)}
+.tag{font-size:9px;font-weight:900;letter-spacing:.7px;border-radius:9px;padding:3px 7px;background:#FBE9E4;color:var(--brandDark)}.tag.lock{background:#EEEAE3;color:var(--muted)}.tag.unit{background:var(--resultSoft);color:var(--resultDark)}.tag.ok{background:#E5F3EC;color:var(--ok)}
+.seg{display:flex;background:#EEEAE2;border-radius:11px;padding:4px;gap:4px}.seg .o{flex:1;min-height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--muted);text-align:center;padding:0 6px}.seg .o.on{background:var(--navy);color:#fff}
+.row{display:flex;gap:10px}.grow{flex:1;min-width:0}.lbl{font-size:11px;font-weight:900;letter-spacing:1px;color:var(--navy)}
+.metric{background:var(--resultSoft);border:1px solid var(--result);border-radius:12px;padding:12px}.metric b{display:block;font-size:20px;color:var(--resultDark)}.metric small{font-size:11px;color:var(--resultDark);font-weight:700}
+.btn{min-height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:10px 14px;text-align:center}.btn.p{background:var(--brand);color:#fff}.btn.s{background:#fff;border:1px solid var(--navy);color:var(--navy)}.btn.n{background:var(--navy);color:#fff}.btn.d{background:#fff;border:1px solid var(--danger);color:var(--danger)}.btn.off{opacity:.4}
+.fb{border-radius:12px;padding:12px;font-size:13px;font-weight:700;line-height:1.4}.fb.w{background:#FFF3D8;color:#6B4A0E;border:1px solid #E3C681}.fb.e{background:#FCE8E6;color:var(--danger)}.fb.i{background:#EAF1F6;color:var(--navy)}.fb.ok{background:#E5F3EC;color:var(--ok)}
+.notice{background:#FFF3D8;color:var(--warn);padding:11px;border-radius:9px;line-height:1.4;font-size:12px;font-weight:700}
+.pad{height:130px;border:1px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center}
+.sigcard{border:1px solid var(--line);border-radius:12px;padding:12px;background:#FCFBF8;display:flex;flex-direction:column;gap:6px}.sigprev{height:56px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center}
+.diff{border-top:1px solid var(--line);padding:9px 0;display:flex;flex-direction:column;gap:3px}.diff .f{font-size:12px;font-weight:800;color:var(--muted)}.diff .v{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}.diff .a{color:var(--danger);font-weight:700}.diff .b{color:var(--ok);font-weight:900}.diff .r{color:var(--muted);font-weight:900}
+.hist{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:3px}.hist .d{font-size:12px;font-weight:800}.hist .why{font-size:13px;font-weight:700}
+.alert{background:#fff;border-radius:18px;padding:18px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:12px}.alert b{font-size:17px}
+.spec{background:#fff;border-radius:12px;padding:14px;font-size:12.5px;line-height:1.5;max-width:380px}.spec h3{margin:0 0 6px;font-size:13px;color:var(--navy)}.spec li{margin-bottom:4px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;background:#fff}
+</style></head><body>
+<h1>Phase 4 mockup: Correct this load</h1>
+<p class="note">Mockup only, not the app. The "Correct this load" screen uses the same field layout, tokens and components as Make Receipt (numbered sections 01 to 04, SearchableSelect fields, result-teal quantity cards). Everything about a confirmed load can be corrected: your change is saved as a new version with the original kept. The load number never changes. Load numbers show the real format (ASP-00001, Transaction 20261009-A-00127). The existing "find a load" list and the "cancel" screen are unchanged.</p>
+<div class="boards">
+
+<!-- 1 -->
+<div class="board"><p class="cap">BOARD 1 · TOP OF THE SCREEN</p><p class="capt">Opened from the load detail ("Correct This Load"). The load number and Transaction line stay at the top, with the rule in plain words.</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">AUDITED CORRECTION</div><div class="title">Correct this load</div></div></div>
+<div class="card navy"><div style="font-size:11px;font-weight:900;letter-spacing:1px;color:#F2A184">LOAD NUMBER</div><div style="font-size:25px;font-weight:900;color:#fff">ASP-00001</div><div class="helper">Transaction 20261009-A-00127 · Confirmed 9 Oct 2026, 09:05<br>A correction never changes the load number.</div></div>
+<div class="notice">Confirmed records are never edited directly. Everything can be corrected: your change is saved with the original in the history, and a reason is required.</div>
+<div class="card"><div class="row"><div class="grow"><div class="ct">No fields changed yet</div><div class="helper">Changed fields get a CHANGED tag and appear in the list above the reason.</div></div><span class="tag ok">1 EARLIER CORRECTION</span></div></div>
+</div></div>
+
+<!-- 2 -->
+<div class="board"><p class="cap">BOARD 2 · SECTIONS 01 AND 02</p><p class="capt">Same order as Make Receipt. A changed field gets an orange border and a CHANGED tag, with the old value beneath it.</p>
+<div class="phone">
+<div class="sec"><div class="sh"><div class="sn">01</div><div><div class="st">Customer and destination</div></div></div>
+<div class="card">
+<div class="field"><label>Record date * <span class="tag">CHANGED</span></label><div class="input chg">8 Oct 2026 <span class="chev" style="font-size:18px">▦</span></div><div class="was">was <s>9 Oct 2026</s> · tap to open the calendar</div></div>
+<div class="field"><label>Project</label><div class="input">Highway Link <span class="chev">▾</span></div></div>
+<div class="field"><label>Customer *</label><div class="input">Al Amal Contracting <span class="chev">▾</span></div></div>
+<div class="field"><label>Destination address</label><div class="input">Zahle, km 12</div></div>
+</div></div>
+<div class="sec"><div class="sh"><div class="sn">02</div><div><div class="st">Load information</div></div></div>
+<div class="card">
+<div class="field"><label>Load-enabled item * <span class="tag">CHANGED</span></label><div class="input chg">Asphalt, Wearing Course <span class="chev">▾</span></div><div class="was">was <s>Asphalt, Base Course</s></div></div>
+<div class="fb i">The load number stays ASP-00001 even though the item changed.</div>
+<div class="lbl">DRIVER / OPERATOR *</div><div class="seg"><div class="o">Saved person</div><div class="o on">Type a name</div></div>
+<div class="field"><label>Driver name * <span class="tag">CHANGED</span></label><div class="input chg">Walid Khoury</div><div class="was">was <s>R. Haddad</s></div></div>
+<div class="fb w">The load was signed by R. Haddad. Changing the driver removes that signature; draw a new one in 04, or leave it unsigned.</div>
+<div class="lbl">TRUCK *</div><div class="seg"><div class="o on">Saved truck</div><div class="o">Type a plate</div></div>
+<div class="field"><div class="input">112233 <span class="chev">▾</span></div></div>
+<div class="row"><div class="grow field"><label>Empty weight kg *</label><div class="input">10000</div></div><div class="grow field"><label>Full weight kg *</label><div class="input">29500</div></div></div>
+<div class="metric"><b>19500 kg</b><small>Calculated net weight</small></div>
+</div></div>
+</div></div>
+
+<!-- 2B calendar -->
+<div class="board"><p class="cap">BOARD 2B · THE CALENDAR (RECORD DATE)</p><p class="capt">Tapping Record date opens the same calendar used on Make Receipt. You tap the day. Days outside the project's dates and future days are greyed out and cannot be chosen.</p>
+<div class="phone" style="gap:12px">
+<div class="hdr"><div class="back">Close</div><div><div class="eyebrow">RECORD DATE</div><div class="title" style="font-size:22px">Choose the date</div></div></div>
+<div class="card">
+<div class="row" style="align-items:center;justify-content:space-between"><div class="back" style="min-width:48px">‹</div><div style="font-size:17px;font-weight:900">October 2026</div><div class="back" style="min-width:48px">›</div></div>
+<style>.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}.cal .h{font-size:11px;font-weight:900;color:var(--muted)}.cal .d{min-height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:#FAF8F3}.cal .x{color:#B9B2A6;background:transparent;font-weight:600}.cal .s{background:var(--navy);color:#fff}.cal .t{border:2px solid var(--brand)}</style>
+<div class="cal"><div class="h">S</div><div class="h">M</div><div class="h">T</div><div class="h">W</div><div class="h">T</div><div class="h">F</div><div class="h">S</div>
+<div></div><div></div><div></div><div class="d x">1</div><div class="d x">2</div><div class="d x">3</div><div class="d x">4</div>
+<div class="d x">5</div><div class="d">6</div><div class="d">7</div><div class="d s">8</div><div class="d t">9</div><div class="d x">10</div><div class="d x">11</div>
+<div class="d x">12</div><div class="d x">13</div><div class="d x">14</div><div class="d x">15</div><div class="d x">16</div><div class="d x">17</div><div class="d x">18</div>
+<div class="d x">19</div><div class="d x">20</div><div class="d x">21</div><div class="d x">22</div><div class="d x">23</div><div class="d x">24</div><div class="d x">25</div>
+<div class="d x">26</div><div class="d x">27</div><div class="d x">28</div><div class="d x">29</div><div class="d x">30</div><div class="d x">31</div><div></div></div>
+<div class="helper"><b style="color:var(--navy)">8</b> is selected. <b style="color:var(--brand)">9</b> is today. Greyed days are before the project's start date (6 Oct) or in the future, so they cannot be chosen.</div>
+</div>
+<div class="fb i">Picking a day closes the calendar and fills the field. The time of day the load was confirmed stays the same; only the date changes.</div>
+</div></div>
+
+<!-- 3 -->
+<div class="board"><p class="cap">BOARD 3 · SECTION 03 · UNIT AND PRICE</p><p class="capt">Choosing another conversion changes the load's unit, so it gets a UNIT CHANGED tag and the converted quantity updates live.</p>
+<div class="phone">
+<div class="sec"><div class="sh"><div class="sn">03</div><div><div class="st">Conversion and price</div></div></div>
+<div class="card">
+<div class="field"><label>Conversion * <span class="tag unit">UNIT CHANGED</span></label><div class="input chg">Kilograms to cubic metre <span class="chev">▾</span></div><div class="was">was <s>Kilograms to tonnes · t</s> now m³</div></div>
+<div class="metric"><b>8.126 m³</b><small>Converted quantity (was 19.500 t)</small></div>
+<div class="field"><label>Price per converted unit (m³) USD <span class="tag">CHANGED</span></label><div class="input chg">150.00</div><div class="was">was <s>$180.00 per t</s></div></div>
+<div class="row"><div class="grow metric" style="background:#fff;border-color:var(--line)"><b style="color:var(--ink)">$1,218.90</b><small style="color:var(--muted)">Subtotal</small></div><div class="grow metric" style="background:var(--brand);border-color:var(--brand)"><b style="color:#fff">$1,218.90</b><small style="color:#fff">Final total</small></div></div>
+<div class="field"><label>Notes <span class="tag">CHANGED</span></label><div class="input chg" style="min-height:60px;align-items:flex-start">Corrected after scale re-check</div></div>
+</div></div>
+<div class="fb i">Quantity method stays as confirmed (weighed stays weighed, direct stays direct). If the method itself was wrong, cancel this load and make a new one.</div>
+</div></div>
+
+<!-- 4 -->
+<div class="board"><p class="cap">BOARD 4 · SECTION 04 · RE-SIGN</p><p class="capt">Signatures can be replaced inside the same correction. The old signatures are kept in the saved original.</p>
+<div class="phone">
+<div class="sec"><div class="sh"><div class="sn">04</div><div><div class="st">Signatures</div><div class="sx">Replace a signature only if it needs to change.</div></div></div>
+<div class="card">
+<div class="lbl">SUPPLIER</div>
+<div class="sigcard"><div class="sigprev"><svg width="110" height="40" viewBox="0 0 140 50"><path d="M6 36 C 20 4, 34 4, 40 30 S 62 44, 74 18 S 100 8, 134 30" fill="none" stroke="#111" stroke-width="2.4"/></svg></div><b style="font-size:14px">M. Fakih · Owner</b><span class="tag ok">KEPT AS CONFIRMED</span></div>
+<div class="btn s">Re-sign Supplier</div>
+<div class="helper">Choose another saved signer, or remove the supplier signature.</div>
+<div class="lbl">DRIVER</div>
+<div class="fb w">Signature removed because the driver changed.</div>
+<div class="pad"><svg width="200" height="80" viewBox="0 0 220 90"><path d="M12 60 C 30 10, 50 10, 58 50 S 90 78, 110 30 S 160 8, 205 56" fill="none" stroke="#17212B" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+<div class="row"><div class="grow btn s">Clear Signature</div><div class="grow btn s">Re-sign Driver</div></div>
+<span class="tag">DRIVER SIGNATURE CHANGED</span>
+</div></div>
+</div></div>
+
+<!-- 5 -->
+<div class="board"><p class="cap">BOARD 5 · REASON, CHANGED FIELDS, SAVE</p><p class="capt">The changed fields are listed above the required reason. Save asks once more before it writes anything.</p>
+<div class="phone">
+<div class="card"><div class="ct">Changed fields (6)</div>
+<div class="diff"><div class="f">Record date</div><div class="v"><span class="a">9 Oct 2026</span><span class="r">→</span><span class="b">8 Oct 2026</span></div></div>
+<div class="diff"><div class="f">Item</div><div class="v"><span class="a">Asphalt, Base Course</span><span class="r">→</span><span class="b">Asphalt, Wearing Course</span></div></div>
+<div class="diff"><div class="f">Driver</div><div class="v"><span class="a">R. Haddad</span><span class="r">→</span><span class="b">Walid Khoury</span></div></div>
+<div class="diff"><div class="f">Unit</div><div class="v"><span class="a">t</span><span class="r">→</span><span class="b">m³</span></div></div>
+<div class="diff"><div class="f">Price</div><div class="v"><span class="a">$180.00 per t</span><span class="r">→</span><span class="b">$150.00 per m³</span></div></div>
+<div class="diff"><div class="f">Driver signature</div><div class="v"><span class="a">Signed</span><span class="r">→</span><span class="b">Re-signed</span></div></div>
+<div class="field" style="margin-top:6px"><label>Reason for correction *</label><div class="input" style="min-height:70px;align-items:flex-start">Scale re-check; wrong item and driver were recorded</div></div>
+</div>
+<div class="btn p">Save Correction</div><div class="btn s">Cancel</div>
+<div class="alert"><b>Save this correction?</b><div class="helper">The original record is kept in the history. The load number and transaction number do not change. Future PDFs and reprints use the corrected values.</div><div class="row"><div class="grow btn s">Review again</div><div class="grow btn p">Save</div></div></div>
+</div></div>
+
+<!-- 6 -->
+<div class="board"><p class="cap">BOARD 6 · ACTIVE PAYMENTS LOCK</p><p class="capt">If the load has active payments, customer, project, unit and price are locked until the payments are cancelled. Everything else stays editable.</p>
+<div class="phone">
+<div class="fb w">This load has 2 active payments ($500.00). Customer, project, unit and price are locked. Cancel those payments in Financials to change them. Quantity, date, item, driver, truck, notes and signatures can still be corrected.</div>
+<div class="card">
+<div class="field"><label>Customer * <span class="tag lock">LOCKED · PAYMENTS</span></label><div class="input lock">Al Amal Contracting</div></div>
+<div class="field"><label>Project <span class="tag lock">LOCKED · PAYMENTS</span></label><div class="input lock">Highway Link</div></div>
+<div class="field"><label>Conversion * <span class="tag lock">LOCKED · PAYMENTS</span></label><div class="input lock">Kilograms to tonnes</div></div>
+<div class="field"><label>Price per converted unit <span class="tag lock">LOCKED · PAYMENTS</span></label><div class="input lock">180.00</div></div>
+<div class="field"><label>Empty weight kg *</label><div class="input">10000</div></div>
+</div>
+<div class="fb i">Changing the quantity updates the total owed. The payment status is recalculated, and the payments themselves never change.</div>
+</div></div>
+
+<!-- 7 -->
+<div class="board"><p class="cap">BOARD 7 · CORRECTION HISTORY</p><p class="capt">The card at the bottom lists every correction: date, what changed from and to, and the reason. The original record is saved with each one.</p>
+<div class="phone">
+<div class="card"><div class="ct">Correction history (2)</div>
+<div class="hist"><div class="d">9 Oct 2026, 14:20</div><div class="why">Scale re-check; wrong item and driver were recorded</div>
+<div class="diff"><div class="f">Item</div><div class="v"><span class="a">Asphalt, Base Course</span><span class="r">→</span><span class="b">Asphalt, Wearing Course</span></div></div>
+<div class="diff"><div class="f">Unit</div><div class="v"><span class="a">t</span><span class="r">→</span><span class="b">m³</span></div></div>
+<span class="tag ok">ORIGINAL SAVED · VERSION 2</span></div>
+<div class="hist"><div class="d">9 Oct 2026, 09:40</div><div class="why">Customer gave a new site address</div>
+<div class="diff"><div class="f">Destination address</div><div class="v"><span class="a">Zahle</span><span class="r">→</span><span class="b">Zahle, km 12</span></div></div>
+<span class="tag ok">ORIGINAL SAVED · VERSION 1</span></div>
+<div class="helper">Version 1 is the load exactly as first confirmed.</div></div>
+<div class="empty"><b style="font-size:14px">No corrections yet</b><div class="helper">This load has never been corrected. The first correction saves the original here.</div></div>
+</div></div>
+
+<!-- 8 -->
+<div class="board"><p class="cap">BOARD 8 · STATES</p><p class="capt">Saving, errors, and the cases that cannot be corrected.</p>
+<div class="phone">
+<div class="fb w">Enter a correction reason to continue.</div>
+<div class="fb w">Change at least one field to continue.</div>
+<div class="fb e">• The record date must be within the selected project dates.<br>• The selected project belongs to another customer.<br>• Full weight must be greater than empty weight.</div>
+<div class="btn p" style="opacity:.7">Saving…</div>
+<div class="fb e">Could not save the correction. Nothing was changed. Try again.</div>
+<div class="fb w">This load was cancelled on 9 Oct 2026. Reason: duplicate entry. A cancelled load cannot be corrected.</div>
+<div class="fb i">This load is on an issued Statement. The document keeps its own copy; it is not rewritten by this correction.</div>
+<div class="helper">While saving, the buttons are disabled so a tap cannot save twice. Nothing is written unless every check passes.</div>
+</div></div>
+
+<!-- SPEC -->
+<div class="board"><p class="cap">WHAT THIS PHASE CHANGES</p>
+<div class="spec"><h3>In plain language</h3><ul>
+<li><b>Everything can be corrected:</b> record date, project, customer, item, driver (saved or typed), truck (saved or typed), quantity or weights, unit and conversion, price, destination, notes, and both signatures.</li>
+<li><b>The original is kept.</b> Each correction first saves a full copy of the load as it was (new <b>load_versions</b> table, migration 52, append-only). The history card shows from and to.</li>
+<li><b>A reason is required</b> for every correction, and at least one field must change.</li>
+<li><b>The load number never changes,</b> even if the item changes. Transaction number and the original entry time never change.</li>
+<li><b>Active payments:</b> customer, project, unit and price are locked until the payments are cancelled. Payments are never touched.</li>
+<li>All Make Receipt checks apply (project dates, customer owns the project, own-company needs a project, typed driver and plate allowed).</li>
+<li>Totals, Daily Reports and Load History read the corrected values. Issued documents keep their own copy.</li>
+<li>Old loads and old corrections stay exactly as they are; their history still shows.</li>
+<li>Cancelling a load is unchanged.</li>
+</ul>
+<h3 style="margin-top:12px">Two things for you to confirm</h3>
+<ul><li>The <b>quantity method</b> (weighed or direct) stays as confirmed. To change it, cancel and re-enter. OK?</li>
+<li>Changing the <b>driver on a signed load</b> removes the old driver signature (kept in the saved original) and you draw a new one or leave it unsigned. OK?</li></ul>
+</div></div>
+
+</div></body></html>

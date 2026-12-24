@@ -5,6 +5,7 @@ import {emptyScheduleTask,resolveScheduleRange,scheduleCounts,schedulePriorities
 import {AppButton,AppCard,AppField,AppPage,EmptyState,Feedback,MetricCard,PageHeader} from '../components/AppPrimitives';
 import {DatePickerField} from '../components/DatePickerField';
 import {SearchableSelect} from '../components/SearchableSelect';
+import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
 import {colors} from '../theme';
 
 export function ScheduleScreen({repository,onBack,initialProjectId}:{repository:ScheduleRepository;onBack:()=>void;initialProjectId?:string|null}){
@@ -14,17 +15,22 @@ export function ScheduleScreen({repository,onBack,initialProjectId}:{repository:
   const[busy,setBusy]=useState(false);const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);
   const refresh=useCallback(async()=>{const[nextSetup,nextTasks]=await Promise.all([repository.getSetup(),repository.listTasks()]);setSetup(nextSetup);setTasks(nextTasks);},[repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load the schedule.'));},[refresh]);
+  const tree=useProjectTree();
   const range=useMemo(()=>resolveScheduleRange(view,anchorDate),[anchorDate,view]);
   const visible=useMemo(()=>tasks.filter(task=>(!projectFilter||task.projectId===projectFilter)&&taskOverlapsRange(task,range)),[projectFilter,range,tasks]);
   const counts=useMemo(()=>scheduleCounts(visible),[visible]);
   const activeProjects=setup?.projects.filter(project=>project.status==='active')??[];
   const projectOnly=Boolean(initialProjectId);const selectedProject=setup?.projects.find(project=>project.id===initialProjectId);const canAdd=!projectOnly||selectedProject?.status==='active';
+  // DEC-585. Opened from a main project with sub-projects, new work still names a sub-project. A General task keeps its place.
+  const lockedFamily=projectOnly&&tree.hasSubProjects(initialProjectId!);
+  const savedProjectId=editingId?tasks.find(task=>task.id===editingId)?.projectId:null;
+  const needsSub=tree.needsSubProject(draft.projectId,savedProjectId);
 
   function patch<K extends keyof ScheduleTaskDraft>(key:K,value:ScheduleTaskDraft[K]){setDraft(current=>({...current,[key]:value}));setError(null);}
   function openNew(){LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);const next=emptyScheduleTask(anchorDate);const contextualProject=initialProjectId??projectFilter;setDraft({...next,projectId:contextualProject&&activeProjects.some(project=>project.id===contextualProject)?contextualProject:''});setEditingId(null);setShowForm(true);setError(null);setMessage(null);}
   function edit(task:ScheduleTask){LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setDraft({projectId:task.projectId,title:task.title,startDate:task.startDate,endDate:task.endDate,priority:task.priority,responsiblePerson:task.responsiblePerson??'',location:task.location??'',notes:task.notes??''});setEditingId(task.id);setShowForm(true);setError(null);setMessage(null);}
   function closeForm(){LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setShowForm(false);setEditingId(null);setDraft(emptyScheduleTask(anchorDate));}
-  async function save(){setBusy(true);setError(null);setMessage(null);try{if(editingId)await repository.updateTask(editingId,draft);else await repository.createTask(draft);await refresh();setMessage(editingId?'Scheduled task updated.':'Work added to the project schedule.');closeForm();}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the scheduled task.');}finally{setBusy(false);}}
+  async function save(){setBusy(true);setError(null);setMessage(null);try{if(editingId)await repository.updateTask(editingId,draft);else await repository.createTask(draft);await refresh();setMessage(editingId?'Scheduled task updated.':lockedFamily&&draft.projectId!==initialProjectId?`Work added to ${setup?.projects.find(project=>project.id===draft.projectId)?.name??'the sub-project'}. Open that sub-project to see it.`:'Work added to the project schedule.');closeForm();}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the scheduled task.');}finally{setBusy(false);}}
   async function changeStatus(task:ScheduleTask,status:ScheduleStatus){setBusy(true);setError(null);setMessage(null);try{await repository.setTaskStatus(task.id,status);await refresh();setMessage(`${task.title} marked ${status}.`);}catch(cause){setError(cause instanceof Error?cause.message:'Could not update the task status.');}finally{setBusy(false);}}
 
   if(!setup)return <View style={styles.loading}><Text style={styles.helper}>Loading project schedule…</Text></View>;
@@ -39,14 +45,15 @@ export function ScheduleScreen({repository,onBack,initialProjectId}:{repository:
     {!projectOnly?<SearchableSelect label="Project filter" options={setup.projects.map(project=>({id:project.id,label:project.name,detail:`${project.customerName} · ${project.status}`}))} selectedId={projectFilter} onSelect={setProjectFilter} placeholder="All projects" allowClear/>:selectedProject?.status==='completed'?<Feedback kind="warning">This project is completed. Its schedule remains visible; reactivate the project to add or edit planned work.</Feedback>:null}
     <View style={styles.metrics}><MetricCard label="Planned" value={String(counts.planned)}/><MetricCard label="In progress" value={String(counts.inProgress)} accent/><MetricCard label="Blocked" value={String(counts.blocked)}/><MetricCard label="Completed" value={String(counts.completed)}/></View>
     {!showForm?(canAdd?<AppButton label="+ Add Scheduled Work" onPress={openNew}/>:null):<AppCard tone="cream" title={editingId?'Edit scheduled work':'Add scheduled work'} hint="Keep the plan simple: what, where, when, and who is responsible.">
-      {projectOnly?<View style={styles.lockedProject}><Text style={styles.lockedLabel}>PROJECT</Text><Text style={styles.lockedName}>{selectedProject?.name}</Text><Text style={styles.helper}>Scheduled work created here stays under this project.</Text></View>:<SearchableSelect label="Active project *" options={activeProjects.map(project=>({id:project.id,label:project.name,detail:`${project.customerName} · ${project.location}`}))} selectedId={draft.projectId} onSelect={value=>patch('projectId',value)}/>}
+      {projectOnly&&!lockedFamily?<View style={styles.lockedProject}><Text style={styles.lockedLabel}>PROJECT</Text><Text style={styles.lockedName}>{selectedProject?.name}</Text><Text style={styles.helper}>Scheduled work created here stays under this project.</Text></View>:<ProjectPicker previousId={savedProjectId} label="Active project *" options={activeProjects.filter(project=>!lockedFamily||tree.mainIdOf(project.id)===initialProjectId).map(project=>({id:project.id,label:project.name,detail:`${project.customerName} · ${project.location}`}))} selectedId={draft.projectId} onSelect={value=>patch('projectId',value)}/>}
       <AppField label="Task name *" value={draft.title} onChangeText={value=>patch('title',value)} placeholder="Excavate drainage trench"/>
       <View style={styles.dateRow}><View style={styles.flex}><DatePickerField label="Start date *" value={draft.startDate} onChange={value=>{patch('startDate',value);if(draft.endDate<value)patch('endDate',value);}}/></View><View style={styles.flex}><DatePickerField label="End date *" value={draft.endDate} onChange={value=>patch('endDate',value)} minDate={draft.startDate}/></View></View>
       <Text style={styles.label}>Priority</Text><View style={styles.priorityRow}>{schedulePriorities.map(priority=><TouchableOpacity key={priority} style={[styles.priority,draft.priority===priority&&styles.priorityActive,priority==='Urgent'&&draft.priority===priority&&styles.priorityUrgent]} onPress={()=>patch('priority',priority)}><Text style={[styles.priorityText,draft.priority===priority&&styles.priorityTextActive]}>{priority}</Text></TouchableOpacity>)}</View>
       <AppField label="Responsible person" value={draft.responsiblePerson} onChangeText={value=>patch('responsiblePerson',value)} placeholder="Foreman, driver, or subcontractor"/>
       <AppField label="Location / work area" value={draft.location} onChangeText={value=>patch('location',value)} placeholder="Zone B, chainage 2+400"/>
       <AppField label="Notes" value={draft.notes} onChangeText={value=>patch('notes',value)} multiline/>
-      <AppButton label={editingId?'Save Schedule Changes':'Add to Schedule'} busy={busy} onPress={()=>void save()}/><AppButton label="Cancel" tone="secondary" onPress={closeForm}/>
+      {needsSub?<Text style={styles.helper}>{SUB_PROJECT_ISSUE}</Text>:null}
+      <AppButton label={editingId?'Save Schedule Changes':'Add to Schedule'} disabled={needsSub} busy={busy} onPress={()=>void save()}/><AppButton label="Cancel" tone="secondary" onPress={closeForm}/>
     </AppCard>}
     <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{range.label}</Text><Text style={styles.sectionCount}>{visible.length}</Text></View>
     {visible.length?visible.map(task=><TaskCard key={task.id} task={task} busy={busy} editable={activeProjects.some(project=>project.id===task.projectId)} onEdit={()=>edit(task)} onStatus={status=>void changeStatus(task,status)}/>):<EmptyState title="No scheduled work in this view" body="Add a task or change the date, project, or time view."/>}

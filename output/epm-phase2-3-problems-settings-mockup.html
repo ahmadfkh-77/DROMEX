@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPM Phase 2 - Problems and settings mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#C84B31;--orange-dark:#9F3622;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--cream2:#F5F2EC;
+  --white:#FFFFFF;--line:#DDD7CC;--muted:#5C6773;
+  --amber:#8A5300;--amber-bg:#FFF4DC;--amber-line:#EFC979;
+  --red:#A61B12;--red-bg:#FDECEA;--red-line:#F0ABA4;
+  --green:#17693B;--green-bg:#E6F4EA;--green-line:#A9D8B8;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{max-width:1320px;margin:0 auto;padding:22px 16px 6px}
+.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}
+.top p{margin:0 0 6px;color:var(--muted);max-width:860px}
+.stamp{display:inline-block;margin:6px 0 0;padding:4px 10px;border-radius:999px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);font-size:12px;font-weight:800}
+.stage{max-width:1320px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.phone-wrap{width:375px;max-width:100%}
+.caption{font-weight:800;color:var(--navy);margin:0 0 3px;font-size:13px}
+.sub{font-size:12px;color:var(--muted);margin:0 0 8px;min-height:32px}
+.phone{width:100%;background:var(--cream2);border-radius:28px;box-shadow:0 10px 30px rgba(20,38,58,.18);overflow:hidden;border:6px solid #1C2530}
+.body{padding:16px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;gap:12px}
+.back{background:#fff;border-radius:12px;min-height:44px;padding:0 14px;display:flex;align-items:center;font-weight:800;border:1px solid var(--line)}
+.eyebrow{font-size:11px;font-weight:900;letter-spacing:.14em;color:var(--orange);text-transform:uppercase;margin:0}
+.title{font-size:26px;font-weight:900;margin:0;line-height:1.1;color:var(--navy)}
+.helper{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:16px;font-weight:900}
+.card.navy{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.card.navy .helper{color:#C9D6E6}
+.card.cream{background:var(--cream);}
+.hero-line{border-top:1px solid #6F8FA9;padding-top:10px;display:flex;justify-content:space-between;gap:10px;font-weight:900}
+.hero-line span:last-child{color:#F2A184}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.metric b{display:block;font-size:22px;color:var(--navy)}
+.metric small{font-size:12px;color:var(--muted);font-weight:700}
+.metric.accent b{color:var(--orange)}
+.tabs{display:flex;gap:6px}
+.tabs span{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:var(--muted)}
+.tabs span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#E3DDD0;border-radius:13px;padding:4px;gap:4px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font-weight:900;color:var(--muted);font-size:14px}
+.seg span.on{background:var(--navy);color:#fff}
+.seg.three{grid-template-columns:1fr 1fr 1fr}
+.btn{min-height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:0 14px;text-align:center;flex-direction:column;line-height:1.15}
+.btn small{font-size:11px;font-weight:600;opacity:.85}
+.btn-primary{background:var(--orange);color:#fff}
+.btn-navy{background:var(--navy);color:#fff}
+.btn-out{border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn-danger{border:1.5px solid var(--red);color:var(--red);background:#fff}
+.btn-dis{opacity:.4}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.task{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.task.blocked{border-color:var(--red-line);background:#FFFBFA}
+.task.done{background:#F6FAF6;border-color:var(--green-line)}
+.tt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tproj{font-size:11px;font-weight:900;letter-spacing:.08em;color:var(--orange);text-transform:uppercase}
+.ttitle{font-size:16px;font-weight:900;margin-top:1px}
+.status{font-size:11px;font-weight:900;padding:4px 9px;border-radius:999px;white-space:nowrap;background:#E8EDF3;color:var(--navy)}
+.status.blocked{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.status.done{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.status.prog{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.meta{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;font-weight:800;border-radius:8px;padding:3px 8px;background:#E8EDF3;color:var(--navy);white-space:nowrap}
+.chip.code{background:var(--navy);color:#fff;font-variant-numeric:tabular-nums}
+.chip.ung{background:#ECE7DD;color:#5C6773}
+.chip.ms{background:var(--orange);color:#fff}
+.chip.calc{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.chip.typed{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts span{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--navy);color:var(--navy);background:#fff;display:flex;align-items:center;font-size:12px;font-weight:900}
+.flabel{font-size:13px;font-weight:800;margin:0 0 5px}
+.opt{font-weight:500;color:var(--muted)}
+.input,.select{min-height:48px;border:1px solid #CFC8BB;border-radius:11px;background:#FFFDF9;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.input.err{border:2px solid var(--red)}
+.input.ro{background:#F1EDE4;color:#5C6773}
+.ph{color:#80868D}
+.chev{color:var(--navy);font-weight:900}
+.fld{display:flex;flex-direction:column}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pri{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pri span{min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--muted)}
+.pri span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.days span{min-height:46px;border-radius:10px;border:1.5px solid var(--navy);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--navy);line-height:1.1}
+.days span small{font-size:9px;font-weight:700}
+.days span.on{background:var(--navy);color:#fff}
+.days span.off{border-color:var(--line);color:#8A929B;background:#F1EDE4}
+.grp{background:var(--navy);color:#fff;border-radius:14px;min-height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:15px}
+.grp small{font-weight:600;color:#C9D6E6;font-size:12px;display:block}
+.grp.open{border-radius:14px 14px 0 0}
+.grp-body{background:var(--cream);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:14px;display:flex;flex-direction:column;gap:12px;margin-top:-12px}
+.note{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.n-amber{background:var(--amber-bg);border:1px solid var(--amber-line);color:#5E3A00}
+.n-green{background:var(--green-bg);border:1px solid var(--green-line);color:#0F4627}
+.n-quiet{background:#EEF2F6;border:1px solid #D3DDE7;color:#24384D}
+.n-err{background:var(--red-bg);border:1px solid var(--red-line);color:var(--red);font-weight:700}
+.empty{border:2px dashed #CFC8BB;border-radius:16px;padding:22px 16px;text-align:center;color:var(--muted);background:#FFFDF9}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.tree{display:flex;flex-direction:column;gap:8px}
+.node{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;gap:10px}
+.node .nm{flex:1;min-width:0}
+.node .nm b{display:block;font-size:15px}
+.node .nm small{color:var(--muted);font-size:12px}
+.node.l2{margin-left:18px}.node.l3{margin-left:36px}.node.l4{margin-left:54px}
+.node.sel{border:2px solid var(--orange)}
+.node.ung{background:#F8F5EE;border-style:dashed}
+.node .cnt{font-size:12px;font-weight:900;color:var(--navy);background:#E8EDF3;border-radius:999px;padding:3px 9px}
+.kebab{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--navy);font-size:18px;background:#fff;flex:none}
+.sheet-bg{background:rgba(8,27,45,.55);padding-top:70px}
+.sheet{background:var(--cream2);border-radius:24px 24px 0 0;padding:18px 16px 26px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{margin:0;font-size:20px;font-weight:900;color:var(--navy)}
+.prev{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.prev b{font-size:17px;color:var(--navy)}
+.opt-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:52px}
+.opt-row .t{flex:1;min-width:0}.opt-row .t b{display:block;font-size:14px}.opt-row .t small{color:var(--muted);font-size:12px}
+.opt-row.sel{border:1.5px solid var(--navy)}
+.calc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.calc .eq{font-size:15px;font-weight:900;color:var(--navy)}
+.calc .fr{display:flex;justify-content:space-between;font-size:13px}
+.calc .fr span:first-child{color:var(--muted)}
+.hol{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #EEE9DF}
+.hol:first-of-type{border-top:0}
+.hol .d{min-width:62px;text-align:center;background:#E8EDF3;border-radius:10px;padding:5px 4px;color:var(--navy);font-weight:900;font-size:12px;line-height:1.15}
+.hol .d b{display:block;font-size:18px}
+.hol .t{flex:1;min-width:0}.hol .t b{display:block;font-size:14px}.hol .t small{color:var(--muted);font-size:12px}
+.tag{font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.tag.off{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.tag.work{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.review{max-width:1320px;margin:6px auto 30px;padding:0 16px}
+.review .card{max-width:860px;margin:0 auto}
+.review ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.cal{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cal.def{border-color:var(--navy)}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ch b{font-size:16px}
+.mini{display:flex;gap:4px}
+.mini i{flex:1;height:22px;border-radius:6px;background:var(--navy);color:#fff;font-style:normal;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.mini i.off{background:#E3DDD0;color:#8A929B}
+.skel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px}
+.skel i{display:block;height:12px;border-radius:6px;background:#E8E2D6}
+.skel i.w1{width:38%}.skel i.w2{width:82%}.skel i.w3{width:60%}.skel i.big{height:20px;width:70%}
+.loading-txt{text-align:center;color:var(--muted);font-weight:700;font-size:13px;padding:6px 0}
+.btn.busy{background:var(--navy);color:#fff;opacity:.6}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tiles div{background:var(--cream2);border-radius:10px;padding:6px 4px;text-align:center}
+.tiles small{display:block;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.tiles b{font-size:12px;color:var(--navy);font-variant-numeric:tabular-nums}
+.tiles .fl b{color:var(--green)}
+.tiles .fl.zero b{color:var(--red)}
+.task.crit{border:2px solid var(--orange)}
+.chip.crit{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.chip.float{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.chip.fs{background:#E8EDF3;color:var(--navy)}
+.link{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.link .t{flex:1;min-width:0}.link .t b{display:block;font-size:14px}.link .t small{color:var(--muted);font-size:12px}
+.old{text-decoration:line-through;color:#8A929B}
+.newd{font-weight:900;color:var(--navy)}
+.chg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.chg b{font-size:14px}
+.big{background:var(--navy);color:var(--cream);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.big small{font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#C9D6E6}
+.big b{font-size:26px;font-weight:900}
+.big span{font-size:13px;color:#F2A184;font-weight:800}
+.flow{display:flex;flex-direction:column;gap:0}
+.step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.step .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:13px}
+.step .n.o{background:var(--orange)}
+.step b{display:block;font-size:14px}
+.step span{font-size:13px;color:var(--muted)}
+.arr{text-align:center;color:var(--navy);font-weight:900;line-height:1.1;font-size:18px;padding:2px 0}
+.lane{max-width:1320px;margin:0 auto;padding:6px 16px 4px}
+.lane h2{margin:18px 0 4px;font-size:19px;color:var(--navy)}
+.lane .meta2{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.col{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.col h4{margin:0;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}
+.col ul{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.col.out{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.col.out h4{color:#F2A184}
+.st{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900}
+.st.s1{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.st.s2{background:#E8EDF3;color:var(--navy)}
+.st.s3{background:#ECE7DD;color:#5C6773}
+.rail{max-width:1320px;margin:0 auto;padding:6px 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rail span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-weight:900;font-size:12px;color:var(--navy)}
+.rail i{font-style:normal;color:var(--orange);font-weight:900}
+</style></head><body>
+<div class="top">
+<h1>EPM Phase 2 · 3 of 3 · Problems and settings</h1>
+<p>The calculation refuses to give a wrong answer. When the logic is broken it says exactly what is wrong and where, and it still shows what it can. A small settings card holds the project start, the required finish date and the near-critical threshold. Mock data only; nothing here is built.</p>
+<span class="stamp">MOCKUP · awaiting Owner approval · OQ-182, OQ-185 are open proposals</span>
+</div>
+<div class="stage">
+
+<div class="phone-wrap"><p class="caption">A · Problems found</p><p class="sub">Each problem names the activities and the way to fix it. Tap one to open that activity.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Schedule check</p><h2 class="title">Problems</h2></div>
+<div class="note n-err"><b>Loop in the logic</b><br>Excavate trench waits for Lay pipe, and Lay pipe waits for Excavate trench. The finish date cannot be calculated until one link is removed.</div>
+<div class="note n-amber"><b>No predecessor</b><br>Order pipes has no predecessor. It can start on the project start date. This is fine for the first activity of a chain.</div>
+<div class="note n-amber"><b>No successor</b><br>Order pipes is not waited on by any other activity. Check it is linked to the work that needs it.</div>
+<div class="note n-err"><b>Duration missing</b><br>Backfill has no duration. Add a number of workdays, or quantity and productivity.</div>
+<div class="note n-err"><b>Date problem</b><br>Site clearing ends before it starts. Correct the dates.</div>
+<div class="note n-err"><b>Impossible link</b><br>The link needs Handover inspection to finish before it can start. Change the link type or the lag.</div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">B · Calculation settings</p><p class="sub">Three plain settings for the project's calculation.</p>
+<div class="phone"><div class="body">
+<div class="head"><div class="back">‹ Back</div></div>
+<div><p class="eyebrow">Schedule check</p><h2 class="title">Settings</h2></div>
+<div class="card"><h3>Project start date *</h3><div class="input">Mon 16 Nov 2026</div>
+<p class="helper">The first activities start here, on the next workday of their calendar.</p></div>
+<div class="card"><h3>Required finish date <span class="opt">optional</span></h3><div class="input">Tue 1 Dec 2026</div>
+<p class="helper">Compared with the calculated finish. It does not move any activity (OQ-185).</p></div>
+<div class="card"><h3>Near-critical threshold</h3><div class="input"><span class="num">0</span><span class="chip">workdays of float</span></div>
+<p class="helper">Activities at or below this float are marked critical. 0 means exactly no float (OQ-182).</p></div>
+<div class="btn btn-navy">Save Settings</div>
+<div class="btn btn-out">Cancel</div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">C · Setting errors and saving</p><p class="sub">Validation in one place, and the save state.</p>
+<div class="phone"><div class="body">
+<div class="card"><h3>Required finish date</h3><div class="input err">Fri 13 Nov 2026</div></div>
+<div class="note n-err">The required finish date cannot be before the project start date (Mon 16 Nov).</div>
+<div class="card"><h3>Near-critical threshold</h3><div class="input err"><span class="num">-1</span><span class="chip">workdays of float</span></div></div>
+<div class="note n-err">Enter 0 or a whole number of workdays.</div>
+<div class="btn busy">Saving settings…</div>
+<div class="btn btn-out btn-dis">Cancel</div>
+<p class="loading-txt">Loading settings…</p>
+<div class="skel"><i class="big"></i><i class="w2"></i></div>
+</div></div></div>
+
+<div class="phone-wrap"><p class="caption">D · A wider threshold (what-if)</p><p class="sub">With a threshold of 2, Order pipes shows as near-critical.</p>
+<div class="phone"><div class="body">
+<div class="big"><small>Calculated project finish</small><b>Thu 3 Dec 2026</b><span>Near-critical threshold: 2 workdays</span></div>
+<div class="metrics"><div class="metric accent"><b>5</b><small>Critical</small></div><div class="metric"><b>1</b><small>Near-critical (float 2)</small></div></div>
+<div class="task"><div class="tt"><div><div class="ttitle">Order pipes</div></div><span class="chip typed">NEAR-CRITICAL</span></div><div class="meta">Float 2 workdays: it is within the threshold, so watch it.</div></div>
+<div class="note n-quiet">The threshold only changes how activities are labelled. It never changes dates.</div>
+</div></div></div>
+
+</div>
+<div class="review"><div class="card"><h3>Please confirm when reviewing</h3><ol>
+<li>A loop stops the calculation and is reported by name; no wrong finish date is shown.</li>
+<li>A missing predecessor or successor is a warning, not an error, because the first and last activities legitimately have none.</li>
+<li>OQ-182 and OQ-185 are proposals only; the Owner decides them.</li>
+</ol></div></div>
+</body></html>

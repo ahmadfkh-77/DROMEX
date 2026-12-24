@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New Supplier Load step 1 - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1200px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1200px;margin:0 auto 24px}
+.col{width:340px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:700px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{flex:1;overflow:hidden;padding:14px}
+.dots{display:flex;gap:6px;margin-bottom:8px}.dots i{flex:1;height:6px;border-radius:3px;background:#E0E3E8}.dots i.on{background:#C84B31}
+.stepn{color:#65717D;font-size:13px;font-weight:700;margin-bottom:10px}
+.bar{background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff}
+.bar .t{flex:1}.bar small{display:block;font-size:9px;letter-spacing:1px;font-weight:800;opacity:.85}.bar b{font-size:16px}
+.btn{border-radius:12px;padding:11px 16px;font-weight:800;font-size:14px}
+.btn.o{border:1.5px solid #fff;color:#fff}.btn.r{background:#C84B31;color:#fff}
+.nav{height:50px;background:#fff;border-top:1px solid #DDD7CC;display:flex;font-size:9px;font-weight:800;color:#65717D}
+.nav div{flex:1;display:flex;align-items:center;justify-content:center}
+
+/* today */
+.card0{background:#fff;border-radius:16px;padding:15px;border-left:4px solid #C84B31;display:flex;flex-direction:column;gap:10px}
+.card0 h3{margin:0;font-size:17px}
+.card0 p{margin:0;color:#65717D;font-size:12px;line-height:1.45}
+.lbl{font-size:12px;font-weight:700;margin-bottom:4px}
+.fld{border:1.5px solid #E3DBCD;background:#FBF6EC;border-radius:14px;padding:12px 13px;font-size:14px;display:flex;align-items:center;justify-content:space-between}
+.fld.ph{color:#8A949E}.fld small{display:block;color:#65717D;font-size:11px}
+.ghost{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:11px;font-weight:800}
+.hl{outline:3px solid #C84B31;outline-offset:2px;border-radius:16px}
+
+/* new */
+.sec{margin-bottom:16px}
+.sec h4{margin:0 0 8px;font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900}
+.nfld{background:#fff;border:1px solid #D9D2C5;border-radius:12px;padding:12px 13px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.nfld.ph{color:#8A949E}.nfld small{display:block;color:#65717D;font-size:11px}
+.nlbl{font-size:12px;color:#3C4854;font-weight:700;margin:0 0 5px}
+.link{color:#C84B31;font-weight:800;font-size:13px}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.seg{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}
+.seg div{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font-size:12px;font-weight:800;color:#65717D}
+.seg div.on{background:#173F67;color:#fff}
+.stack>*+*{margin-top:12px}
+.A .panel{background:#fff;border-radius:16px;padding:15px}
+.A .panel .ph3{font-size:11px;letter-spacing:1.2px;color:#173F67;font-weight:900;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.A .panel .ph3 i{width:20px;height:20px;border-radius:6px;background:#173F67;color:#fff;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center}
+.B .grp{border-top:1px solid #D9D2C5;padding-top:12px;margin-top:14px}
+.B .grp:first-child{border-top:none;margin-top:0;padding-top:0}
+.B .nfld{background:transparent;border:none;border-bottom:1.5px solid #9AA5B1;border-radius:0;padding:9px 2px}
+.C .panel{background:#fff;border-radius:16px;overflow:hidden;margin-bottom:12px;box-shadow:0 1px 0 #DDD7CC}
+.C .panel .hd{background:#EEF2F6;color:#173F67;font-weight:900;font-size:12px;letter-spacing:.8px;padding:9px 14px;display:flex;justify-content:space-between}
+.C .panel .in{padding:13px 14px}
+</style></head><body>
+
+<div class="callout"><b>Mockup - New Supplier Load, step 1 "Who and where" (nothing is built yet).</b> You circled the <b>orange stripe down the left side of the card</b>. That stripe is <code>borderLeftWidth:4, borderLeftColor: brand</code> on the shared <code>Card</code> in <code>QuarryPurchasesScreen.tsx</code>; it is also what makes the corners look bent. It is a classic template look, so these mockups drop it and fix the other things on this step that read as "poor":
+<ul>
+<li><b>The title is said twice</b>: "1 · Who and where" above the card and "Who and where" inside it, plus a long sentence under it.</li>
+<li><b>Location is two boxes for one choice</b>: a "Project / Change" box, then a separate "Select project" box. It becomes <b>one switch</b> (Project · Company site · Unassigned) and only then the project selector.</li>
+<li><b>"+ New supplier" is a full-width outlined button</b> as big as the main fields. It becomes a small link beside the Supplier label.</li>
+<li>Every field has the same cream fill and heavy rounded border; the date, supplier and project all look equally important.</li></ul>
+<b>A Plain panel</b> - white panel, small numbered section label. <b>B Open form</b> - no cards at all, underlined fields, sections separated by hairlines (lightest). <b>C Header panels</b> - tinted header strip per panel. Same idea for steps 2 to 4 once you pick one. Nothing else changes: the 4 steps, total bar, fields and validation stay as they are.</div>
+
+<div class="row">
+<div class="col"><div class="cap">Today <span>(from your screenshot)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div>
+<div class="body"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="stepn">1 · Who and where</div>
+<div class="card0 hl"><h3>Who and where</h3><p>When it arrived, who supplied it, and where it went: a project, a company site, or unassigned.</p>
+<div><div class="lbl">Record date *</div><div class="fld">19 Oct 2026 <span>▦</span></div></div>
+<div><div class="lbl">Supplier *</div><div class="fld ph">Select saved supplier <span>⌄</span></div></div>
+<div class="ghost">+ New supplier</div>
+<div><div class="lbl">Location *</div><div class="fld"><div><b>Project</b><small>Material delivered to a construction proj…</small></div><b style="color:#C84B31">Change</b></div></div>
+<div><div class="lbl">Select project *</div><div class="fld"><div><b>Abed al Tayyar Projects</b><small>Abed Al Tayyar · Adoussiyeh</small></div>⌄</div></div></div></div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><span class="btn o">Cancel</span><span class="btn r">Next</span></div></div></div>
+
+<div class="col"><div class="cap">A. Plain panel <span class="tag">NEW</span></div>
+<div class="phone A"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div>
+<div class="body"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="stepn" style="font-size:20px;color:#17212B;font-weight:900;margin-bottom:2px">Who and where</div><div style="color:#65717D;font-size:12px;margin-bottom:12px">Step 1 of 4</div>
+<div class="panel stack">
+ <div><div class="nlbl">Date</div><div class="nfld">19 Oct 2026 <span>▦</span></div></div>
+ <div><div class="lrow"><span class="nlbl" style="margin:0">Supplier</span><span class="link">+ New supplier</span></div><div class="nfld ph">Select saved supplier <span>⌄</span></div></div>
+ <div><div class="nlbl">Delivered to</div><div class="seg"><div class="on">Project</div><div>Company site</div><div>Unassigned</div></div></div>
+ <div><div class="nlbl">Project</div><div class="nfld"><div><b>Abed al Tayyar Projects</b><small>Abed Al Tayyar · Adoussiyeh</small></div>⌄</div></div>
+</div></div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><span class="btn o">Cancel</span><span class="btn r">Next</span></div></div></div>
+
+<div class="col"><div class="cap">B. Open form <span class="tag">NEW</span></div>
+<div class="phone B"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div>
+<div class="body"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="stepn" style="font-size:20px;color:#17212B;font-weight:900;margin-bottom:2px">Who and where</div><div style="color:#65717D;font-size:12px;margin-bottom:14px">Step 1 of 4</div>
+ <div class="grp"><h4 style="margin:0 0 8px;font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900">WHEN</h4><div class="nlbl">Date</div><div class="nfld">19 Oct 2026 <span>▦</span></div></div>
+ <div class="grp"><h4 style="margin:0 0 8px;font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900">WHO</h4><div class="lrow"><span class="nlbl" style="margin:0">Supplier</span><span class="link">+ New supplier</span></div><div class="nfld ph">Select saved supplier <span>⌄</span></div></div>
+ <div class="grp"><h4 style="margin:0 0 8px;font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900">WHERE</h4><div class="seg" style="margin-bottom:12px"><div class="on">Project</div><div>Company site</div><div>Unassigned</div></div><div class="nlbl">Project</div><div class="nfld"><div><b>Abed al Tayyar Projects</b><small>Abed Al Tayyar · Adoussiyeh</small></div>⌄</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><span class="btn o">Cancel</span><span class="btn r">Next</span></div></div></div>
+
+<div class="col"><div class="cap">C. Header panels <span class="tag">NEW</span></div>
+<div class="phone C"><div class="ctx"><small>ACTIVE PROJECT</small><b>Abed al Tayyar Projects</b></div>
+<div class="body"><div class="dots"><i class="on"></i><i></i><i></i><i></i></div><div class="stepn" style="font-size:20px;color:#17212B;font-weight:900;margin-bottom:2px">Who and where</div><div style="color:#65717D;font-size:12px;margin-bottom:12px">Step 1 of 4</div>
+ <div class="panel"><div class="hd"><span>WHEN</span></div><div class="in"><div class="nlbl">Date</div><div class="nfld">19 Oct 2026 <span>▦</span></div></div></div>
+ <div class="panel"><div class="hd"><span>SUPPLIER</span><span class="link">+ New supplier</span></div><div class="in"><div class="nfld ph">Select saved supplier <span>⌄</span></div></div></div>
+ <div class="panel"><div class="hd"><span>DELIVERED TO</span></div><div class="in stack"><div class="seg"><div class="on">Project</div><div>Company site</div><div>Unassigned</div></div><div class="nfld"><div><b>Abed al Tayyar Projects</b><small>Abed Al Tayyar · Adoussiyeh</small></div>⌄</div></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>not priced yet</b></div><span class="btn o">Cancel</span><span class="btn r">Next</span></div></div></div>
+</div>
+
+<div class="callout"><b>Behaviour is unchanged.</b> The Project / Company site / Unassigned switch replaces the old "Location" box and uses the same three options the screen already has. If you choose Company site the project selector becomes the company site selector, and Unassigned shows neither. The other cards in the app that share the orange stripe (Waste Dump, Quick Text, People &amp; Equipment, other Supplier Load steps) would follow the same style later, one screen at a time, only if you approve.</div>
+</body></html>

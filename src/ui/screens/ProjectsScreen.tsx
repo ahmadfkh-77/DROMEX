@@ -58,8 +58,10 @@ export function ProjectsScreen({repository,activityRepository,onBack,onOpenProje
   const query=search.trim().toLocaleLowerCase('en-US');
   const matches=useCallback((p:Project)=>!query||`${p.name} ${p.customerName} ${p.location}`.toLocaleLowerCase('en-US').includes(query),[query]);
   const byName=(a:Project,b:Project)=>a.name.localeCompare(b.name);
-  const activeAll=useMemo(()=>projects.filter((v)=>v.status==='active').sort(byName),[projects]);
-  const completedAll=useMemo(()=>projects.filter((v)=>v.status==='completed').sort(byName),[projects]);
+  // DEC-585. Sub-projects are listed on their main project's page, not here.
+  const mainProjects=useMemo(()=>projects.filter((v)=>!v.parentProjectId),[projects]);
+  const activeAll=useMemo(()=>mainProjects.filter((v)=>v.status==='active').sort(byName),[mainProjects]);
+  const completedAll=useMemo(()=>mainProjects.filter((v)=>v.status==='completed').sort(byName),[mainProjects]);
   const active=useMemo(()=>activeAll.filter(matches),[activeAll,matches]);
   const completed=useMemo(()=>completedAll.filter(matches),[completedAll,matches]);
   const hasQuery=query.length>0;
@@ -85,7 +87,7 @@ export function ProjectsScreen({repository,activityRepository,onBack,onOpenProje
       <View style={styles.heroSummaryRow}>
         <View style={styles.heroSummaryItem}><Text style={styles.heroSummaryValue}>{activeAll.length}</Text><Text style={styles.heroSummaryLabel}>ACTIVE</Text></View>
         <View style={styles.heroSummaryItem}><Text style={styles.heroSummaryValue}>{completedAll.length}</Text><Text style={styles.heroSummaryLabel}>COMPLETED</Text></View>
-        <View style={styles.heroSummaryItem}><Text style={styles.heroSummaryValue}>{projects.length}</Text><Text style={styles.heroSummaryLabel}>TOTAL</Text></View>
+        <View style={styles.heroSummaryItem}><Text style={styles.heroSummaryValue}>{mainProjects.length}</Text><Text style={styles.heroSummaryLabel}>TOTAL</Text></View>
       </View>
     </View>
     {error?<Text style={styles.error} accessibilityRole="alert">{error}</Text>:null}{message?<Text style={styles.success} accessibilityRole="text">{message}</Text>:null}

@@ -1,0 +1,101 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock and Supplier Loads link - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1200px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1200px;margin:0 auto 24px}
+.col{width:340px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:720px;overflow:hidden;position:relative}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{padding:14px;height:calc(100% - 46px);overflow:hidden}
+h3{margin:0;font-size:20px}.sub{color:#65717D;font-size:12px;margin:3px 0 12px;line-height:1.4}
+.eb{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.3px}
+.seg{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px;margin-bottom:12px}
+.seg div{flex:1;text-align:center;padding:10px 4px;border-radius:9px;font-size:12px;font-weight:800;color:#65717D}
+.seg div.on{background:#173F67;color:#fff}
+.lab{font-size:12px;font-weight:700;color:#3C4854;margin:10px 0 5px}
+.fld{background:#fff;border:1px solid #D9D2C5;border-radius:12px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center}
+.fld small{display:block;color:#65717D;font-size:11px}
+.load{background:#fff;border:1.5px solid #DDD7CC;border-radius:14px;padding:11px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}
+.load.sel{border-color:#173F67;background:#EEF3F8}
+.cb{width:22px;height:22px;border-radius:6px;border:2px solid #9AA5B1;flex:none;margin-top:1px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:13px}
+.sel .cb{background:#173F67;border-color:#173F67}
+.load b{display:block;font-size:13px;color:#173F67}.load i{display:block;font-style:normal;color:#65717D;font-size:11px;margin-top:1px}
+.load .q{margin-left:auto;font-weight:800;font-size:13px;white-space:nowrap}
+.copy{background:#fff;border:1px dashed #B9B09C;border-radius:12px;padding:10px 12px;font-size:12px;color:#3C4854;line-height:1.5;margin:10px 0}
+.btn{border-radius:12px;padding:13px;text-align:center;font-weight:800;margin-top:10px}
+.btn.p{background:#173F67;color:#fff}.btn.s{border:1.5px solid #173F67;color:#173F67}
+.hd{display:flex;justify-content:space-between;align-items:center;background:#173F67;color:#fff;border-radius:14px 14px 0 0;padding:10px 12px}
+.hd b{font-size:14px}.hd span{font-size:11px;opacity:.85}
+.blk{background:#fff;border:1px solid #DDD7CC;border-radius:14px;margin-bottom:10px;overflow:hidden}
+.blk .hd{border-radius:0}
+.line{display:flex;gap:8px;padding:9px 12px;border-top:1px solid #EEE9DF;align-items:center;font-size:12px}
+.line:first-of-type{border-top:none}
+.line b{color:#173F67}.line i{font-style:normal;color:#65717D;display:block;font-size:11px}
+.line .r{margin-left:auto;text-align:right;font-weight:800}
+.chip{display:inline-block;background:#E3F1F2;color:#1F6F78;border-radius:99px;padding:1px 8px;font-size:10px;font-weight:800;margin-left:5px}
+.chip.o{background:#FBE6DF;color:#8E2E1B}
+.note{font-size:11px;color:#65717D;line-height:1.4;padding:8px 12px;background:#FBF9F4;border-top:1px solid #EEE9DF}
+.ft{font-size:12px;color:#65717D;line-height:1.4}
+</style></head><body>
+
+<div class="callout"><b>Mockup - link Stock and Supplier Loads both ways, no retyping (nothing is built yet).</b>
+<br>Your point, as I understand it: <b>(1)</b> a delivery you already recorded on Supplier Loads but never put in Stock can be <b>linked into Stock</b> as an option, and <b>(2)</b> a batch you record directly in Stock should <b>also show on the supplier's page</b>, so you never enter the same delivery twice. Either way the delivery exists <b>once</b>, and every screen shows it.
+<ul>
+<li><b>Frame 1, Stock to Add batch:</b> a switch, <b>New delivery</b> or <b>From a Supplier Load</b>. The second lists loads of that item that are not in Stock yet; tick one or several, and the supplier, date, quantity, price, VAT and ticket come across.</li>
+<li><b>Frame 2, Supplier page:</b> a new block <b>Stock deliveries</b> (the same idea as the Diesel and Bitumen blocks) lists the batches recorded in Stock for that supplier. A load that was linked to Stock carries an <b>In Stock · CEM-0001</b> tag and is <b>not shown a second time</b> in the block.</li>
+<li><b>Frame 3, Stock item page:</b> each batch says where it came from: <b>From Supplier Load SL-00123</b> (tap to open it) or <b>Recorded in Stock</b>.</li></ul>
+<b>No double counting:</b> a linked delivery is counted once (as the Supplier Load). A batch recorded in Stock is counted once (as a Stock batch). Stock batches do not create a payable or change Payments &amp; balances, as today; the Stock deliveries block is a record, not a second invoice.</div>
+
+<div class="row">
+<div class="col"><div class="cap">1. Stock: Add batch <span>(from an existing load)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>STOCK</small><b>Cement bags</b></div><div class="body">
+ <div class="eb">ADD BATCH</div><h3>How was it delivered?</h3><div class="sub">Pick the item first. Your supplier deliveries of it that are not in Stock yet are listed here.</div>
+ <div class="lab" style="margin-top:0">Item</div><div class="fld"><b>Cement bags</b><span>⌄</span></div>
+ <div class="seg" style="margin-top:12px"><div>New delivery</div><div class="on">From a Supplier Load</div></div>
+ <div class="load sel"><span class="cb">✓</span><div><b>SL-00123 · 8 Sep 2026</b><i>DROMEX S.A.R.L · Ain Qana - Jbaa</i><i>Ticket 4471 · $5.20 per bag</i></div><span class="q">100 bags</span></div>
+ <div class="load sel"><span class="cb">✓</span><div><b>SL-00131 · 16 Sep 2026</b><i>DROMEX S.A.R.L · Ain Qana - Jbaa</i><i>Ticket 4502 · unpriced</i></div><span class="q">50 bags</span></div>
+ <div class="load"><span class="cb"></span><div><b>SL-00140 · 30 Sep 2026</b><i>Choukine supplier · Yard B</i><i>Ticket 4630 · $5.40 per bag</i></div><span class="q">80 bags</span></div>
+ <div class="copy"><b>2 loads selected → 2 batches</b> (CEM-0001, CEM-0002)<br>Copied: supplier, load date, quantity, price and VAT, ticket as invoice number. Nothing to retype; you can still change a batch afterwards.</div>
+ <div class="btn p">Add 2 batches to Stock</div>
+</div></div></div>
+
+<div class="col"><div class="cap">2. Supplier page <span>(the supplier's Stock deliveries)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>SUPPLIERS</small><b>DROMEX S.A.R.L</b></div><div class="body">
+ <div class="eb">DELIVERY HISTORY</div><h3>Supplier deliveries</h3><div class="sub">Loads, plus what was recorded in Stock for this supplier.</div>
+ <div class="blk"><div class="hd"><b>Supplier Loads</b><span>2 loads</span></div>
+  <div class="line"><div><b>SL-00123 · Cement bags<span class="chip">In Stock · CEM-0001</span></b><i>8 Sep 2026 · Ain Qana - Jbaa</i></div><span class="r">100 bags</span></div>
+  <div class="line"><div><b>SL-00131 · Cement bags<span class="chip">In Stock · CEM-0002</span></b><i>16 Sep 2026 · Ain Qana - Jbaa</i></div><span class="r">50 bags</span></div></div>
+ <div class="blk"><div class="hd"><b>Stock deliveries</b><span>2 batches · recorded in Stock</span></div>
+  <div class="line"><div><b>ENG-0003 · Engine oil</b><i>12 Oct 2026 · invoice 9981</i></div><span class="r">4 gal</span></div>
+  <div class="line"><div><b>CEM-0004 · Cement bags<span class="chip o">Recorded in Stock</span></b><i>18 Oct 2026 · invoice 5120</i></div><span class="r">200 bags</span></div>
+  <div class="note">Not a second invoice: no payable and no change to Payments &amp; balances. A batch that came from a load above is not listed again here.</div></div>
+</div></div></div>
+
+<div class="col"><div class="cap">3. Stock item page <span>(where each batch came from)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>STOCK</small><b>Cement bags</b></div><div class="body">
+ <div class="eb">BATCHES</div><h3>Cement bags</h3><div class="sub">330 bags received · 120 used · 210 on hand</div>
+ <div class="blk"><div class="hd"><b>CEM-0001</b><span>8 Sep 2026</span></div>
+  <div class="line"><div><b>100 bags · DROMEX S.A.R.L</b><i>Invoice 4471 · $5.20 per bag</i></div><span class="r">0 left</span></div>
+  <div class="line"><div><i>Source</i><b style="color:#C84B31">From Supplier Load SL-00123 ›</b></div></div></div>
+ <div class="blk"><div class="hd"><b>CEM-0002</b><span>16 Sep 2026</span></div>
+  <div class="line"><div><b>50 bags · DROMEX S.A.R.L</b><i>Invoice 4502 · unpriced</i></div><span class="r">30 left</span></div>
+  <div class="line"><div><i>Source</i><b style="color:#C84B31">From Supplier Load SL-00131 ›</b></div></div></div>
+ <div class="blk"><div class="hd"><b>CEM-0004</b><span>18 Oct 2026</span></div>
+  <div class="line"><div><b>200 bags · DROMEX S.A.R.L</b><i>Invoice 5120 · $5.50 per bag</i></div><span class="r">180 left</span></div>
+  <div class="line"><div><i>Source</i><b>Recorded in Stock · shown on the supplier's page</b></div></div></div>
+</div></div></div>
+</div>
+
+<div class="callout"><b>Decisions I need from you</b>
+<ul>
+<li><b>Corrected load:</b> the linked batch keeps its own saved numbers (my recommendation, like every other snapshot in DROMEX), or follows the load?</li>
+<li><b>Cancelled load that is linked:</b> blocked until its Stock batch is cancelled (my recommendation, the same rule as active payments), or the batch is cancelled automatically with the same reason?</li>
+<li><b>Stock deliveries block:</b> a separate block like Diesel and Bitumen (my recommendation; quantities are never added into the Supplier Loads totals), or should a batch recorded in Stock also create a real Supplier Load? The second adds a driver/destination to answer for every batch and would make Stock feed Payments &amp; balances, so I would not do it.</li>
+<li><b>One load, one batch</b> (my recommendation), or merge several loads into one batch?</li>
+</ul>
+<b>Technical:</b> one additive migration (65) adds a nullable source link on Stock batches (unique, so a load links once). Backup and restore carry it automatically. DEC-025 (deliveries do not update stock) is superseded for this opt-in link only, so I would record a new decision. Nothing is built; no APK.</div>
+</body></html>

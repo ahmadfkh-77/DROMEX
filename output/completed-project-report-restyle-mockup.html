@@ -1,0 +1,137 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Completed Project Report - restyle mockup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#cfd6dd;font-family:Arial,sans-serif;color:#1F2933;font-size:9pt;line-height:1.35}
+.callout{max-width:210mm;margin:8mm auto 4mm;background:#fff;border:.35mm solid #9FB0C2;padding:4mm 5mm;font-size:9.5pt}
+.callout b{color:#173F67}
+.label{max-width:210mm;margin:6mm auto 1.5mm;font-weight:700;color:#173F67;font-size:10pt}
+.page{width:210mm;min-height:297mm;margin:0 auto 6mm;background:#fff;padding:16mm 14mm 16mm;position:relative;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+/* ---- shared DEC-520 look (same rules as pdfTheme.ts) ---- */
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:.8mm solid #C84B31;padding-bottom:4mm;margin-bottom:4mm}
+.co{font-size:15pt;font-weight:700;color:#173F67}
+.contact{font-size:8pt;color:#52606D;margin-top:.5mm}
+h1{font-size:20pt;color:#173F67;margin:0;text-align:right;font-weight:700;line-height:1.1}
+.head-right{text-align:right}
+.subtitle{color:#1F2933;font-size:11pt;font-weight:700;margin-top:1mm}
+.when{color:#52606D;font-size:8.5pt;margin-top:1mm}
+.panel{border:.35mm solid #9FB0C2;margin:0 0 5mm;background:#fff}
+.panel-head{display:flex;justify-content:space-between;gap:3mm;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+.panel-head span{font-weight:400;text-transform:none;letter-spacing:0;color:#3E4C59}
+.keys{display:flex;flex-wrap:wrap}
+.keys div{flex:1 1 45%;padding:2.4mm 3.5mm;border-right:.35mm solid #9FB0C2}
+.keys div:nth-child(even){border-right:none}
+.keys div:nth-child(n+3){border-top:.2mm solid #D5DDE5}
+.keys b{display:block;font-size:9.5pt;color:#1F2933}
+.figure-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+.tiles{display:flex;border:.35mm solid #9FB0C2;margin:0 0 5mm;background:#fff}
+.tile{flex:1;padding:2.8mm 3.5mm;border-right:.35mm solid #9FB0C2}
+.tile:last-child{border-right:none}
+.tile b{display:block;font-size:14pt;color:#173F67;margin-top:.5mm;font-variant-numeric:tabular-nums}
+.sub{font-size:8.5pt;color:#173F67;margin:4mm 0 1mm;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm;vertical-align:bottom}
+td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top}
+tbody tr:nth-child(even) td{background:#F5F7FA}
+tbody tr.total-row td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.block{border:.35mm solid #9FB0C2;margin:0 0 6mm;background:#fff}
+.block-bar{display:flex;align-items:baseline;gap:3mm;background:#173F67;color:#fff;padding:2.7mm 3.5mm;border-bottom:.8mm solid #C84B31}
+.block-index{font-weight:700;font-size:11pt}
+.block-name{flex:1;font-size:11.5pt;font-weight:700}
+.block-figures{display:flex;gap:4mm;font-size:8.5pt;color:#DCE6F0}
+.block-body{padding:3mm 3.5mm 4mm}
+.table-block .block-body{padding:0}
+.notes3{display:flex;border-top:.35mm solid #9FB0C2}
+.notes3 div{flex:1;padding:2.4mm 3.5mm;border-right:.35mm solid #9FB0C2}
+.notes3 div:last-child{border-right:none}
+.notes3 p{margin:.6mm 0 0}
+.sect{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:.8mm solid #C84B31;padding-bottom:3mm;margin-bottom:5mm}
+.sect .k{display:block;color:#52606D;font-size:7pt;font-weight:700;letter-spacing:1px}
+.sect h2{margin:0;font-size:17pt;color:#173F67}
+.sect p{margin:0;color:#52606D;font-size:8.5pt}
+.foot{position:absolute;left:14mm;right:14mm;bottom:8mm;display:flex;justify-content:space-between;color:#52606D;font-size:7.5pt;border-top:.2mm solid #D5DDE5;padding-top:1.5mm}
+.cover-note{color:#52606D;font-size:8pt;margin-top:6mm}
+.plain{font-weight:700;color:#173F67}
+</style></head><body>
+
+<div class="callout"><b>Mockup - Project Completion Report in the same look as the Totals PDFs (nothing is built yet).</b>
+Same content and same sections as today. Only the look changes, using the shared PDF theme (DEC-520): navy headings with one thin orange rule, square boxes with thin borders,
+plain figures. <b>Removed:</b> the rounded cards with a coloured top edge, the green COMPLETED pill, the pink location chip, the rounded pills in each day header and the
+rounded day cards. Three pages are shown: cover, Section 01 and one day of the Site Diary. Sections 02, the appendices and the photos get the same table and header treatment.
+Numbers below are the real test-project figures.</div>
+
+<div class="label">Page 1 - Cover</div>
+<div class="page">
+ <div class="head"><div><div class="co">DROMEX Test Works (FAKE)</div><div class="contact">Test Street 1, Beirut · +961 1 000 000 · test@dromex.example</div></div>
+  <div class="head-right"><h1>Project Completion Report</h1><div class="subtitle">Test Sample Towers</div><div class="when">Final record · Completed · Whole project · 2 locations</div></div></div>
+
+ <div class="panel"><div class="panel-head">Project</div><div class="keys">
+  <div><span class="figure-label">Contractor</span><b>DROMEX Test Works (FAKE)</b></div>
+  <div><span class="figure-label">Project location</span><b>Zahle</b></div>
+  <div><span class="figure-label">Recorded start</span><b>18/09/2026</b></div>
+  <div><span class="figure-label">Recorded completion</span><b>19/12/2026</b></div></div></div>
+
+ <div class="tiles">
+  <div class="tile"><span class="figure-label">Daily reports</span><b>50</b></div>
+  <div class="tile"><span class="figure-label">Delivered loads</span><b>182</b></div>
+  <div class="tile"><span class="figure-label">Waste dumps</span><b>23</b></div>
+  <div class="tile"><span class="figure-label">Net hours</span><b>400.0</b></div>
+  <div class="tile"><span class="figure-label">Photos</span><b>0</b></div>
+  <div class="tile"><span class="figure-label">Days with issues</span><b>8</b></div></div>
+
+ <div class="sub">Locations</div>
+ <table><thead><tr><th>Location</th><th>Period</th><th class="num">Reports</th><th class="num">Loads</th><th class="num">Waste dumps</th><th class="num">Net hours</th></tr></thead><tbody>
+  <tr><td>Test Block A</td><td>21/10/2026 to 19/12/2026</td><td class="num">19</td><td class="num">69</td><td class="num">9</td><td class="num">152.0</td></tr>
+  <tr><td>Test Block B</td><td>21/10/2026 to 19/12/2026</td><td class="num">17</td><td class="num">62</td><td class="num">8</td><td class="num">136.0</td></tr>
+  <tr><td>Main project's own records</td><td>18/09/2026 to 17/10/2026</td><td class="num">14</td><td class="num">51</td><td class="num">6</td><td class="num">112.0</td></tr>
+  <tr class="total-row"><td colspan="2">Whole project</td><td class="num">50</td><td class="num">182</td><td class="num">23</td><td class="num">400.0</td></tr></tbody></table>
+
+ <div class="cover-note">This report consolidates the project's recorded daily work, labor, equipment, materials, delivered loads, waste movements, site conditions, issues and photographic evidence. Generated 23/12/2026.</div>
+ <div class="foot"><span>DROMEX Test Works (FAKE) · Project Completion Report · Test Sample Towers</span><span>Page 1</span></div>
+</div>
+
+<div class="label">Page 2 - Section 01, Operational Summary</div>
+<div class="page">
+ <div class="sect"><div><span class="k">SECTION 01</span><h2>Operational Summary</h2></div><p>Start-to-finish recorded totals</p></div>
+
+ <div class="block table-block"><div class="block-bar"><span class="block-index">1</span><span class="block-name">Delivered materials</span><span class="block-figures">4 materials</span></div><div class="block-body">
+  <table><thead><tr><th>Material</th><th>Unit</th><th class="num">Total quantity</th></tr></thead><tbody>
+   <tr><td>Test Asphalt Base</td><td>t</td><td class="num">1051.000</td></tr>
+   <tr><td>Test Sand</td><td>m³</td><td class="num">599.000</td></tr>
+   <tr><td>Test Gravel 3/4</td><td>t</td><td class="num">450.000</td></tr>
+   <tr><td>Test Fill Material</td><td>trips</td><td class="num">30.000</td></tr></tbody></table></div></div>
+
+ <div class="block table-block"><div class="block-bar"><span class="block-index">2</span><span class="block-name">Quantity targets</span><span class="block-figures">Whole project · 1 target · 77.0%</span></div><div class="block-body">
+  <table><thead><tr><th>Target</th><th class="num">Target qty</th><th class="num">Total used</th><th class="num">Remaining</th><th class="num">% complete</th><th>Status</th></tr></thead><tbody>
+   <tr><td>Test Temporary Access Road <span style="color:#52606D;font-size:7.5pt">· automatic</span></td><td class="num">400 t</td><td class="num">308 t</td><td class="num">92 t</td><td class="num">77.0%</td><td>In progress</td></tr>
+   <tr class="total-row"><td colspan="4">Whole project · 1 target · weighted by target value</td><td class="num">77.0%</td><td></td></tr></tbody></table></div></div>
+
+ <div class="block table-block"><div class="block-bar"><span class="block-index">3</span><span class="block-name">Materials entered in daily reports</span><span class="block-figures">2 movements</span></div><div class="block-body">
+  <table><thead><tr><th>Movement</th><th>Material</th><th>Unit</th><th class="num">Total quantity</th></tr></thead><tbody>
+   <tr><td>transported</td><td>Test Gravel 3/4</td><td>t</td><td class="num">443.000</td></tr>
+   <tr><td>used</td><td>Test Sand</td><td>m³</td><td class="num">320.000</td></tr></tbody></table></div></div>
+ <div class="foot"><span>DROMEX Test Works (FAKE) · Project Completion Report · Test Sample Towers</span><span>Page 2</span></div>
+</div>
+
+<div class="label">Page 3 - Section 03, Chronological Site Diary (one day shown)</div>
+<div class="page">
+ <div class="sect"><div><span class="k">SECTION 03</span><h2>Chronological Site Diary</h2></div><p>50 daily reports</p></div>
+
+ <div class="block"><div class="block-bar"><span class="block-index">01</span><span class="block-name">18/09/2026 · Main project's own records</span><span class="block-figures"><span>8.0 h net</span><span>4 loads</span><span>1 dump</span><span>0 photos</span></span></div>
+  <div class="block-body">
+   <span class="figure-label">Work completed</span><p style="margin:.6mm 0 3mm;font-weight:700;font-size:10pt">Test work at Main: excavation, base and compaction (day 1).</p>
+  </div>
+  <div class="keys" style="border-top:.35mm solid #9FB0C2">
+   <div><span class="figure-label">Working time</span><b>07:00 to 16:00 · 60 min break</b></div>
+   <div><span class="figure-label">Weather / site conditions</span><b>Clear</b></div>
+   <div><span class="figure-label">Workers, drivers and operators</span><b>Test Worker Ali, Test Worker Hadi, Test Driver Karim, Test Operator Rami</b></div>
+   <div><span class="figure-label">Trucks and machines</span><b>T 100001, Test Excavator 320</b></div></div>
+  <div class="block-body table-block" style="padding:0;border-top:.35mm solid #9FB0C2"><table><thead><tr><th>Material</th><th>Movement</th><th class="num">Quantity</th></tr></thead><tbody>
+   <tr><td>Test Sand</td><td>used</td><td class="num">5.000 m³</td></tr>
+   <tr><td>Test Gravel 3/4</td><td>transported</td><td class="num">7.000 t</td></tr></tbody></table></div>
+  <div class="notes3"><div><span class="figure-label">Site notes</span><p>Test data</p></div><div><span class="figure-label">Problems / delays / incidents</span><p>—</p></div><div><span class="figure-label">Next work planned</span><p>Continue test works</p></div></div>
+ </div>
+ <p style="color:#52606D;font-size:8pt">Each further day repeats this box. In the whole-project report the location is plain text in the bar (as above); a project without locations simply leaves it out.</p>
+ <div class="foot"><span>DROMEX Test Works (FAKE) · Project Completion Report · Test Sample Towers</span><span>Page 3</span></div>
+</div>
+</body></html>

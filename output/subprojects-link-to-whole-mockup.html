@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DROMEX &middot; Link sub-projects to the whole-project target</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d4c9;color:#17212B;font-family:Roboto,"Segoe UI",system-ui,sans-serif;padding:16px;line-height:1.3}
+h1{font-size:20px;margin-bottom:4px}.intro{font-size:14px;max-width:760px;margin-bottom:14px}
+h2{font-size:17px;margin:30px 0 10px;border-top:2px solid #b9b2a4;padding-top:14px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.col{width:375px;max-width:100%}
+.cap{font-size:14px;margin-bottom:8px;min-height:54px}.cap b{display:block;font-size:15px}
+.phone{background:#F5F2EC;border:7px solid #22262b;border-radius:30px;overflow:hidden}
+.pg{padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+.ph{display:flex;align-items:center;gap:14px}.back{background:#fff;border-radius:10px;padding:0 10px;min-height:42px;display:flex;align-items:center;font-weight:800;font-size:14px}
+.eb{color:#C84B31;font-size:11px;font-weight:900;letter-spacing:1.4px}.ttl{font-size:26px;font-weight:900}
+.help{color:#65717D;font-size:13px;line-height:19px}.small{color:#65717D;font-size:12px;line-height:17px}
+.lab{font-size:13px;font-weight:800;margin-bottom:6px}
+.inp{min-height:46px;border:1px solid #DDD7CC;border-radius:11px;padding:0 13px;background:#FCFBF8;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.inp .g{flex:1;min-width:0}.ph2{color:#89939B;font-weight:500}.chev{color:#8E2E1B;font-size:20px;font-weight:900}
+.drop{border:1px solid #DDD7CC;border-radius:12px;background:#fff;margin-top:4px;overflow:hidden}
+.drop div{min-height:42px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;border-bottom:1px solid #eee9df}
+.drop div.on{background:#FBE9E4;border-left:3px solid #C84B31}
+.btn{min-height:48px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:0 14px;text-align:center}
+.pri{background:#C84B31;color:#fff}.sec{border:1px solid #173F67;background:#fff;color:#173F67}
+.foot{display:flex;gap:10px;padding:12px 16px 16px;background:#fff;box-shadow:0 -3px 10px rgba(23,33,43,.12)}.foot .pri{flex:1}.foot .sec{padding:0 18px}
+.sh{display:flex;gap:12px;align-items:center;padding:18px 16px 10px}.sh .f{flex:1}.sh .eb{font-size:10px}.sh .ttl{font-size:23px}.close{background:#fff;border-radius:10px;min-height:48px;padding:0 14px;display:flex;align-items:center;font-weight:800;font-size:14px}
+.rec{background:#fff;border-radius:13px;padding:13px 14px;display:flex;flex-direction:column;gap:6px;border-left:3px solid #173F67}
+.rec.p{border-left:0}.rt{font-size:16px;font-weight:900}
+.acts{display:flex;flex-wrap:wrap;column-gap:14px}.q{color:#8E2E1B;font-size:13px;font-weight:900;min-height:32px;display:flex;align-items:center}
+.sec-t{font-size:18px;font-weight:900;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.cnt{color:#8E2E1B;background:#FBE9E4;border-radius:11px;padding:2px 9px;font-size:11px;font-weight:900}
+.ghead{font-size:12px;font-weight:900;letter-spacing:1.2px;color:#173F67;text-transform:uppercase;margin:4px 0 -6px}
+.top{display:flex;align-items:center;gap:10px}.f{flex:1;min-width:0}
+.av{width:40px;height:40px;border-radius:20px;background:#E8F0F6;color:#173F67;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.pill{border:1px solid #173F67;color:#173F67;border-radius:12px;padding:4px 10px;font-size:11px;font-weight:900;white-space:nowrap}
+.box{width:28px;height:28px;border-radius:7px;border:2px solid #173F67;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none;color:#fff}
+.box.on{background:#173F67}
+.tick{background:#fff;border:1px solid #DDD7CC;border-radius:12px;min-height:56px;padding:7px 10px;display:flex;align-items:center;gap:10px}
+.nm{font-weight:800;font-size:14px}
+.warn{background:#FFF3D8;color:#9A6512;border-radius:10px;padding:11px 12px;font-weight:700;font-size:12.5px;line-height:18px}
+.tag{font-size:11px;font-weight:900;border-radius:9px;padding:3px 8px;white-space:nowrap}
+.new{background:#E5F3EC;color:#287A55}.link{background:#EAF1F6;color:#173F67}.hold{background:#FFF3D8;color:#9A6512}
+.dim{background:rgba(20,30,40,.45);padding:150px 28px}
+.alert{background:#fff;border-radius:6px;padding:22px 22px 12px;box-shadow:0 10px 30px rgba(0,0,0,.3)}.alert h3{font-size:18px;margin-bottom:10px}.alert p{font-size:14px;color:#47515b;line-height:20px}.alert .a{display:flex;justify-content:flex-end;gap:26px;margin-top:18px;color:#173F67;font-weight:800;font-size:13px;text-transform:uppercase;padding-bottom:8px}
+.gh{background:#173F67;border-left:5px solid #C84B31;padding:9px 14px;display:flex;align-items:center;gap:10px;min-height:56px}
+.gh .k{color:#F2A184;font-size:10px;font-weight:700;letter-spacing:1px}.gh .n{color:#fff;font-size:16px;font-weight:700}
+.gh .c{background:#F3B09A;color:#173F67;border-radius:14px;padding:3px 9px;font-weight:700;font-size:13px}.gh .m{color:#fff;font-size:22px;width:20px;text-align:center}
+.grp{border:1px solid #A9C2D2;border-radius:15px;overflow:hidden;background:#EAF2F6}.opts{padding:8px;display:flex;flex-direction:column;gap:7px}
+.opt{background:#fff;border:1px solid #D7E2E8;border-radius:11px;padding:9px 13px;min-height:48px;display:flex;flex-direction:column;justify-content:center}
+.opt.on{border-color:#C84B31;background:#FBE9E4}.opt b{font-size:15px}.opt span{font-size:11.5px;color:#65717D}
+.search{border:1px solid #DDD7CC;background:#fff;border-radius:12px;padding:13px;color:#89939B;font-size:14px}.search.typed{color:#17212B;font-weight:700}
+.wl{font-size:11px;font-weight:900;letter-spacing:1.2px;color:#8E2E1B;margin-bottom:10px}
+.olab{font-size:12px;font-weight:700;color:#3C4854}
+.uline{border-bottom:1.5px solid #9AA5B1;min-height:44px;display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:15px;font-weight:700}
+.uline .g{flex:1}.uline small{display:block;font-size:11px;color:#65717D;font-weight:500}
+.seg{display:flex;gap:8px;margin:6px 0}.seg div{flex:1;min-height:48px;border:1px solid #DDD7CC;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:800;color:#65717D;white-space:nowrap}
+.seg div.on{border:2px solid #173F67;background:#EAF1F6;color:#173F67;font-weight:900}
+.note{display:flex;gap:8px;align-items:center;margin-top:6px}.chip{background:#DDF7F5;color:#04545D;font-size:10px;font-weight:900;letter-spacing:.6px;border-radius:6px;padding:3px 7px;white-space:nowrap}
+.fold{background:#173F67;color:#fff;border-radius:13px;padding:12px 14px;display:flex;align-items:center;gap:10px}.fold .f b{display:block;font-size:15px}.fold .f span{font-size:12px;color:#D5E4EF}
+.ledger{background:#fff;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:14px}
+.keep{background:#fff;border-radius:14px;border-left:5px solid #287A55;padding:16px 18px;max-width:775px;font-size:14px}.keep li,.open li{margin:6px 0 0 18px}
+.open{background:#FFF8ED;border-radius:14px;border-left:5px solid #9A6512;padding:16px 18px;max-width:775px;font-size:14px;margin-top:14px}
+.rec{border-left:0!important;border:1px solid #E4DED3}.drop div.on{border-left:0}.gh{border-left:0}.keep,.open{border-left:0;border:1px solid #D9D2C4}.dir{background:#fff;border:1px solid #E4DED3;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(23,33,43,.07)}.dh{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:66px}.dh .f{flex:1;min-width:0}.tile{width:42px;height:42px;flex:none;border-radius:11px;background:#EAF2F6;color:#173F67;font-size:17px;font-weight:900;display:flex;align-items:center;justify-content:center}.go{color:#8E2E1B;font-size:24px;font-weight:900}.df{display:flex;gap:20px;align-items:center;min-height:42px;padding:0 14px;border-top:1px solid #EFEAE0;font-size:13px;font-weight:800;color:#173F67}.df .arch{margin-left:auto;color:#8E2E1B}.df .arch{margin-left:0}.dir+.dir{margin-top:-8px}.dir+.ghead{margin-top:-2px}.dir .dh{min-height:56px;padding:8px 14px}.dir .df{min-height:36px}.navy{background:#173F67;color:#fff;border-radius:16px;padding:14px 16px}.navy .rt{font-size:18px}.navy .small{color:#D5E4EF}.mc{display:flex;gap:8px}.mc div{flex:1;background:#fff;border:1px solid #E4DED3;border-radius:12px;padding:9px}.mc b{display:block;font-size:18px}.mc span{font-size:11px;color:#65717D;font-weight:700}.bar{height:8px;border-radius:4px;background:#E8E3D8;overflow:hidden}.bar i{display:block;height:100%;background:#087F8C}.kv{display:flex;justify-content:space-between;gap:8px;font-size:13px}.kv b{text-align:right}.slip{background:#fff;font-family:"Courier New",monospace;font-size:13px;padding:14px;line-height:19px;border:1px dashed #999}.slip .hl{background:#FFF3D8;font-weight:700}.new-b{outline:2px dashed #C84B31;outline-offset:4px;border-radius:6px}
+.new-b{outline:2px dashed #287A55;outline-offset:4px;border-radius:10px}
+.card{background:#fff;border:1px solid #DDD7CC;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.near{border-color:#EFC979}
+.hd{display:flex;align-items:center;gap:8px}.hd .f>b{font-size:16px;font-weight:800;display:block}.hd .f>span{font-size:12px;color:#65717D}
+.mk{color:#173F67;font-size:22px;font-weight:800;width:22px;text-align:center;flex:none}
+.pl{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap;background:#E8EDF3;color:#173F67}
+.pl.n{background:#FFF4DC;color:#8A5300;border:1px solid #EFC979}
+.br{height:12px;flex:none;border-radius:99px;background:#ECE7DD;overflow:hidden;position:relative}.br i{position:absolute;left:0;top:0;bottom:0;background:#173F67;border-radius:99px}.br.n i{background:#C98A1A}.br u{position:absolute;left:90%;top:0;bottom:0;width:2px;background:#17212B;opacity:.45}
+.figs{display:flex;gap:6px}.figs>div{flex:1;min-width:0;border-radius:10px;padding:8px 4px;background:#F5F2EC;text-align:center}.figs small{display:block;color:#65717D;font-size:10.5px;font-weight:800;letter-spacing:.6px}.figs b{font-size:15px}
+.loc{border-top:1px solid #EEE9DF;padding-top:8px;display:flex;flex-direction:column;gap:5px}
+.amber{background:#FFF4DC;border:1px solid #EFC979;border-radius:12px;padding:10px;color:#5E3A00;font-size:13px;line-height:19px}
+.red{background:#FDECEA;border:1px solid #F0ABA4;border-radius:12px;padding:10px;color:#6E120B;font-size:13px;line-height:19px}
+.quiet{background:#EEF2F6;border:1px solid #D3DDE7;border-radius:12px;padding:10px;color:#24384D;font-size:13px;line-height:19px}
+.money{border-top:1px solid #EEE9DF;padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.pv{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid #DDD7CC;border-radius:12px;padding:10px 12px;font-size:13px;color:#65717D;font-weight:600}.pv b{color:#173F67;font-size:15px;text-align:right}
+.two{display:flex;gap:10px}.two>div{flex:1;min-width:0}
+.mode{display:flex;gap:10px;border:2px solid #E1DBCF;border-radius:14px;padding:10px;background:#fff}.mode.on{border-color:#173F67;background:#F1F5FA}.mode b{font-size:14px;display:block}.mode div>span{font-size:12.5px;color:#65717D}
+.rad{width:22px;height:22px;border-radius:11px;border:2px solid #173F67;flex:none;display:flex;align-items:center;justify-content:center}.mode.on .rad:after{content:"";width:10px;height:10px;border-radius:5px;background:#173F67}
+.bdg{font-size:10px;font-weight:900;color:#fff;background:#1E7B4B;border-radius:7px;padding:2px 7px;white-space:nowrap}
+.dng{border:1px solid #A61B12;color:#A61B12;background:#fff}.nvy{background:#173F67;color:#fff}
+.hist{border-top:1px solid #EEE9DF;padding-top:8px;font-size:12px;color:#65717D}.hist b{display:block;color:#17212B;font-size:14px}
+.sheet .body{padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.foot .pri,.foot .dng{flex:1}
+.confirm{margin-top:30px}
+.money .kv{font-size:12px}.money .kv>b{white-space:nowrap}
+
+.blue{background:#EAF1F6;border:1px solid #A9C2D2;border-radius:12px;padding:10px;color:#173F67;font-size:13px;line-height:19px}
+.rr{display:flex;gap:10px;align-items:flex-start;border:1px solid #DDD7CC;border-radius:12px;padding:10px;background:#fff;font-size:13.5px;font-weight:700}
+.rr>div:last-child{min-width:0}.rr small{display:block;font-size:11.5px;color:#65717D;font-weight:600}
+.rr.on{border:2px solid #173F67;background:#F1F5FA}
+.rr .rad{border-radius:11px;margin-top:1px}.rr.on .rad:after{content:"";width:10px;height:10px;border-radius:5px;background:#173F67}
+.sw{width:46px;height:26px;border-radius:13px;background:#ccc;position:relative;flex:none}.sw.on{background:#287A55}.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:#fff}.sw.on:after{left:23px}
+.dimbox{background:rgba(20,30,40,.45);padding-top:40px}.sheet{background:#F5F2EC;border-radius:20px 20px 0 0}
+.ba{display:flex;gap:8px}.ba>div{flex:1;min-width:0;background:#F5F2EC;border-radius:10px;padding:8px;text-align:center}.ba small{display:block;font-size:10.5px;font-weight:800;color:#65717D;letter-spacing:.6px}.ba b{font-size:14px}
+.sm{background:#E5F3EC;color:#287A55;font-size:10.5px;font-weight:900;border-radius:8px;padding:2px 7px;display:inline-block;margin-top:3px}
+.lk{border:1px solid #173F67;color:#173F67;background:#fff;border-radius:11px;min-height:40px;padding:0 14px;display:flex;align-items:center;font-weight:900;font-size:13px;flex:none}
+.btn.off{background:#D9D4C9;color:#8A8F94}
+.urow{display:flex;align-items:center;gap:10px;border-top:1px solid #EEE9DF;padding-top:8px}.urow .f b{font-size:14px;display:block}.urow .f span{font-size:12px;color:#65717D}
+</style></head><body>
+<h1>DROMEX &middot; Link sub-projects to the whole-project target</h1>
+<p class="intro">For your approval. Nothing is built yet. Names and numbers are made up. Project: Sample Towers. Sub-projects: Location A, B, C, D. Every target is shown as NAME - material, unit, for example "Sub base - road - Sub base, t". Dashed green outlines mark what is new.</p>
+<div class="row">
+
+<div class="col"><div class="cap"><b>1. Whole-project target page</b>Lists every sub-project that is not linked. Location D was added later and is already there.</div><div class="phone"><div class="pg">
+<div class="ph"><div class="back">Back</div><div class="f"><div class="eb">SAMPLE TOWERS &middot; WHOLE PROJECT</div><div class="ttl" style="font-size:22px">Sub base - road</div></div></div>
+<div class="card"><div class="hd"><div class="f"><b>Sub base - road</b><span>Sub base, t &middot; Add up the locations</span></div><span class="pl">60%</span></div><div class="br"><i style="width:60%"></i></div><div class="figs"><div><small>ALLOWED</small><b>1,500 t</b></div><div><small>USED</small><b>900 t</b></div><div><small>LEFT</small><b>600 t</b></div></div></div>
+<div class="new-b card"><div class="lab" style="margin:0">Not linked yet</div>
+<div class="urow"><div class="f"><b>Location B</b><span>2 targets</span></div><div class="lk">Link</div></div>
+<div class="urow"><div class="f"><b>Location C</b><span>No target yet</span></div><div class="lk">Link</div></div>
+<div class="urow"><div class="f"><b>Location D</b><span>Added today &middot; 1 target</span></div><div class="lk">Link</div></div></div>
+<div class="fold"><div class="f"><b>Per sub-project</b><span>1 sub-project linked</span></div><span style="font-size:22px">+</span></div>
+</div></div></div>
+
+<div class="col"><div class="cap"><b>2. Link sheet: Location B has two targets</b>"Sub base - road" (1,500 t) takes one. Same name is suggested. Nothing is pre-selected and Link stays off until one is chosen.</div><div class="phone dimbox"><div class="sheet"><div class="sh"><div class="f"><div class="eb">SUB BASE - ROAD &middot; LOCATION B</div><div class="ttl" style="font-size:21px">Link a target</div></div><div class="close">Close</div></div><div class="body" style="padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px">
+<div class="small">Pick one of Location B's targets in t. Any name works. Nothing is created.</div>
+<div class="rr"><div class="rad"></div><div>Sub base - road<small>Sub base, t &middot; 70 t</small><span class="sm">Same name - suggested</span></div></div>
+<div class="rr"><div class="rad"></div><div>Sub base - parking<small>Sub base, t &middot; 40 t</small></div></div>
+<div class="card"><div class="lab" style="margin:0">Total, before and after</div><div class="ba"><div><small>NOW</small><b>1,500 t</b></div><div><small>AFTER LINKING</small><b>Choose a target</b></div></div><div class="small">Add up the locations: the chosen target's limit and use are added. Example if road is chosen: 1,500 + 70 = 1,570 t.</div><div class="quiet">Set a total and divide it: the total stays 1,500 t; only the unassigned amount changes.</div></div>
+</div><div class="foot"><div class="btn sec">Cancel</div><div class="btn pri off">Link</div></div></div></div></div>
+
+<div class="col"><div class="cap"><b>2b. Link sheet: Location C has no target</b>"Create a new target" shows only now, clearly labelled.</div><div class="phone dimbox"><div class="sheet"><div class="sh"><div class="f"><div class="eb">SUB BASE - ROAD &middot; LOCATION C</div><div class="ttl" style="font-size:21px">Link a target</div></div><div class="close">Close</div></div><div class="body" style="padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px">
+<div class="blue">Location C has no target in t, so there is nothing to link.</div>
+<div class="card"><div class="lab" style="margin:0">Create a new target (new)</div><div><div class="lab">Name</div><div class="inp">Sub base - road</div></div><div><div class="lab">Quantity (t)</div><div class="inp"><span class="g">120</span><span class="ph2">t</span></div></div></div>
+<div class="card"><div class="ba"><div><small>NOW</small><b>1,500 t</b></div><div><small>AFTER</small><b>1,620 t</b></div></div><div class="small">Add up the locations: 1,500 + 120. In set-total mode the total stays 1,500 t.</div></div>
+</div><div class="foot"><div class="btn sec">Cancel</div><div class="btn pri">Create and link</div></div></div></div></div>
+
+<div class="col"><div class="cap"><b>3. From the sub-project side: target page</b>Location B &gt; Quantity Targets &gt; Sub base - road.</div><div class="phone"><div class="pg">
+<div class="ph"><div class="back">Back</div><div class="f"><div class="eb">LOCATION B</div><div class="ttl" style="font-size:22px">Sub base - road</div></div></div>
+<div class="card"><div class="hd"><div class="f"><b>Sub base - road</b><span>Sub base, t &middot; 70 t allowed</span></div><span class="pl">40%</span></div><div class="br"><i style="width:40%"></i></div></div>
+<div class="new-b" style="display:flex;flex-direction:column;gap:10px"><div class="blue"><b>Not part of a whole-project target</b></div><div class="btn pri">Add to whole-project target</div></div>
+</div>
+<div class="dimbox" style="padding-top:30px"><div class="sheet"><div class="sh"><div class="f"><div class="ttl" style="font-size:19px">Add to whole-project target</div></div><div class="close">Close</div></div><div class="body" style="padding:4px 16px 16px;display:flex;flex-direction:column;gap:10px">
+<div class="small">Whole-project targets in t. You confirm; nothing is linked by itself.</div>
+<div class="rr"><div class="rad"></div><div>Sub base - road<small>Sub base, t &middot; 1,500 t</small><span class="sm">Same name - suggested</span></div></div>
+<div class="rr"><div class="rad"></div><div>Sub base - parking<small>Sub base, t &middot; 600 t</small></div></div>
+<div class="pv"><span>Total now &rarr; after</span><b>1,500 &rarr; 1,570 t</b></div>
+<div class="foot" style="padding:6px 0 0;box-shadow:none;background:none"><div class="btn sec">Cancel</div><div class="btn pri off">Add</div></div>
+</div></div></div></div></div>
+
+<div class="col"><div class="cap"><b>4. Add target on a sub-project</b>Same offer, as a folded optional row. Off until the Owner picks one.</div><div class="phone"><div class="pg">
+<div class="ph"><div class="back">Back</div><div class="f"><div class="eb">LOCATION B</div><div class="ttl">Add target</div></div></div>
+<div><div class="lab">Name</div><div class="inp">Sub base - road</div></div>
+<div class="two"><div><div class="lab">Quantity</div><div class="inp">70</div></div><div><div class="lab">Unit</div><div class="inp">t</div></div></div>
+<div class="new-b"><div class="fold"><div class="f"><b>Add to whole-project target</b><span>Optional &middot; starts closed (+)</span></div><span style="font-size:22px">+</span></div></div>
+<div class="new-b card"><div class="lab" style="margin:0">When opened</div>
+<div class="rr"><div class="rad"></div><div>Sub base - road<small>Sub base, t &middot; 1,500 t</small><span class="sm">Same name - suggested</span></div></div>
+<div class="rr"><div class="rad"></div><div>Sub base - parking<small>Sub base, t &middot; 600 t</small></div></div><div class="small">Whole-project targets in the same unit. Not linked unless you pick one.</div></div>
+<div class="btn pri">Save</div>
+</div></div></div>
+
+<div class="col"><div class="cap"><b>5. Refusal states</b>One card each.</div><div class="phone"><div class="pg">
+<div class="ph"><div class="f"><div class="eb">LINK REFUSED</div><div class="ttl">Cannot link</div></div></div>
+<div class="card"><div class="hd"><div class="f"><b>(a) Finished whole-project target</b><span>Sub base - road - Sub base, t</span></div></div><div class="red"><b>Reopen the whole-project target first.</b></div></div>
+<div class="card"><div class="hd"><div class="f"><b>(b) Already in another total</b><span>Location B &middot; Concrete - slab - Concrete, m3</span></div></div><div class="red"><b>This target is already in Concrete total.</b></div></div>
+</div></div></div>
+
+<div class="col"><div class="cap"><b>6. Two notes</b>Shown as one-card notes.</div><div class="phone"><div class="pg">
+<div class="new-b card"><div class="hd"><div class="f"><b>A whole-project target holds one target from each sub-project (recommended)</b></div></div>
+<div class="quiet">The whole quantity is divided among the sub-projects, so each one has a single figure. The split, the unassigned amount and the warnings assume this. A second target from one sub-project would be counted twice. Several purposes are covered by several whole-project targets: Sub base - road and Sub base - parking.</div></div>
+<div class="new-b card"><div class="hd"><div class="f"><b>Loads count toward the target chosen</b></div></div>
+<div class="quiet">A load counts toward the one target chosen when it is recorded, even when several targets share the material Sub base.</div></div>
+<div class="small">A sub-project may have a target with no link. A target is in one whole-project target at most.</div>
+</div></div></div>
+
+</div>
+<div class="open confirm"><b>Please confirm</b><ul>
+<li>(a) The whole-project target page lists every sub-project not linked, each with a Link button; a sub-project added later appears at once.</li>
+<li>(b) Link lets you pick any of that sub-project's own targets in the same unit, whatever its name, with the total before and after. It never creates a duplicate. "Create a new target" shows only when the sub-project has no target.</li>
+<li>(c) The sub-project target page and the add-target form offer "Add to whole-project target", listing whole-project targets in the same unit. Same name is listed first as "Same name - suggested" and is never linked without your confirmation. Nothing is linked because targets share a material.</li>
+<li>(d) A sub-project may have an unlinked target. A target is in one whole-project target at most.</li>
+<li>(e) Both types stay: add up the locations (limit and use are added, shown before and after) and set a total and divide it (total stays, unassigned amount changes).</li>
+<li>(f) A whole-project target holds one target from each sub-project; several purposes use several whole-project targets.</li>
+<li>(g) A load counts toward the one target chosen when recording.</li>
+<li>(h) A finished total refuses links until reopened; a target already in another total is refused.</li>
+<li>(i) Every list shows NAME first, then material and unit.</li></ul></div>
+</body></html>

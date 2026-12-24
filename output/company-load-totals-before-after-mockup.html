@@ -1,0 +1,340 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Company Load Totals, before and after, four designs - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1480px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;max-width:1480px;margin:0 auto 24px}
+.col{width:330px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:880px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED;flex:none}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{flex:1;overflow:auto;padding:14px}
+.dots{display:flex;gap:6px;margin-bottom:8px}.dots i{flex:1;height:6px;border-radius:3px;background:#E0E3E8}.dots i.on{background:#C84B31}.dots i.done{background:#173F67}
+.bar{background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff;flex:none}
+.bar .t{flex:1}.bar small{display:block;font-size:9px;letter-spacing:1px;font-weight:800;opacity:.85}.bar b{font-size:16px}
+.btn{border-radius:12px;padding:11px 16px;font-weight:800;font-size:14px}
+.btn.o{border:1.5px solid #fff;color:#fff}.btn.r{background:#C84B31;color:#fff}
+.h1{font-size:22px;font-weight:900;margin:0}.sub{color:#65717D;font-size:12px;margin:2px 0 4px}
+.grp{border-top:1px solid #D9D2C5;padding-top:12px;margin-top:14px}.grp:first-of-type{border-top:none;padding-top:0;margin-top:10px}
+.gl{font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900;margin:0 0 8px}
+.nlbl{font-size:12px;color:#3C4854;font-weight:700;margin:10px 0 5px}.nlbl:first-of-type{margin-top:0}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 5px}.lrow span:first-child{font-size:12px;color:#3C4854;font-weight:700}
+.link{color:#C84B31;font-weight:800;font-size:13px}
+.nfld{background:transparent;border:none;border-bottom:1.5px solid #9AA5B1;padding:9px 2px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.nfld.ph{color:#8A949E}.nfld small{display:block;color:#65717D;font-size:11px}
+.seg{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}
+.seg div{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font-size:12px;font-weight:800;color:#65717D}
+.seg div.on{background:#173F67;color:#fff}
+.help{color:#65717D;font-size:12px;line-height:1.45;margin:8px 0 0}
+.row2{display:flex;gap:12px}.row2>div{flex:1}
+.ruled{border-top:1px solid #D9D2C5;margin-top:4px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 2px;border-bottom:1px solid #E6E0D4}
+.rr span:first-child{color:#65717D;font-size:12px}.rr b{font-size:13px;text-align:right}
+.rr.strong{border-bottom:none;padding-top:13px}.rr.strong span:first-child{color:#17212B;font-weight:800;font-size:13px}.rr.strong b{font-size:20px;color:#173F67}
+.chg{color:#C84B31;font-weight:800;font-size:12px;margin-left:8px}
+.ob{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:11px;font-weight:800;font-size:13px;flex:1}
+.extra{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #E6E0D4;font-size:13px}
+.extra small{display:block;color:#65717D;font-size:11px}
+.thumbs{display:flex;gap:8px;margin-top:10px}.thumbs i{width:64px;height:64px;border-radius:10px;background:#D9D2C5;display:block}
+.intro{background:#fff;border-radius:16px;padding:14px;border:1px solid #DDD7CC}
+.prim{background:#C84B31;color:#fff;border-radius:16px;padding:16px;margin:12px 0}.prim b{display:block;font-size:18px}.prim i{font-style:normal;font-size:12px;opacity:.95}
+.cn{background:#fff;border:1px solid #DDD7CC;border-radius:14px;margin-bottom:7px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 11px}.top .m{flex:1}.top .m b{display:block;font-size:13px;color:#173F67}.top .m i{display:block;font-style:normal;color:#65717D;font-size:11px}
+.trips{min-width:44px;text-align:center;background:#173F67;color:#fff;border-radius:11px;padding:4px;line-height:1.1}.trips b{display:block;font-size:16px}.trips small{font-size:8px}
+.acts{display:flex;gap:6px;padding:0 11px 10px}.plus{flex:1;background:#C84B31;color:#fff;border-radius:10px;text-align:center;padding:8px;font-weight:800;font-size:13px}.fin{border:1.5px solid #17212B;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px}
+.line{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;border-top:1px solid #D9D2C5}.line b{font-size:14px;color:#173F67}.line span{color:#65717D;font-size:12px}
+.fil{display:flex;gap:8px;margin:8px 0}.fil div{flex:1}
+
+.hdr{display:flex;align-items:center;gap:12px;margin-bottom:12px}.back{background:#fff;border-radius:10px;padding:9px 12px;font-weight:800;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.eb{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.4px}.tt{font-size:21px;font-weight:900;line-height:1.1}
+.stack{display:flex;flex-direction:column;gap:14px}
+.bx{background:#fff;border:1px solid #D9CFBE;border-radius:14px;padding:14px 16px}
+.bx .k{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:900;letter-spacing:1.2px;color:#65717D;margin-bottom:10px}.bx .k a{color:#C84B31;font-size:12px;font-weight:800;letter-spacing:0}
+.bx.nc{background:#FBF9F4;border:1.5px dashed #A99F8B}
+.bx.cx{border-color:#E3B9B3;background:#FFFAF9}
+.kv{display:flex;flex-wrap:wrap;gap:12px 18px}.kv div{min-width:44%}.kv small{display:block;color:#65717D;font-size:12px}.kv b{font-size:15px}
+.sw{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}.sw div{flex:1;text-align:center;padding:10px 4px;border-radius:9px;font-size:13px;font-weight:800;color:#65717D}.sw div.on{background:#173F67;color:#fff}
+.big{font-size:34px;font-weight:900;color:#173F67;line-height:1.12;font-variant-numeric:tabular-nums}.big small{font-size:15px;font-weight:700;color:#65717D;margin-left:5px}
+.sub{color:#65717D;font-size:13px;margin-top:4px}
+.row3{display:flex;align-items:center;gap:12px}.row3 .a{flex:1;min-width:0}.row3 .a b{display:block;font-size:16px;line-height:1.25}.row3 .a span{display:block;color:#65717D;font-size:13px;margin-top:3px}
+.row3 .f{text-align:right;font-size:20px;font-weight:900;line-height:1.25;font-variant-numeric:tabular-nums}.row3 .f small{font-size:13px;color:#65717D;font-weight:700;margin-left:3px}
+.row3 .c{color:#173F67;font-size:24px;font-weight:600;line-height:1}
+.note{color:#65717D;font-size:12px;line-height:1.5;margin-top:8px}
+.xb{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:12px;font-weight:800;font-size:14px;margin-top:10px}
+.xb.r{background:#C84B31;border-color:#C84B31;color:#fff}
+.sel{border:1px solid #D9D2C5;background:#FAF8F3;border-radius:10px;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between;margin-top:4px}
+.ldb .a{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ldb .a b{font-size:16px}.ldb .a span{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}.ldb .a span small{font-size:13px;color:#65717D;font-weight:700;margin-left:3px}
+.ldb .l{color:#4F5B66;font-size:13px;margin-top:4px;line-height:1.45}.ldb .r{color:#65717D;font-size:12px;margin-top:2px}
+.ldb .p{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid #EAE4D8;font-size:14px}.ldb .p span:first-child{font-weight:800}
+.pl{display:inline-block;border:1px solid #D9D2C5;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;color:#4F5B66}.pl.g{background:#E5F3EC;border-color:#B9DCCA;color:#1F6145}.pl.b{background:#EEF3F8;border-color:#C9D7E6;color:#173F67}.pl.x{background:#FCE8E6;border-color:#E3B9B3;color:#B3261E}
+.cr{color:#9A6A12;font-size:12px;font-weight:700;margin-top:6px}
+.sheet2{position:absolute;left:0;right:0;bottom:0;background:#F5F2EC;border-radius:20px 20px 0 0;padding:14px 18px 16px;box-shadow:0 -6px 20px rgba(0,0,0,.25)}.sheet2 .grab{width:44px;height:5px;border-radius:3px;background:#C9C3B6;margin:0 auto 10px}.sheet2 h4{margin:0 0 4px;font-size:19px;font-weight:900}
+.dim2{position:absolute;inset:0;background:rgba(23,33,43,.5)}
+.btnrow{display:flex;gap:10px;margin-top:16px}.btnrow .btn{flex:1;text-align:center}.btn.d{border:1.5px solid #17212B;color:#17212B}
+.ck{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:14px}.ck i{width:22px;height:22px;border:2px solid #173F67;border-radius:6px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#fff;font-weight:900}.ck i.on{background:#173F67}
+.path{color:#65717D;font-size:12px;margin:-4px 0 12px}.path b{color:#17212B}
+
+.hdr{display:flex;align-items:center;gap:12px;margin-bottom:8px}.back{background:#fff;border-radius:12px;padding:9px 12px;font-weight:800;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.eb{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.4px}.tt{font-size:21px;font-weight:900;line-height:1.1}
+.lead{color:#4F5B66;font-size:13px;line-height:1.45;margin:6px 0 10px}
+.fcard{background:#fff;border:1px solid #E3DBCD;border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.fcard small{display:block;color:#65717D;font-size:11px;font-weight:700}.fcard b{color:#173F67;font-size:14px}.fcard .g{margin-left:auto;font-size:22px;color:#173F67}
+.fpanel{background:#FCFBF8;border:1px solid #E3DBCD;border-top:3px solid #173F67;border-radius:0 0 14px 14px;padding:12px;margin:-10px 0 10px}
+.box{background:#FAF8F3;border:1px solid #D9D2C5;border-radius:11px;padding:10px 12px;font-size:13px;display:flex;justify-content:space-between;color:#65717D;margin-top:4px}
+.fl{font-size:12px;font-weight:700;color:#3C4854;margin:9px 0 0}
+.tabs2{display:flex;background:#E8E3D8;border-radius:11px;padding:3px;gap:3px;margin-bottom:8px}
+.tabs2 div{flex:1;text-align:center;padding:8px 2px;border-radius:8px;font-size:12px;font-weight:800;color:#65717D}
+.tabs2 div.on{background:#173F67;color:#fff}
+.tl{font-size:12px;font-weight:700;color:#3C4854;margin:6px 0 4px}
+.lt2{font-size:17px;font-weight:800;margin:10px 0 2px}.ln{color:#4F5B66;font-size:13px;margin:0 0 6px}
+.led{background:#fff;border:1px solid #E3DBCD;border-radius:16px;overflow:hidden}
+.lrow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid #E6E0D4}.lrow:first-child{border-top:none}
+.lrow .m{flex:1;min-width:0}.lrow .m b{display:block;font-size:15px}.lrow .m span{font-size:12px;color:#4F5B66}
+.lrow .f{text-align:right;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}.lrow .c{color:#173F67;font-size:22px;font-weight:600}
+.btn2{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:12px;font-weight:800;font-size:14px;margin:12px 0 4px}
+.hint{color:#65717D;font-size:12px;line-height:1.4;text-align:center}
+.rc{padding:11px 14px;border-top:1px solid #E6E0D4}.rc:first-child{border-top:none}
+.rc .a{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:15px}
+.rc .l{color:#4F5B66;font-size:13px;line-height:1.4}.rc .r{color:#65717D;font-size:12px}.rc .p{font-weight:700;font-size:13px}
+.pl{display:inline-block;border:1px solid #D9D2C5;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;color:#4F5B66;margin-top:4px}
+.pl.g{background:#E5F3EC;border-color:#B9DCCA;color:#1F6145}.pl.b{background:#EEF3F8;border-color:#C9D7E6;color:#173F67}
+.x{color:#B3261E;font-size:12px;font-weight:700;margin-left:8px}
+
+.stack{display:flex;flex-direction:column;gap:14px}
+.bx{background:#fff;border:1px solid #D9CFBE;border-radius:14px;padding:14px 16px}
+.bx .k{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:900;letter-spacing:1.2px;color:#65717D;margin-bottom:10px}.bx .k a{color:#C84B31;font-size:12px;font-weight:800;letter-spacing:0}
+.bx.nc{background:#FBF9F4;border:1.5px dashed #A99F8B}
+.bx.cx{border-color:#E3B9B3;background:#FFFAF9}
+.bx.slim{padding:10px 16px}
+.kv{display:flex;flex-wrap:wrap;gap:12px 18px}.kv div{min-width:44%}.kv small{display:block;color:#65717D;font-size:12px}.kv b{font-size:15px}
+.sw{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}.sw div{flex:1;text-align:center;padding:10px 4px;border-radius:9px;font-size:13px;font-weight:800;color:#65717D}.sw div.on{background:#173F67;color:#fff}
+.bigd{font-size:34px;font-weight:900;color:#173F67;line-height:1.12;font-variant-numeric:tabular-nums}.bigd small{font-size:15px;font-weight:700;color:#65717D;margin-left:5px}
+.subd{color:#65717D;font-size:13px;margin-top:4px}
+.row3{display:flex;align-items:center;gap:12px}.row3 .a{flex:1;min-width:0}.row3 .a b{display:block;font-size:16px;line-height:1.25}.row3 .a span{display:block;color:#65717D;font-size:13px;margin-top:3px}
+.row3 .f{text-align:right;font-size:20px;font-weight:900;line-height:1.25;font-variant-numeric:tabular-nums}.row3 .f small{font-size:13px;color:#65717D;font-weight:700;margin-left:3px}
+.row3 .c{color:#173F67;font-size:24px;font-weight:600;line-height:1}
+.noted{color:#65717D;font-size:12px;line-height:1.5;margin-top:8px}
+.xb{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:12px;font-weight:800;font-size:14px;margin-top:10px}.xb.r{background:#C84B31;border-color:#C84B31;color:#fff}
+.seld{border:1px solid #D9D2C5;background:#FAF8F3;border-radius:10px;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between;margin-top:4px}
+.ldb .a{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ldb .a b{font-size:16px}.ldb .a span{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}.ldb .a span small{font-size:13px;color:#65717D;font-weight:700;margin-left:3px}
+.ldb .l{color:#4F5B66;font-size:13px;margin-top:4px;line-height:1.45}.ldb .r2{color:#65717D;font-size:12px;margin-top:2px}
+.ldb .p{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid #EAE4D8;font-size:14px}.ldb .p span:first-child{font-weight:800}
+.pld{display:inline-block;border:1px solid #D9D2C5;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;color:#4F5B66;white-space:nowrap}.pld.g{background:#E5F3EC;border-color:#B9DCCA;color:#1F6145}.pld.b{background:#EEF3F8;border-color:#C9D7E6;color:#173F67}.pld.x{background:#FCE8E6;border-color:#E3B9B3;color:#B3261E}
+.cr2{color:#9A6A12;font-size:12px;font-weight:700;margin-top:6px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:900;letter-spacing:1.2px;color:#65717D;margin:6px 2px -4px}.hd span{font-weight:700;letter-spacing:0;font-size:12px}
+.ex{display:flex;gap:10px;align-items:stretch}.ex .sl{flex:1;min-width:0;background:#FAF8F3;border:1px solid #D9D2C5;border-radius:11px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}.ex .sl small{font-size:10px;color:#65717D;font-weight:700}.ex .sl b{font-size:14px}
+.ex .go{background:#C84B31;color:#fff;border-radius:11px;padding:0 16px;display:flex;align-items:center;font-weight:800;font-size:14px;white-space:nowrap}
+.cmpd{font-size:12px;color:#65717D;margin:-6px 0 10px}.cmpd b{color:#17212B}
+/* tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:#fff;border:1px solid #D9CFBE;border-radius:14px;padding:12px 14px}
+.tile .cd{font-size:26px;font-weight:900;color:#173F67;line-height:1}.tile .nm{color:#65717D;font-size:12px;margin:2px 0 12px;min-height:15px}
+.tile .qt{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.2}.tile .qt small{font-size:12px;color:#65717D;font-weight:700;margin-left:3px}
+.tile .ls{color:#65717D;font-size:12px;margin-top:8px;display:flex;justify-content:space-between}.tile .ls i{font-style:normal;color:#173F67;font-weight:800}
+.cl{padding:12px 14px}.cl .t{display:flex;justify-content:space-between;align-items:baseline}.cl .t b{font-size:15px}.cl .t span{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}.cl .t span small{font-size:12px;color:#65717D;font-weight:700;margin-left:2px}
+.cl .m{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:5px;font-size:12px;color:#65717D}.cl .m b{color:#17212B;font-size:13px}
+/* colour edge */
+.edge{border-left-width:7px;border-left-style:solid}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;font-weight:700;color:#4F5B66;margin:0 2px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.es .top{display:flex;align-items:flex-start;gap:12px}.es .a{flex:1;min-width:0}.es .a b{display:block;font-size:17px;line-height:1.2}.es .a span{display:block;color:#65717D;font-size:13px;margin-top:3px}
+.es .f{text-align:right;font-size:22px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}.es .f small{font-size:13px;color:#65717D;font-weight:700;margin-left:3px}
+.es .c{color:#173F67;font-size:24px;font-weight:600;line-height:1}
+/* expandable */
+.xp .hr{display:flex;align-items:center;gap:12px}.xp .hr .a{flex:1;min-width:0}.xp .hr .a b{display:block;font-size:16px}.xp .hr .a span{display:block;color:#65717D;font-size:13px;margin-top:2px}.xp .hr .f{font-size:20px;font-weight:900;text-align:right;font-variant-numeric:tabular-nums}.xp .hr .f small{font-size:13px;color:#65717D;font-weight:700;margin-left:3px}.xp .hr .c{color:#173F67;font-size:20px}
+.xp .in{border-top:1px solid #E6DFD0;margin-top:12px}.xp .pj{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #F0EADF}.xp .pj b{font-size:14px}.xp .pj span{color:#65717D;font-size:12px;display:block}.xp .pj .q{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}.xp .pj .q small{font-size:12px;color:#65717D;font-weight:700;margin-left:2px}
+.xp .lk{display:block;padding-top:12px;color:#C84B31;font-weight:800;font-size:14px}
+.dayb .dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.dayb .dh b{font-size:15px}.dayb .dh span{font-size:12px;color:#4F5B66;font-weight:700}
+.dayb .it{padding:10px 0;border-top:1px solid #EAE4D8;margin-top:10px}.dayb .it:first-of-type{margin-top:10px}.dayb .it .t{display:flex;justify-content:space-between;align-items:baseline}.dayb .it .t b{font-size:15px}.dayb .it .t span{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}.dayb .it .t span small{font-size:12px;color:#65717D;font-weight:700;margin-left:2px}
+.dayb .it .m{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#65717D;margin-top:3px}.dayb .it .m b{color:#17212B;font-size:13px}
+.pair{max-width:1480px;margin:0 auto 4px;font-weight:900;color:#173F67;font-size:16px}
+.badge{display:inline-block;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:900;margin-right:6px;color:#fff}.badge.b{background:#65717D}.badge.a{background:#C84B31}
+.cap .badge{color:#fff;font-weight:900;font-size:11px}
+
+</style></head><body>
+<div class="callout"><b>Mockups: Company Load Totals, four designs, each shown before and after. Nothing is built yet.</b>
+<br>I removed every earlier Company Load Totals mockup (the app itself was never changed). Each design below has two pairs: <b>BEFORE</b> is the screen as it is today (rebuilt from the real screen's code, not from a photo of your phone), and <b>AFTER</b> is the same page in the new design. The first pair is the first page (the list of series), the second pair is the loads of one project.
+<ul>
+<li><b>What is wrong today:</b> a long explanation, a filter bar and two tab rows come before any number; there is no overall total; Export PDF is at the very bottom; and one load takes six lines.</li>
+<li><b>What every design fixes:</b> the overall total is at the top, the filters become one short box that opens, the Export PDF button comes right under the total, and cancelled loads are in their own box that is never counted.</li>
+<li><b>The designs differ in how the list looks:</b> separate boxes (1), tiles (2), colour edges (3), and boxes that open in place (4).</li>
+</ul>
+<b>Unchanged in all four:</b> the same data and rules: per-unit totals that are never mixed, cancelled loads never counted and never in the PDF, the same filters, PDF and header company, and every load still opens its record. The Filters and project pages follow the same style as the pair shown. No database change.</div>
+<div class="opt"><b>Design 1 · Separate boxes</b><span>Every part is a box on its own: showing, total, export, one box per series, and one box per load. The most direct answer to "each box alone".</span></div><div class="row" style="gap:16px"><div class="col"><div class="cap"><span class="badge b">BEFORE</span>Company loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div>
+ <div class="lead">Company loads by number series or item, then by project. Each unit is totalled on its own; cancelled loads are listed apart on screen and never counted. PDFs never include them.</div>
+ <div class="fcard"><div><small>Covering</small><b>Any date</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div class="on">Active</div><div>Cancelled</div><div>Both</div></div>
+ <div class="lt2">By number series</div>
+ <div class="led">
+  <div class="lrow"><div class="m"><b>BC · Base course</b><span>24 loads · 2 cancelled, not counted</span></div><div class="f">480.50 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>AC · Asphalt</b><span>9 loads · 1 cancelled, not counted</span></div><div class="f">190.25 t<br>60.00 m³</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00 t</div><span class="c">›</span></div>
+ </div>
+ <div class="fl">Header company</div><div class="box">Plant Company <span>⌄</span></div>
+ <div class="btn2">Export PDF</div><div class="hint">Every series or item, project and active load for these filters. Cancelled loads are never in a PDF.</div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>Company loads</div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div>
+ <div class="stack">
+  <div class="bx"><div class="k">SHOWING<a>Edit filters</a></div><div class="kv"><div><small>Period</small><b>1 Oct – 24 Oct 2026</b></div><div><small>Customers</small><b>All</b></div><div><small>Loads</small><b>Active</b></div></div></div>
+  <div class="bx"><div class="k">TOTALS BY</div><div class="sw"><div class="on">Number series</div><div>Item</div></div></div>
+  <div class="bx"><div class="k">TOTAL · 57 ACTIVE LOADS</div><div class="big">1,370.75<small>tonnes</small></div><div class="big" style="font-size:26px;margin-top:2px">60.00<small>m³</small></div><div class="sub">3 cancelled loads are not counted</div></div>
+  <div class="bx"><div class="k">EXPORT PDF</div><div class="nlbl" style="margin-top:0">Header company</div><div class="sel">Plant Company <span>⌄</span></div><div class="xb r">Export PDF</div><div class="note">Active loads only, for these filters.</div></div>
+  <div class="bx"><div class="row3"><div class="a"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00<small>t</small></div><span class="c">›</span></div></div>
+  <div class="bx"><div class="row3"><div class="a"><b>BC · Base course</b><span>24 loads</span></div><div class="f">480.50<small>t</small></div><span class="c">›</span></div></div>
+  <div class="bx"><div class="row3"><div class="a"><b>AC · Asphalt</b><span>9 loads</span></div><div class="f">190.25<small>t</small><br>60.00<small>m³</small></div><span class="c">›</span></div></div>
+  <div class="bx"><div class="row3"><div class="a"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00<small>t</small></div><span class="c">›</span></div></div>
+  <div class="bx nc"><div class="k">NOT COUNTED</div><div class="row3"><div class="a"><b>3 cancelled loads</b><span>BC · Base course 2 · AC · Asphalt 1</span></div><span class="c">›</span></div><div class="note">Cancelled loads keep their numbers. They are never added to the totals and never in the PDF.</div></div>
+ </div>
+ <div style="height:14px"></div>
+</div></div></div><div class="col"><div class="cap"><span class="badge b">BEFORE</span>The loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Mountain Road</div></div></div>
+ <div class="fcard"><div><small>Covering</small><b>1 Oct 2026 to 24 Oct 2026</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div>Active</div><div>Cancelled</div><div class="on">Both</div></div>
+ <div class="lt2">15 loads</div><div class="ln">Each load opens its own record.</div>
+ <div class="led">
+  <div class="rc"><div class="a"><span>BC-00042</span><span>18.50 t</span></div><div class="l">Base course · 24 Oct 2026, 09:14</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1042 · Authorization A-1042</div><div class="p">$12.00 per t · $222.00 · VAT 11%</div><span class="pl">Open</span></div>
+  <div class="rc"><div class="a"><span>BC-00041</span><span>20.00 t</span></div><div class="l">Base course · 23 Oct 2026, 15:40</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1041 · Authorization A-1041</div><div class="p">$12.00 per t · $240.00</div><span class="pl b">In draft invoice</span><span class="x" style="margin-left:6px">Corrected 1×</span></div>
+  <div class="rc"><div class="a"><span>BC-00040</span><span>19.25 t</span></div><div class="l">Base course · 23 Oct 2026, 11:02</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1040</div><div class="p" style="color:#65717D;font-style:italic">Unpriced</div><span class="pl g">On invoice INV-0007</span><span class="x" style="display:block;margin:4px 0 0">Cancelled — Entered twice</span></div>
+ </div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>The loads</div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Mountain Road</div></div></div>
+ <div class="path">Number series › BC · Base course › <b>Mountain Road</b></div>
+ <div class="stack">
+  <div class="bx"><div class="k">TOTAL · 14 ACTIVE LOADS</div><div class="big">286.00<small>tonnes</small></div><div class="sub">$3,201.00 on the priced loads · 1 cancelled, not counted</div></div>
+  <div class="bx ldb"><div class="a"><b>BC-00042</b><span>18.50<small>t</small></span></div><div class="l">Base course · 24 Oct 2026, 09:14</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1042 · Authorization A-1042</div><div class="p"><span>$12.00 per t · $222.00</span><span class="pl">Open</span></div></div>
+  <div class="bx ldb"><div class="a"><b>BC-00041</b><span>20.00<small>t</small></span></div><div class="l">Base course · 23 Oct 2026, 15:40</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1041 · Authorization A-1041</div><div class="p"><span>$12.00 per t · $240.00</span><span class="pl b">In draft invoice</span></div><div class="cr">Corrected 1×</div></div>
+  <div class="bx ldb"><div class="a"><b>BC-00039</b><span>19.25<small>t</small></span></div><div class="l">Base course · 23 Oct 2026, 11:02</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1039</div><div class="p"><span style="color:#65717D;font-style:italic;font-weight:500">Unpriced</span><span class="pl g">On INV-0007</span></div></div>
+  <div class="bx ldb"><div class="a"><b>BC-00038</b><span>17.75<small>t</small></span></div><div class="l">Base course · 22 Oct 2026, 14:20</div><div class="l">Mountain Road · Customer Ali Hammoud</div><div class="r">Receipt R-1038 · Authorization A-1038</div><div class="p"><span>$12.00 per t · $213.00</span><span class="pl">Open</span></div></div>
+ </div>
+ <div style="height:14px"></div>
+</div></div></div></div>
+<div class="opt"><b>Design 2 · Tiles</b><span>The series become a grid of square tiles, two to a row, so you see all of them without scrolling. Each load is a short box of three lines.</span></div><div class="row" style="gap:16px"><div class="col"><div class="cap"><span class="badge b">BEFORE</span>Company loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div>
+ <div class="lead">Company loads by number series or item, then by project. Each unit is totalled on its own; cancelled loads are listed apart on screen and never counted. PDFs never include them.</div>
+ <div class="fcard"><div><small>Covering</small><b>Any date</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div class="on">Active</div><div>Cancelled</div><div>Both</div></div>
+ <div class="lt2">By number series</div>
+ <div class="led">
+  <div class="lrow"><div class="m"><b>BC · Base course</b><span>24 loads · 2 cancelled, not counted</span></div><div class="f">480.50 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>AC · Asphalt</b><span>9 loads · 1 cancelled, not counted</span></div><div class="f">190.25 t<br>60.00 m³</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00 t</div><span class="c">›</span></div>
+ </div>
+ <div class="fl">Header company</div><div class="box">Plant Company <span>⌄</span></div>
+ <div class="btn2">Export PDF</div><div class="hint">Every series or item, project and active load for these filters. Cancelled loads are never in a PDF.</div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>Company loads</div><div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div><div class="body"><div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div><div class="stack"><div class="bx"><div class="k">SHOWING<a>Edit filters</a></div><div class="kv"><div><small>Period</small><b>1 Oct – 24 Oct 2026</b></div><div><small>Customers</small><b>All</b></div><div><small>Loads</small><b>Active</b></div></div></div><div class="bx"><div class="k">TOTAL · 57 ACTIVE LOADS</div><div class="bigd">1,370.75<small>tonnes</small></div><div class="bigd" style="font-size:26px;margin-top:2px">60.00<small>m³</small></div><div class="subd">3 cancelled loads are not counted</div></div><div class="bx"><div class="ex"><div class="sl"><small>Header company</small><b>Plant Company ⌄</b></div><div class="go">Export PDF</div></div></div><div class="bx slim"><div class="sw"><div class="on">Number series</div><div>Item</div></div></div>
+  <div class="tiles"><div class="tile"><div class="cd">SB</div><div class="nm">Sub-base</div><div class="qt">612.00<small>t</small></div><div class="ls"><span>18 loads</span><i>›</i></div></div><div class="tile"><div class="cd">BC</div><div class="nm">Base course</div><div class="qt">480.50<small>t</small></div><div class="ls"><span>24 loads</span><i>›</i></div></div><div class="tile"><div class="cd">AC</div><div class="nm">Asphalt</div><div class="qt">190.25<small>t</small><br>60.00<small>m³</small></div><div class="ls"><span>9 loads</span><i>›</i></div></div><div class="tile"><div class="cd">OLD</div><div class="nm">Before numbering</div><div class="qt">88.00<small>t</small></div><div class="ls"><span>6 loads</span><i>›</i></div></div></div><div class="bx nc"><div class="k">NOT COUNTED</div><div class="row3"><div class="a"><b>3 cancelled loads</b><span>BC · Base course 2 · AC · Asphalt 1</span></div><span class="c">›</span></div><div class="noted">Never added to the totals, never in the PDF.</div></div></div><div style="height:14px"></div></div></div></div><div class="col"><div class="cap"><span class="badge b">BEFORE</span>The loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Mountain Road</div></div></div>
+ <div class="fcard"><div><small>Covering</small><b>1 Oct 2026 to 24 Oct 2026</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div>Active</div><div>Cancelled</div><div class="on">Both</div></div>
+ <div class="lt2">15 loads</div><div class="ln">Each load opens its own record.</div>
+ <div class="led">
+  <div class="rc"><div class="a"><span>BC-00042</span><span>18.50 t</span></div><div class="l">Base course · 24 Oct 2026, 09:14</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1042 · Authorization A-1042</div><div class="p">$12.00 per t · $222.00 · VAT 11%</div><span class="pl">Open</span></div>
+  <div class="rc"><div class="a"><span>BC-00041</span><span>20.00 t</span></div><div class="l">Base course · 23 Oct 2026, 15:40</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1041 · Authorization A-1041</div><div class="p">$12.00 per t · $240.00</div><span class="pl b">In draft invoice</span><span class="x" style="margin-left:6px">Corrected 1×</span></div>
+  <div class="rc"><div class="a"><span>BC-00040</span><span>19.25 t</span></div><div class="l">Base course · 23 Oct 2026, 11:02</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1040</div><div class="p" style="color:#65717D;font-style:italic">Unpriced</div><span class="pl g">On invoice INV-0007</span><span class="x" style="display:block;margin:4px 0 0">Cancelled — Entered twice</span></div>
+ </div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>The loads</div><div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div><div class="body"><div class="hdr"><div class="back">Back</div><div><div class="eb">BC · BASE COURSE</div><div class="tt">Mountain Road</div></div></div><div style="color:#65717D;font-size:12px;margin:-4px 0 12px">Number series › BC · Base course › <b style="color:#17212B">Mountain Road</b></div><div class="stack"><div class="bx"><div class="k">TOTAL · 14 ACTIVE LOADS</div><div class="bigd">286.00<small>tonnes</small></div><div class="subd">$3,201.00 on the priced loads · 1 cancelled, not counted</div></div>
+  <div class="hd">14 ACTIVE LOADS<span>newest first</span></div>
+  <div class="bx cl"><div class="t"><b>BC-00042</b><span>18.50<small>t</small></span></div><div class="m"><span>24 Oct · Fakih Brothers</span><span><b>$222.00</b></span></div><div class="m"><span></span><span class="pld">Open</span></div></div>
+  <div class="bx cl"><div class="t"><b>BC-00041</b><span>20.00<small>t</small></span></div><div class="m"><span>23 Oct · Fakih Brothers · Corrected 1×</span><span><b>$240.00</b></span></div><div class="m"><span></span><span class="pld b">In draft invoice</span></div></div>
+  <div class="bx cl"><div class="t"><b>BC-00039</b><span>19.25<small>t</small></span></div><div class="m"><span>23 Oct · Fakih Brothers</span><span><i>Unpriced</i></span></div><div class="m"><span></span><span class="pld g">On INV-0007</span></div></div>
+  <div class="bx cl"><div class="t"><b>BC-00038</b><span>17.75<small>t</small></span></div><div class="m"><span>22 Oct · Ali Hammoud</span><span><b>$213.00</b></span></div><div class="m"><span></span><span class="pld">Open</span></div></div>
+  <div class="bx cl"><div class="t"><b>BC-00036</b><span>16.50<small>t</small></span></div><div class="m"><span>21 Oct · Fakih Brothers</span><span><b>$198.00</b></span></div><div class="m"><span></span><span class="pld">Open</span></div></div></div><div style="height:14px"></div></div></div></div></div>
+<div class="opt"><b>Design 3 · Colour edge</b><span>Each box has a coloured edge. On the first page the colour tells the series apart; on the loads page it tells the status (open, draft invoice, invoiced) before you read anything.</span></div><div class="row" style="gap:16px"><div class="col"><div class="cap"><span class="badge b">BEFORE</span>Company loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div>
+ <div class="lead">Company loads by number series or item, then by project. Each unit is totalled on its own; cancelled loads are listed apart on screen and never counted. PDFs never include them.</div>
+ <div class="fcard"><div><small>Covering</small><b>Any date</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div class="on">Active</div><div>Cancelled</div><div>Both</div></div>
+ <div class="lt2">By number series</div>
+ <div class="led">
+  <div class="lrow"><div class="m"><b>BC · Base course</b><span>24 loads · 2 cancelled, not counted</span></div><div class="f">480.50 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>AC · Asphalt</b><span>9 loads · 1 cancelled, not counted</span></div><div class="f">190.25 t<br>60.00 m³</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00 t</div><span class="c">›</span></div>
+ </div>
+ <div class="fl">Header company</div><div class="box">Plant Company <span>⌄</span></div>
+ <div class="btn2">Export PDF</div><div class="hint">Every series or item, project and active load for these filters. Cancelled loads are never in a PDF.</div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>Company loads</div><div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div><div class="body"><div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div><div class="stack"><div class="bx"><div class="k">SHOWING<a>Edit filters</a></div><div class="kv"><div><small>Period</small><b>1 Oct – 24 Oct 2026</b></div><div><small>Customers</small><b>All</b></div><div><small>Loads</small><b>Active</b></div></div></div>
+  <div class="bx edge" style="border-left-color:#173F67"><div class="k">TOTAL · 57 ACTIVE LOADS</div><div class="bigd">1,370.75<small>tonnes</small></div><div class="bigd" style="font-size:26px;margin-top:2px">60.00<small>m³</small></div><div class="subd">3 cancelled loads are not counted</div></div><div class="bx"><div class="ex"><div class="sl"><small>Header company</small><b>Plant Company ⌄</b></div><div class="go">Export PDF</div></div></div><div class="bx slim"><div class="sw"><div class="on">Number series</div><div>Item</div></div></div>
+  <div class="bx es edge" style="border-left-color:#173F67"><div class="top"><div class="a"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00<small>t</small></div><span class="c">›</span></div></div><div class="bx es edge" style="border-left-color:#C84B31"><div class="top"><div class="a"><b>BC · Base course</b><span>24 loads</span></div><div class="f">480.50<small>t</small></div><span class="c">›</span></div></div><div class="bx es edge" style="border-left-color:#2F7D5B"><div class="top"><div class="a"><b>AC · Asphalt</b><span>9 loads</span></div><div class="f">190.25<small>t</small><br>60.00<small>m³</small></div><span class="c">›</span></div></div><div class="bx es edge" style="border-left-color:#8A949E"><div class="top"><div class="a"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00<small>t</small></div><span class="c">›</span></div></div>
+  <div class="bx nc"><div class="k">NOT COUNTED</div><div class="row3"><div class="a"><b>3 cancelled loads</b><span>BC · Base course 2 · AC · Asphalt 1</span></div><span class="c">›</span></div><div class="noted">Never added to the totals, never in the PDF.</div></div></div><div style="height:14px"></div></div></div></div><div class="col"><div class="cap"><span class="badge b">BEFORE</span>The loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Mountain Road</div></div></div>
+ <div class="fcard"><div><small>Covering</small><b>1 Oct 2026 to 24 Oct 2026</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div>Active</div><div>Cancelled</div><div class="on">Both</div></div>
+ <div class="lt2">15 loads</div><div class="ln">Each load opens its own record.</div>
+ <div class="led">
+  <div class="rc"><div class="a"><span>BC-00042</span><span>18.50 t</span></div><div class="l">Base course · 24 Oct 2026, 09:14</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1042 · Authorization A-1042</div><div class="p">$12.00 per t · $222.00 · VAT 11%</div><span class="pl">Open</span></div>
+  <div class="rc"><div class="a"><span>BC-00041</span><span>20.00 t</span></div><div class="l">Base course · 23 Oct 2026, 15:40</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1041 · Authorization A-1041</div><div class="p">$12.00 per t · $240.00</div><span class="pl b">In draft invoice</span><span class="x" style="margin-left:6px">Corrected 1×</span></div>
+  <div class="rc"><div class="a"><span>BC-00040</span><span>19.25 t</span></div><div class="l">Base course · 23 Oct 2026, 11:02</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1040</div><div class="p" style="color:#65717D;font-style:italic">Unpriced</div><span class="pl g">On invoice INV-0007</span><span class="x" style="display:block;margin:4px 0 0">Cancelled — Entered twice</span></div>
+ </div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>The loads</div><div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div><div class="body"><div class="hdr"><div class="back">Back</div><div><div class="eb">BC · BASE COURSE</div><div class="tt">Mountain Road</div></div></div><div style="color:#65717D;font-size:12px;margin:-4px 0 12px">Number series › BC · Base course › <b style="color:#17212B">Mountain Road</b></div><div class="stack"><div class="bx"><div class="k">TOTAL · 14 ACTIVE LOADS</div><div class="bigd">286.00<small>tonnes</small></div><div class="subd">$3,201.00 on the priced loads · 1 cancelled, not counted</div></div>
+  <div class="lg"><span><i style="background:#8A949E"></i>Open</span><span><i style="background:#3B6EA5"></i>In draft invoice</span><span><i style="background:#2F7D5B"></i>On an invoice</span></div>
+  <div class="bx edge ldb" style="border-left-color:#8A949E"><div class="a"><b>BC-00042</b><span>18.50<small>t</small></span></div><div class="l">24 Oct 2026 · 09:14</div><div class="r2">Fakih Brothers · Receipt R-1042</div><div class="p"><span>$222.00</span><span class="pld">Open</span></div></div>
+  <div class="bx edge ldb" style="border-left-color:#3B6EA5"><div class="a"><b>BC-00041</b><span>20.00<small>t</small></span></div><div class="l">23 Oct 2026 · 15:40 · Corrected 1×</div><div class="r2">Fakih Brothers · Receipt R-1041</div><div class="p"><span>$240.00</span><span class="pld b">In draft invoice</span></div></div>
+  <div class="bx edge ldb" style="border-left-color:#2F7D5B"><div class="a"><b>BC-00039</b><span>19.25<small>t</small></span></div><div class="l">23 Oct 2026 · 11:02</div><div class="r2">Fakih Brothers · Receipt R-1039</div><div class="p"><span><i style="color:#65717D;font-weight:500">Unpriced</i></span><span class="pld g">On INV-0007</span></div></div>
+  <div class="bx edge ldb" style="border-left-color:#8A949E"><div class="a"><b>BC-00038</b><span>17.75<small>t</small></span></div><div class="l">22 Oct 2026 · 14:20</div><div class="r2">Ali Hammoud · Receipt R-1038</div><div class="p"><span>$213.00</span><span class="pld">Open</span></div></div></div><div style="height:14px"></div></div></div></div></div>
+<div class="opt"><b>Design 4 · Boxes that open</b><span>A series box opens in place to show its projects, so you do not go to another page for them. On the loads page each day is one box holding that day's loads.</span></div><div class="row" style="gap:16px"><div class="col"><div class="cap"><span class="badge b">BEFORE</span>Company loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div>
+ <div class="lead">Company loads by number series or item, then by project. Each unit is totalled on its own; cancelled loads are listed apart on screen and never counted. PDFs never include them.</div>
+ <div class="fcard"><div><small>Covering</small><b>Any date</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div class="on">Active</div><div>Cancelled</div><div>Both</div></div>
+ <div class="lt2">By number series</div>
+ <div class="led">
+  <div class="lrow"><div class="m"><b>BC · Base course</b><span>24 loads · 2 cancelled, not counted</span></div><div class="f">480.50 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00 t</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>AC · Asphalt</b><span>9 loads · 1 cancelled, not counted</span></div><div class="f">190.25 t<br>60.00 m³</div><span class="c">›</span></div>
+  <div class="lrow"><div class="m"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00 t</div><span class="c">›</span></div>
+ </div>
+ <div class="fl">Header company</div><div class="box">Plant Company <span>⌄</span></div>
+ <div class="btn2">Export PDF</div><div class="hint">Every series or item, project and active load for these filters. Cancelled loads are never in a PDF.</div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>Company loads</div><div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div><div class="body"><div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Company loads</div></div></div><div class="stack"><div class="bx"><div class="k">SHOWING<a>Edit filters</a></div><div class="kv"><div><small>Period</small><b>1 Oct – 24 Oct 2026</b></div><div><small>Customers</small><b>All</b></div><div><small>Loads</small><b>Active</b></div></div></div><div class="bx"><div class="k">TOTAL · 57 ACTIVE LOADS</div><div class="bigd">1,370.75<small>tonnes</small></div><div class="bigd" style="font-size:26px;margin-top:2px">60.00<small>m³</small></div><div class="subd">3 cancelled loads are not counted</div></div><div class="bx"><div class="ex"><div class="sl"><small>Header company</small><b>Plant Company ⌄</b></div><div class="go">Export PDF</div></div></div><div class="bx slim"><div class="sw"><div class="on">Number series</div><div>Item</div></div></div>
+  <div class="bx xp"><div class="hr"><div class="a"><b>SB · Sub-base</b><span>18 loads</span></div><div class="f">612.00<small>t</small></div><span class="c">⌄</span></div></div>
+  <div class="bx xp"><div class="hr"><div class="a"><b>BC · Base course</b><span>24 loads</span></div><div class="f">480.50<small>t</small></div><span class="c">⌃</span></div>
+   <div class="in"><div class="pj"><div><b>Mountain Road</b><span>14 loads</span></div><div class="q">286.00<small>t</small></div></div><div class="pj"><div><b>Ain Qana - Jbaa</b><span>8 loads</span></div><div class="q">161.50<small>t</small></div></div><div class="pj"><div><b>No project</b><span>2 loads</span></div><div class="q">33.00<small>t</small></div></div><span class="lk">See all 24 loads ›</span></div></div>
+  <div class="bx xp"><div class="hr"><div class="a"><b>AC · Asphalt</b><span>9 loads</span></div><div class="f">190.25<small>t</small><br>60.00<small>m³</small></div><span class="c">⌄</span></div></div><div class="bx xp"><div class="hr"><div class="a"><b>Loads before numbering</b><span>6 loads</span></div><div class="f">88.00<small>t</small></div><span class="c">⌄</span></div></div><div class="bx nc"><div class="k">NOT COUNTED</div><div class="row3"><div class="a"><b>3 cancelled loads</b><span>BC · Base course 2 · AC · Asphalt 1</span></div><span class="c">›</span></div><div class="noted">Never added to the totals, never in the PDF.</div></div></div><div style="height:14px"></div></div></div></div><div class="col"><div class="cap"><span class="badge b">BEFORE</span>The loads <span>(today)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">COMPANY LOAD TOTALS</div><div class="tt">Mountain Road</div></div></div>
+ <div class="fcard"><div><small>Covering</small><b>1 Oct 2026 to 24 Oct 2026</b></div><span class="g">+</span></div>
+ <div class="tl">Group by</div><div class="tabs2"><div class="on">Number series</div><div>Item</div></div>
+ <div class="tl">Status</div><div class="tabs2"><div>Active</div><div>Cancelled</div><div class="on">Both</div></div>
+ <div class="lt2">15 loads</div><div class="ln">Each load opens its own record.</div>
+ <div class="led">
+  <div class="rc"><div class="a"><span>BC-00042</span><span>18.50 t</span></div><div class="l">Base course · 24 Oct 2026, 09:14</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1042 · Authorization A-1042</div><div class="p">$12.00 per t · $222.00 · VAT 11%</div><span class="pl">Open</span></div>
+  <div class="rc"><div class="a"><span>BC-00041</span><span>20.00 t</span></div><div class="l">Base course · 23 Oct 2026, 15:40</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1041 · Authorization A-1041</div><div class="p">$12.00 per t · $240.00</div><span class="pl b">In draft invoice</span><span class="x" style="margin-left:6px">Corrected 1×</span></div>
+  <div class="rc"><div class="a"><span>BC-00040</span><span>19.25 t</span></div><div class="l">Base course · 23 Oct 2026, 11:02</div><div class="l">Mountain Road · Customer Fakih Brothers</div><div class="r">Receipt R-1040</div><div class="p" style="color:#65717D;font-style:italic">Unpriced</div><span class="pl g">On invoice INV-0007</span><span class="x" style="display:block;margin:4px 0 0">Cancelled — Entered twice</span></div>
+ </div>
+</div></div></div><div class="col"><div class="cap"><span class="badge a">AFTER</span>The loads</div><div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div><div class="body"><div class="hdr"><div class="back">Back</div><div><div class="eb">BC · BASE COURSE</div><div class="tt">Mountain Road</div></div></div><div style="color:#65717D;font-size:12px;margin:-4px 0 12px">Number series › BC · Base course › <b style="color:#17212B">Mountain Road</b></div><div class="stack"><div class="bx"><div class="k">TOTAL · 14 ACTIVE LOADS</div><div class="bigd">286.00<small>tonnes</small></div><div class="subd">$3,201.00 on the priced loads · 1 cancelled, not counted</div></div>
+  <div class="bx dayb"><div class="dh"><b>Thu 24 Oct</b><span>2 loads · 36.25 t</span></div><div class="it"><div class="t"><b>BC-00042</b><span>18.50<small>t</small></span></div><div class="m"><span>09:14 · Fakih Brothers</span><span><b>$222.00</b></span></div><div class="m"><span></span><span class="pld">Open</span></div></div><div class="it"><div class="t"><b>BC-00043</b><span>17.75<small>t</small></span></div><div class="m"><span>13:02 · Fakih Brothers</span><span><b>$213.00</b></span></div><div class="m"><span></span><span class="pld">Open</span></div></div></div>
+  <div class="bx dayb"><div class="dh"><b>Wed 23 Oct</b><span>2 loads · 39.25 t</span></div><div class="it"><div class="t"><b>BC-00041</b><span>20.00<small>t</small></span></div><div class="m"><span>15:40 · Fakih Brothers · Corrected 1×</span><span><b>$240.00</b></span></div><div class="m"><span></span><span class="pld b">In draft invoice</span></div></div><div class="it"><div class="t"><b>BC-00039</b><span>19.25<small>t</small></span></div><div class="m"><span>11:02 · Fakih Brothers</span><span><b><i style="font-weight:500">Unpriced</i></b></span></div><div class="m"><span></span><span class="pld g">On INV-0007</span></div></div></div>
+  <div class="bx dayb"><div class="dh"><b>Tue 22 Oct</b><span>1 load · 17.75 t</span></div><div class="it"><div class="t"><b>BC-00038</b><span>17.75<small>t</small></span></div><div class="m"><span>14:20 · Ali Hammoud</span><span><b>$213.00</b></span></div><div class="m"><span></span><span class="pld">Open</span></div></div></div></div><div style="height:14px"></div></div></div></div></div>
+<div class="callout" style="margin-top:6px"><b>Questions for you:</b> (1) Which design (1, 2, 3 or 4), or a mix, for example tiles for the series with colour-edged loads? (2) Should the TOTAL stay pinned at the top while you scroll? (3) On the loads page, do you want each load to keep the receipt and authorization numbers (designs 1 and 3 do) or only the short version (designs 2 and 4)?</div>
+</body></html>

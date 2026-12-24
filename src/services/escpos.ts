@@ -1,9 +1,12 @@
+import {printedProject} from '../domain/projectPlace';
 import {Buffer} from 'buffer';
 import {truckCrewRoleLabel} from '../domain/people';
 
-import type {ConfirmedLoad} from '../domain/loads';
+import {directConversionLines,type ConfirmedLoad} from '../domain/loads';
 import type {QuickTextDocument} from '../domain/quickText';
+import {printedDateTime} from '../domain/recordFormat';
 import type {LoadDocumentKind,PaperWidth} from './documentTemplates';
+import {receiptQrRaster} from './receiptQrCode';
 
 const ESC=0x1b,GS=0x1d;
 const command=(...values:number[])=>Buffer.from(values);
@@ -12,13 +15,15 @@ const divider=(columns:number)=>'-'.repeat(columns);
 
 class EscPosDocument{
   private readonly parts:Buffer[]=[];
+  /** True while the last thing printed was a blank line, so spacing never stacks two of them. */
+  private blank=false;
   constructor(readonly paper:PaperWidth){this.parts.push(command(ESC,0x40),command(ESC,0x33,36));}
   align(value:0|1|2){this.parts.push(command(ESC,0x61,value));return this;}
   bold(value:boolean){this.parts.push(command(ESC,0x45,value?1:0));return this;}
   size(value:0|1){this.parts.push(command(GS,0x21,value?0x11:0));return this;}
-  line(value=''){this.parts.push(text(`${value}\n`));return this;}
+  line(value=''){if(value===''&&this.blank)return this;this.blank=value==='';this.parts.push(text(`${value}\n`));return this;}
   wrapped(value:string,columns=this.paper==='58'?32:48){for(const line of wrapText(value,columns))this.line(line);return this;}
-  raster(value:Buffer){this.parts.push(value);return this;}
+  raster(value:Buffer){this.blank=false;this.parts.push(value);return this;}
   finish(){this.parts.push(command(ESC,0x64,4));return Buffer.concat(this.parts);}
 }
 
@@ -38,6 +43,19 @@ export function wrapText(value:string,width:number):string[]{
   return result;
 }
 
+/**
+ * DEC-504. Centres one line by padding it with spaces, so the result does not depend on the printer
+ * honouring (or keeping) the ESC a centre command. A line already as wide as the paper is unchanged.
+ */
+export function centerLine(value:string,columns:number):string{
+  return value.length>=columns?value:' '.repeat(Math.floor((columns-value.length)/2))+value;
+}
+
+/** Wraps a value to the paper width and centres every wrapped line. */
+export function centeredLines(value:string,columns:number):string[]{
+  return wrapText(value,columns).map(line=>centerLine(line,columns));
+}
+
 export function labelValueLines(label:string,value:unknown,paper:PaperWidth):string[]{
   const columns=paper==='58'?32:48,labelWidth=paper==='58'?14:20,gap=1,valueWidth=columns-labelWidth-gap;
   const labels=wrapText(`${label}:`,labelWidth),values=wrapText(String(value??'—'),valueWidth),count=Math.max(labels.length,values.length);
@@ -52,41 +70,56 @@ function labelled(doc:EscPosDocument,label:string,value:unknown,strong=false){
   if(strong)doc.bold(true);
   for(const line of labelValueLines(label,value,doc.paper))doc.line(line);
   if(strong)doc.bold(false);
+  // Comfortable row spacing (Owner chose option B): one blank line after every row, never two in a row.
+  doc.line('');
 }
 
+// DEC-504. Every header line is centred in software (left-aligned on the printer, padded with spaces).
+// The company name prints at double width, so it is wrapped and centred against half the paper width.
 function companyHeader(doc:EscPosDocument,name:string,address:string|null,phone:string|null,email:string|null,tax:string|null){
-  doc.align(1).bold(true).size(1).wrapped(name).size(0).bold(false);
-  if(address)doc.wrapped(address);
-  if(phone)doc.wrapped(phone);
-  if(email)doc.wrapped(email);
-  if(tax)doc.wrapped(`Tax/VAT: ${tax}`);
-  doc.line('').align(0).line(divider(doc.paper==='58'?32:48));
+  const columns=doc.paper==='58'?32:48;
+  doc.align(0).bold(true).size(1);
+  for(const line of centeredLines(name,Math.floor(columns/2)))doc.line(line);
+  doc.size(0).bold(false);
+  for(const value of [address,phone,email,tax?`Tax/VAT: ${tax}`:null])if(value)for(const line of centeredLines(value,columns))doc.line(line);
+  doc.line('').line(divider(columns));
 }
 
-export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper:PaperWidth):Buffer{
+/** The plain text layout. Since DEC-562 it is the fallback for when the picture receipt cannot be made. */
+export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper:PaperWidth,qrPayload:string|null=null,includeConversion=true):Buffer{
   const doc=new EscPosDocument(paper),columns=paper==='58'?32:48;
   companyHeader(doc,record.companyName,record.companyAddress,record.companyPhone,record.companyEmail,record.companyTaxVatNumber);
   if(record.status==='Cancelled'){
     doc.align(1).bold(true).wrapped('*** CANCELLED ***').wrapped('NOT AN ACTIVE DELIVERY').bold(false);
     doc.wrapped(`Reason: ${record.cancellationReason??'—'}`);
-    doc.wrapped(`Cancelled ${record.cancelledAt?new Date(record.cancelledAt).toLocaleString():'—'}`);
+    doc.wrapped(`Cancelled ${record.cancelledAt?printedDateTime(record.cancelledAt):'—'}`);
     doc.line('').line(divider(columns)).align(0);
   }
-  doc.align(1).bold(true).wrapped(kind==='receipt'?'RECEIPT':'DELIVERY AUTHORIZATION').bold(false).line('').align(0);
+  doc.align(0).bold(true);
+  for(const line of centeredLines(kind==='receipt'?'RECEIPT':'DELIVERY AUTHORIZATION',columns))doc.line(line);
+  doc.bold(false).line('');
+  // DEC-504. The load number sits first and bold; a load that never had one (before build 23) prints no line.
+  if(record.loadNumber)labelled(doc,'Load No.',record.loadNumber,true);
   labelled(doc,'Transaction',record.transactionNumber);
-  labelled(doc,'Date',new Date(record.confirmedAt).toLocaleString());
+  labelled(doc,'Date',printedDateTime(record.confirmedAt));
   labelled(doc,'Customer',record.customerName);
-  if(record.projectName)labelled(doc,'Project',record.projectName);
+  const place=printedProject(record);
+  if(place.project)labelled(doc,'Project',place.project);
+  if(place.location)labelled(doc,'Location',place.location);
   labelled(doc,'Item',record.itemName);
   if(kind==='receipt'){
     doc.line('').line(divider(columns));
+    const conversion=includeConversion?directConversionLines(record):null;
+    if(conversion){labelled(doc,'Entered',conversion.entered);labelled(doc,'Conversion',conversion.rule);}
     labelled(doc,'Quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`);
     labelled(doc,'Unit price',record.unitPriceUsd==null?'Unpriced':`$${record.unitPriceUsd.toFixed(2)}`);
     if(record.unitPriceUsd!=null){
       doc.line('');
       labelled(doc,'Subtotal',`$${record.subtotalUsd?.toFixed(2)}`);
-      labelled(doc,'VAT rate',`${record.vatRatePercent??0}%`);
-      labelled(doc,'VAT amount',`$${record.vatAmountUsd?.toFixed(2)}`);
+      if((record.vatRatePercent??0)>0){
+        labelled(doc,'VAT rate',`${record.vatRatePercent}%`);
+        labelled(doc,'VAT amount',`$${record.vatAmountUsd?.toFixed(2)}`);
+      }
       doc.line(divider(columns));
       labelled(doc,'Final total',`$${record.finalTotalUsd?.toFixed(2)}`,true);
     }
@@ -104,10 +137,26 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
       labelled(doc,'Full weight',`${record.fullWeightKg} kg`);
       labelled(doc,'Net weight',`${record.netWeightKg} kg`,true);
       labelled(doc,'Converted quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`);
-    }else labelled(doc,'Quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`,true);
+    }else{const conversion=includeConversion?directConversionLines(record):null;if(conversion)labelled(doc,'Entered',conversion.entered);labelled(doc,'Quantity',`${record.billedQuantity.toFixed(3)} ${record.outputUnitSymbol}`,true);}
     if(record.signaturePaths.length){
       doc.line('').line(divider(columns)).line('').align(1).raster(signatureRaster(record.signaturePaths,paper)).wrapped(`${crewRole} signature: ${record.driverName}`).align(0);
     }else labelled(doc,`${crewRole} signature`,'Unsigned');
+    // DEC-503. The supplier's (Owner's) signature, as this load keeps it.
+    const supplier=record.supplierSignature;
+    if(supplier){
+      const role=[supplier.jobTitle,supplier.department].filter(Boolean).join(' - ');
+      doc.line('').line(divider(columns)).line('').align(1);
+      if(supplier.display==='name_with_signature'&&supplier.signature.length)doc.raster(signatureRaster(supplier.signature,paper));
+      else doc.wrapped('Signed by name');
+      doc.wrapped(`Supplier signature: ${supplier.name}`);
+      if(role)doc.wrapped(role);
+      doc.align(0);
+    }
+  }
+  // DEC-541. The verification QR, only when asked for and never on a cancelled load.
+  if(qrPayload&&record.status!=='Cancelled'){
+    const qr=receiptQrRaster(qrPayload,paper);
+    doc.line('').line(divider(columns)).line('').align(1).raster(Buffer.concat([command(GS,0x76,0x30,0x00,qr.widthBytes&0xff,(qr.widthBytes>>8)&0xff,qr.height&0xff,(qr.height>>8)&0xff),Buffer.from(qr.pixels),text('\n')])).wrapped('Scan to read the load details').wrapped('Verify in DROMEX').align(0);
   }
   if(record.companyReceiptFooter)doc.line('').line(divider(columns)).line('').align(1).wrapped(record.companyReceiptFooter).align(0);
   return doc.finish();

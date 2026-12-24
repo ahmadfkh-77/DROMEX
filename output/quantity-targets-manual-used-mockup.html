@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantity Targets – how "used" is tracked (mockup)</title>
+<style>
+:root{--brand:#C84B31;--navy:#173F67;--ink:#17212B;--muted:#65717D;--bg:#F5F2EC;--card:#fff;--line:#EEE9DF;--danger:#B3261E;--green:#1E7B4B;--amber:#B7791F;--orange:#D9571F}
+*{box-sizing:border-box}body{margin:0;background:#d9d4c8;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink)}
+h1{font-size:15px;margin:16px;color:#333}
+.wrap{display:flex;gap:24px;flex-wrap:wrap;padding:0 16px 40px;justify-content:center}
+.col{width:380px}.cap{font-size:12px;font-weight:800;color:#555;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em}
+.phone{background:var(--bg);border-radius:26px;padding:14px;border:6px solid #222;min-height:560px;position:relative;overflow:hidden}
+.eyebrow{font-size:11px;font-weight:800;color:var(--brand);text-transform:uppercase}.title{font-size:22px;font-weight:900;margin:2px 0 12px}
+.card{background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:0 1px 0 rgba(0,0,0,.05)}
+.card h3{margin:0 0 4px;font-size:15px}.hint,.helper{color:var(--muted);font-size:12.5px;line-height:1.45}
+label{display:block;font-size:12px;font-weight:800;color:var(--navy);margin:8px 0 3px}
+.field{border:1.5px solid #D3DDE7;border-radius:12px;padding:10px;font-size:14px;background:#fff}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.mode{border:2px solid #E1DBCF;border-radius:14px;padding:10px;margin-top:8px;display:flex;gap:10px;align-items:flex-start}
+.mode.on{border-color:var(--navy);background:#F1F5FA}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--navy);flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center}
+.mode.on .radio::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--navy)}
+.mode b{font-size:14px}.badge{display:inline-block;font-size:10.5px;font-weight:900;letter-spacing:.05em;color:#fff;border-radius:7px;padding:2px 7px;margin-left:6px;vertical-align:1px}
+.b-auto{background:var(--green)}.b-lm{background:var(--amber)}.b-m{background:var(--orange)}
+.note{border-radius:12px;padding:10px;font-size:12.5px;line-height:1.45;margin-top:8px}
+.n-amber{background:#FFF4DC;border:1px solid #EFC979;color:#5E3A00}.n-blue{background:#EEF2F6;border:1px solid #D3DDE7;color:#24384D}
+.mat{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:9px 0}
+.box{width:24px;height:24px;border-radius:7px;border:2px solid var(--navy);background:var(--navy);color:#fff;font-weight:900;text-align:center;line-height:20px}
+.u{margin-left:auto;font-size:12px;font-weight:800;color:var(--navy);background:#E8EDF3;border-radius:8px;padding:3px 8px}.u.bad{color:var(--danger);background:#FDECEA}
+.btn{background:var(--brand);color:#fff;font-weight:900;text-align:center;border-radius:14px;padding:13px;margin-top:6px}
+.btn.sec{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.bar{height:12px;background:#E8E3D8;border-radius:8px;overflow:hidden;margin:8px 0 6px}.bar i{display:block;height:100%}
+.fig{display:flex;justify-content:space-between;font-size:12.5px}.fig b{display:block;font-size:15px}
+.warn{font-size:12px;font-weight:800;margin-top:6px}
+.tname{display:flex;justify-content:space-between;align-items:center;gap:8px}.tname b{font-size:16px}
+.why{font-size:12px;color:var(--muted);margin-top:4px}
+.ent{border-top:1px solid var(--line);padding:7px 0;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.ent small{color:var(--muted);display:block;font-size:11.5px}.neg{color:var(--danger);font-weight:800}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:16px;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.sw{display:flex;gap:8px}.sw div{flex:1;text-align:center;font-weight:900;padding:12px;border-radius:12px}
+.units2{display:flex;align-items:center;gap:6px;margin-left:auto}.units2 small{display:block;font-size:8.5px;font-weight:800;color:var(--muted);letter-spacing:.04em;margin-bottom:2px}.units2 .u{margin:0;display:inline-block;font-size:13px}.neq{font-weight:900;color:var(--danger);font-size:16px;padding-top:10px}.units2.inline{margin:6px 0 0}
+.refbox{margin-top:8px;border:1.5px dashed #EFC979;background:#FFFBF0;border-radius:10px;padding:7px 9px;font-size:13px}.refbox small{display:block;font-size:9px;font-weight:800;color:#8a5a00;letter-spacing:.04em;margin-bottom:2px}.refbox b{font-size:15px;color:var(--navy)}
+.mock-flag{background:#fff3cd;border:1px solid #e0b84a;margin:0 16px 12px;padding:10px;border-radius:10px;font-size:13px}
+</style></head><body>
+<h1>DROMEX · Quantity Targets · how “used” is tracked — proposal mockup (not approved)</h1>
+<div class="mock-flag">Your approved <code>Main.dc.html</code> / <code>Tracking.dc.html</code> were not in <code>docs/design/contract-quantities-manual/</code>, so this is <b>my proposal</b> in the DROMEX style. Replace it with yours when they arrive. Sample numbers only.</div>
+<div class="wrap">
+
+<!-- 1 FORM -->
+<div class="col"><p class="cap">1 · Target form – Linked manual selected</p>
+<div class="phone">
+ <div class="eyebrow">Project · Airport Road</div><div class="title">Target</div>
+ <div class="card">
+  <label>Name *</label><div class="field">Curb installed</div>
+  <div class="row"><div><label>Target quantity *</label><div class="field">1,200</div></div><div><label>Unit *</label><div class="field">m</div></div></div>
+  <label>Target price per unit, USD / m (optional)</label><div class="field">18.50</div>
+ </div>
+ <div class="card"><h3>How is “used” tracked?</h3>
+  <div class="mode"><div class="radio"></div><div><b>Calculated from loads</b><span class="badge b-auto">AUTOMATIC</span><div class="helper">Used = loads you link to this target, plus adjustments. Needs at least one material.</div></div></div>
+  <div class="mode on"><div class="radio"></div><div><b>I enter it, material linked</b><span class="badge b-lm">LINKED MANUAL</span><div class="helper">The unit you track on site differs from the delivered unit. You log used by hand; the material stays linked for reference.</div></div></div>
+  <div class="mode"><div class="radio"></div><div><b>I enter it, no material</b><span class="badge b-m">MANUAL</span><div class="helper">Nothing in the Catalog to calculate from (for example Site clearance).</div></div></div>
+ </div>
+ <div class="card"><h3>Materials (for reference)</h3>
+  <div class="hint">Optional here. Ticking a material does not make the field required and does not calculate used.</div>
+  <div class="mat"><div class="box">✓</div><div><b style="font-size:14px">Concrete C25</b><div class="helper">Concrete</div></div>
+   <div class="units2"><div><small>DELIVERED IN</small><span class="u bad">m³</span></div><span class="neq">≠</span><div><small>USED / TRACKED IN</small><span class="u">m</span></div></div></div>
+  <div class="note n-amber"><b>Two units.</b> Concrete is delivered in <b>m³</b>; this target is used in <b>m</b>. Nothing is converted and the loads do not count. You log meters by hand.</div>
+ </div>
+ <div class="btn">Save target</div>
+</div></div>
+
+<!-- 2 FORM manual -->
+<div class="col"><p class="cap">2 · Target form – Manual selected</p>
+<div class="phone">
+ <div class="eyebrow">Project · Airport Road</div><div class="title">Target</div>
+ <div class="card">
+  <label>Name *</label><div class="field">Site clearance</div>
+  <div class="row"><div><label>Target quantity *</label><div class="field">8,000</div></div><div><label>Unit *</label><div class="field">m²</div></div></div>
+ </div>
+ <div class="card"><h3>How is “used” tracked?</h3>
+  <div class="mode"><div class="radio"></div><div><b>Calculated from loads</b><span class="badge b-auto">AUTOMATIC</span></div></div>
+  <div class="mode"><div class="radio"></div><div><b>I enter it, material linked</b><span class="badge b-lm">LINKED MANUAL</span></div></div>
+  <div class="mode on"><div class="radio"></div><div><b>I enter it, no material</b><span class="badge b-m">MANUAL</span><div class="helper">No material is linked. Used is the sum of the entries you log.</div></div></div>
+ </div>
+ <div class="note n-blue">The Materials section is hidden. After saving, open the target and tap <b>+ Log used quantity</b> to record what was done each day.</div>
+ <div class="note n-amber" style="margin-top:14px"><b>Switching later:</b> Automatic → manual keeps today’s calculated value as the starting point. Manual → Automatic asks you to confirm first, because the logged entries stop counting (they stay in the history).</div>
+ <div class="btn">Save target</div>
+</div></div>
+
+<!-- 3 LIST -->
+<div class="col"><p class="cap">3 · Project screen – three targets</p>
+<div class="phone">
+ <div class="eyebrow">Airport Road</div><div class="title">Quantity Targets</div>
+ <div class="card">
+  <div class="tname"><b>Base course</b><span class="badge b-auto" style="margin:0">AUTOMATIC</span></div>
+  <div class="why">Calculated from linked loads · Crushed base (m³)</div>
+  <div class="bar"><i style="width:62%;background:var(--green)"></i></div>
+  <div class="fig"><span>Target<b>2,000 m³</b></span><span>Used<b>1,240</b></span><span>Left<b>760</b></span><span>Used %<b>62.0%</b></span></div>
+ </div>
+ <div class="card">
+  <div class="tname"><b>Curb installed</b><span class="badge b-lm" style="margin:0">LINKED MANUAL</span></div>
+  <div class="why">Entered by hand · Concrete C25 linked</div>
+  <div class="units2 inline"><div><small>DELIVERED IN</small><span class="u bad">m³</span></div><span class="neq">≠</span><div><small>USED IN</small><span class="u">m</span></div></div>
+  <div class="refbox"><small>FROM LOADS</small><b>340 m³</b> Concrete C25 <span style="color:var(--muted)">· 42 loads</span></div>
+  <div class="bar"><i style="width:93%;background:var(--amber)"></i></div>
+  <div class="fig"><span>Target<b>1,200 m</b></span><span>Used<b>1,116</b></span><span>Left<b>84</b></span><span>Used %<b>93.0%</b></span></div>
+  <div class="warn" style="color:var(--amber)">⚠ 90% reached</div>
+  <div class="ent"><div>20 Nov · +120 m<small>Block 4 east</small></div><div style="color:var(--muted);font-size:12px">ENTRIES 14</div></div>
+  <div class="btn sec" style="padding:9px">+ Log used quantity</div>
+ </div>
+ <div class="card">
+  <div class="tname"><b>Site clearance</b><span class="badge b-m" style="margin:0">MANUAL</span></div>
+  <div class="why">Entered by hand · no material linked</div>
+  <div class="bar"><i style="width:35%;background:var(--green)"></i></div>
+  <div class="fig"><span>Target<b>8,000 m²</b></span><span>Used<b>2,800</b></span><span>Left<b>5,200</b></span><span>Used %<b>35.0%</b></span></div>
+  <div class="ent"><div>19 Nov · +600 m²</div><div style="color:var(--muted);font-size:12px">ENTRIES 6</div></div>
+  <div class="btn sec" style="padding:9px">+ Log used quantity</div>
+ </div>
+</div></div>
+
+<!-- 4 SHEET -->
+<div class="col"><p class="cap">4 · Log used quantity (bottom sheet)</p>
+<div class="phone">
+ <div class="eyebrow">Airport Road</div><div class="title">Curb installed</div>
+ <div class="card"><div class="fig"><span>Used<b>1,116 m</b></span><span>Left<b>84 m</b></span><span>Used %<b>93.0%</b></span></div>
+  <div class="refbox"><small>FROM LOADS</small><b>340 m³</b> Concrete C25</div>
+  <div class="ent"><div>20 Nov · +120 m<small>Block 4 east</small></div><div></div></div>
+  <div class="ent"><div>19 Nov · +96 m<small>Block 4 west</small></div><div></div></div>
+  <div class="ent"><div>18 Nov · <span class="neg">−10 m</span><small>Correction: counted twice</small></div><div></div></div>
+ </div>
+ <div class="scrim"></div>
+ <div class="sheet"><h3 style="margin:0 0 6px">Log used quantity</h3>
+  <label>Date</label><div class="field">Today · 21 Nov 2026</div>
+  <label>Amount in m (minus for a correction)</label><div class="field">−10</div>
+  <label>Note <span style="color:var(--danger)">(required for a minus)</span></label><div class="field">Counted twice</div>
+  <div class="note n-blue">After this entry: used 1,106 m · 92.2%. Entries are never edited or deleted; fix a mistake with a correcting entry.</div>
+  <div class="sw" style="margin-top:10px"><div style="background:#fff;border:2px solid var(--navy);color:var(--navy)">Cancel</div><div style="background:var(--brand);color:#fff">Add entry</div></div>
+ </div>
+</div></div>
+
+</div></body></html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Delivery Summary design - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--teal:#087F8C;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1100px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:820px}
+.stage{max-width:1100px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.sec{border-radius:16px;overflow:hidden;border:1px solid #A9C2D2;background:#EAF2F6}
+.bar{background:var(--navy);border-left:5px solid var(--orange);padding:13px 16px;display:flex;align-items:center;gap:12;justify-content:space-between}
+.bar .e{color:#F2A184;font-size:11px;font-weight:700;letter-spacing:1.1px}.bar .t{color:var(--cream);font-size:17px;font-weight:700}.bar .h{color:#D5E4EF;font-size:12px;margin-top:2px}.bar .c{color:#fff;font-weight:700;font-size:20px}
+.bd{padding:12px;display:grid;gap:12px}
+.s{background:#fff;border-radius:14px;border:1px solid #D7E2E8;overflow:hidden}
+.sh{padding:11px 14px;background:#F7FAFC;border-bottom:1px solid #E4EDF2}.sh b{font-size:16px;display:block}.sh span{font-size:12px;color:var(--muted)}
+/* before */
+.old{margin:12px;padding:12px;border-radius:12px;border:1px solid #C7D3E2;background:#EEF2F7}
+.old h5{margin:0;font-size:12px;letter-spacing:.8px;color:var(--navy);display:flex;justify-content:space-between}.old h5 span{font-weight:400;color:var(--muted);letter-spacing:0}
+.old .big{font-size:22px;font-weight:800;margin:4px 0}.old .m{font-size:12px;color:var(--muted)}
+.old .r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #D5DFEB}.old .r b{font-size:14px}
+/* after */
+.fuel{margin:12px;border-radius:14px;border:1px solid #C7D3E2;overflow:hidden;background:#fff}
+.fh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--navy);color:var(--cream)}
+.fh .tt{font-size:12px;font-weight:700;letter-spacing:1px}.fh .ex{font-size:11px;color:#D5E4EF}
+.hero{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px 4px}.hero .n{font-size:30px;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums}.hero .n small{font-size:16px;font-weight:800;margin-left:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+.chip{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:#EEF2F7;border:1px solid #C7D3E2;color:var(--navy)}.chip.w{background:var(--amberbg);border-color:#F1CF83;color:var(--amber)}
+.b{display:flex;gap:12px;align-items:stretch;padding:10px 14px;border-top:1px solid var(--line);border-left:3px solid var(--orange);background:#FFFEFC}
+.b .d{flex:1;min-width:0}.b .dt{font-size:12px;color:var(--muted);font-weight:600}.b .nm{font-size:15px;font-weight:700}.b .tg{display:inline-block;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--amberbg);border:1px solid #F1CF83;color:var(--amber);margin-left:4px;vertical-align:1px}
+.b .in{font-size:12px;color:var(--muted);margin-top:2px}.b .l{text-align:right;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end}.b .l b{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}.b .l i{font-style:normal;font-size:12px;color:var(--navy);font-weight:700}
+.note{font-size:12px;color:var(--muted);padding:8px 14px;background:#F7F5F0}
+.side{width:320px;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}.side h3{margin:0 0 6px;color:var(--navy);font-size:15px}.side li{margin:5px 0}
+</style></head><body>
+<div class="top"><h1>Delivery Summary design - mockup</h1>
+<p>Same navy bar, orange rule, cream and navy colours as now. Only the diesel part and the supplier heading are redesigned. The material totals rows are untouched. Example: Khayat Al Sabouri, one opening-stock batch of 3,303 L with no price.</p></div>
+<div class="stage">
+
+<div><p class="cap">Now</p><div class="phone"><div class="sec">
+<div class="bar"><div><div class="e">DELIVERY SUMMARY</div><div class="t">Delivered material totals</div><div class="h">Every active confirmed delivery. Not affected by the search and date filters below.</div></div><div class="c">3 +</div></div>
+<div class="bd"><div class="s"><div class="sh"><b>Khayat Al Sabouri</b><span>0 deliveries · no active totals</span></div>
+<div class="old"><h5>DIESEL DELIVERIES <span>separate from materials</span></h5><div class="big">3,303 L</div><div class="m">1 batch · 1 batch Unpriced</div>
+<div class="r"><div><b>Wed 7 Oct 2026 · DSL-2026-00001 (opening stock)</b><br><span class="m">Invoice not recorded · Unpriced</span></div><b>3,303 L</b></div></div></div></div>
+</div></div></div>
+
+<div><p class="cap">Proposed</p><div class="phone"><div class="sec">
+<div class="bar"><div><div class="e">DELIVERY SUMMARY</div><div class="t">Delivered material totals</div><div class="h">Every active confirmed delivery. Not affected by the search and date filters below.</div></div><div class="c">3 +</div></div>
+<div class="bd"><div class="s"><div class="sh"><b>Khayat Al Sabouri</b><span>Diesel supplier · 1 batch</span></div>
+<div class="fuel"><div class="fh"><span class="tt">DIESEL DELIVERIES</span><span class="ex">separate from materials</span></div>
+<div class="hero"><div class="n">3,303<small>L</small></div></div>
+<div class="chips"><span class="chip">1 batch</span><span class="chip w">1 Unpriced</span></div>
+<div class="b"><div class="d"><div class="dt">Wed 7 Oct 2026</div><div class="nm">DSL-2026-00001<span class="tg">opening stock</span></div><div class="in">Invoice not recorded · Unpriced</div></div><div class="l"><b>3,303 L</b><i>Open ›</i></div></div>
+</div></div>
+
+<div class="s"><div class="sh"><b>Al Hadid Steel Trading</b><span>4 deliveries · 2 material totals · 1 diesel batch</span></div>
+<div class="fuel"><div class="fh"><span class="tt">DIESEL DELIVERIES</span><span class="ex">separate from materials</span></div>
+<div class="hero"><div class="n">2,000<small>L</small></div></div>
+<div class="chips"><span class="chip">1 batch</span><span class="chip">$1,840.00 incl. VAT</span></div>
+<div class="b"><div class="d"><div class="dt">Fri 9 Oct 2026</div><div class="nm">DSL-2026-00002</div><div class="in">Invoice 55821 · $0.92 / L</div></div><div class="l"><b>2,000 L</b><i>Open ›</i></div></div>
+</div></div>
+</div></div></div></div>
+
+<div class="side"><h3>What improves</h3><ul>
+<li>The diesel part gets its own navy title bar, so it reads as a clear block and not a grey box.</li>
+<li>The litres are one large number, with "L" smaller beside it.</li>
+<li>Batch count, "Unpriced" and the VAT amount become small chips instead of one long grey sentence.</li>
+<li>Each batch is its own row: date on top, number in bold, "opening stock" as a small tag, invoice and price underneath, litres large on the right, and an "Open ›" link to the batch.</li>
+<li>A supplier with only diesel says "Diesel supplier" instead of "0 deliveries · no active totals".</li>
+<li>Same colours, same navy bar and orange rule as the rest of the app. Material rows unchanged.</li>
+</ul><p style="font-size:12px;color:var(--muted)">If you approve this, the same diesel block look is also used in Purchase history, so both match.</p></div>
+</div></body></html>

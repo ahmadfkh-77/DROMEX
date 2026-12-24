@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src 'unsafe-inline'; img-src file: data: blob:; font-src file: data:; connect-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DROMEX</title>
+  <style>html,body,#root{height:100%;margin:0;overflow:hidden}#root{display:flex;flex-direction:column}
+  /* As on the phone: a drag moves the drawing instead of highlighting words, and diagrams use the screen typeface. */
+  body{user-select:none}input,textarea{user-select:text}
+  svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}  /* Keyboard users must see where they are. */
+  [role=button]:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #F2A900;outline-offset:2px}</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="app.js"></script>
+</body>
+</html>

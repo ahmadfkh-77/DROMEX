@@ -1,0 +1,76 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Project Totals PDF mockup</title><style>
+*{box-sizing:border-box}body{font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#17212B;font-size:9pt;line-height:1.35;background:#D9D4C8;margin:0;padding:16px}
+.page{width:210mm;min-height:297mm;background:#fff;margin:0 auto 14px;padding:12mm 11mm;box-shadow:0 2px 10px rgba(0,0,0,.2);position:relative}
+.label{max-width:210mm;margin:0 auto 6px;font-size:12px;font-weight:700;color:#C84B31;text-transform:uppercase;letter-spacing:.4px}
+.lg{width:34mm;height:14mm;border:1px dashed #9AA3AB;border-radius:1.5mm;color:#9AA3AB;font-size:8pt;display:flex;align-items:center;justify-content:center;margin-bottom:1.5mm}.contact{font-size:8pt;color:#444;margin-top:.5mm}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:2px solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+h1{font-size:18pt;color:#173F67;margin:0;text-align:right}.head-right{text-align:right}
+.subtitle{font-size:12pt;font-weight:700;margin-top:1mm}.when{color:#5A6570;margin-top:1mm}
+.proj{border:1px solid #E3DBCD;border-radius:2.5mm;background:#F5F2EC;padding:2.5mm 4mm;margin:0 0 3mm;display:flex;gap:6mm;flex-wrap:wrap}
+.proj div span{display:block;color:#5A6570;font-size:7pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px}.proj b{font-size:10.5pt}
+.two{display:flex;gap:4mm;margin:0 0 3mm}.box{flex:1;border:1px solid #CFC5B3;border-radius:2.5mm;padding:2.5mm 4mm;background:#fff}.box span{display:block;color:#5A6570;font-size:7pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px}.box b{font-size:11.5pt;color:#173F67;display:block}
+.tag{display:inline-block;border-radius:5mm;padding:.5mm 2.4mm;font-size:8pt;font-weight:700}.tag.cust{background:#EEF3F8;color:#173F67}.tag.int{background:#F6F0E6;color:#6E4B1F}
+.meta{color:#4F5B66;margin:0 0 3mm}.notice{color:#6E4B1F;background:#FFF3D8;border-radius:2mm;padding:2mm 3mm;margin:0 0 3mm}
+.block{border:1px solid #CFC5B3;border-radius:3mm;margin:0 0 6mm;overflow:hidden}
+.bar{display:flex;align-items:center;gap:3mm;background:#173F67;color:#FFF8ED;padding:2.6mm 4mm}.idx{width:7mm;height:7mm;border-radius:1.6mm;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.name{flex:1;font-size:12.5pt;font-weight:700}.pill{border-radius:5mm;padding:.8mm 2.6mm;font-size:8.5pt;font-weight:700;background:rgba(255,255,255,.16);margin-left:1.5mm}
+.body{padding:3mm 4mm 4mm}.sub{font-size:9.5pt;color:#173F67;margin:3mm 0 1.5mm}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th{text-align:left;color:#173F67;font-size:7.2pt;border-bottom:1.5px solid #173F67;padding:1.3mm 1.4mm}
+td{padding:1.3mm 1.4mm;border-bottom:.3mm solid #EAE3D7;vertical-align:top;overflow-wrap:anywhere}tbody tr:nth-child(even) td{background:#FAF8F4}
+.num{text-align:right;white-space:nowrap}.muted{color:#5A6570;font-size:7.3pt}.missing{color:#5A6570;font-style:italic}
+.ln{font-weight:700;color:#173F67;white-space:nowrap}.legacy{color:#5A6570;font-style:italic;font-weight:400;white-space:normal}
+
+.ok{color:#2F6B3A;font-weight:700;font-size:7.5pt}.foot{position:absolute;left:11mm;right:11mm;bottom:8mm;font-size:7.5pt;color:#5A6570;display:flex;justify-content:space-between}
+.fig{display:flex;gap:2.5mm;margin:0 0 2mm}.fc{border:1px solid #E3DBCD;border-radius:2.5mm;padding:1.6mm 3mm;min-width:30mm;background:#EEF3F8}.fc span{display:block;font-size:7pt;font-weight:700;color:#173F67;text-transform:uppercase}.fc b{font-size:11.5pt}
+.note{max-width:210mm;margin:0 auto 14px;font-size:12px;color:#17212B;background:#FFF8E5;border:1px solid #EAD9AE;border-radius:6px;padding:8px 12px}
+</style></head><body>
+
+<div class="note"><b>Mockup, not the app.</b> Customer and Supplier boxes added under the header. Cancelled loads stay out of the PDF (your last instruction). Header follows Company Settings: logo, company name and contact line (address, phone, email, Tax/VAT) on the left, report title on the right, as on the Diesel Batch Report. Sample data. Pages 1-2 are the <b>no-prices</b> export (the default). The strip on page 3 shows the extra columns added <b>only with prices</b>. Existing style kept: navy bars, orange rule, striped rows, repeating headings.</div>
+
+<div class="label">Page 1: CUSTOMER project (boxes: customer name, several suppliers)</div>
+<div class="page">
+<div class="head"><div><div class="lg">LOGO</div><b>DROMEX Asphalt Co.</b><div class="contact">Beirut, Lebanon · +961 1 234 567 · info@dromex.example · Tax/VAT 1234567-001</div></div><div class="head-right"><h1>Project Totals</h1><div class="subtitle">Customer: Al Amal Contracting</div><div class="when">5 Oct 2026 · 16:30</div></div></div>
+<div class="proj"><div><span>Project</span><b>Highway Link</b></div><div><span>Location</span><b>Zahle</b></div><div><span>Status</span><b>Active</b></div></div>
+<div class="two"><div class="box"><span>Customer</span><b>Al Amal Contracting</b></div><div class="box"><span>Supplier</span><b>Multiple suppliers (2)</b><div class="muted">Saad Quarry · محاجر الشمال</div></div></div>
+<div class="meta">1 Sep 2026 to 5 Oct 2026 · All items · Without prices</div>
+<p class="notice">A record of the loads delivered. Not an invoice or bill. It does not change any record or document status.</p>
+
+<section class="block"><div class="bar"><span class="idx">1</span><span class="name">Company loads delivered · own deliveries to the customer</span><span class="pill">Asphalt 74.500 t</span><span class="pill">Sand 12.000 m³</span></div>
+<div class="body"><div class="fig"><div class="fc"><span>Asphalt</span><b>74.500 t</b></div><div class="fc"><span>Sand</span><b>12.000 m³</b></div><div class="fc" style="background:#fff"><span>Active loads</span><b>5</b></div></div>
+<p class="muted">Each unit is totalled alone; t and m³ are never added. Cancelled loads are left out of the PDF entirely.</p>
+<table><colgroup><col style="width:12%"/><col style="width:17%"/><col style="width:11%"/><col style="width:15%"/><col style="width:11%"/><col style="width:14%"/><col style="width:13%"/><col style="width:7%"/></colgroup>
+<thead><tr><th>Date, time</th><th>Load No. · Transaction</th><th>Material</th><th>Customer</th><th class="num">Quantity</th><th>Destination</th><th>Driver · Truck</th><th>Status</th></tr></thead><tbody>
+<tr><td>12 Jun 2026<div class="muted">14:20</div></td><td><span class="legacy">Legacy load - no generated load number</span><div class="muted">20260612-A-00041</div></td><td>Asphalt, Binder</td><td>Al Amal Contracting</td><td class="num">20.000 t</td><td>Zahle, km 8</td><td>R. Haddad<div class="muted">112233</div></td><td class="ok">Active</td></tr>
+<tr><td>5 Oct 2026<div class="muted">09:05</div></td><td><span class="ln">ASP-00001</span><div class="muted">20261005-A-00123 · ASP series</div></td><td>Asphalt, Base Course</td><td>Al Amal Contracting</td><td class="num">18.500 t</td><td>Zahle, km 12</td><td>R. Haddad<div class="muted">112233</div></td><td class="ok">Active</td></tr>
+<tr><td>5 Oct 2026<div class="muted">10:15</div></td><td><span class="ln">ASP-00002</span><div class="muted">20261005-A-00124 · ASP series</div></td><td>Asphalt, Base Course</td><td>Al Amal Contracting</td><td class="num">18.000 t</td><td><span class="missing">Not recorded</span></td><td>K. Nasr<div class="muted">445566</div></td><td class="ok">Active</td></tr>
+<tr><td>5 Oct 2026<div class="muted">11:40</div></td><td><span class="ln">AGG-00003</span><div class="muted">20261005-A-00125 · AGG series</div></td><td>Sand</td><td>شركة النور للمقاولات</td><td class="num">12.000 m³</td><td>Retaining Wall B, Zahle</td><td>R. Haddad<div class="muted">112233</div></td><td class="ok">Active</td></tr>
+</tbody></table></div></section>
+<div class="foot"><span>Highway Link · Project Totals</span><span>Page 1 of 3</span></div></div>
+
+<div class="label">Page 2: INTERNAL project (boxes: Internal project, one supplier) and the supplier loads section</div>
+<div class="page">
+<div class="head"><div><div class="lg">LOGO</div><b>DROMEX Asphalt Co.</b><div class="contact">Beirut, Lebanon · +961 1 234 567 · info@dromex.example · Tax/VAT 1234567-001</div></div><div class="head-right"><h1>Project Totals</h1><div class="subtitle">Internal project</div><div class="when">5 Oct 2026 · 16:30</div></div></div>
+<div class="proj"><div><span>Project</span><b>Yard Extension</b></div><div><span>Location</span><b>Beirut</b></div><div><span>Status</span><b>Active</b></div></div>
+<div class="two"><div class="box"><span>Customer</span><b>Internal project</b><div class="muted">Customer is the own company</div></div><div class="box"><span>Supplier</span><b>Saad Quarry</b></div></div>
+<p class="muted" style="margin:-1mm 0 4mm">Other states the boxes can show: Customer: <i>Not recorded</i> · Supplier: <i>None in this period</i> (and the supplier section is then hidden).</p>
+
+<section class="block"><div class="bar"><span class="idx">2</span><span class="name">Supplier loads delivered · incoming from suppliers</span><span class="pill">Gravel 40.000 t</span></div>
+<div class="body"><div class="fig"><div class="fc"><span>Gravel</span><b>40.000 t</b></div><div class="fc" style="background:#fff"><span>Active supplier loads</span><b>2</b></div></div>
+<table><colgroup><col style="width:12%"/><col style="width:15%"/><col style="width:14%"/><col style="width:17%"/><col style="width:12%"/><col style="width:14%"/><col style="width:9%"/><col style="width:7%"/></colgroup>
+<thead><tr><th>Date, time</th><th>Supplier Load No.</th><th>Material</th><th>Supplier</th><th class="num">Quantity</th><th>Delivered by</th><th>Ticket</th><th>Status</th></tr></thead><tbody>
+<tr><td>3 Oct 2026<div class="muted">07:50</div></td><td><span class="ln">SL-000212</span></td><td>Gravel 3/4</td><td>Saad Quarry</td><td class="num">22.000 t</td><td>Supplier delivering<div class="muted">Plate 778899</div></td><td>T-4471</td><td class="ok">Active</td></tr>
+<tr><td>4 Oct 2026<div class="muted">08:30</div></td><td><span class="ln">SL-000214</span></td><td>Gravel 3/4</td><td>محاجر الشمال</td><td class="num">18.000 t</td><td>Our driver<div class="muted">K. Nasr · 445566</div></td><td><span class="missing">Not recorded</span></td><td class="ok">Active</td></tr>
+</tbody></table></div></section>
+<p class="muted">Empty groups (for example no fuel) are left out of the PDF.</p>
+<div class="foot"><span>Yard Extension · Project Totals</span><span>Page 2 of 3</span></div></div>
+
+<div class="label">Page 3: only when exported WITH prices (extra columns, nothing else changes)</div>
+<div class="page" style="min-height:90mm">
+<table><colgroup><col style="width:13%"/><col style="width:20%"/><col style="width:14%"/><col style="width:11%"/><col style="width:22%"/><col style="width:20%"/></colgroup>
+<thead><tr><th>Date, time</th><th>Load No. · Transaction</th><th>Material</th><th class="num">Quantity</th><th class="num">Price as recorded</th><th class="num">VAT · Total</th></tr></thead><tbody>
+<tr><td>5 Oct 2026<div class="muted">09:05</div></td><td><span class="ln">ASP-00001</span><div class="muted">20261005-A-00123</div></td><td>Asphalt, Base Course</td><td class="num">18.500 t</td><td class="num">$82.00 per t</td><td class="num">VAT 11% · $1,683.87</td></tr>
+<tr><td>5 Oct 2026<div class="muted">10:15</div></td><td><span class="ln">ASP-00002</span><div class="muted">20261005-A-00124</div></td><td>Asphalt, Base Course</td><td class="num">18.000 t</td><td class="num"><span class="missing">No price recorded</span></td><td class="num"><span class="missing">Not recorded</span></td></tr>
+</tbody></table>
+<p class="muted" style="margin-top:4mm">A missing price reads "No price recorded", never $0.00, and unpriced loads are counted in the totals line.</p>
+<div class="foot"><span>Highway Link · Project Totals</span><span>Page 3 of 3</span></div></div>
+</body></html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VAT: No VAT, Universal or your own % - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:1000px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 3px}.field{border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;background:#fff;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}.field.hot{border:2px solid var(--orange)}
+.seg{display:flex;gap:6px}.seg span{flex:1;text-align:center;border:1px solid var(--navy);border-radius:12px;min-height:44px;padding:11px 4px;font-weight:600;color:var(--navy);background:#fff;font-size:13px}.seg span.on{background:var(--navy);color:#fff}
+.metrics{display:flex;gap:8px;margin-top:10px}.metric{flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center}.metric small{display:block;font-size:11px;color:var(--muted)}.metric b{font-size:16px;color:var(--navy)}.metric.acc{background:var(--navy)}.metric.acc small{color:#D5E4EF}.metric.acc b{color:#fff}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.row.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}
+.btn{display:block;text-align:center;background:var(--orange);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:13px;margin-top:10px}
+.paper{background:#fff;border:1px solid #bbb;padding:14px;font-size:12.5px}.paper h4{margin:0 0 6px;font-size:14px;text-align:center}.paper .row{padding:3px 0;font-size:12.5px}
+.note{width:390px;max-width:100%;font-size:13px;background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
+.warn{background:var(--amberbg);border:1px solid #E8CB8A;color:var(--amber);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:8px}
+</style></head><body>
+<div class="top"><h1>VAT: No VAT, Universal, or your own %</h1>
+<p>Anything new starts with No VAT. When you want VAT you choose the universal rate from Company Settings (11% in these examples) or type your own %. The same three choices appear on a load, a fuel purchase, a supplier load, a batch and on each customer and supplier account. Saved records never change. Examples only.</p>
+<div class="tabs" role="group" aria-label="Screens">
+<button aria-pressed="true" data-t="m1">1 Default: No VAT</button>
+<button aria-pressed="false" data-t="m2">2 Choose Universal</button>
+<button aria-pressed="false" data-t="m3">3 Choose your own %</button>
+<button aria-pressed="false" data-t="m4">4 Account VAT setting</button>
+<button aria-pressed="false" data-t="m5">5 Fuel, supplier loads, batches</button>
+<button aria-pressed="false" data-t="m6">6 The receipt</button>
+<button aria-pressed="false" data-t="m7">7 Correcting a load</button></div></div>
+
+<div class="stage" id="m1">
+<div><div class="cap">Make Receipt, price section</div><div class="phone"><div class="eyebrow">Make Receipt</div><div class="ptitle">03 · Value</div>
+<div class="card"><span class="lbl" style="margin-top:0">Price per converted unit USD (optional)</span><div class="field hot">90.00</div>
+<span class="lbl">VAT</span><div class="seg"><span class="on">No VAT</span><span>Universal 11%</span><span>Other %</span></div>
+<div class="muted" style="margin-top:6px">No VAT is added unless you choose it.</div>
+<div class="metrics"><div class="metric"><small>Subtotal</small><b>$720.00</b></div><div class="metric acc"><small>Final total</small><b>$720.00</b></div></div></div></div></div>
+<div class="note"><b>The default</b><ul><li>A new load has no VAT. Nothing is added that you did not choose.</li><li>The three choices sit right under the price, always visible.</li><li>Universal 11% is the rate set once in Company Settings.</li></ul></div></div>
+
+<div class="stage" id="m2" hidden>
+<div><div class="cap">One tap on Universal</div><div class="phone"><div class="eyebrow">Make Receipt</div><div class="ptitle">03 · Value</div>
+<div class="card"><span class="lbl" style="margin-top:0">Price per converted unit USD (optional)</span><div class="field">90.00</div>
+<span class="lbl">VAT</span><div class="seg"><span>No VAT</span><span class="on">Universal 11%</span><span>Other %</span></div>
+<div class="metrics"><div class="metric"><small>Subtotal</small><b>$720.00</b></div><div class="metric"><small>VAT 11%</small><b>$79.20</b></div><div class="metric acc"><small>Final total</small><b>$799.20</b></div></div></div></div></div>
+<div class="note"><b>Universal</b><ul><li>One tap applies the Company Settings rate.</li><li>If you change the universal rate later, only new records use the new rate. Saved ones keep theirs.</li></ul></div></div>
+
+<div class="stage" id="m3" hidden>
+<div><div class="cap">Your own %</div><div class="phone"><div class="eyebrow">Make Receipt</div><div class="ptitle">03 · Value</div>
+<div class="card"><span class="lbl" style="margin-top:0">Price per converted unit USD (optional)</span><div class="field">90.00</div>
+<span class="lbl">VAT</span><div class="seg"><span>No VAT</span><span>Universal 11%</span><span class="on">Other %</span></div>
+<span class="lbl">VAT rate for this load (%)</span><div class="field hot">5</div>
+<div class="metrics"><div class="metric"><small>Subtotal</small><b>$720.00</b></div><div class="metric"><small>VAT 5%</small><b>$36.00</b></div><div class="metric acc"><small>Final total</small><b>$756.00</b></div></div></div></div></div>
+<div class="note"><b>Other %</b><ul><li>Type any rate from 0 to 100 for this record only.</li><li>The rate and amount are saved on the record.</li></ul></div></div>
+
+<div class="stage" id="m4" hidden>
+<div><div class="cap">Customer or supplier page</div><div class="phone"><div class="eyebrow">Customers</div><div class="ptitle">Hassan Contracting</div>
+<div class="card"><h3>Account VAT</h3>
+<div class="seg"><span class="on">No VAT</span><span>Universal 11%</span><span>Own %</span></div>
+<div class="muted" style="margin-top:8px">New records for this account start with this choice. Every account starts as No VAT. You can still change VAT on any single record.</div>
+<div class="btn">Save VAT setting</div></div></div></div>
+<div><div class="cap">Set once, never tap again</div><div class="phone"><div class="eyebrow">Customers</div><div class="ptitle">Gulf Construction</div>
+<div class="card"><h3>Account VAT</h3>
+<div class="seg"><span>No VAT</span><span class="on">Universal 11%</span><span>Own %</span></div>
+<div class="muted" style="margin-top:8px">Every new load for Gulf Construction now starts with Universal 11%. Records already saved are not changed.</div></div></div></div>
+<div class="note"><b>Account setting</b><ul><li>For a customer that always gets VAT, set Universal once. Then you never tap it per load.</li><li>Your own % on an account (for example 5%) works the same way.</li><li>Choosing Universal follows the Company Settings rate, so it stays in step if that rate changes.</li></ul></div></div>
+
+<div class="stage" id="m5" hidden>
+<div><div class="cap">Fuel purchase</div><div class="phone"><div class="eyebrow">Fuel</div><div class="ptitle">Record fuel purchase</div>
+<div class="card"><span class="lbl" style="margin-top:0">USD price per litre</span><div class="field">1.43550</div><span class="lbl">VAT</span><div class="seg"><span class="on">No VAT</span><span>Universal 11%</span><span>Other %</span></div>
+<div class="muted" style="margin-top:6px">Starts from the supplier account: No VAT.</div></div></div></div>
+<div><div class="cap">Stock batch</div><div class="phone"><div class="eyebrow">Stock</div><div class="ptitle">Add batch</div>
+<div class="card"><span class="lbl" style="margin-top:0">Price per unit (optional)</span><div class="field">18.50</div><span class="lbl">VAT</span><div class="seg"><span>No VAT</span><span class="on">Universal 11%</span><span>Other %</span></div>
+<div class="muted" style="margin-top:6px">With no price there is no VAT and the batch stays Unpriced.</div></div></div></div>
+<div class="note"><b>Same choice everywhere</b><ul><li>Company loads, supplier loads, fuel purchases, bitumen batches and Stock batches all get the same three buttons.</li><li>They start from the customer or supplier account, which starts as No VAT.</li></ul></div></div>
+
+<div class="stage" id="m6" hidden>
+<div><div class="cap">Receipt with VAT</div><div class="phone"><div class="paper"><h4>RECEIPT · Load 0413</h4>
+<div class="row"><span>Asphalt Mix – Base</span><b>8 t</b></div><div class="row"><span>Price</span><b>$90.00 / t</b></div>
+<div class="row"><span>Subtotal</span><b>$720.00</b></div><div class="row"><span>VAT 11%</span><b>$79.20</b></div><div class="row tot"><span>Total</span><b>$799.20</b></div></div></div></div>
+<div><div class="cap">Receipt with No VAT</div><div class="phone"><div class="paper"><h4>RECEIPT · Load 0412</h4>
+<div class="row"><span>Asphalt Mix – Base</span><b>8 t</b></div><div class="row"><span>Price</span><b>$90.00 / t</b></div>
+<div class="row"><span>Subtotal</span><b>$720.00</b></div><div class="row tot"><span>Total</span><b>$720.00</b></div></div></div></div>
+<div class="note"><b>Receipt</b><ul><li>VAT lines show only on a load that has VAT.</li><li>Old receipts keep what they were saved with.</li></ul>
+<div class="warn">Open question: is it fine to hide the VAT lines when a load has No VAT?</div></div></div>
+
+<div class="stage" id="m7" hidden>
+<div><div class="cap">Adding VAT to a saved load</div><div class="phone"><div class="eyebrow">Correct load</div><div class="ptitle">Load 0412</div>
+<div class="card"><h3>Value</h3><div class="row"><span>Price</span><b>$90.00 / t</b></div><div class="row"><span>VAT</span><b>No VAT <span class="chip">saved</span></b></div>
+<span class="lbl">Change VAT (needs a reason)</span><div class="seg"><span class="on">No VAT</span><span>Universal 11%</span><span>Other %</span></div>
+<span class="lbl">Reason *</span><div class="field hot">Customer asked for a VAT invoice</div></div>
+<div class="btn">Save correction</div></div></div>
+<div class="note"><b>Fixing a saved load</b><ul><li>A saved load keeps its VAT. To change it, use the existing correction path with a reason. The old version stays in the load history.</li><li>You will rarely need this, because the account setting (tab 4) already starts new loads the right way.</li></ul></div></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

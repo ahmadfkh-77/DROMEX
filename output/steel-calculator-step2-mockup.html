@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Steel calculator - Step 2 mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#14263A;--cream:#FFF8ED;--cream2:#F5F2EC;--white:#fff;--line:#E4DED3;--muted:#6B7280;--green:#1E7B45;--green-bg:#E7F4EC;--amber:#9A6200;--amber-bg:#FFF4DC;--amber-line:#F1CF83}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0;color:var(--muted);max-width:780px}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+[data-g][hidden]{display:none!important}
+.phone{width:390px;max-width:100%;background:var(--cream);border-radius:30px;border:8px solid #1b1b1f;padding:16px 14px 24px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}
+.ptitle{font-size:21px;font-weight:700;color:var(--navy);margin:2px 0 12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.step{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);margin-bottom:8px}
+.sn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px}
+.lbl{font-size:13px;font-weight:600;margin:8px 0 4px}.opt{font-weight:500;color:var(--muted);font-size:12px}
+.field{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600}
+.field.ph{color:#9aa0a8;font-weight:500}.field small{color:var(--muted);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{border:1.5px solid var(--navy);border-radius:14px;padding:12px;margin-bottom:10px;background:#FBFCFE}
+.item h4{margin:0 0 6px;font-size:14px;color:var(--navy);display:flex;justify-content:space-between;gap:8px}
+.item h4 span{font-size:12px;color:var(--muted);font-weight:600}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.tot b{font-variant-numeric:tabular-nums}
+.big{background:var(--navy);color:#FFF8ED;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}
+.big b{font-size:24px}.big small{color:#C9D6E6;display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.btn{min-height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;margin-top:8px;border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn.p{background:var(--orange);border-color:var(--orange);color:#fff}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber)}
+.chip.g{background:var(--green-bg);border-color:#9fd2b3;color:var(--green)}
+.grp{border-left:3px solid var(--orange);padding-left:10px;margin:6px 0 10px;font-size:12px;color:var(--muted)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1.5px solid var(--ink)}
+.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}.tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.sub td{font-weight:700;background:var(--cream2)}.tbl tr.grand td{font-weight:700;background:var(--navy);color:#fff;border:0}
+.tbl th.n{text-align:right}
+.page{width:620px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:26px 28px 20px;color:#111;min-height:760px}
+.page h2{margin:0;font-size:20px;color:var(--navy)}.page .meta{display:flex;justify-content:space-between;color:#555;font-size:12px;margin:2px 0 12px;border-bottom:2px solid var(--orange);padding-bottom:8px}
+.blk{margin:12px 0 4px;background:var(--navy);color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;display:flex;justify-content:space-between;font-size:13px}
+.foot{display:flex;justify-content:space-between;color:#777;font-size:11px;margin-top:22px;border-top:1px solid #ddd;padding-top:6px}
+.flow{width:100%;max-width:1200px;background:#fff;border-radius:16px;padding:12px;border:1px solid var(--line);overflow:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:8px 4px}.legend i{display:inline-block;width:26px;height:12px;border-radius:4px;vertical-align:middle;margin-right:6px}
+</style>
+</head><body>
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chp{min-height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);display:inline-flex;align-items:center;font-weight:600;font-size:13px;background:#fff}.chp.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.calc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.calc .field{padding:0 10px}
+.res{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}.res div{background:var(--cream2);border-radius:10px;padding:6px 8px;font-size:12px}.res b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.warn{background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0}
+.cmp{background:#EAF1F6;border:1px solid #9DB6CE;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:8px}.cmp b{font-variant-numeric:tabular-nums}
+.decide{background:#FDECEA;border:1px solid #F3B4AE;border-radius:12px;padding:12px 14px;max-width:360px}.decide h4{margin:0 0 6px;color:#B42318}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--cream2);border-radius:8px;padding:6px 10px;margin:4px 0}
+.small{font-size:12px;color:var(--muted)}
+.apdf2{width:720px;max-width:100%;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:26px 28px;font-family:Arial,sans-serif;font-size:11px}
+.apdf2 table{width:100%;border-collapse:collapse;table-layout:fixed}.apdf2 th{text-align:left;color:#173F67;font-size:9.5px;border-bottom:1.5px solid #173F67;padding:4px}.apdf2 td{padding:4px;border-bottom:1px solid #EAE3D7;vertical-align:top}.apdf2 .num,.apdf2 th.num{text-align:right;white-space:nowrap}.apdf2 .mut{color:#5A6570;font-size:9.5px}
+.apdf2 .bar{display:flex;gap:10px;align-items:center;background:#173F67;color:#FFF8ED;padding:7px 12px;border-radius:9px 9px 0 0}.apdf2 .bi{width:22px;height:22px;border-radius:5px;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.apdf2 tr.total td{font-weight:800;border-top:1.5px solid #17212B;background:#F5F5F5}.tagnew{display:inline-block;background:#FFF4DC;border:1px solid #F1CF83;color:#9A6200;border-radius:6px;font-size:10px;font-weight:700;padding:0 6px;margin-left:6px}
+.tbl.wide td,.tbl.wide th{font-size:12px}
+</style>
+<div class="top"><h1>Steel on supplier loads - Step 2 mockup: the rebar calculator</h1>
+<p>Step 1 (typed pieces and weight, totals) is built. Step 2 adds a calculator that only <b>suggests</b> a weight. Example: delivery note 0117, 12 mm and 10 mm, 6 m bars, 50 pieces each. The supplier wrote 460 kg. Screens use the rounding rule I recommend (full precision inside, rounded only for display). See the red box on tab 6 for the one point I need confirmed.</p>
+<div class="tabs"><button aria-pressed="true" data-t="a">1 Item with calculator button</button><button aria-pressed="false" data-t="b">2 Calculator screen</button><button aria-pressed="false" data-t="c">3 Calculated vs entered</button><button aria-pressed="false" data-t="d">4 Changed prompt</button><button aria-pressed="false" data-t="e">5 List, detail, PDF, Excel</button><button aria-pressed="false" data-t="f">6 Flowchart and storage</button></div></div>
+
+<div class="stage" data-g="a"><div><p class="cap">Record delivery · item card (changes only)</p><div class="phone"><div class="eyebrow">SUPPLIER LOADS</div><div class="ptitle">Record delivery</div>
+<div class="card"><div class="step"><span class="sn">2</span>Items on this delivery note</div>
+<div class="item"><h4>Rebar 12 mm <span>unit: kg</span></h4><div class="row2"><div><div class="lbl">Pieces</div><div class="field">50<small>pcs</small></div></div><div><div class="lbl">Weight</div><div class="field ph">not typed yet<small>kg</small></div></div></div>
+<div class="btn" style="border-style:dashed">⚙ Rebar calculator <span class="chip" style="margin-left:8px">NEW</span></div><div class="note">Suggests a weight from diameter, length and pieces. You decide what is saved.</div></div>
+<div class="item"><h4>Rebar 10 mm <span>unit: kg</span></h4><div class="row2"><div><div class="lbl">Pieces</div><div class="field ph">—</div></div><div><div class="lbl">Weight</div><div class="field ph">—<small>kg</small></div></div></div><div class="btn" style="border-style:dashed">⚙ Rebar calculator</div></div>
+<div class="item" style="border-color:var(--line)"><h4>Steel pipe <span>normal item</span></h4><div class="note">No calculator here. A pipe is a normal item.</div></div></div>
+<div class="note" style="padding:0 6px">The button shows only on items of the Steel category (see tab 6).</div></div></div>
+<div style="max-width:340px"><p class="cap">Rules</p><div class="card"><ul style="margin:0 0 0 18px;padding:0"><li>One calculator for the whole delivery note: one line per diameter.</li><li>Typing a weight never needs the calculator.</li><li>The calculator never saves anything by itself.</li></ul></div></div></div>
+
+<div class="stage" data-g="b" hidden><div><p class="cap">Rebar calculator · one line per diameter</p><div class="phone"><div class="eyebrow">REBAR CALCULATOR</div><div class="ptitle">Delivery note 0117</div>
+<div class="card"><div class="step">Density of steel</div><div class="field">7,850<small>kg/m³</small></div><div class="note">Saved once for the whole app. <b style="color:var(--navy)">Change density</b> opens the one place where it is edited (Settings › Steel density).</div></div>
+<div class="card"><div class="step"><span class="sn">1</span>Line · Rebar 12 mm</div>
+<div class="lbl">Diameter</div><div class="chips"><span class="chp">8</span><span class="chp">10</span><span class="chp on">12</span><span class="chp">14</span><span class="chp">16</span><span class="chp">18</span><span class="chp">20</span><span class="chp">25</span><span class="chp">32</span><span class="chp">Edit list</span></div>
+<div class="calc" style="margin-top:8px"><div><div class="lbl">Diameter mm</div><div class="field">12</div></div><div><div class="lbl">Length per bar m</div><div class="field">6</div></div><div><div class="lbl">Pieces</div><div class="field">50</div></div></div>
+<div class="chips"><span class="chp on">6 m</span><span class="chp">12 m</span><span class="chp">Other length</span></div>
+<div class="res"><div>kg per meter<b>0.888</b></div><div>Total meters<b>300 m</b></div><div>Weight<b>266.3 kg</b></div></div>
+<div class="note">Linked to item: Rebar 12 mm (chosen from the diameter)</div></div>
+<div class="card"><div class="step"><span class="sn">2</span>Line · Rebar 10 mm</div>
+<div class="calc"><div><div class="lbl">Diameter mm</div><div class="field">10</div></div><div><div class="lbl">Length per bar m</div><div class="field">6</div></div><div><div class="lbl">Pieces</div><div class="field">50</div></div></div>
+<div class="res"><div>kg per meter<b>0.617</b></div><div>Total meters<b>300 m</b></div><div>Weight<b>185.0 kg</b></div></div></div>
+<div class="btn">+ Add another diameter</div>
+<div class="big"><div><small>Delivery total, calculated</small><span style="font-size:12px;color:#C9D6E6">600 m · 100 pcs</span></div><b>451.3 kg</b></div>
+<div class="btn p">Use calculated weights</div><div class="note">Fills the Weight of each item. It does not overwrite a weight you typed, unless you tap this button.</div></div></div>
+<div style="max-width:360px"><p class="cap">Formula shown to the owner</p><div class="card"><div class="mono">kg/m = π/4 × d² ÷ 1,000,000 × density</div><div class="mono">meters = pieces × length</div><div class="mono">weight = meters × kg/m</div><div class="small">Density is read from the one setting. 7,850 kg/m³ is the default.</div></div></div></div>
+
+<div class="stage" data-g="c" hidden><div><p class="cap">After "Use calculated weights", then typing the supplier's numbers</p><div class="phone"><div class="eyebrow">SUPPLIER LOADS</div><div class="ptitle">Record delivery</div>
+<div class="card"><div class="step"><span class="sn">2</span>Items on this delivery note</div>
+<div class="item"><h4>Rebar 12 mm <span class="chip g">calculated</span></h4><div class="row2"><div><div class="lbl">Pieces</div><div class="field">50<small>pcs</small></div></div><div><div class="lbl">Weight</div><div class="field">266.3<small>kg</small></div></div></div><div class="note">Calculated 266.3 kg · 12 mm × 6 m × 50 = 300 m. This weight is used.</div></div>
+<div class="item"><h4>Rebar 10 mm <span class="chip">you typed a weight</span></h4><div class="row2"><div><div class="lbl">Pieces</div><div class="field">50<small>pcs</small></div></div><div><div class="lbl">Weight</div><div class="field" style="border-color:var(--orange)">190<small>kg</small></div></div></div>
+<div class="cmp">Calculated <b>185.0 kg</b>, entered <b>190 kg</b>, difference <b>5.0 kg (2.7%)</b>. Both are saved. <b>190 kg</b> is the quantity used.<div style="margin-top:6px;color:var(--navy);font-weight:700">Use calculated weight</div></div></div>
+<div class="cmp" style="background:var(--green-bg);border-color:#9fd2b3"><b>Whole delivery:</b> calculated <b>451.3 kg</b>, entered <b>456.3 kg</b>, difference <b>5.0 kg (1.1%)</b></div></div>
+<div class="card"><div class="step">Supplier gave only a total?</div><div class="note">The note says 460 kg for everything. Tap to share it across the diameters in proportion to their calculated weights. You can edit each result.</div><table class="tbl" style="margin-top:6px"><tr><td>Rebar 12 mm</td><td class="n">59.0%</td><td class="n">271.5 kg</td></tr><tr><td>Rebar 10 mm</td><td class="n">41.0%</td><td class="n">188.5 kg</td></tr><tr class="sub"><td>Supplier total</td><td></td><td class="n">460.0 kg</td></tr></table><div class="btn">Split 460 kg across the items</div></div></div></div>
+<div style="max-width:360px"><p class="cap">Which weight is the quantity</p><div class="card"><div class="tot" style="border:0"><span>You typed a weight</span><b>typed</b></div><div class="tot"><span>You typed nothing</span><b>calculated</b></div><div class="tot"><span>Both saved</span><b>always</b></div><div class="note">Totals, stock and amounts use the quantity. The calculated figure is information.</div></div></div></div>
+
+<div class="stage" data-g="d" hidden><div><p class="cap">After "Use calculated weights", something is changed</p><div class="phone"><div class="eyebrow">SUPPLIER LOADS</div><div class="ptitle">Record delivery</div>
+<div class="card"><div class="item"><h4>Rebar 12 mm</h4><div class="row2"><div><div class="lbl">Pieces</div><div class="field" style="border-color:var(--orange)">60<small>pcs</small></div></div><div><div class="lbl">Weight</div><div class="field">266.3<small>kg</small></div></div></div>
+<div class="warn"><b>Calculated weight changed, update?</b><br>12 mm × 6 m × 60 pieces is now <b>319.6 kg</b>. The saved weight is still 266.3 kg.<div style="display:flex;gap:8px;margin-top:8px"><div class="btn p" style="flex:1;margin:0">Update to 319.6</div><div class="btn" style="flex:1;margin:0">Keep 266.3</div></div></div></div></div>
+<div class="note" style="padding:0 6px">Nothing changes silently. If you typed the weight yourself, the prompt does not appear; the comparison line just updates.</div></div></div>
+<div style="max-width:340px"><p class="cap">When the prompt appears</p><div class="card"><ul style="margin:0 0 0 18px;padding:0"><li>Only when the weight came from "Use calculated weight".</li><li>Any change of diameter, length or pieces.</li><li>Choosing Keep leaves the weight and marks it typed.</li></ul></div></div></div>
+
+<div class="stage" data-g="e" hidden><div><p class="cap">Load detail (Rebar 12 mm)</p><div class="phone"><div class="eyebrow">LOAD DETAIL</div><div class="ptitle">Rebar 12 mm</div>
+<div class="card"><div class="tot" style="border:0"><span>Pieces</span><b>50 pcs</b></div><div class="tot"><span>Diameter · length per bar</span><b>12 mm · 6 m</b></div><div class="tot"><span>Total meters</span><b>300 m</b></div><div class="tot"><span>Calculated weight</span><b>266.3 kg</b></div><div class="tot"><span>Weight used (typed)</span><b>271.5 kg</b></div><div class="tot"><span>Difference</span><b>5.2 kg (1.9%)</b></div></div>
+<div class="note" style="padding:0 6px">An older load, or one typed without the calculator, shows only pieces and weight.</div></div></div>
+<div><p class="cap">Supplier PDF · Length per bar and Meters columns beside Pieces</p><div class="apdf2"><div class="bar"><span class="bi">1</span><b style="flex:1;font-size:14px">Project: Highway Link</b><span style="font-size:11px">3 loads</span></div>
+<table><colgroup><col style="width:13%"/><col style="width:10%"/><col style="width:16%"/><col style="width:8%"/><col style="width:7%"/><col style="width:9%"/><col style="width:8%"/><col style="width:11%"/><col style="width:18%"/></colgroup><thead><tr><th>Load</th><th>Date</th><th>Material</th><th>Ticket</th><th class="num">Pieces</th><th class="num">Length per bar<span class="tagnew">NEW</span></th><th class="num">Meters<span class="tagnew">NEW</span></th><th class="num">Quantity</th><th>Weight note<span class="tagnew">NEW</span></th></tr></thead><tbody>
+<tr><td><b style="color:#173F67">SUP-…-00002</b></td><td>10 Oct 2026</td><td>Rebar 12 mm</td><td>0117</td><td class="num">50</td><td class="num">6 m</td><td class="num">300</td><td class="num">271.5 kg</td><td>Calculated 266.3 kg</td></tr>
+<tr><td><b style="color:#173F67">SUP-…-00003</b></td><td>10 Oct 2026</td><td>Rebar 10 mm</td><td>0117</td><td class="num">50</td><td class="num">6 m</td><td class="num">300</td><td class="num">188.5 kg</td><td>Calculated 185.0 kg</td></tr>
+<tr><td><b style="color:#173F67">SUP-…-00001</b></td><td>3 Oct 2026</td><td>Rebar 12 mm</td><td>0112</td><td class="num">100</td><td class="num">12 m</td><td class="num">1200</td><td class="num">540 kg</td><td>Typed only</td></tr>
+<tr><td><b style="color:#173F67">SUP-…-00009</b></td><td>1 Oct 2026</td><td>Rebar 14 mm</td><td>0099</td><td class="num">20</td><td class="num"><span style="color:#8A6D1D;font-style:italic">Not recorded</span></td><td class="num"><span style="color:#8A6D1D;font-style:italic">Not recorded</span></td><td class="num">280 kg</td><td>Typed only</td></tr></tbody></table></div>
+<p class="small" style="max-width:700px;margin-top:8px">The length of each bar is printed on every steel row. A load saved without a length shows Not recorded, never a blank or zero (the last row). The length can also be typed on the item without opening the calculator (new optional field "Length per bar" beside Pieces), so it is on the PDF either way. The Steel summary block from Step 1 is unchanged: Rebar 10 mm 50 pcs 188.5 kg, Rebar 12 mm 150 pcs 811.5 kg, Total Steel all items 1000 kg uses the weights used (typed where typed, calculated where nothing was typed). Meters appear in the summary only when every load of the item has them.</p>
+<div class="card" style="max-width:700px;margin-top:10px"><b>Excel · new columns on the supplier loads sheet</b><table class="tbl wide" style="margin-top:6px"><tr><th>Diameter mm</th><th>Length per bar m</th><th class="n">Meters</th><th class="n">Calculated kg</th><th class="n">Quantity kg</th><th class="n">Difference kg</th><th>Weight source</th></tr><tr><td>12</td><td>6</td><td class="n">300</td><td class="n">266.344</td><td class="n">271.5</td><td class="n">5.156</td><td>typed</td></tr><tr><td>10</td><td>6</td><td class="n">300</td><td class="n">184.961</td><td class="n">188.5</td><td class="n">3.539</td><td>typed</td></tr></table><div class="note">Excel keeps full precision; the screen and PDF round for reading.</div></div></div></div>
+
+<div class="stage" data-g="f" hidden><div style="width:100%;max-width:1100px">
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+<div class="decide"><h4>One point to confirm: rounding</h4>Your note: 266.3 + 184.9 = 451.2 (decimals cut).<br>Full precision, rounded for display: <b>266.3 + 185.0 = 451.3 kg</b> and a difference of <b>8.7 kg</b> to 460.<br><br>This mockup uses the second. Reply "keep 451.2 style" if you want cut decimals instead.</div>
+<div class="card" style="flex:1;min-width:300px"><b>What is stored (migration 55, additive, empty on every old load)</b>
+<div class="mono">diameter_mm · length_per_bar_m · calculated_weight_kg (full precision) · weight_source ('typed' | 'calculated')</div>
+<div class="mono">Settings: steel_density_kg_m3 (default 7850), diameter list (8…32)</div>
+<div class="small">Meters = pieces × length is computed, not stored. The weight you typed or accepted stays in the existing quantity column, so every total, PDF and Excel keeps working.</div></div></div>
+<div class="cb card" style="margin-top:14px"><b>Flow</b>
+<table class="tbl" style="margin-top:6px"><tr><td>1</td><td>On a Steel item tap <b>Rebar calculator</b></td></tr><tr><td>2</td><td>One line per diameter: diameter, length, pieces</td></tr><tr><td>3</td><td>kg/m = π/4 × d² ÷ 10⁶ × density · meters = pieces × length · weight = meters × kg/m (full precision)</td></tr><tr><td>4</td><td>Delivery total = sum of lines (meters, pieces, kg)</td></tr><tr><td>5</td><td>Tap <b>Use calculated weights</b> → fills each item's weight (source: calculated)</td></tr><tr><td>6</td><td>Or type your own weight any time (source: typed). Calculated is kept beside it with the difference in kg and %</td></tr><tr><td>7</td><td>Change diameter, length or pieces after step 5 → prompt "Calculated weight changed, update?" (never silent)</td></tr><tr><td>8</td><td>Supplier gave one total → "Split total across items" in proportion to calculated weights (editable)</td></tr><tr><td>9</td><td>Confirm → one load per item (Step 1 delivery group). Totals use the weight used</td></tr></table></div>
+<div class="card" style="margin-top:14px"><b>Edge rules</b><ul style="margin:6px 0 0 18px;padding:0"><li>Density changed later: a saved load keeps the calculated weight it was saved with; only new calculations use the new density.</li><li>Diameter list is editable; any other diameter can be typed.</li><li>Pieces must be whole numbers, length greater than zero.</li><li>An item in tons: the calculator still gives kg; the weight field takes the item's unit through the existing conversion, otherwise the button is hidden and you type the weight.</li><li>Step 1 loads and loads without the calculator are never changed.</li></ul></div></div></div>
+
+<script>
+const tabs=[...document.querySelectorAll('.tabs button')];
+tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-g]').forEach(g=>g.hidden=g.dataset.g!==b.dataset.t);}));
+</script>
+</body></html>

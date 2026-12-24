@@ -1,0 +1,345 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supplier Load correction page redesign - mockup</title><style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;color:#17212B;background:#E4E0D6;margin:0;padding:14px;font-size:14px}
+.callout{max-width:1480px;margin:0 auto 18px;background:#FFF3D8;border-left:5px solid #C84B31;padding:12px 16px;line-height:1.45}
+.callout li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;max-width:1480px;margin:0 auto 24px}
+.col{width:330px}
+.cap{font-weight:800;color:#173F67;margin:0 0 8px;font-size:15px}.cap span{font-weight:400;color:#65717D;font-size:13px}
+.tag{display:inline-block;background:#C84B31;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px}
+.phone{background:#F5F2EC;border:8px solid #17212B;border-radius:28px;height:880px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.ctx{background:#173F67;border-bottom:3px solid #C84B31;padding:7px 14px;color:#FFF8ED;flex:none}
+.ctx small{display:block;color:#F2A184;font-size:7px;font-weight:900;letter-spacing:.8px}.ctx b{font-size:13px}
+.body{flex:1;overflow:auto;padding:14px}
+.dots{display:flex;gap:6px;margin-bottom:8px}.dots i{flex:1;height:6px;border-radius:3px;background:#E0E3E8}.dots i.on{background:#C84B31}.dots i.done{background:#173F67}
+.bar{background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff;flex:none}
+.bar .t{flex:1}.bar small{display:block;font-size:9px;letter-spacing:1px;font-weight:800;opacity:.85}.bar b{font-size:16px}
+.btn{border-radius:12px;padding:11px 16px;font-weight:800;font-size:14px}
+.btn.o{border:1.5px solid #fff;color:#fff}.btn.r{background:#C84B31;color:#fff}
+.h1{font-size:22px;font-weight:900;margin:0}.sub{color:#65717D;font-size:12px;margin:2px 0 4px}
+.grp{border-top:1px solid #D9D2C5;padding-top:12px;margin-top:14px}.grp:first-of-type{border-top:none;padding-top:0;margin-top:10px}
+.gl{font-size:11px;letter-spacing:1.2px;color:#65717D;font-weight:900;margin:0 0 8px}
+.nlbl{font-size:12px;color:#3C4854;font-weight:700;margin:10px 0 5px}.nlbl:first-of-type{margin-top:0}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 5px}.lrow span:first-child{font-size:12px;color:#3C4854;font-weight:700}
+.link{color:#C84B31;font-weight:800;font-size:13px}
+.nfld{background:transparent;border:none;border-bottom:1.5px solid #9AA5B1;padding:9px 2px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.nfld.ph{color:#8A949E}.nfld small{display:block;color:#65717D;font-size:11px}
+.seg{display:flex;background:#E8E3D8;border-radius:12px;padding:3px;gap:3px}
+.seg div{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font-size:12px;font-weight:800;color:#65717D}
+.seg div.on{background:#173F67;color:#fff}
+.help{color:#65717D;font-size:12px;line-height:1.45;margin:8px 0 0}
+.row2{display:flex;gap:12px}.row2>div{flex:1}
+.ruled{border-top:1px solid #D9D2C5;margin-top:4px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 2px;border-bottom:1px solid #E6E0D4}
+.rr span:first-child{color:#65717D;font-size:12px}.rr b{font-size:13px;text-align:right}
+.rr.strong{border-bottom:none;padding-top:13px}.rr.strong span:first-child{color:#17212B;font-weight:800;font-size:13px}.rr.strong b{font-size:20px;color:#173F67}
+.chg{color:#C84B31;font-weight:800;font-size:12px;margin-left:8px}
+.ob{border:1.5px solid #17212B;border-radius:12px;text-align:center;padding:11px;font-weight:800;font-size:13px;flex:1}
+.extra{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #E6E0D4;font-size:13px}
+.extra small{display:block;color:#65717D;font-size:11px}
+.thumbs{display:flex;gap:8px;margin-top:10px}.thumbs i{width:64px;height:64px;border-radius:10px;background:#D9D2C5;display:block}
+.intro{background:#fff;border-radius:16px;padding:14px;border:1px solid #DDD7CC}
+.prim{background:#C84B31;color:#fff;border-radius:16px;padding:16px;margin:12px 0}.prim b{display:block;font-size:18px}.prim i{font-style:normal;font-size:12px;opacity:.95}
+.cn{background:#fff;border:1px solid #DDD7CC;border-radius:14px;margin-bottom:7px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 11px}.top .m{flex:1}.top .m b{display:block;font-size:13px;color:#173F67}.top .m i{display:block;font-style:normal;color:#65717D;font-size:11px}
+.trips{min-width:44px;text-align:center;background:#173F67;color:#fff;border-radius:11px;padding:4px;line-height:1.1}.trips b{display:block;font-size:16px}.trips small{font-size:8px}
+.acts{display:flex;gap:6px;padding:0 11px 10px}.plus{flex:1;background:#C84B31;color:#fff;border-radius:10px;text-align:center;padding:8px;font-weight:800;font-size:13px}.fin{border:1.5px solid #17212B;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px}
+.line{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;border-top:1px solid #D9D2C5}.line b{font-size:14px;color:#173F67}.line span{color:#65717D;font-size:12px}
+.fil{display:flex;gap:8px;margin:8px 0}.fil div{flex:1}
+.hdr{display:flex;align-items:center;gap:12px;margin-bottom:8px}.back{background:#fff;border-radius:12px;padding:9px 12px;font-weight:800;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.eb{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.4px}.tt{font-size:21px;font-weight:900;line-height:1.1}
+.st{display:inline-block;border-radius:6px;padding:1px 7px;font-size:10px;font-weight:900;letter-spacing:.7px;background:#E5F3EC;color:#1E6B45;margin-right:6px}.st.x{background:#FCE8E6;color:#B3261E}
+.dis{opacity:.45}
+.ed{color:#C84B31;font-weight:800;font-size:12px;margin-left:8px}
+.rr.ch s{color:#8A949E;font-weight:500;margin-right:5px}.rr.ch b{color:#173F67}
+.rr.ch s{color:#8A949E;font-weight:500;margin-right:4px}.rr.ch b{color:#173F67}
+.cc{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:.5px;margin-right:6px}
+.dim{position:absolute;inset:0;background:rgba(23,33,43,.5)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#F5F2EC;border-radius:20px 20px 0 0;padding:16px 16px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.25)}
+.sheet h4{margin:0 0 2px;font-size:18px;font-weight:900}.sheet .grab{width:44px;height:5px;border-radius:3px;background:#C9C3B6;margin:0 auto 10px}
+.was{color:#65717D;font-size:11px;margin:4px 0 0}.was b{color:#3C4854}
+.btnrow{display:flex;gap:10px;margin-top:14px}.btnrow .btn{flex:1;text-align:center}
+.btn.d{border:1.5px solid #17212B;color:#17212B}.btn.dark{background:#173F67;color:#fff}.btn.red{border:1.5px solid #B3261E;color:#B3261E;background:#fff}.btn.redsolid{background:#B3261E;color:#fff}
+.danger{margin-top:18px;border-top:1px solid #D9D2C5;padding-top:12px;font-size:12px;color:#65717D}.danger b{color:#B3261E;font-size:13px}
+.warn{background:#FFF3D8;border-left:4px solid #E3A23A;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.45;color:#5A4210;margin:8px 0}
+.okmsg{background:#E7F3EC;border-radius:10px;padding:9px 12px;font-size:12px;color:#1E6B45;font-weight:800;margin:6px 0}
+.hist{border-left:3px solid #C9D7E6;padding:2px 0 2px 10px;margin:8px 0;font-size:12px;line-height:1.45}.hist small{display:block;color:#65717D;font-size:11px}
+.hist s{color:#8A949E}.hist b{color:#173F67}
+.sect{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-top:1px solid #D9D2C5}.sect b{font-size:13px;color:#173F67}.sect span{color:#65717D;font-size:12px}
+.opt{max-width:1480px;margin:26px auto 8px;background:#173F67;color:#fff;border-radius:14px;padding:12px 16px}.opt b{font-size:17px}.opt span{display:block;font-size:13px;opacity:.9;margin-top:3px;line-height:1.45}
+.rec{background:#C84B31;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:900;margin-left:8px}
+.pill{display:inline-block;border:1.5px solid #D9D2C5;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;color:#65717D;margin:0 6px 4px 0}.pill.on{border-color:#173F67;color:#173F67;background:#EEF2F7}
+.stickyc{background:#173F67;padding:10px 14px;display:flex;align-items:center;gap:10px;color:#fff;flex:none}
+.stickyc .t{flex:1}.stickyc small{display:block;font-size:10px;letter-spacing:.8px;font-weight:800;opacity:.9}.stickyc b{font-size:15px}
+</style></head><body>
+
+<div class="callout"><b>Mockups: three new designs for the Supplier Load correction page. Nothing is built yet.</b>
+<br>What is wrong with the page today (from your two screenshots):
+<ul>
+<li>It is <b>one very long scroll</b> made of two boxed cards with the orange stripe, so the part you want is hard to find.</li>
+<li><b>Cancel Supplier Load sits in the middle</b> of the page, right next to the fields, and it is easy to reach by accident.</li>
+<li>You <b>cannot see what you changed</b> until you save, and the <b>correction reason and the Save button are at the very bottom</b>.</li>
+<li>The same details (supplier, place, quantity, delivery) are laid out as big filled boxes, unlike the new Open form look.</li>
+</ul>
+<b>Idea A · Tap a line to correct it</b> (my pick): the page is a clean list of the load. Tap Edit on a line, change it in a small sheet, and that line is marked CHANGED with the old value. The bottom bar shows the number of changes and opens one short review with the reason.<br>
+<b>Idea B · Four steps</b>: the same four steps as New Supplier Load, ending in a review of the changes with the reason. Familiar, but slow for a one-field fix.<br>
+<b>Idea C · One open page</b>: the Open form look in one scroll, grouped, each field showing what it was, with a sticky Save bar. The fastest to build.<br>
+<b>New in this version: a Date line.</b> The date can now be corrected like every other line, with the same rules as a new load (not in the future, inside the project's dates), a required reason, and the old and new date in the audit history. The load number never changes.<br><b>In all three:</b> Cancel moves out of the way (a red link at the bottom that asks for the reason on its own screen), history and the delivery note become collapsed rows, and the number, the confirmation time, the reason rule, the audit history, the payment rules and every field stay exactly as they are. No database change.</div>
+
+<!-- ===================== IDEA A ===================== -->
+<div class="opt"><b>Idea A · Tap a line to correct it <span class="rec" style="display:inline">MY PICK</span></b><span>Best for the usual case: one or two things were wrong. You never scroll through fields you are not changing.</span></div>
+<div class="row">
+
+<div class="col"><div class="cap">A1 · The load page <span>(nothing changed yet)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="sub"><span class="st">ACTIVE</span>24 Oct 2026 · 11:03</div>
+ <div class="help" style="margin:6px 0 2px">Tap Edit on a line to correct it. The number and the confirmation time never change.</div>
+ <div class="ruled">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Project · Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Quantity</span><b>20 bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Pieces</span><b>Not recorded<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivery</span><b>Supplier delivering · no plate<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Ticket / invoice</span><b>Not recorded<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Price</span><b>$6.50 per bag · excl. VAT<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Notes</span><b>None<span class="ed">Edit</span></b></div>
+  <div class="rr strong"><span>Total</span><b>$130.00</b></div></div>
+ <div class="sect"><div><b>Documents</b><br><span>Ticket photos and files</span></div><span style="font-size:18px">⌄</span></div>
+ <div class="sect"><div><b>Same delivery note</b><br><span>2 items recorded together</span></div><span style="font-size:18px">⌄</span></div>
+ <div class="sect"><div><b>Correction history</b><br><span>None yet</span></div><span style="font-size:18px">⌄</span></div>
+ <div class="danger">Entered by mistake or duplicate?<br><b>Cancel this load</b></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$130.00</b></div><div class="btn o dis">No changes</div><div class="btn r dis">Review</div></div></div></div>
+
+<div class="col"><div class="cap">A2 · Tap Edit on Quantity <span>(a small sheet)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="ruled">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Project · Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Quantity</span><b>20 bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Pieces</span><b>Not recorded</b></div></div>
+ <div class="dim"></div>
+ <div class="sheet"><div class="grab"></div><h4>Quantity</h4><div class="was">Was <b>20 bags</b></div>
+  <div class="row2"><div><div class="nlbl">Quantity *</div><div class="nfld">25</div></div><div><div class="nlbl">Unit *</div><div class="nfld">Bag <span>⌄</span></div></div></div>
+  <div class="nlbl">Pieces (optional)</div><div class="nfld ph">e.g. 50</div>
+  <div class="help">The total is recalculated from the price. Nothing is saved until you review and save. To undo, type the old value again.</div>
+  <div class="btnrow"><div class="btn d">Cancel</div><div class="btn r">Done</div></div></div>
+</div></div></div>
+
+<div class="col"><div class="cap">A3 · After two edits <span>(changes are marked)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="sub"><span class="st">ACTIVE</span>24 Oct 2026 · 11:03</div>
+ <div class="ruled" style="margin-top:8px">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Project · Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div>
+  <div class="rr ch"><span>Quantity</span><b><s>20</s> 25 bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Pieces</span><b>Not recorded<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivery</span><b>Supplier delivering · no plate<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Ticket / invoice</span><b>Not recorded<span class="ed">Edit</span></b></div>
+  <div class="rr ch"><span>Price</span><b><s>$6.50</s> $7.00 per bag · excl. VAT<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Notes</span><b>None<span class="ed">Edit</span></b></div>
+  <div class="rr strong"><span>Total</span><b><s style="font-size:13px;color:#8A949E;font-weight:500">$130.00</s> $175.00</b></div></div>
+</div>
+<div class="bar"><div class="t"><small>2 CHANGES</small><b>$175.00</b></div><div class="btn o">Back</div><div class="btn r">Review</div></div></div></div>
+
+<div class="col"><div class="cap">A4 · Review and save <span>(the reason is asked here)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD M355970</div><div class="tt">Review changes</div></div></div>
+ <div class="help" style="margin:2px 0 6px">The original and the new values are saved permanently in the audit history.</div>
+ <div class="ruled">
+  <div class="rr"><span>Quantity</span><b><s style="color:#8A949E;font-weight:500">20 bags</s><br>25 bags</b></div>
+  <div class="rr"><span>Price</span><b><s style="color:#8A949E;font-weight:500">$6.50 per bag</s><br>$7.00 per bag</b></div>
+  <div class="rr strong"><span>Total</span><b><s style="font-size:13px;color:#8A949E;font-weight:500">$130.00</s> $175.00</b></div></div>
+ <div class="grp"><div class="gl">WHY IS IT BEING CORRECTED?</div>
+  <div class="nlbl">Correction reason *</div><div class="nfld ph" style="height:78px;align-items:flex-start">For example: the supplier's ticket says 25 bags</div>
+  <div class="help">Required. It is saved with the original and new values.</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$175.00</b></div><div class="btn o">Back</div><div class="btn r">Save correction</div></div></div></div>
+
+<div class="col"><div class="cap">A5 · Tap Edit on Date <span>(a small sheet)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="ruled">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Project · Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div></div>
+ <div class="dim"></div>
+ <div class="sheet"><div class="grab"></div><h4>Date</h4><div class="was">Was <b>24 Oct 2026</b></div>
+  <div class="nlbl">Record date *</div><div class="nfld">22 Oct 2026 <span>▦</span></div>
+  <div class="help">The date the material arrived. Not later than today, and inside the project's dates (1 Oct 2026 to today). The load number does not change. The load moves to the new day in reports and totals.</div>
+  <div class="btnrow"><div class="btn d">Cancel</div><div class="btn r">Done</div></div></div>
+</div></div></div>
+<div class="col"><div class="cap">A6 · A date that breaks a rule <span>(blocked on the sheet)</span><span class="tag">NEW</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="ruled">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Project · Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div></div>
+ <div class="dim"></div>
+ <div class="sheet"><div class="grab"></div><h4>Date</h4><div class="was">Was <b>24 Oct 2026</b></div>
+  <div class="nlbl">Record date *</div><div class="nfld" style="border-color:#B3261E">20 Sep 2026 <span>▦</span></div>
+  <div class="warn" style="background:#FCE8E6;border-color:#B3261E;color:#7A1D17;margin-top:10px">The record date must be within the selected project dates (1 Oct 2026 to today).</div>
+  <div class="btnrow"><div class="btn d">Cancel</div><div class="btn r dis">Done</div></div></div>
+</div></div></div>
+</div>
+
+<!-- ===================== IDEA B ===================== -->
+<div class="opt"><b>Idea B · Four steps, like New Supplier Load</b><span>The same four steps and bars as the new load form, with the old values shown under each field. Familiar, but a one-field fix still goes through four screens.</span></div>
+<div class="row">
+
+<div class="col"><div class="cap">B1 · Step 2 · What arrived <span>(old values shown)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">CORRECT SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="dots"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+ <div class="h1">What arrived</div><div class="sub">Step 2 of 4 · Tap Next if nothing changes here</div>
+ <div class="grp"><div class="gl">WHAT</div>
+  <div class="nlbl">Item *</div><div class="nfld">Cement bags <span>⌄</span></div>
+  <div class="row2"><div><div class="nlbl">Unit *</div><div class="nfld">Bag <span>⌄</span></div></div><div><div class="nlbl">Quantity *</div><div class="nfld">25</div><div class="was">Was <b>20</b></div></div></div>
+  <div class="nlbl">Pieces (optional)</div><div class="nfld ph">e.g. 50</div></div>
+ <div class="grp"><div class="gl">HOW IT CAME</div>
+  <div class="nlbl">Delivery handled by</div><div class="seg"><div>Our Driver</div><div class="on">Supplier Delivering</div></div>
+  <div class="nlbl">Supplier truck / plate (optional)</div><div class="nfld ph">Leave blank if not known</div>
+  <div class="nlbl">Supplier ticket / invoice number</div><div class="nfld">&nbsp;</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$175.00</b></div><div class="btn o">Back</div><div class="btn r">Next</div></div></div></div>
+
+<div class="col"><div class="cap">B2 · Step 4 · Review changes <span>(old to new, then the reason)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">CORRECT SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="dots"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+ <div class="h1">Review changes</div><div class="sub">Step 4 of 4 · 2 changes · tap a line to change it</div>
+ <div class="ruled" style="margin-top:6px">
+  <div class="rr ch"><span>Quantity</span><b><s>20</s> 25 bags<span class="ed">Change</span></b></div>
+  <div class="rr ch"><span>Price</span><b><s>$6.50</s> $7.00 per bag<span class="ed">Change</span></b></div>
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Change</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Change</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Ain Qana - Jbaa<span class="ed">Change</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Change</span></b></div>
+  <div class="rr strong"><span>Total</span><b><s style="font-size:13px;color:#8A949E;font-weight:500">$130.00</s> $175.00</b></div></div>
+ <div class="grp"><div class="gl">WHY IS IT BEING CORRECTED?</div>
+  <div class="nlbl">Correction reason *</div><div class="nfld ph" style="height:60px;align-items:flex-start">Required</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$175.00</b></div><div class="btn o">Back</div><div class="btn r">Save correction</div></div></div></div>
+
+</div>
+
+<!-- ===================== IDEA C ===================== -->
+<div class="opt"><b>Idea C · One open page with a sticky Save bar</b><span>The Open form look in one scroll, grouped, with the old value under each field and a bar that counts your changes. Cancel and history sit at the very bottom.</span></div>
+<div class="row">
+
+<div class="col"><div class="cap">C1 · Top of the page</div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">CORRECT SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="sub"><span class="st">ACTIVE</span>24 Oct 2026 · 11:03 · The number and time never change</div>
+ <div class="grp" style="border-top:none;padding-top:0"><div class="gl">WHEN</div>
+  <div class="nlbl">Record date *</div><div class="nfld">24 Oct 2026 <span>▦</span></div></div>
+ <div class="grp"><div class="gl">SUPPLIER AND PLACE</div>
+  <div class="nlbl">Supplier *</div><div class="nfld">Youssef shreim <span>⌄</span></div>
+  <div class="nlbl">Delivered to *</div><div class="seg"><div class="on">Project</div><div>Company Site</div><div>Unassigned</div></div>
+  <div class="nlbl">Select project *</div><div class="nfld">Ain Qana - Jbaa <span>⌄</span></div></div>
+ <div class="grp"><div class="gl">WHAT ARRIVED</div>
+  <div class="nlbl">Item *</div><div class="nfld">Cement bags <span>⌄</span></div>
+  <div class="row2"><div><div class="nlbl">Unit *</div><div class="nfld">Bag <span>⌄</span></div></div><div><div class="nlbl">Quantity *</div><div class="nfld">25</div><div class="was">Was <b>20</b></div></div></div></div>
+</div>
+<div class="stickyc"><div class="t"><small>1 CHANGE</small><b>$162.50</b></div><div class="btn o">Back</div><div class="btn r">Save…</div></div></div></div>
+
+<div class="col"><div class="cap">C2 · Bottom of the page</div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="grp" style="border-top:none;padding-top:0;margin-top:0"><div class="gl">PRICE</div>
+  <div class="nlbl">Price is</div><div class="seg"><div class="on">Per unit</div><div>As a whole</div></div>
+  <div class="nlbl">The price entered</div><div class="nfld">6.50</div>
+  <div class="ruled" style="margin-top:8px"><div class="rr"><span>Subtotal</span><b>$162.50</b></div><div class="rr strong"><span>Corrected total</span><b>$162.50</b></div></div></div>
+ <div class="grp"><div class="gl">WHY IS IT BEING CORRECTED?</div>
+  <div class="nlbl">Correction reason *</div><div class="nfld ph" style="height:60px;align-items:flex-start">Required</div></div>
+ <div class="sect"><div><b>Correction history</b><br><span>None yet</span></div><span style="font-size:18px">⌄</span></div>
+ <div class="sect"><div><b>Same delivery note</b><br><span>2 items</span></div><span style="font-size:18px">⌄</span></div>
+ <div class="danger">Entered by mistake or duplicate?<br><b>Cancel this load</b></div>
+</div>
+<div class="stickyc"><div class="t"><small>1 CHANGE</small><b>$162.50</b></div><div class="btn o">Back</div><div class="btn r">Save correction</div></div></div></div>
+
+</div>
+
+<!-- ===================== SHARED ===================== -->
+<div class="opt"><b>Shared by all three ideas</b><span>These parts look the same whichever idea you choose.</span></div>
+<div class="row">
+
+<div class="col"><div class="cap">Cancel this load <span>(its own screen, not in the middle of the page)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD M355970</div><div class="tt">Cancel this load</div></div></div>
+ <div class="warn">Cancelling is audited. It is blocked until every active payment linked to this load is cancelled. A cancelled load can later be corrected and reactivated.</div>
+ <div class="ruled"><div class="rr"><span>Supplier</span><b>Youssef shreim</b></div><div class="rr"><span>Item</span><b>20 bags · Cement bags</b></div><div class="rr strong"><span>Total</span><b>$130.00</b></div></div>
+ <div class="grp"><div class="gl">WHY?</div><div class="nlbl">Cancellation reason *</div><div class="nfld ph" style="height:78px;align-items:flex-start">Required</div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$130.00</b></div><div class="btn o">Keep load</div><div class="btn redsolid" style="background:#B3261E">Cancel load</div></div></div></div>
+
+<div class="col"><div class="cap">Cancelled load <span>(Edit and reactivate)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="sub"><span class="st x">CANCELLED</span>24 Oct 2026 · cancelled 24 Oct, 11:20</div>
+ <div class="warn" style="background:#FCE8E6;border-color:#B3261E;color:#7A1D17"><b>Reason:</b> Entered by mistake</div>
+ <div class="help">Correct what is wrong, then reactivate. A reason is saved with the original and new values.</div>
+ <div class="ruled" style="margin-top:6px">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Quantity</span><b>20 bags<span class="ed">Edit</span></b></div>
+  <div class="rr strong"><span>Total</span><b>$130.00</b></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$130.00</b></div><div class="btn o">Back</div><div class="btn r">Reactivate</div></div></div></div>
+
+<div class="col"><div class="cap">Correction history <span>(opened from its row)</span></div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD M355970</div><div class="tt">Correction history</div></div></div>
+ <div class="okmsg">Supplier load corrected. Totals, balance and audit history were updated.</div>
+ <div class="hist"><small>24 Oct 2026 · 11:31 · Correction 2</small><b>Reason:</b> Ticket says 25 bags<br>Quantity <s>20 bags</s> → <b>25 bags</b><br>Price <s>$6.50</s> → <b>$7.00</b></div>
+ <div class="hist"><small>24 Oct 2026 · 11:12 · Correction 1</small><b>Reason:</b> Wrong supplier chosen<br>Supplier <s>Maher Madi</s> → <b>Youssef shreim</b></div>
+ <div class="hist"><small>24 Oct 2026 · 11:03 · Confirmed</small>Original record, never changed</div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$175.00</b></div><div class="btn o">Back</div></div></div></div>
+
+<div class="col"><div class="cap">When an active payment blocks a change</div>
+<div class="phone"><div class="ctx"><small>ACTIVE PROJECT</small><b>Test project</b></div>
+<div class="body">
+ <div class="hdr"><div class="back">Back</div><div><div class="eb">SUPPLIER LOAD</div><div class="tt">M355970</div></div></div>
+ <div class="sub"><span class="st">ACTIVE</span>24 Oct 2026 · 11:03</div>
+ <div class="warn"><b>Supplier cannot be changed.</b> This load has an active payment. Cancel the payment in Payments first, then come back. Quantity, price and notes can still be corrected.</div>
+ <div class="ruled" style="margin-top:6px">
+  <div class="rr"><span>Date</span><b>24 Oct 2026<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Supplier</span><b>Youssef shreim<span class="ed" style="color:#8A949E">Locked</span></b></div>
+  <div class="rr"><span>Delivered to</span><b>Ain Qana - Jbaa<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Item</span><b>Cement bags<span class="ed">Edit</span></b></div>
+  <div class="rr"><span>Quantity</span><b>20 bags<span class="ed">Edit</span></b></div>
+  <div class="rr strong"><span>Total</span><b>$130.00</b></div></div>
+</div>
+<div class="bar"><div class="t"><small>TOTAL</small><b>$130.00</b></div><div class="btn o dis">No changes</div><div class="btn r dis">Review</div></div></div></div>
+
+</div>
+
+<div class="callout" style="margin-top:6px"><b>Also kept as they are today:</b> the Steel details (pieces, bar length, calculated or typed weight and the rebar calculator) appear as extra lines inside Quantity for steel items; Our Driver / Supplier Delivering with driver and truck or supplier plate are inside the Delivery line; the Documents panel keeps its place; Same delivery note keeps listing the other items recorded together.<br><b>Questions for you:</b> which idea (A, B or C)? And should the same new design also be used for the Company Load correction (Load History), so both correction pages match? I would do the Supplier Load first and the other after.</div>
+</body></html>

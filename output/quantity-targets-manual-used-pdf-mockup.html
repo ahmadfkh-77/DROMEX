@@ -1,0 +1,126 @@
+<!doctype html><html><head><meta charset="utf-8"/><style>
+    *{box-sizing:border-box}
+    body{font-family:Arial,'Noto Naskh Arabic','Geeza Pro',sans-serif;color:#1F2933;font-size:9pt;line-height:1.35}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:.8mm solid #C84B31;padding-bottom:4mm;margin-bottom:3mm}
+    .logo{max-width:40mm;max-height:18mm;object-fit:contain;display:block;margin-bottom:1.5mm}
+    h1{font-size:20pt;color:#173F67;margin:0;text-align:right;font-weight:700}
+    .head-right{text-align:right}
+    .subtitle{color:#1F2933;font-size:11pt;font-weight:700;margin-top:1mm}
+    .when{color:#52606D;font-size:8.5pt;margin-top:1mm}
+    .meta{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .note-plain{color:#3E4C59;margin:0 0 4mm;font-size:8.5pt}
+    .contact{font-size:8pt;color:#52606D;margin-top:.5mm;overflow-wrap:anywhere}
+    .tiles{display:flex;border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .tile{flex:1;padding:2.8mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .tile:last-child{border-right:none}
+    .tile b{display:block;font-size:14pt;color:#173F67;margin-top:.5mm;font-variant-numeric:tabular-nums}
+    .figure-label{display:block;color:#52606D;font-size:6.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+    .contents{border:.35mm solid #9FB0C2;margin:0 0 5mm;break-inside:avoid;background:#FFFFFF}
+    .contents h3{margin:0;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .contents ol{list-style:none;margin:0;padding:0}
+    .contents li{display:flex;align-items:baseline;gap:3mm;padding:1.9mm 3.5mm;border-top:.2mm solid #D5DDE5}
+    .contents li:first-child{border-top:none}
+    .contents-index{flex:0 0 6mm;font-weight:700;color:#173F67}
+    .contents-name{flex:1;font-weight:700}
+    .contents-figures{text-align:right;color:#3E4C59}
+    .block{border:.35mm solid #9FB0C2;margin:0 0 6mm;background:#FFFFFF}
+    .block-bar{display:flex;align-items:baseline;gap:3mm;background:#173F67;color:#FFFFFF;padding:2.7mm 3.5mm;border-bottom:.8mm solid #C84B31;break-after:avoid;break-inside:avoid}
+    .block-index{flex:0 0 auto;font-weight:700;font-size:11pt}
+    .block-name{flex:1;font-size:11.5pt;font-weight:700}
+    .block-figures{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1mm 4mm;font-size:8.5pt;color:#DCE6F0}
+    .block-body{padding:3mm 3.5mm 4mm}
+    .table-block .block-body{padding:0}
+    .pill{display:inline-block;white-space:nowrap}
+    .contents .pill{margin-left:2mm}
+    .figures{display:flex;flex-wrap:wrap;border:.35mm solid #9FB0C2;margin:1mm 0 3mm;break-inside:avoid;break-after:avoid;width:fit-content;max-width:100%}
+    .figure{display:flex;align-items:stretch;border-right:.35mm solid #9FB0C2}
+    .figure:last-child{border-right:none}
+    .figure.side{flex-direction:column;justify-content:center;min-width:30mm;padding:2mm 3mm}
+    .figure-unit{display:flex;align-items:center;padding:2mm 3mm;border-right:.35mm solid #9FB0C2;font-weight:700;color:#173F67;font-size:10pt}
+    .figure-cell{padding:2mm 3mm;min-width:26mm;border-right:.35mm solid #9FB0C2}
+    .figure-cell:last-child{border-right:none}
+    .figure-cell b,.figure.side b{display:block;font-size:11.5pt;color:#173F67;font-variant-numeric:tabular-nums}
+    .spaced{margin-top:1.5mm}
+    .sub{font-size:8.5pt;color:#173F67;margin:4mm 0 1mm;text-transform:uppercase;letter-spacing:.5px;break-after:avoid}
+    .lead{margin:0 0 2mm;color:#3E4C59}
+    table{width:100%;border-collapse:collapse}
+    thead{display:table-header-group}
+    tr{break-inside:avoid}
+    th{text-align:left;color:#173F67;font-size:7.5pt;font-weight:700;border-bottom:.45mm solid #173F67;padding:1.5mm 1.6mm;vertical-align:bottom}
+    td{padding:1.7mm 1.6mm;border-bottom:.2mm solid #D5DDE5;vertical-align:top;overflow-wrap:anywhere}
+    tbody tr:nth-child(even) td{background:#F5F7FA}
+    tbody tr.group-row td{background:#EAF0F6;font-weight:700;color:#1F2933;padding-top:2mm}
+    tbody tr.total-row td{font-weight:700;color:#173F67;background:#F5F7FA;border-top:.45mm solid #173F67;border-bottom:none}
+    tbody tr.sub-row td{background:#FFFFFF;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#173F67;border-top:.35mm solid #9FB0C2;padding-top:2mm}
+    tr.bar-row th{padding:0;border:none;font-weight:400;text-align:left}
+    td.indent{padding-left:5mm}
+    .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .nowrap{white-space:nowrap}
+    .wrap{white-space:normal}
+    .muted{color:#6B7681;font-size:7.5pt;font-weight:400}
+    .missing{color:#6B7681;font-style:italic;font-weight:400}
+    .empty{margin:0;color:#6B7681;font-style:italic}
+    .panel{border:.35mm solid #9FB0C2;margin:0 0 5mm;background:#FFFFFF}
+    .panel-head{display:flex;justify-content:space-between;gap:3mm;padding:2mm 3.5mm;font-size:8.5pt;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#173F67;background:#EAF0F6;border-bottom:.35mm solid #9FB0C2}
+    .panel-head span{font-weight:400;text-transform:none;letter-spacing:0;color:#3E4C59}
+    .keys{display:flex;flex-wrap:wrap}
+    .keys div{flex:1 1 30%;min-width:0;padding:2.4mm 3.5mm;border-right:.35mm solid #9FB0C2}
+    .keys div:last-child{border-right:none}
+    .keys b{display:block;font-size:9pt;color:#1F2933;overflow-wrap:anywhere}
+    .block-body .note{padding:2mm 3.5mm;margin:0}
+    .notes{color:#52606D;font-size:7.5pt;margin-top:5mm}
+    .notes h4{margin:0;color:#173F67;text-transform:uppercase;letter-spacing:.5px;font-size:7.5pt}
+    .notes ol{margin:1mm 0 0;padding-left:4mm}
+    .notes li{margin:.4mm 0}
+    @page{size:A4 landscape;margin:12mm 11mm 16mm;@bottom-left{content:"DROMEX Asphalt Co. · Contract Quantities and Savings · Ain Qana – Jbaa";font-size:7.5pt;color:#5A6570}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:7.5pt;color:#5A6570}}
+    .tiles.flat{margin:0;border:none}
+    table.cq{table-layout:auto}table.cq.small{table-layout:fixed}
+    table.cq th,table.cq td{border-right:.2mm solid #D5DDE5}
+    table.cq th:last-child,table.cq td:last-child{border-right:none}
+    table.cq .g{border-left:.5mm solid #173F67}
+    table.cq tr.grp th{background:#EAF0F6;text-align:center;font-size:6.8pt;letter-spacing:.7px;text-transform:uppercase;border-bottom:.2mm solid #9FB0C2}
+    td.status{font-weight:700}td.status.over{color:#A61B12}td.status.done{color:#2F6B3A}
+  
+    .tag{display:inline-block;font-size:6.3pt;font-weight:700;letter-spacing:.6px;color:#fff;padding:.3mm 1.6mm;margin-left:1.5mm;vertical-align:1px;border-radius:.8mm}
+    .t-a{background:#2F6B3A}.t-l{background:#B7791F}.t-m{background:#D9571F}
+    .dash{color:#6B7681}.neg{color:#A61B12}
+    .page{margin-bottom:10mm;border-bottom:1px dashed #999;padding-bottom:6mm}
+    .pgcap{font:700 8pt Arial;color:#fff;background:#444;padding:1mm 3mm;display:inline-block;margin:0 0 3mm}
+    .legend{border:.35mm solid #9FB0C2;padding:2mm 3.5mm;font-size:7.5pt;color:#3E4C59;margin-top:3mm}
+</style></head><body style="width:275mm;margin:4mm;background:#fff;zoom:.6">
+<div class="page"><span class="pgcap">PDF 1 · Quantity Targets report, page 1 (With prices)</span>
+<div class="head"><div><b>DROMEX Asphalt Co.</b><div class="contact">Jbaa, Nabatieh · +961 70 123 456 · info@dromex.example</div></div><div class="head-right"><h1>Quantity Targets and Savings</h1><div class="subtitle">Project: Ain Qana – Jbaa</div><div class="when">As of 21 Nov 2026, 13:00 · With prices</div></div></div>
+<section class="block"><div class="block-bar"><span class="block-index">1</span><span class="block-name">Project summary</span></div><div class="block-body"><div class="tiles flat"><div class="tile"><span class="figure-label">Quantity used (weighted by value)</span><b>61.4%</b></div><div class="tile"><span class="figure-label">Targets complete</span><b>0 of 3</b></div><div class="tile"><span class="figure-label">Tracked automatically</span><b>1</b></div><div class="tile"><span class="figure-label">Tracked by site entries</span><b>2</b></div></div></div></section>
+<section class="block table-block"><div class="block-bar"><span class="block-index">2</span><span class="block-name">Targets</span></div><div class="block-body"><p class="note-plain" style="padding:2mm 3.5mm 0;margin:0 0 2mm"><b>Site entries</b> track LINKED MANUAL and MANUAL targets. AUTOMATIC targets are calculated from loads.</p><table class="cq"><thead><tr class="grp"><th colspan="2">Target</th><th class="g">Target</th><th class="g" colspan="4">Use</th><th class="g" colspan="3">Balance</th><th class="g" colspan="2">Saving</th></tr>
+<tr><th>Target · how tracked</th><th>Unit</th><th class="num g">Target</th><th class="num g">From loads</th><th class="num">Site entries</th><th class="num">Adjust.</th><th class="num">Used</th><th class="num g">Remaining</th><th class="num">% used</th><th>Status</th><th class="num g">Leftover</th><th class="num">Saving</th></tr></thead><tbody>
+<tr><td><b>Base course</b><span class="tag t-a">AUTOMATIC</span><br><span class="muted">Crushed base 0/40 — counted from linked loads</span></td><td>m³</td><td class="num g">2,000</td><td class="num g">1,243</td><td class="num dash">—</td><td class="num">−3</td><td class="num"><b>1,240</b></td><td class="num g">760</td><td class="num">62.0%</td><td class="status">In progress</td><td class="num g">760</td><td class="num">$22,800.00 *</td></tr>
+<tr><td><b>Curb installed</b><span class="tag t-l">LINKED MANUAL</span><br><span class="muted">Site entries · Concrete C25 linked<br>Delivered in <b>m³</b> · Used in <b>m</b> (not converted)</span></td><td>m</td><td class="num g">1,200</td><td class="num g" style="color:#6B7681">340 m³<br><span class="muted">Concrete C25</span></td><td class="num">1,116</td><td class="num">0</td><td class="num"><b>1,116</b></td><td class="num g">84</td><td class="num">93.0%</td><td class="status">In progress</td><td class="num g">84</td><td class="num">$1,554.00 *</td></tr>
+<tr><td><b>Site clearance</b><span class="tag t-m">MANUAL</span><br><span class="muted">Site entries · no material linked</span></td><td>m²</td><td class="num g">8,000</td><td class="num g dash">—</td><td class="num">2,800</td><td class="num">0</td><td class="num"><b>2,800</b></td><td class="num g">5,200</td><td class="num">35.0%</td><td class="status">In progress</td><td class="num g">5,200</td><td class="num">$7,800.00 *</td></tr>
+</tbody></table></div></section>
+<div class="notes">* Estimate while in progress.</div></div>
+
+<div class="page"><span class="pgcap">PDF 1 · page 2 — new section: Entries logged by hand</span>
+<div class="head"><div><b>DROMEX Asphalt Co.</b><div class="contact">Jbaa, Nabatieh · +961 70 123 456 · info@dromex.example</div></div><div class="head-right"><h1>Quantity Targets and Savings</h1><div class="subtitle">Project: Ain Qana – Jbaa</div><div class="when">As of 21 Nov 2026, 13:00 · With prices</div></div></div>
+<section class="block table-block"><div class="block-bar"><span class="block-index">3</span><span class="block-name">Site entries</span><span class="block-figures">Only LINKED MANUAL and MANUAL targets</span></div><div class="block-body"><table class="cq"><thead><tr><th>Date</th><th>Target</th><th class="num">Amount</th><th>Unit</th><th class="num">Used after</th><th>Note / reason</th></tr></thead><tbody>
+<tr class="group-row"><td colspan="6">Curb installed · LINKED MANUAL · 14 entries · total 1,116 m</td></tr>
+<tr><td class="nowrap">20 Nov 2026</td><td>Curb installed</td><td class="num">+120</td><td>m</td><td class="num">1,116</td><td>Block 4 east</td></tr>
+<tr><td class="nowrap">19 Nov 2026</td><td>Curb installed</td><td class="num">+96</td><td>m</td><td class="num">996</td><td>Block 4 west</td></tr>
+<tr><td class="nowrap">18 Nov 2026</td><td>Curb installed</td><td class="num neg">−10</td><td>m</td><td class="num">900</td><td>Correction: counted twice</td></tr>
+<tr><td class="nowrap">17 Nov 2026</td><td>Curb installed</td><td class="num">+110</td><td>m</td><td class="num">910</td><td></td></tr>
+<tr><td class="nowrap">16 Nov 2026</td><td>Curb installed</td><td class="num">+105</td><td>m</td><td class="num">800</td><td>Block 3</td></tr>
+<tr class="group-row"><td colspan="6">Site clearance · MANUAL · 6 entries · total 2,800 m²</td></tr>
+<tr><td class="nowrap">19 Nov 2026</td><td>Site clearance</td><td class="num">+600</td><td>m²</td><td class="num">2,800</td><td>North strip</td></tr>
+<tr><td class="nowrap">15 Nov 2026</td><td>Site clearance</td><td class="num">+700</td><td>m²</td><td class="num">2,200</td><td></td></tr>
+<tr class="total-row"><td colspan="2">Total site entries</td><td class="num" colspan="4">Curb 1,116 m · Site clearance 2,800 m²</td></tr>
+</tbody></table></div></section></div>
+
+<div class="page"><span class="pgcap">PDF 2 · Daily Report / Company Daily Report — Quantity Targets section (badge added, same figures)</span>
+<div class="head"><div><b>DROMEX Asphalt Co.</b><div class="contact">Jbaa, Nabatieh · +961 70 123 456 · info@dromex.example</div></div><div class="head-right"><h1>Daily Report</h1><div class="subtitle">Project: Ain Qana – Jbaa</div><div class="when">Work date 20 Nov 2026</div></div></div>
+<section class="block table-block"><div class="block-bar"><span class="block-index">6</span><span class="block-name">Quantity Targets</span></div><div class="block-body"><table class="cq"><thead><tr><th>Target</th><th>Unit</th><th class="num">Target</th><th class="num">Used before</th><th class="num">Used today</th><th class="num">Total used</th><th class="num">Left</th><th class="num">% complete</th></tr></thead><tbody>
+<tr><td><b>Base course</b><span class="tag t-a">AUTOMATIC</span></td><td>m³</td><td class="num">2,000</td><td class="num">1,180</td><td class="num">60</td><td class="num"><b>1,240</b></td><td class="num">760</td><td class="num">62.0%</td></tr>
+<tr><td><b>Curb installed</b><span class="tag t-l">LINKED MANUAL</span></td><td>m</td><td class="num">1,200</td><td class="num">996</td><td class="num">120</td><td class="num"><b>1,116</b></td><td class="num">84</td><td class="num">93.0% (90% warning)</td></tr>
+<tr><td><b>Site clearance</b><span class="tag t-m">MANUAL</span></td><td>m²</td><td class="num">8,000</td><td class="num">2,800</td><td class="num dash">0</td><td class="num"><b>2,800</b></td><td class="num">5,200</td><td class="num">35.0%</td></tr>
+<tr class="total-row"><td colspan="7">Whole project</td><td class="num">61.4%</td></tr>
+</tbody></table></div></section>
+<div class="legend">Manual entries count on the date of the entry, so "Used today" and "Used before" follow the entry date, not the day it was typed. The Project Totals PDF and the Completed Project Report show the same badge beside each target and the same figures.</div></div>
+</body></html>

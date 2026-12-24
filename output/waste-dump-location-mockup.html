@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waste dump: choose a location - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--cream:#FFF8ED;--bg:#F5F2EC;--line:#DDD7CC;--muted:#65717D;--green:#287A55;--greenbg:#E6F3EC;--amber:#9A6512;--amberbg:#FFF4DC;--teal:#1F6F78;--tealbg:#E3F1F2}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.top{max-width:1300px;margin:0 auto;padding:24px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted);max-width:980px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px inherit;font-family:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:1300px;margin:0 auto;padding:16px;display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+.cap{width:390px;max-width:100%;margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.phone{width:390px;max-width:100%;background:var(--bg);border-radius:30px;border:8px solid #1b1b1f;padding:14px 12px 22px;box-shadow:0 14px 34px rgba(20,38,58,.25)}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}.ptitle{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 3px}.field{border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;background:#fff;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}.field.hot{border:2px solid var(--orange)}.field.empty{color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.muted{color:var(--muted);font-size:12px}
+.btn{display:block;text-align:center;background:var(--orange);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:13px;margin-top:10px}.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #C7D3E2;background:#EEF2F7;color:var(--navy);white-space:nowrap}.chip.site{background:var(--tealbg);border-color:#9CCDD2;color:var(--teal)}.chip.g{background:var(--greenbg);border-color:#9fd2b3;color:var(--green)}.chip.a{background:var(--amberbg);border-color:#E8CB8A;color:var(--amber)}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:10px}.sheet .search{padding:10px 12px;border-bottom:1px solid var(--line);color:var(--muted)}.sec{background:#F7F5F0;padding:6px 12px;font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--muted)}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;border-top:1px solid var(--line);min-height:52px}.opt b{color:var(--navy)}.opt.sel{background:var(--cream);box-shadow:inset 3px 0 0 var(--orange)}.opt.dim{opacity:.55}
+.hero{background:var(--navy);color:var(--cream);border-radius:16px;padding:14px 16px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:center}.hero small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#D5E4EF;font-weight:700}.hero b{font-size:20px}.circle{width:56px;height:56px;border-radius:50%;background:var(--orange);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900}
+.counter{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}.plus{background:var(--orange);color:#fff;font-weight:900;border-radius:14px;min-width:64px;min-height:52px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.metrics{display:flex;gap:8px}.metric{flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}.metric b{display:block;font-size:22px;color:var(--navy)}
+.hist{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.note{width:390px;max-width:100%;font-size:13px;background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:12px 14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
+.warn{background:var(--amberbg);border:1px solid #E8CB8A;color:var(--amber);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:8px}
+</style></head><body>
+<div class="top"><h1>Waste dump: choose a location</h1>
+<p>Waste Dump Tracking asks for a Location instead of a Project. A location is either a project or a company site, in one searchable list. Names and numbers are examples only.</p>
+<div class="tabs" role="group" aria-label="Screens">
+<button aria-pressed="true" data-t="w1">1 Pick the location</button>
+<button aria-pressed="false" data-t="w2">2 Counting at a site</button>
+<button aria-pressed="false" data-t="w3">3 History</button>
+<button aria-pressed="false" data-t="w4">4 Site summary</button></div></div>
+
+<div class="stage" id="w1">
+<div><div class="cap">Before choosing</div><div class="phone"><div class="eyebrow">Operations</div><div class="ptitle">Waste Dump Tracking</div>
+<div class="card"><span class="lbl" style="margin-top:0">Location *</span><div class="field empty hot">Select a project or company site <span>▾</span></div>
+<div class="muted" style="margin-top:6px">Choose where the waste came from, then the work date, then tap +1 for each truck load.</div>
+<span class="lbl">Work date</span><div class="field">16 Oct 2026</div></div></div></div>
+<div><div class="cap">The list, one search for both</div><div class="phone"><div class="eyebrow">Operations</div><div class="ptitle">Location</div>
+<div class="sheet"><div class="search">Search projects and sites…</div>
+<div class="sec">PROJECTS</div>
+<div class="opt"><div><b>Hassan Villa</b><div class="muted">Beirut</div></div><span class="chip g">Active</span></div>
+<div class="opt"><div><b>Marina Road</b><div class="muted">Jbeil</div></div><span class="chip g">Active</span></div>
+<div class="opt dim"><div><b>Old Bridge</b><div class="muted">Saida · completed</div></div><span class="chip">Completed</span></div>
+<div class="sec">COMPANY SITES</div>
+<div class="opt sel"><div><b>Main plant</b><div class="muted">Saida</div></div><span class="chip site">Company site</span></div>
+<div class="opt"><div><b>Yard B</b><div class="muted">Tyre</div></div><span class="chip site">Company site</span></div>
+<div class="opt"><div><b>+ Manage company sites</b><div class="muted">Add or rename a site</div></div></div></div></div></div>
+<div class="note"><b>Step 1</b><ul><li>One list with two groups, Projects and Company sites. Typing searches both.</li><li>It is the same company sites list the Fuel and Supplier Loads screens already use, so nothing is entered twice.</li><li>Completed projects stay visible but dimmed, as today: you can read their history but not add dumps.</li></ul></div></div>
+
+<div class="stage" id="w2" hidden>
+<div><div class="cap">A company site, today</div><div class="phone"><div class="eyebrow">Operations</div><div class="ptitle">Waste Dump Tracking</div>
+<div class="card"><span class="lbl" style="margin-top:0">Location *</span><div class="field hot"><span>Main plant <span class="chip site">Company site</span></span><span>▾</span></div><span class="lbl">Work date</span><div class="field">16 Oct 2026</div></div>
+<div class="hero"><div><small>Today's waste movement</small><b>Main plant</b><small>2 driver counters ready</small></div><div class="circle">9</div></div>
+<div class="counter"><div><b>Omar · Mixer 3</b><div class="muted">Concrete waste · Dump area A</div><div class="muted">5 today</div></div><div class="plus">+1</div></div>
+<div class="counter"><div><b>Ali · Tipper 7</b><div class="muted">Soil · Dump area B</div><div class="muted">4 today</div></div><div class="plus">+1</div></div>
+<div class="btn alt">+ Add driver</div>
+<div class="metrics" style="margin-top:10px"><div class="metric"><b>9</b><span class="muted">Today</span></div><div class="metric"><b>63</b><span class="muted">Site total</span></div></div></div></div>
+<div><div class="cap">A project, as today</div><div class="phone"><div class="eyebrow">Operations</div><div class="ptitle">Waste Dump Tracking</div>
+<div class="card"><span class="lbl" style="margin-top:0">Location *</span><div class="field hot"><span>Hassan Villa <span class="chip g">Project</span></span><span>▾</span></div><span class="lbl">Work date</span><div class="field">16 Oct 2026</div></div>
+<div class="hero"><div><small>Today's waste movement</small><b>Hassan Villa</b><small>1 driver counter ready</small></div><div class="circle">3</div></div>
+<div class="counter"><div><b>Omar · Mixer 3</b><div class="muted">Concrete waste · Dump area A</div><div class="muted">3 today</div></div><div class="plus">+1</div></div>
+<div class="muted" style="margin-top:8px">These 3 dumps also appear in the Hassan Villa Daily Report for 16 Oct.</div></div></div>
+<div class="note"><b>Step 2</b><ul><li>Counting works the same for a project or a site: one counter per driver and truck, each +1 saves a timestamped record.</li><li>Counters belong to the location they were created for.</li><li>The location is saved on every dump, so history never changes if a site is renamed later.</li></ul></div></div>
+
+<div class="stage" id="w3" hidden>
+<div><div class="cap">Waste Dump History</div><div class="phone"><div class="eyebrow">Operations</div><div class="ptitle">Waste Dump History</div>
+<div class="card"><span class="lbl" style="margin-top:0">Location</span><div class="field"><span>All locations</span><span>▾</span></div>
+<span class="lbl">From</span><div class="field">10 Oct 2026</div><span class="lbl">To</span><div class="field">16 Oct 2026</div></div>
+<div class="card"><h3>Thu 16 Oct 2026</h3>
+<div class="hist"><div><b>Main plant</b> <span class="chip site">Site</span><div class="muted">Omar · Mixer 3 · Concrete waste</div></div><b>5</b></div>
+<div class="hist"><div><b>Main plant</b> <span class="chip site">Site</span><div class="muted">Ali · Tipper 7 · Soil</div></div><b>4</b></div>
+<div class="hist"><div><b>Hassan Villa</b> <span class="chip g">Project</span><div class="muted">Omar · Mixer 3 · Concrete waste</div></div><b>3</b></div></div>
+<div class="btn alt">Export PDF</div></div></div>
+<div class="note"><b>Step 3</b><ul><li>The history filter becomes Location and lists projects and sites together.</li><li>Each row carries a small Project or Site label.</li><li>The PDF groups by day and location, and names the site or the project in its heading.</li><li>Old dumps all keep their project. Nothing is moved.</li></ul></div></div>
+
+<div class="stage" id="w4" hidden>
+<div><div class="cap">Summary for a site</div><div class="phone"><div class="eyebrow">Operations</div><div class="ptitle">Main plant: waste summary</div>
+<div class="card"><div class="row"><span>Period</span><b>1 Sep to 16 Oct 2026</b></div><div class="row"><span>Total dumps</span><b>63</b></div><div class="row"><span>Days with dumps</span><b>9</b></div></div>
+<div class="card"><h3>By material</h3><div class="row"><span>Concrete waste</span><b>38</b></div><div class="row"><span>Soil</span><b>25</b></div></div>
+<div class="card"><h3>By driver</h3><div class="row"><span>Omar · Mixer 3</span><b>38</b></div><div class="row"><span>Ali · Tipper 7</span><b>25</b></div></div></div></div>
+<div class="note"><b>Step 4</b><ul><li>A project keeps its "Completed project summary". A site has no completion, so it shows a running summary for the dates you pick.</li><li>A site is never "completed". It can be made inactive, and then it can no longer take new dumps, but its history stays.</li></ul>
+<div class="warn">Open question: should dumps counted at a company site appear in any Daily Report? My suggestion: no, because Daily Reports belong to projects.</div></div></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.querySelectorAll('.stage').forEach(function(s){s.hidden=s.id!==b.dataset.t})})});
+</script></body></html>

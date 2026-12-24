@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Customer page mockup</title><style>
+*{box-sizing:border-box}body{font-family:Arial,'Noto Naskh Arabic',sans-serif;background:#ECE7DD;color:#17212B;margin:0;padding:24px}
+h1{font-size:18px;color:#173F67;margin:0 0 4px}p.note{color:#5A6570;margin:0 0 16px;max-width:980px;font-size:13px}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}.cap{font-size:11px;font-weight:700;color:#C84B31;margin:0 0 6px;text-transform:uppercase;letter-spacing:.4px}
+.phone{width:360px;background:#F7F4EE;border:8px solid #17212B;border-radius:28px;padding:14px 12px 18px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:13px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.back{width:30px;height:30px;border-radius:15px;background:#fff;border:1px solid #D9D2C3;display:flex;align-items:center;justify-content:center}
+.top h2{margin:0;font-size:17px;color:#173F67;flex:1}.sub{color:#5A6570;font-size:12px;margin:0 0 10px}
+.filter{background:#fff;border:1px solid #D9D2C3;border-radius:14px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.filter .cp{font-size:10px;font-weight:700;color:#5A6570;text-transform:uppercase}.filter b{display:block;font-size:13px;color:#17212B}.chev{color:#C84B31;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}.chip{background:#EEF3F8;color:#173F67;border-radius:12px;padding:3px 10px;font-size:11.5px;font-weight:700}
+.sec{font-size:12px;font-weight:700;color:#173F67;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.3px}
+.card{background:#fff;border:1px solid #D9D2C3;border-radius:16px;margin-bottom:10px;overflow:hidden}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}.ch b{font-size:14px}.pm{width:28px;height:28px;border-radius:14px;background:#C84B31;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.fig{display:flex;gap:8px;padding:0 12px 10px;flex-wrap:wrap}.fc{background:#EEF3F8;border-radius:10px;padding:6px 10px;min-width:100px}.fc span{display:block;font-size:9.5px;font-weight:700;color:#173F67;text-transform:uppercase}.fc b{font-size:15px}
+.src{border-top:1px solid #EEE8DC;padding:8px 12px;display:flex;justify-content:space-between;font-size:12px}.src span{color:#5A6570}
+.load{background:#fff;border:1px solid #D9D2C3;border-radius:14px;padding:10px 12px;margin-bottom:8px}.lh{display:flex;justify-content:space-between;align-items:baseline}
+.ln{font-weight:700;color:#173F67;font-size:14px}.lg{font-style:italic;color:#5A6570;font-weight:400;font-size:12px}.ok{color:#2F6B3A;font-weight:700;font-size:11px}
+.mut{color:#5A6570;font-size:11.5px}.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:3px}.kv span:first-child{color:#5A6570}.kv b{text-align:right}
+.btn{background:#C84B31;color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:700;margin-top:6px}.quiet{border:1px solid #173F67;color:#173F67;border-radius:12px;padding:9px;text-align:center;font-weight:700;margin-top:6px;background:#fff}
+.sheet{background:#fff;border:1px solid #D9D2C3;border-radius:16px;padding:12px;margin:0}.sheet h3{margin:0 0 8px;color:#173F67;font-size:15px}
+.fld{border:1px solid #D9D2C3;border-radius:10px;padding:8px 10px;margin-bottom:8px}.fld span{display:block;font-size:10px;font-weight:700;color:#5A6570;text-transform:uppercase}.fld b{font-size:13px}
+</style></head><body>
+<h1>(b) Customer page: what was delivered to this customer (mockup, not the app)</h1>
+<p class="note">Opened from Customers, then one customer. Sample data. Delivered is grouped by material with a total per unit (m³ and t are never added). Below it, the history of delivered loads. <b>Covering</b> filter at the top (closed by default) holds the date range and project. Tap <b>+</b> on a material to see its projects, then its loads, the same drill-down as Totals. Cancelled loads stay out, as for the PDF. Load numbers use the dash format.</p>
+<div class="row">
+
+<div><div class="cap">1 · Customer page</div>
+<div class="phone">
+<div class="top"><div class="back">‹</div><h2>Al Amal Contracting</h2></div><div class="sub">Customer · 3 projects · Beirut</div>
+<div class="filter"><div><span class="cp">Covering</span><b>1 Sep 2026 – 5 Oct 2026</b></div><span class="chev">Filters ▾</span></div>
+<div class="sec">Delivered to this customer</div>
+<div class="card"><div class="ch"><b>Asphalt, Base Course</b><div class="pm">+</div></div><div class="fig"><div class="fc"><span>Delivered</span><b>54.500 t</b></div><div class="fc" style="background:#fff;border:1px solid #E3DBCD"><span>Loads</span><b>3</b></div></div></div>
+<div class="card"><div class="ch"><b>Asphalt, Binder</b><div class="pm">+</div></div><div class="fig"><div class="fc"><span>Delivered</span><b>20.000 t</b></div><div class="fc" style="background:#fff;border:1px solid #E3DBCD"><span>Loads</span><b>1</b></div></div></div>
+<div class="card"><div class="ch"><b>Sand</b><div class="pm">+</div></div><div class="fig"><div class="fc"><span>Delivered</span><b>12.000 m³</b></div><div class="fc" style="background:#fff;border:1px solid #E3DBCD"><span>Loads</span><b>1</b></div></div></div>
+<div class="sec">History of delivered loads · 5</div>
+<div class="load"><div class="lh"><span class="ln">AGG-00003</span><span class="ok">Active</span></div><div class="mut">20261005-A-00125 · 5 Oct 2026 · 11:40</div>
+<div class="kv"><span>Material</span><b>Sand · 12.000 m³</b></div><div class="kv"><span>Project</span><b>Retaining Wall B</b></div><div class="kv"><span>Destination</span><b>Zahle, km 3</b></div></div>
+<div class="load"><div class="lh"><span class="ln">ASP-00002</span><span class="ok">Active</span></div><div class="mut">20261005-A-00124 · 5 Oct 2026 · 10:15</div>
+<div class="kv"><span>Material</span><b>Asphalt, Base Course · 18.000 t</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b>Not recorded</b></div></div>
+<div class="load"><div class="lh"><span class="lg">Legacy load - no generated load number</span><span class="ok">Active</span></div><div class="mut">20260612-A-00041 · 12 Jun 2026 · 14:20</div>
+<div class="kv"><span>Material</span><b>Asphalt, Binder · 20.000 t</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Destination</span><b>Zahle, km 8</b></div></div>
+<div class="quiet">Export PDF</div>
+</div></div>
+
+<div><div class="cap">2 · Material opened (+): its projects, then its loads</div>
+<div class="phone">
+<div class="top"><div class="back">‹</div><h2>Asphalt, Base Course</h2></div><div class="sub">Al Amal Contracting · 1 Sep – 5 Oct 2026</div>
+<div class="card"><div class="fig" style="padding-top:10px"><div class="fc"><span>Delivered</span><b>54.500 t</b></div></div>
+<div class="src"><b>Highway Link</b><span>36.500 t · 2 loads</span></div><div class="src"><b>Retaining Wall B</b><span>18.000 t · 1 load</span></div></div>
+<div class="sec">Highway Link · loads</div>
+<div class="load"><div class="lh"><span class="ln">ASP-00001</span><span class="ok">Active</span></div><div class="mut">20261005-A-00123 · 5 Oct 2026 · 09:05</div>
+<div class="kv"><span>Quantity</span><b>18.500 t</b></div><div class="kv"><span>Destination</span><b>Zahle, km 12</b></div></div>
+<div class="load"><div class="lh"><span class="ln">ASP-00002</span><span class="ok">Active</span></div><div class="mut">20261005-A-00124 · 5 Oct 2026 · 10:15</div>
+<div class="kv"><span>Quantity</span><b>18.000 t</b></div><div class="kv"><span>Destination</span><b>Not recorded</b></div></div>
+<div class="mut" style="margin-top:6px">Tap a load to open its original record, Back returns here.</div>
+</div></div>
+
+<div><div class="cap">3 · Filters sheet open</div>
+<div class="phone">
+<div class="top"><div class="back">‹</div><h2>Al Amal Contracting</h2></div>
+<div class="sheet"><h3>Filters</h3>
+<div class="fld"><span>From</span><b>1 Sep 2026</b></div><div class="fld"><span>To</span><b>5 Oct 2026</b></div>
+<div class="fld"><span>Project</span><b>All projects ▾</b><div class="mut">Highway Link · Retaining Wall B · Parking Lot C</div></div>
+<div class="fld"><span>Material</span><b>All materials ▾</b></div>
+<div class="btn">Apply</div><div class="quiet">Clear filters</div></div>
+</div><p class="note" style="margin-top:10px;max-width:360px"><b>My suggestions to add (say yes or no):</b> a <b>Share / Export PDF</b> button for this customer, and a <b>Delivered vs paid</b> line pointing to the existing Payments &amp; Balances statement. Not in the mockup until you approve.</p></div>
+</div></body></html>

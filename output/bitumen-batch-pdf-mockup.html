@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bitumen Batch Report PDF - mockup</title>
+<style>
+:root{--orange:#C84B31;--navy:#173F67;--ink:#17212B;--muted:#5A6570}
+*{box-sizing:border-box}body{margin:0;background:#E9E4DA;color:var(--ink);font-family:Arial,'Noto Naskh Arabic',sans-serif;font-size:14px}
+.top{max-width:900px;margin:0 auto;padding:22px 16px 8px}.top h1{margin:0 0 4px;font-size:22px;color:var(--navy)}.top p{margin:0 0 6px;color:var(--muted)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.tabs button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px Arial;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.stage{max-width:900px;margin:0 auto;padding:12px 16px 30px}[hidden]{display:none!important}
+.pg{width:794px;max-width:100%;min-height:1000px;background:#fff;box-shadow:0 10px 26px rgba(20,38,58,.2);padding:34px 38px 24px;font-size:11px;line-height:1.35;position:relative;margin:0 auto}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:2px solid var(--orange);padding-bottom:12px;margin-bottom:10px}
+.brand{font-size:15px;font-weight:700;color:var(--navy)}.contact{font-size:10.5px;color:#444;margin-top:2px}.pg h1{font-size:22px;color:var(--navy);margin:0;text-align:right}.when{color:var(--muted);font-size:11px;text-align:right;margin-top:3px}
+.summary{display:flex;gap:7px;margin:0 0 10px}.summary div{flex:1;min-width:0;border:1px solid #E3DBCD;border-radius:6px;background:#FBF9F4;padding:6px 9px}.summary .label{display:block;color:var(--muted);font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}.summary b{font-size:12px}
+.band{background:var(--navy);color:#FFF8ED;font-weight:700;letter-spacing:.6px;padding:5px 10px;margin:12px 0 6px;border-radius:5px;font-size:11px}
+.figs{display:flex;gap:7px}.figs div{flex:1;border:1px solid #CFC5B3;border-radius:6px;padding:8px 10px;text-align:right}.figs .label{display:block;font-size:8.5px;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left}.figs b{font-size:17px;font-variant-numeric:tabular-nums}.figs small{display:block;color:var(--muted);font-size:10px}.figs .strong{background:#FBE9E4;border-color:#E9B7A9}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th{text-align:left;color:var(--navy);font-size:9.5px;border-bottom:1.5px solid var(--navy);padding:4px 5px}td{padding:5px;border-bottom:1px solid #EAE3D7;vertical-align:top}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th.num{text-align:right}
+tr.tot td{font-weight:700;color:var(--navy);border-top:1.5px solid var(--navy);border-bottom:0}.muted{color:var(--muted);font-size:10px}.note{color:var(--muted);font-size:9.5px;margin-top:10px}
+.stamp{position:absolute;right:38px;top:110px;border:2px solid #B3261E;color:#B3261E;font-weight:700;letter-spacing:2px;padding:4px 12px;border-radius:5px;transform:rotate(-6deg);font-size:15px}
+.foot{position:absolute;left:38px;right:38px;bottom:16px;display:flex;justify-content:space-between;color:#5A6570;font-size:9px}
+.side{max-width:794px;margin:14px auto 0;background:#fff;border:1px solid #DDD7CC;border-radius:12px;padding:12px 16px}.side h3{margin:0 0 6px;color:var(--navy);font-size:14px}.side li{margin:4px 0}
+</style></head><body>
+<div class="top"><h1>Bitumen Batch Report PDF - mockup</h1><p>One A4 page for one batch, laid out like the Diesel Batch Report: company on the left, title on the right, the batch's facts, its figures in kg and tons, then the delivery detail and history. Example: BIT-2026-00002.</p>
+<div class="tabs" role="group"><button aria-pressed="true" data-t="a">1 Without prices</button><button aria-pressed="false" data-t="b">2 With prices</button><button aria-pressed="false" data-t="c">3 Cancelled batch</button><button aria-pressed="false" data-t="d">4 Phase C: with use</button></div></div>
+
+<div class="stage" data-g="a"><div class="pg">
+<div class="head"><div><div class="brand">DROMEX S.A.R.L.</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div><div><h1>Bitumen Batch Report</h1><div class="when">13 Oct 2026, 11:20</div></div></div>
+<div class="summary"><div><span class="label">Batch</span><b>BIT-2026-00002</b></div><div><span class="label">Supplier</span><b>Khayat Al Sabouri</b></div><div><span class="label">Grade</span><b>60/70</b></div><div><span class="label">Arrived</span><b>Tue 13 Oct 2026</b></div><div><span class="label">Status</span><b>Open · Waiting</b></div></div>
+<div class="band">BATCH FIGURES</div>
+<div class="figs"><div><span class="label">Delivered</span><b>8,000 kg</b><small>8.0 t</small></div><div><span class="label">Used</span><b>0 kg</b><small>0.0 t</small></div><div><span class="label">Adjustments</span><b>0 kg</b><small>0.0 t</small></div><div class="strong"><span class="label">Remaining</span><b>8,000 kg</b><small>8.0 t</small></div></div>
+<div class="band">DELIVERY DETAIL</div>
+<table><colgroup><col style="width:25%"/><col style="width:25%"/><col style="width:25%"/><col style="width:25%"/></colgroup><thead><tr><th>Supplier</th><th>Invoice no.</th><th>Weighbridge ticket</th><th>Recorded</th></tr></thead><tbody><tr><td>Khayat Al Sabouri</td><td>55912</td><td>T-8841</td><td>Tue 13 Oct 2026, 09:40</td></tr></tbody></table>
+<div class="band">HISTORY</div>
+<table><colgroup><col style="width:24%"/><col style="width:52%"/><col style="width:24%"/></colgroup><thead><tr><th>Date</th><th>Event</th><th class="num">Kg</th></tr></thead><tbody><tr><td>Tue 13 Oct 2026</td><td>Delivery received</td><td class="num">+8,000</td></tr><tr class="tot"><td colspan="2">Remaining</td><td class="num">8,000 kg</td></tr></tbody></table>
+<p class="note">All quantities are in kilograms; tons are shown for reference. Prices are not included in this report. This is a report of one bitumen batch, not an invoice or bill.</p>
+<div class="foot"><span>DROMEX S.A.R.L. · Bitumen Batch Report · BIT-2026-00002</span><span>Page 1 of 1</span></div></div></div>
+
+<div class="stage" data-g="b" hidden><div class="pg">
+<div class="head"><div><div class="brand">DROMEX S.A.R.L.</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div><div><h1>Bitumen Batch Report</h1><div class="when">13 Oct 2026, 11:20 · with prices</div></div></div>
+<div class="summary"><div><span class="label">Batch</span><b>BIT-2026-00002</b></div><div><span class="label">Supplier</span><b>Khayat Al Sabouri</b></div><div><span class="label">Grade</span><b>60/70</b></div><div><span class="label">Arrived</span><b>Tue 13 Oct 2026</b></div><div><span class="label">Status</span><b>Open · Waiting</b></div></div>
+<div class="band">BATCH FIGURES</div>
+<div class="figs"><div><span class="label">Delivered</span><b>8,000 kg</b><small>8.0 t</small></div><div><span class="label">Used</span><b>0 kg</b><small>0.0 t</small></div><div><span class="label">Adjustments</span><b>0 kg</b><small>0.0 t</small></div><div class="strong"><span class="label">Remaining</span><b>8,000 kg</b><small>8.0 t</small></div></div>
+<div class="band">DELIVERY DETAIL</div>
+<table><colgroup><col style="width:25%"/><col style="width:25%"/><col style="width:25%"/><col style="width:25%"/></colgroup><thead><tr><th>Supplier</th><th>Invoice no.</th><th>Weighbridge ticket</th><th>Recorded</th></tr></thead><tbody><tr><td>Khayat Al Sabouri</td><td>55912</td><td>T-8841</td><td>Tue 13 Oct 2026, 09:40</td></tr></tbody></table>
+<div class="band">PRICE</div>
+<table><colgroup><col style="width:34%"/><col style="width:22%"/><col style="width:22%"/><col style="width:22%"/></colgroup><thead><tr><th>Price basis</th><th class="num">Price</th><th class="num">Per kg</th><th class="num">Per ton</th></tr></thead><tbody><tr><td>Per ton</td><td class="num">$610.00 / t</td><td class="num">$0.61</td><td class="num">$610.00</td></tr></tbody></table>
+<table style="margin-top:8px"><colgroup><col style="width:78%"/><col style="width:22%"/></colgroup><tbody><tr><td>Subtotal (8.0 t × $610.00)</td><td class="num">$4,880.00</td></tr><tr><td>VAT</td><td class="num">None applied</td></tr><tr class="tot"><td>Total</td><td class="num">$4,880.00</td></tr></tbody></table>
+<div class="band">HISTORY</div>
+<table><colgroup><col style="width:24%"/><col style="width:52%"/><col style="width:24%"/></colgroup><thead><tr><th>Date</th><th>Event</th><th class="num">Kg</th></tr></thead><tbody><tr><td>Tue 13 Oct 2026</td><td>Delivery received</td><td class="num">+8,000</td></tr><tr class="tot"><td colspan="2">Remaining</td><td class="num">8,000 kg</td></tr></tbody></table>
+<p class="note">An Unpriced batch says Unpriced here; a missing price is never shown as zero. This is a report of one bitumen batch, not an invoice or bill.</p>
+<div class="foot"><span>DROMEX S.A.R.L. · Bitumen Batch Report · BIT-2026-00002</span><span>Page 1 of 1</span></div></div></div>
+
+<div class="stage" data-g="c" hidden><div class="pg"><div class="stamp">CANCELLED</div>
+<div class="head"><div><div class="brand">DROMEX S.A.R.L.</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div><div><h1>Bitumen Batch Report</h1><div class="when">13 Oct 2026, 11:20</div></div></div>
+<div class="summary"><div><span class="label">Batch</span><b>BIT-2026-00003</b></div><div><span class="label">Supplier</span><b>Khayat Al Sabouri</b></div><div><span class="label">Grade</span><b>80/100</b></div><div><span class="label">Arrived</span><b>Mon 12 Oct 2026</b></div><div><span class="label">Status</span><b>Cancelled</b></div></div>
+<div class="band">WHY IT WAS CANCELLED</div>
+<table><colgroup><col style="width:24%"/><col style="width:76%"/></colgroup><tbody><tr><td><b>Cancelled</b></td><td>Tue 13 Oct 2026, 10:05</td></tr><tr><td><b>Reason</b></td><td>Entered twice by mistake; the first entry BIT-2026-00002 is correct.</td></tr></tbody></table>
+<div class="band">BATCH FIGURES</div>
+<div class="figs"><div><span class="label">Delivered</span><b>8,000 kg</b><small>not counted</small></div><div><span class="label">Used</span><b>0 kg</b></div><div><span class="label">Adjustments</span><b>0 kg</b></div><div><span class="label">Remaining</span><b>0 kg</b><small>cancelled</small></div></div>
+<div class="band">HISTORY</div>
+<table><colgroup><col style="width:24%"/><col style="width:52%"/><col style="width:24%"/></colgroup><thead><tr><th>Date</th><th>Event</th><th class="num">Kg</th></tr></thead><tbody><tr><td>Mon 12 Oct 2026</td><td>Delivery recorded</td><td class="num">+8,000</td></tr><tr><td>Tue 13 Oct 2026</td><td>Quantity corrected from 7,800 kg to 8,000 kg · reason: weighbridge ticket re-read</td><td class="num"></td></tr><tr><td>Tue 13 Oct 2026</td><td>Batch cancelled</td><td class="num">−8,000</td></tr></tbody></table>
+<p class="note">A cancelled batch stays on record and is never counted in any total.</p>
+<div class="foot"><span>DROMEX S.A.R.L. · Bitumen Batch Report · BIT-2026-00003</span><span>Page 1 of 1</span></div></div></div>
+
+<div class="stage" data-g="d" hidden><div class="pg">
+<div class="head"><div><div class="brand">DROMEX S.A.R.L.</div><div class="contact">Kfour-Nabatieh · +9613062293</div></div><div><h1>Bitumen Batch Report</h1><div class="when">Preview of Phase C · not built in this phase</div></div></div>
+<div class="summary"><div><span class="label">Batch</span><b>BIT-2026-00001</b></div><div><span class="label">Supplier</span><b>Khayat Al Sabouri</b></div><div><span class="label">Grade</span><b>60/70</b></div><div><span class="label">Arrived</span><b>Mon 12 Oct 2026</b></div><div><span class="label">Status</span><b>Open · In use</b></div></div>
+<div class="band">BATCH FIGURES (ESTIMATED USE)</div>
+<div class="figs"><div><span class="label">Delivered</span><b>20,000 kg</b><small>20.0 t</small></div><div><span class="label">Est. used</span><b>2,000 kg</b><small>from 2 asphalt loads</small></div><div><span class="label">Adjustments</span><b>−100 kg</b><small>dip on 15 Oct</small></div><div class="strong"><span class="label">Est. remaining</span><b>17,900 kg</b><small>17.9 t</small></div></div>
+<div class="band">USE FROM ASPHALT LOADS</div>
+<table><colgroup><col style="width:18%"/><col style="width:22%"/><col style="width:14%"/><col style="width:26%"/><col style="width:20%"/></colgroup><thead><tr><th>Date</th><th>Load</th><th class="num">Mix</th><th>Rule</th><th class="num">Bitumen</th></tr></thead><tbody>
+<tr><td>13 Oct 2026</td><td>ASP-00123<br><span class="muted">Asphalt Mix – Base</span></td><td class="num">40.0 t</td><td>50 kg per 1.6 t</td><td class="num">1,250 kg</td></tr>
+<tr><td>13 Oct 2026</td><td>ASP-00122<br><span class="muted">Asphalt Mix – Base</span></td><td class="num">24.0 t</td><td>50 kg per 1.6 t</td><td class="num">750 kg</td></tr>
+<tr class="tot"><td colspan="4">Estimated use</td><td class="num">2,000 kg</td></tr></tbody></table>
+<div class="band">ADJUSTMENTS</div>
+<table><colgroup><col style="width:18%"/><col style="width:52%"/><col style="width:30%"/></colgroup><thead><tr><th>Date</th><th>Reason</th><th class="num">Kg</th></tr></thead><tbody><tr><td>15 Oct 2026</td><td>Weighed the tank: 17,900 kg</td><td class="num">−100</td></tr></tbody></table>
+<p class="note">Use is an estimate from each load's quantity and the rule in force when the load was counted. Cancelled loads are reversed and not counted.</p>
+<div class="foot"><span>DROMEX S.A.R.L. · Bitumen Batch Report · BIT-2026-00001</span><span>Page 1 of 1</span></div></div></div>
+
+<div class="side"><h3>About this PDF</h3><ul>
+<li>It follows the other reports: company and contact on the left, title on the right, navy bands, widths that add up to 100%, page number in the footer.</li>
+<li>Choice at export, like diesel: <b>Without prices</b> (the default) or <b>With prices</b>.</li>
+<li>Kilograms are the main figure and tons are shown beside them. Kilograms, litres and tons are never added together.</li>
+<li>A cancelled batch can still be exported; it carries a CANCELLED mark, the reason, and its history.</li>
+<li>Tab 4 only previews the use section that arrives with the asphalt rule in the next phase.</li>
+<li>Also possible: a supplier or all-batches version, one block per batch. Tell me if you want it.</li>
+</ul></div>
+<script>document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.stage[data-g]').forEach(s=>s.hidden=s.dataset.g!==b.dataset.t);});</script>
+</body></html>

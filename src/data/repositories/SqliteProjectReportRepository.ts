@@ -1,6 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { projectScopeSql, type ProjectScope } from './projectPlace';
 
-import type { FuelType } from '../../domain/fuel';
+import type { ContractDayReport, ContractFinalReport } from '../../domain/contractQuantities';
+import type { WholeReport } from '../../domain/wholeContractReport';
+import { buildContractReport } from '../../domain/contractReport';
+import { SqliteWholeTargetRepository } from './SqliteWholeTargetRepository';
+import { fuelPriceFromStored, type FuelType } from '../../domain/fuel';
+import { SqliteContractQuantitiesRepository } from './SqliteContractQuantitiesRepository';
 import type { DailyProjectReport, DailyProjectReportDraft, DailyReportMaterial, LinkedFoundationActivity, LinkedFuelFill, LinkedProjectLoad, LinkedQuarryLoad, LinkedWallWork, LinkedWasteDump, ProjectCompletionLoad, ProjectCompletionWasteDump, ProjectReportSetup, ReportPresenceOption, WorkerSafetyEntry } from '../../domain/projectReports';
 import { validateDailyReport } from '../../domain/projectReports';
 import type { PersonRole } from '../../domain/people';
@@ -14,6 +20,7 @@ import { buildLiftReportGroup, liftHasActivityOn } from '../../domain/constructi
 import { SqliteConstructionLiftRepository } from './SqliteConstructionLiftRepository';
 import { SqliteWallRepository, wallConsumptionFromRow, type WallConsumptionRow } from './SqliteWallRepository';
 import type { ProjectReportRepository } from './ProjectReportRepository';
+import { projectNameSql, resolveRecordProject } from './projectPlace';
 
 type ReportRow = {
   id: string; project_id: string; work_date: string; work_description: string; workers_json: string;
@@ -107,7 +114,7 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     const [projects, items, units, company, people, trucks, machines, priorReports, agencies, customDirectories, supervisors] = await Promise.all([
       // LEFT JOIN, not filtered to active agencies: a project's own current assignment must stay
       // resolvable and visible even after that agency is later deactivated (DEC-417).
-      this.db.getAllAsync<{ id: string; name: string; customer_name: string; location: string; status: 'active' | 'completed';start_date:string|null;end_date:string|null;consulting_agency_id:string|null;agency_name_en:string|null;agency_name_ar:string|null;agency_is_active:number|null }>(`SELECT p.id, p.name, c.name customer_name, p.location, p.status,p.start_date,p.end_date, p.consulting_agency_id, ca.name_en agency_name_en, ca.name_ar agency_name_ar, ca.is_active agency_is_active FROM projects p JOIN customers c ON c.id = p.customer_id LEFT JOIN consulting_agencies ca ON ca.id = p.consulting_agency_id WHERE p.is_archived=0 ORDER BY p.status, p.name COLLATE NOCASE`),
+      this.db.getAllAsync<{ id: string; name: string; customer_name: string; location: string; status: 'active' | 'completed';start_date:string|null;end_date:string|null;consulting_agency_id:string|null;agency_name_en:string|null;agency_name_ar:string|null;agency_is_active:number|null }>(`SELECT p.id, ${projectNameSql('p')} name, c.name customer_name, p.location, p.status,p.start_date,p.end_date, p.consulting_agency_id, ca.name_en agency_name_en, ca.name_ar agency_name_ar, ca.is_active agency_is_active FROM projects p JOIN customers c ON c.id = p.customer_id LEFT JOIN consulting_agencies ca ON ca.id = p.consulting_agency_id WHERE p.is_archived=0 ORDER BY p.status, ${projectNameSql('p')} COLLATE NOCASE`),
       this.db.getAllAsync<{ id: string; name: string; category_name: string }>(`SELECT i.id, i.name, c.name category_name FROM catalog_items i JOIN categories c ON c.id = i.category_id WHERE i.is_active = 1 AND i.daily_reports_enabled = 1 ORDER BY i.name COLLATE NOCASE`),
       this.db.getAllAsync<{ id: string; name: string; symbol: string }>('SELECT id, name, symbol FROM measurement_units WHERE is_active = 1 ORDER BY name COLLATE NOCASE'),
       this.db.getFirstAsync<{ company_name:string;logo_uri:string|null;address:string|null;phone:string|null;email:string|null;tax_vat_number:string|null;ministry_name:string|null;ministry_name_ar:string|null;ministry_logo_uri:string|null;consulting_agency_name:string|null;consulting_agency_name_ar:string|null;custom_header_en:string|null;custom_header_ar:string|null }>("SELECT company_name,logo_uri,address,phone,email,tax_vat_number,ministry_name,ministry_name_ar,ministry_logo_uri,consulting_agency_name,consulting_agency_name_ar,custom_header_en,custom_header_ar FROM company_settings WHERE id='company'"),
@@ -160,8 +167,9 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     };
   }
 
-  async listReports(projectId: string): Promise<DailyProjectReport[]> {
-    return (await this.db.getAllAsync<ReportRow>('SELECT * FROM daily_project_reports WHERE project_id = ? ORDER BY work_date DESC', projectId)).map(fromRow);
+  async listReports(projectId: string, scope: ProjectScope = 'own'): Promise<DailyProjectReport[]> {
+    const at = projectScopeSql('project_id', projectId, scope);
+    return (await this.db.getAllAsync<ReportRow>(`SELECT * FROM daily_project_reports WHERE ${at.sql} ORDER BY work_date DESC, created_at DESC`, ...at.params)).map(fromRow);
   }
 
   async getReportForDate(projectId: string, workDate: string): Promise<DailyProjectReport | null> {
@@ -170,8 +178,8 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
   }
 
   async listLinkedLoads(projectId: string, workDate: string): Promise<LinkedProjectLoad[]> {
-    const rows = await this.db.getAllAsync<{ id: string; transaction_number: string; item_name: string; converted_quantity: number; output_unit_symbol: string; driver_name: string; truck_plate: string;unit_price_usd_cents:number|null;subtotal_usd_cents:number|null;vat_amount_usd_cents:number|null;final_total_usd_cents:number|null }>(`SELECT id, transaction_number, item_name, converted_quantity, output_unit_symbol, driver_name, truck_plate,unit_price_usd_cents,subtotal_usd_cents,vat_amount_usd_cents,final_total_usd_cents FROM loads WHERE project_id = ? AND is_archived=0 AND status='Active' AND date(confirmed_at, 'localtime') = ? ORDER BY confirmed_at`, projectId, workDate);
-    return rows.map((row) => ({ id: row.id, transactionNumber: row.transaction_number, itemName: row.item_name, quantity: row.converted_quantity, unitSymbol: row.output_unit_symbol, driverName: row.driver_name, truckPlate: row.truck_plate,unitPriceUsd:row.unit_price_usd_cents==null?null:row.unit_price_usd_cents/100,subtotalUsd:row.subtotal_usd_cents==null?null:row.subtotal_usd_cents/100,vatAmountUsd:row.vat_amount_usd_cents==null?null:row.vat_amount_usd_cents/100,finalTotalUsd:row.final_total_usd_cents==null?null:row.final_total_usd_cents/100 }));
+    const rows = await this.db.getAllAsync<{ id: string; transaction_number: string; load_number: string | null; item_name: string; converted_quantity: number; output_unit_symbol: string; driver_name: string; truck_plate: string;unit_price_usd_cents:number|null;subtotal_usd_cents:number|null;vat_amount_usd_cents:number|null;final_total_usd_cents:number|null }>(`SELECT id, transaction_number, load_number, item_name, converted_quantity, output_unit_symbol, driver_name, truck_plate,unit_price_usd_cents,subtotal_usd_cents,vat_amount_usd_cents,final_total_usd_cents FROM loads WHERE project_id = ? AND is_archived=0 AND status='Active' AND date(confirmed_at, 'localtime') = ? ORDER BY confirmed_at`, projectId, workDate);
+    return rows.map((row) => ({ id: row.id, transactionNumber: row.transaction_number, loadNumber: row.load_number ?? null, itemName: row.item_name, quantity: row.converted_quantity, unitSymbol: row.output_unit_symbol, driverName: row.driver_name, truckPlate: row.truck_plate,unitPriceUsd:row.unit_price_usd_cents==null?null:row.unit_price_usd_cents/100,subtotalUsd:row.subtotal_usd_cents==null?null:row.subtotal_usd_cents/100,vatAmountUsd:row.vat_amount_usd_cents==null?null:row.vat_amount_usd_cents/100,finalTotalUsd:row.final_total_usd_cents==null?null:row.final_total_usd_cents/100 }));
   }
 
   async listLinkedQuarryLoads(projectId:string,workDate:string):Promise<LinkedQuarryLoad[]> {
@@ -179,9 +187,25 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     return rows.map(row=>({id:row.id,purchaseNumber:row.purchase_number,confirmedAt:row.confirmed_at,supplierId:row.supplier_id,supplierName:row.supplier_name,itemId:row.item_id,itemName:row.item_name,quantity:row.quantity_cubic_metres,unitId:row.unit_id,unitSymbol:row.unit_symbol??'m³',deliveryMethod:row.delivery_method??'company',deliveryLabel:(row.delivery_method??'company')==='supplier'?'Supplier Delivering':row.driver_name,truckPlate:row.truck_plate.trim()||null,supplierTicketNumber:row.supplier_ticket_number,notes:row.notes,unitPriceUsd:row.unit_price_usd_cents==null?null:row.unit_price_usd_cents/100,subtotalUsd:row.subtotal_usd_cents==null?null:row.subtotal_usd_cents/100,vatAmountUsd:row.vat_amount_usd_cents==null?null:row.vat_amount_usd_cents/100,finalTotalUsd:row.final_total_usd_cents==null?null:row.final_total_usd_cents/100}));
   }
 
+  async listLinkedContractProgress(projectId:string,workDate:string):Promise<ContractDayReport> {
+    return new SqliteContractQuantitiesRepository(this.db).progressOn(projectId,workDate);
+  }
+
+  async listProjectContractFinal(projectId:string):Promise<ContractFinalReport> {
+    return new SqliteContractQuantitiesRepository(this.db).finalReport(projectId);
+  }
+
+  /** DEC-599. Grouped exactly as the Quantity Targets report (D5): archived locations and cancelled targets are left out. No prices. */
+  async listProjectContractWhole(projectId:string):Promise<WholeReport|null> {
+    const view=await new SqliteWholeTargetRepository(this.db).getWholeView(projectId);
+    if(!view.hasSubProjects)return null;
+    const {rows,summary}=await new SqliteContractQuantitiesRepository(this.db).listProject(projectId);
+    return buildContractReport(rows,summary,{name:'',customerName:'',location:''},{includePrices:false,whole:view}).whole??null;
+  }
+
   async listLinkedFuelFills(projectId:string,workDate:string):Promise<LinkedFuelFill[]> {
     const rows=await this.db.getAllAsync<{id:string;confirmed_at:string;equipment_name:string;fuel_type:FuelType;litres:number;price_per_litre_usd_cents:number|null;consumption_cost_usd_cents:number|null;odometer_reading:string|null;notes:string|null}>(`SELECT id,confirmed_at,equipment_name,fuel_type,litres,price_per_litre_usd_cents,consumption_cost_usd_cents,odometer_reading,notes FROM fuel_movements WHERE project_id=? AND movement_type='fill' AND status='Active' AND date(confirmed_at,'localtime')=? ORDER BY confirmed_at`,projectId,workDate);
-    return rows.map(row=>({id:row.id,confirmedAt:row.confirmed_at,equipmentName:row.equipment_name??'Unknown equipment',fuelType:row.fuel_type,litres:row.litres,pricePerLitreUsd:row.price_per_litre_usd_cents==null?null:row.price_per_litre_usd_cents/100,consumptionCostUsd:row.consumption_cost_usd_cents==null?null:row.consumption_cost_usd_cents/100,odometerReading:row.odometer_reading,notes:row.notes}));
+    return rows.map(row=>({id:row.id,confirmedAt:row.confirmed_at,equipmentName:row.equipment_name??'Unknown equipment',fuelType:row.fuel_type,litres:row.litres,pricePerLitreUsd:row.price_per_litre_usd_cents==null?null:fuelPriceFromStored(row.price_per_litre_usd_cents),consumptionCostUsd:row.consumption_cost_usd_cents==null?null:row.consumption_cost_usd_cents/100,odometerReading:row.odometer_reading,notes:row.notes}));
   }
 
   async listLinkedWallWork(projectId: string, workDate: string): Promise<LinkedWallWork[]> {
@@ -267,18 +291,20 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
   }
 
   async listLinkedWasteDumps(projectId: string, workDate: string): Promise<LinkedWasteDump[]> {
-    const rows=await this.db.getAllAsync<{id:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null}>("SELECT id,dumped_at,material_type,dump_location,truck_plate,driver_name FROM waste_dumps WHERE project_id=? AND work_date=? AND status='Active' ORDER BY dumped_at",projectId,workDate);
-    return rows.map((row)=>({id:row.id,dumpedAt:row.dumped_at,materialType:row.material_type??'Unspecified material',dumpLocation:row.dump_location??'Unspecified location',truckPlate:row.truck_plate,driverName:row.driver_name}));
+    const rows=await this.db.getAllAsync<{id:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null;notes:string|null}>("SELECT id,dumped_at,material_type,dump_location,truck_plate,driver_name,notes FROM waste_dumps WHERE project_id=? AND work_date=? AND status='Active' ORDER BY dumped_at,id",projectId,workDate);
+    return rows.map((row)=>({id:row.id,dumpedAt:row.dumped_at,materialType:row.material_type??'Unspecified material',dumpLocation:row.dump_location??'Unspecified location',truckPlate:row.truck_plate,driverName:row.driver_name,notes:row.notes?.trim()||null}));
   }
 
-  async listProjectLoads(projectId: string): Promise<ProjectCompletionLoad[]> {
-    const rows = await this.db.getAllAsync<{ id:string;transaction_number:string;item_name:string;converted_quantity:number;output_unit_symbol:string;driver_name:string;truck_plate:string;work_date:string }>(`SELECT id,transaction_number,item_name,converted_quantity,output_unit_symbol,driver_name,truck_plate,date(confirmed_at, 'localtime') work_date FROM loads WHERE project_id=? AND is_archived=0 AND status='Active' ORDER BY confirmed_at`, projectId);
-    return rows.map((row) => ({ id:row.id, transactionNumber:row.transaction_number, itemName:row.item_name, quantity:row.converted_quantity, unitSymbol:row.output_unit_symbol, driverName:row.driver_name, truckPlate:row.truck_plate, workDate:row.work_date }));
+  async listProjectLoads(projectId: string, scope: ProjectScope = 'own'): Promise<ProjectCompletionLoad[]> {
+    const at = projectScopeSql('project_id', projectId, scope);
+    const rows = await this.db.getAllAsync<{ project_id:string;id:string;transaction_number:string;load_number:string|null;item_name:string;converted_quantity:number;output_unit_symbol:string;driver_name:string;truck_plate:string;work_date:string }>(`SELECT project_id,id,transaction_number,load_number,item_name,converted_quantity,output_unit_symbol,driver_name,truck_plate,date(confirmed_at, 'localtime') work_date FROM loads WHERE ${at.sql} AND is_archived=0 AND status='Active' ORDER BY confirmed_at`, ...at.params);
+    return rows.map((row) => ({ id:row.id, projectId:row.project_id, transactionNumber:row.transaction_number, loadNumber:row.load_number??null, itemName:row.item_name, quantity:row.converted_quantity, unitSymbol:row.output_unit_symbol, driverName:row.driver_name, truckPlate:row.truck_plate, workDate:row.work_date }));
   }
 
-  async listProjectWasteDumps(projectId: string): Promise<ProjectCompletionWasteDump[]> {
-    const rows = await this.db.getAllAsync<{id:string;work_date:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null}>("SELECT id,work_date,dumped_at,material_type,dump_location,truck_plate,driver_name FROM waste_dumps WHERE project_id=? AND status='Active' ORDER BY dumped_at", projectId);
-    return rows.map((row) => ({ id:row.id, workDate:row.work_date, dumpedAt:row.dumped_at, materialType:row.material_type??'Unspecified material', dumpLocation:row.dump_location??'Unspecified location', truckPlate:row.truck_plate, driverName:row.driver_name }));
+  async listProjectWasteDumps(projectId: string, scope: ProjectScope = 'own'): Promise<ProjectCompletionWasteDump[]> {
+    const at = projectScopeSql('project_id', projectId, scope);
+    const rows = await this.db.getAllAsync<{project_id:string;id:string;work_date:string;dumped_at:string;material_type:string|null;dump_location:string|null;truck_plate:string|null;driver_name:string|null;notes:string|null}>(`SELECT project_id,id,work_date,dumped_at,material_type,dump_location,truck_plate,driver_name,notes FROM waste_dumps WHERE ${at.sql} AND status='Active' ORDER BY dumped_at,id`, ...at.params);
+    return rows.map((row) => ({ id:row.id, projectId:row.project_id, workDate:row.work_date, dumpedAt:row.dumped_at, materialType:row.material_type??'Unspecified material', dumpLocation:row.dump_location??'Unspecified location', truckPlate:row.truck_plate, driverName:row.driver_name, notes:row.notes?.trim()||null }));
   }
 
   async saveReport(draft: DailyProjectReportDraft): Promise<DailyProjectReport> {
@@ -290,6 +316,8 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
     const existing = await this.getReportForDate(draft.projectId, draft.workDate);
     if(draft.id&&existing&&existing.id!==draft.id)throw new Error('A daily report already exists for this project and work date. Open that report instead.');
     const id = draft.id ?? existing?.id ?? makeId('daily_report'); const now = new Date().toISOString();
+    // DEC-585. Only a new report is checked: an existing one keeps its project (the update never moves it).
+    if (!await this.db.getFirstAsync('SELECT 1 one FROM daily_project_reports WHERE id = ?', id)) await resolveRecordProject(this.db, draft.projectId);
     await this.db.withTransactionAsync(async () => {
       const safety:WorkerSafetyEntry[]=[
         ...draft.workers.map(worker=>(draft.workerSafety??[]).find(value=>value.workerName===worker&&(value.participantType??'worker')==='worker')??{workerName:worker,participantType:'worker' as const,status:'not_checked' as const,missingItems:[],notes:''}),

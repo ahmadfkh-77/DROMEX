@@ -60,3 +60,11 @@ describe('dashboard reconciliation',()=>{
     expect(elapsed).toBeLessThan(2000);
   });
 });
+
+describe('cancelled loads on Home',()=>{
+  it('leaves them out of tonnes, counts, sales, balances and missing reports',()=>{
+    const range=resolveDashboardRange('custom','2026-08-14');
+    const cancelled={'Record ID':'load-x','Confirmed At':'2026-08-11T08:00:00','Customer ID':'c1','Customer':'Cedar','Project ID':'p1','Project':'Road','Net Weight kg':5000,'Final Total USD':700,'Remaining USD':700,'Payment Status':'Unpriced','Record Status':'Cancelled'};
+    expect(buildDashboardSnapshot({...base,loads:[...base.loads,cancelled]},range)).toEqual(buildDashboardSnapshot(base,range));
+  });
+});

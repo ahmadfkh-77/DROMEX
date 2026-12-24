@@ -27,3 +27,6 @@ output/*.apk
 .codex/
 .cursor/
 skills-lock.json
+
+# Windows installer output (desktop/)
+desktop/release/

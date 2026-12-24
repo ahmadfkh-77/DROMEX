@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { accountVatBasisPoints, accountVatFromRow, noAccountVat, validateAccountVat, type AccountVatDraft } from '../../domain/accountVat';
+
 import type {
   CompanySettings,
   CompanySettingsDraft,
@@ -32,6 +34,8 @@ type CustomerRow = {
   tax_vat_number: string | null;
   notes: string | null;
   is_own_company: number;
+  vat_mode?: string | null;
+  vat_rate_basis_points?: number | null;
   is_active: number;
   merged_into_id: string | null;
   created_at: string;
@@ -91,6 +95,7 @@ function rowToCustomer(row: CustomerRow): Customer {
     isOwnCompany: row.is_own_company === 1,
     isActive: row.is_active === 1,
     mergedIntoId: row.merged_into_id,
+    vat: accountVatFromRow(row.vat_mode, row.vat_rate_basis_points),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -124,6 +129,7 @@ export class SqliteProfileRepository implements ProfileRepository {
       isOwnCompany: false,
       isActive: true,
       mergedIntoId: null,
+      vat: validateAccountVat(draft.vat),
       createdAt: now,
       updatedAt: now,
     };
@@ -133,6 +139,18 @@ export class SqliteProfileRepository implements ProfileRepository {
       await this.enqueue('customer', customer.id, customer);
     });
     return customer;
+  }
+
+  async setCustomerVat(id: string, draft: AccountVatDraft): Promise<Customer> {
+    const vat = validateAccountVat(draft);
+    const current = await this.db.getFirstAsync<CustomerRow>('SELECT * FROM customers WHERE id = ?', id);
+    if (!current) throw new Error('Customer was not found.');
+    const now = new Date().toISOString();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync('UPDATE customers SET vat_mode = ?, vat_rate_basis_points = ?, updated_at = ? WHERE id = ?', vat.mode, accountVatBasisPoints(vat), now, id);
+      await this.enqueue('customer', id, { ...rowToCustomer(current), vat, updatedAt: now });
+    });
+    return { ...rowToCustomer(current), vat, updatedAt: now };
   }
 
   async setCustomerActive(id: string, isActive: boolean): Promise<Customer> {
@@ -265,31 +283,11 @@ export class SqliteProfileRepository implements ProfileRepository {
       const ownRow = await this.db.getFirstAsync<CustomerRow>(
         'SELECT * FROM customers WHERE is_own_company = 1',
       );
-      let ownCustomer: Customer;
-      if (ownRow) {
-        await this.db.runAsync(
-          `UPDATE customers SET customer_type = 'company', name = ?, phone = ?, email = ?,
-            address = ?, tax_vat_number = ?, is_active = 1, updated_at = ? WHERE id = ?`,
-          settings.companyName,
-          settings.phone,
-          settings.email,
-          settings.address,
-          settings.taxVatNumber,
-          now,
-          ownRow.id,
-        );
-        ownCustomer = {
-          ...rowToCustomer(ownRow),
-          type: 'company',
-          name: settings.companyName,
-          phone: settings.phone,
-          email: settings.email,
-          address: settings.address,
-          taxVatNumber: settings.taxVatNumber,
-          isActive: true,
-          updatedAt: now,
-        };
-      } else {
+      // DEC-508. The plant (Company Settings) and the own-company customer are different companies: once the
+      // customer exists, saving the plant never changes its name or details. The customer is named from the Project
+      // Company setup. Only a database with no own-company customer yet gets one, created from these details.
+      let ownCustomer: Customer | null = null;
+      if (!ownRow) {
         ownCustomer = {
           id: makeId('customer'),
           type: 'company',
@@ -302,6 +300,7 @@ export class SqliteProfileRepository implements ProfileRepository {
           isOwnCompany: true,
           isActive: true,
           mergedIntoId: null,
+          vat: noAccountVat,
           createdAt: now,
           updatedAt: now,
         };
@@ -310,7 +309,7 @@ export class SqliteProfileRepository implements ProfileRepository {
 
       await this.enqueue('companySettings', 'company', settings);
       await this.enqueue('taxSettings', 'tax', { vatRatePercent: settings.vatRatePercent });
-      await this.enqueue('customer', ownCustomer.id, ownCustomer);
+      if (ownCustomer) await this.enqueue('customer', ownCustomer.id, ownCustomer);
     });
 
     return settings;
@@ -379,7 +378,7 @@ export class SqliteProfileRepository implements ProfileRepository {
 
   async setDemoRecordsArchived(archived: boolean): Promise<DemoArchiveStatus> {
     await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(`UPDATE projects SET is_archived = ?, status = CASE WHEN ? = 1 THEN 'completed' ELSE status END, updated_at = ? WHERE ${demoProjectWhere}`, archived ? 1 : 0, archived ? 1 : 0, new Date().toISOString());
+      await this.db.runAsync(`UPDATE projects SET is_archived = ?, status = CASE WHEN ? = 1 THEN 'completed' ELSE status END, updated_at = ? WHERE ${demoProjectWhere} OR parent_project_id IN (SELECT id FROM projects WHERE ${demoProjectWhere})`, archived ? 1 : 0, archived ? 1 : 0, new Date().toISOString());
       await this.db.runAsync(`UPDATE loads SET is_archived = ? WHERE ${demoLoadWhere}`, archived ? 1 : 0);
     });
     return this.getDemoArchiveStatus();
@@ -389,8 +388,8 @@ export class SqliteProfileRepository implements ProfileRepository {
     await this.db.runAsync(
       `INSERT INTO customers (
         id, customer_type, name, phone, email, address, tax_vat_number, notes,
-        is_own_company, is_active, merged_into_id, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        is_own_company, is_active, merged_into_id, vat_mode, vat_rate_basis_points, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       customer.id,
       customer.type,
       customer.name,
@@ -402,6 +401,8 @@ export class SqliteProfileRepository implements ProfileRepository {
       customer.isOwnCompany ? 1 : 0,
       customer.isActive ? 1 : 0,
       customer.mergedIntoId,
+      customer.vat.mode,
+      accountVatBasisPoints(customer.vat),
       customer.createdAt,
       customer.updatedAt,
     );

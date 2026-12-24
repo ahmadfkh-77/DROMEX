@@ -14,7 +14,13 @@ export type ProjectMoneyBlock={billedUsd:number;paidUsd:number;outstandingUsd:nu
 // reported beside the costs but never as money, and never as a zero cost.
 export type UncostedQuantity={source:'Wall materials'|'Pavement'|'Waste dumps';label:string;quantity:number;unit:string};
 export type ProjectFuelCost={litres:number;costUsd:number;unpricedLitres:number;fillCount:number};
-export type ProjectFinancialSummary={projectId:string;revenue:ProjectMoneyBlock;supplierPayables:ProjectMoneyBlock;fuel:ProjectFuelCost;uncosted:UncostedQuantity[]};
+/** Step D (D6). One place of a whole project: the same blocks, figures only (its records are in the whole's lists). */
+export type ProjectFinancialLocation={projectId:string;label:string;isMainOwn:boolean;revenue:ProjectMoneyBlock;supplierPayables:ProjectMoneyBlock;fuel:ProjectFuelCost};
+export type ProjectFinancialSummary={projectId:string;revenue:ProjectMoneyBlock;supplierPayables:ProjectMoneyBlock;fuel:ProjectFuelCost;uncosted:UncostedQuantity[];
+  /** Whole view of a main project only: each location in project order, then the main project's own records LAST (left out when it has none). */
+  byLocation?:ProjectFinancialLocation[];
+  /** Whole view only: the location name of every project id in the family, to label rows of the lists. */
+  locationLabels?:Record<string,string>};
 export type OpeningBalanceDraft={partyType:FinancialPartyType;partyId:string;amountUsd:string;asOfDate:string;reference:string;notes:string};
 export type PaymentDraft={targetType:FinancialTargetType;targetId:string;amountUsd:string;paymentDate:string};
 

@@ -1,12 +1,13 @@
 import type {BusinessReportData,WorkbookRow} from './businessReports';
+import {deliveredTally,type DeliveredLoad,type UnitQuantity} from './deliveredWeight';
 
 export type DashboardPeriod='today'|'7days'|'30days'|'custom';
 export type DashboardRange={fromDate:string;toDate:string;label:string};
-export type DashboardProjectSummary={id:string;name:string;loadCount:number;netTonnes:number;missingReportCount:number};
+export type DashboardProjectSummary={id:string;name:string;loadCount:number;netTonnes:number;otherDelivered:UnitQuantity[];missingReportCount:number};
 export type DashboardBalanceSummary={id:string;name:string;partyType:'customer'|'supplier';remainingUsd:number;recordCount:number};
 export type DashboardSnapshot={
   range:DashboardRange;
-  production:{loadCount:number;netTonnes:number;unpricedLoadCount:number;activeProjectCount:number;fuelBalanceLitres:number;fuelUsedLitres:number;quarryCubicMetres:number;missingReportCount:number;projects:DashboardProjectSummary[]};
+  production:{loadCount:number;netTonnes:number;otherDelivered:UnitQuantity[];unpricedLoadCount:number;activeProjectCount:number;fuelBalanceLitres:number;fuelUsedLitres:number;quarryCubicMetres:number;missingReportCount:number;projects:DashboardProjectSummary[]};
   financial:{salesUsd:number;receivedUsd:number;receivableUsd:number;payableUsd:number;attentionCount:number;largestBalances:DashboardBalanceSummary[]};
 };
 
@@ -28,7 +29,9 @@ export function resolveDashboardRange(period:DashboardPeriod,today:string,custom
 }
 
 export function buildDashboardSnapshot(data:BusinessReportData,range:DashboardRange):DashboardSnapshot{
-  const loads=data.loads.filter(row=>inRange(row,range));
+  const loads=data.loads.filter(row=>active(row)&&inRange(row,range));
+  // DEC-592. A row without entry details is a weighed load: its net weight is all there is.
+  const delivered=(rows:WorkbookRow[])=>deliveredTally(rows.map((row):DeliveredLoad=>data.loadQuantities?.[text(row['Record ID'])]??{quantityMethod:'weighbridge',netWeightKg:numeric(row['Net Weight kg']),directQuantity:null,directUnitSymbol:null,billedQuantity:null,outputUnitSymbol:null}));
   const activeProjects=data.projects.filter(row=>text(row.Status).toLowerCase()==='active');
   const activeProjectIds=new Set(activeProjects.map(row=>text(row['Project ID'])).filter(Boolean));
   const reports=data.dailyReports.filter(row=>inRange(row,range));
@@ -39,8 +42,8 @@ export function buildDashboardSnapshot(data:BusinessReportData,range:DashboardRa
   const fuelInPeriod=data.fuelMovements.filter(row=>active(row)&&inRange(row,range));
   const currentFuel=[...data.fuelMovements].reverse().find(row=>active(row));
   const projects=activeProjects.map((project):DashboardProjectSummary=>{
-    const id=text(project['Project ID']),ownLoads=loads.filter(row=>text(row['Project ID'])===id);
-    return{id,name:text(project.Project)||'Unnamed project',loadCount:ownLoads.length,netTonnes:ownLoads.reduce((sum,row)=>sum+numeric(row['Net Weight kg']),0)/1000,missingReportCount:missingReportKeys.filter(key=>key.startsWith(`${id}|`)).length};
+    const id=text(project['Project ID']),ownLoads=loads.filter(row=>text(row['Project ID'])===id),tally=delivered(ownLoads);
+    return{id,name:text(project.Project)||'Unnamed project',loadCount:ownLoads.length,netTonnes:tally.kg/1000,otherDelivered:tally.other,missingReportCount:missingReportKeys.filter(key=>key.startsWith(`${id}|`)).length};
   }).filter(project=>project.loadCount>0||project.missingReportCount>0).sort((a,b)=>b.netTonnes-a.netTonnes||a.name.localeCompare(b.name));
 
   const paymentByTarget=new Map<string,number>();
@@ -67,9 +70,11 @@ export function buildDashboardSnapshot(data:BusinessReportData,range:DashboardRa
   const payableUsd=balances.filter(value=>value.partyType==='supplier').reduce((sum,value)=>sum+value.remainingUsd,0);
   const receivedUsd=data.payments.filter(row=>text(row.Status)==='Active'&&Boolean(row['Customer ID'])&&inRange(row,range)).reduce((sum,row)=>sum+numeric(row['Amount USD']),0);
 
+  const total=delivered(loads);
+
   return{
     range,
-    production:{loadCount:loads.length,netTonnes:loads.reduce((sum,row)=>sum+numeric(row['Net Weight kg']),0)/1000,unpricedLoadCount:loads.filter(row=>text(row['Payment Status'])==='Unpriced').length,activeProjectCount:activeProjects.length,fuelBalanceLitres:numeric(currentFuel?.['Balance After Litres']),fuelUsedLitres:fuelInPeriod.filter(row=>text(row.Type)==='fill').reduce((sum,row)=>sum+numeric(row['Litres Out']),0),quarryCubicMetres:quarry.reduce((sum,row)=>sum+numeric(row['Quantity m3']),0),missingReportCount:missingReportKeys.length,projects:projects.slice(0,3)},
+    production:{loadCount:loads.length,netTonnes:total.kg/1000,otherDelivered:total.other,unpricedLoadCount:loads.filter(row=>text(row['Payment Status'])==='Unpriced').length,activeProjectCount:activeProjects.length,fuelBalanceLitres:numeric(currentFuel?.['Balance After Litres']),fuelUsedLitres:fuelInPeriod.filter(row=>text(row.Type)==='fill').reduce((sum,row)=>sum+numeric(row['Litres Out']),0),quarryCubicMetres:quarry.reduce((sum,row)=>sum+numeric(row['Quantity m3']),0),missingReportCount:missingReportKeys.length,projects:projects.slice(0,3)},
     financial:{salesUsd:loads.reduce((sum,row)=>sum+numeric(row['Final Total USD']),0),receivedUsd,receivableUsd,payableUsd,attentionCount:balances.reduce((sum,value)=>sum+value.recordCount,0),largestBalances:balances.sort((a,b)=>b.remainingUsd-a.remainingUsd||a.name.localeCompare(b.name)).slice(0,3)},
   };
 }

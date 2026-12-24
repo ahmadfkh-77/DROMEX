@@ -1,3 +1,4 @@
+import type {ContractDayReport} from './contractQuantities';
 import type {CustomDirectoryOption,CustomResourceSnapshot} from './customDirectories';
 import type {FuelType} from './fuel';
 import type {Supervisor,SupervisorSignoffSnapshot} from './supervisors';
@@ -113,6 +114,8 @@ export type DailyProjectReport = Omit<DailyProjectReportDraft, 'id'> & {
 export type LinkedProjectLoad = {
   id: string;
   transactionNumber: string;
+  /** DEC-500. The Company Load number; null on a legacy load. */
+  loadNumber?: string | null;
   itemName: string;
   quantity: number;
   unitSymbol: string;
@@ -123,7 +126,7 @@ export type LinkedProjectLoad = {
 /** DEC-480. itemId, supplierId and unitId are the stable keys Supplier Loads are grouped by; absent only on hand-built fixtures. */
 export type LinkedQuarryLoad = { id:string; purchaseNumber:string; confirmedAt:string; supplierId?:string|null; supplierName:string; itemId?:string|null; itemName:string; quantity:number; unitId?:string|null; unitSymbol:string; deliveryMethod:'company'|'supplier'; deliveryLabel:string; truckPlate:string|null; supplierTicketNumber:string|null; notes:string|null; unitPriceUsd?:number|null;subtotalUsd?:number|null;vatAmountUsd?:number|null;finalTotalUsd?:number|null };
 export type LinkedFuelFill = {id:string;confirmedAt:string;equipmentName:string;fuelType:FuelType;litres:number;pricePerLitreUsd:number|null;consumptionCostUsd:number|null;odometerReading:string|null;notes:string|null};
-export type LinkedWasteDump = { id: string; dumpedAt: string; materialType: string; dumpLocation: string; truckPlate: string | null; driverName: string | null };
+export type LinkedWasteDump = { id: string; dumpedAt: string; materialType: string; dumpLocation: string; truckPlate: string | null; driverName: string | null; /** The free note typed on the dump; null or absent when none. */ notes?: string | null };
 // DEC-453. Wall construction read live for a Daily Report, like every other linked section: each
 // consumption record whose wall belongs to the report's project and whose used-on date equals the work
 // date, grouped by wall. Corrections therefore appear in the next generated export.
@@ -141,8 +144,20 @@ export type LinkedWallWork = { wallId:string; wallName:string; system:WallSystem
 export type LinkedFoundationActivity = { foundation:Foundation; constructionSectionName:string; foundationEvents:string[]; foundationStatusAsOf:BaseStatus; composition:FoundationComposition|null;
   // DEC-467. The same date-projected lift group for a foundation that has no wall yet.
   lifts:ConstructionLiftReportGroup|null; legacyStage:LegacyCompositeStage|null };
-export type ProjectCompletionLoad =LinkedProjectLoad & { workDate: string };
-export type ProjectCompletionWasteDump = LinkedWasteDump & { workDate: string };
+/**
+ * DEC-537. What the issued Daily Report (PDF and Excel) is asked to include beyond its always-present sections. Every field is optional
+ * and the defaults reproduce the output from before: Wall Construction in, Quantity Targets out unless a progress result is given.
+ */
+export type DailyReportSectionOptions = {
+  /** False leaves Wall Construction (and the wall rows of Lifts) out of the issued output. Default true. */
+  includeWall?: boolean;
+  /** Target progress as of the work date; null or absent leaves Quantity Targets out of the issued output. */
+  contractProgress?: ContractDayReport | null;
+  /** False drops the whole-project completion row from Quantity Targets. Default true. */
+  includeWholeProject?: boolean;
+};
+export type ProjectCompletionLoad =LinkedProjectLoad & { workDate: string; /** The project (location) the load belongs to; read for a whole-project PDF. */ projectId?: string };
+export type ProjectCompletionWasteDump = LinkedWasteDump & { workDate: string; projectId?: string };
 
 export type ProjectReportSetup = {
   projects: ReportProject[];

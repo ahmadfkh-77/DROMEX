@@ -20,10 +20,11 @@ export type DeliverySource = 'supplier_delivery' | 'company_delivery';
 export type UsageMovement = 'used' | 'transported';
 export type ConstructionSource = 'wall_consumption' | 'lift_stone' | 'lift_ready_mix' | 'foundation_legacy';
 
-export type DeliveryTotal = { source: DeliverySource; itemKey: string; itemName: string; supplierKey: string; supplierName: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number };
-export type UsageTotal = { movement: UsageMovement; itemKey: string; itemName: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number };
-export type FuelTotal = { fuelType: FuelType; equipmentName: string; litres: number; recordCount: number };
-export type ConstructionTotal = { source: ConstructionSource; materialKey: string; materialLabel: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number };
+/** `projectId` (Step D, D4) is set only on whole-project (family) rows: the record's own project, so each location stays apart. */
+export type DeliveryTotal = { source: DeliverySource; itemKey: string; itemName: string; supplierKey: string; supplierName: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number; projectId?: string };
+export type UsageTotal = { movement: UsageMovement; itemKey: string; itemName: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number; projectId?: string };
+export type FuelTotal = { fuelType: FuelType; equipmentName: string; litres: number; recordCount: number; projectId?: string };
+export type ConstructionTotal = { source: ConstructionSource; materialKey: string; materialLabel: string; unitKey: string; unitSymbol: string; quantity: number; recordCount: number; projectId?: string };
 export type ProjectTotalsData = { deliveries: DeliveryTotal[]; usage: UsageTotal[]; fuel: FuelTotal[]; construction: ConstructionTotal[] };
 
 export type TotalsView = 'all' | 'delivered' | 'used';
@@ -191,4 +192,15 @@ export function totalsFilterChoices(data: ProjectTotalsData): { items: TotalsCho
     suppliers: unique(data.deliveries.map((row) => ({ id: row.supplierKey, label: row.supplierName }))),
     units: unique([...data.deliveries, ...data.usage].map((row) => ({ id: row.unitKey, label: row.unitSymbol }))),
   };
+}
+
+/** DEC-502. One equipment fill to the project, as the Project Totals PDF lists it. Money in US-dollar cents, only where recorded. */
+export type ProjectFuelFill = { id: string; confirmedAt: string; equipmentName: string; fuelType: FuelType; litres: number; pricePerLitreCents: number | null; costCents: number | null; /** Step D (D4): set only on whole-project (family) fills. */ projectId?: string };
+
+/** Fills per fuel type and equipment (diesel never added to gasoline), and the cost of priced fills only. */
+export function summarizeFuelFills(fills: readonly ProjectFuelFill[]): { types: FuelSummary[]; cost: { totalCents: number | null; pricedCount: number; unpricedCount: number } } {
+  const types = summarizeFuel(fills.map((fill) => ({ fuelType: fill.fuelType, equipmentName: fill.equipmentName, litres: fill.litres, recordCount: 1 })));
+  let totalCents: number | null = null; let pricedCount = 0;
+  for (const fill of fills) if (fill.costCents != null) { totalCents = (totalCents ?? 0) + fill.costCents; pricedCount += 1; }
+  return { types, cost: { totalCents, pricedCount, unpricedCount: fills.length - pricedCount } };
 }

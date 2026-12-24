@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF day grouping - mockup</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;color:#1F2933;font-size:9pt;line-height:1.4;background:#E4E1DA;margin:0;padding:8mm}
+.callout{max-width:210mm;margin:0 auto 6mm;background:#FFF3D8;border-left:4px solid #C84B31;padding:3mm 4mm;font-size:9.5pt}
+.callout li{margin:1mm 0}
+.label{max-width:210mm;margin:8mm auto 2mm;font-weight:700;color:#173F67;font-size:11pt}.label span{font-weight:400;color:#5A6570}
+.page{background:#fff;max-width:210mm;margin:0 auto 4mm;padding:12mm 12mm 14mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+:root{--bar:#173F67;--rule:#C84B31;--ink:#173F67;--grp:#EAF0F6;--soft:#F5F7FA;--line:#D5DDE5;--cell:#9FB0C2}
+.bar{display:flex;align-items:baseline;gap:3mm;background:var(--bar);color:#fff;padding:2.7mm 3.5mm;border-bottom:.8mm solid var(--rule)}
+.bar .n{font-weight:700;font-size:11pt}.bar .t{flex:1;font-weight:700;font-size:11pt}.bar .t small{font-weight:400;font-size:8.5pt;color:#DCE6F0}.bar .r{font-size:8.5pt;color:#DCE6F0}
+table{width:100%;border-collapse:collapse;font-size:7.6pt}
+th{text-align:left;font-size:7pt;color:var(--ink);font-weight:700;padding:1.5mm 1.2mm;border-bottom:.45mm solid var(--ink);vertical-align:bottom}
+td{padding:1.4mm 1.2mm;border-bottom:.2mm solid var(--line);vertical-align:top}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.before tbody tr:nth-child(even) td{background:var(--soft)}
+tr.day td{background:var(--grp);font-weight:700;color:var(--ink);font-size:8.2pt;border-top:.35mm solid var(--cell);border-bottom:.35mm solid var(--cell);padding:1.8mm 1.2mm}
+tr.day td.num{color:var(--ink)}
+tr.tot td{font-weight:700;border-top:.45mm solid var(--ink);border-bottom:none;background:var(--soft);font-size:8.2pt}
+.cap{max-width:210mm;margin:3mm auto;font-size:8.5pt;color:#3E4C59}
+.note{max-width:210mm;margin:6mm auto;background:#fff;border:.35mm solid var(--cell);padding:4mm 5mm;font-size:9.5pt}
+.note h2{margin:0 0 2mm;font-size:11pt;color:var(--ink)}.note li{margin:1.2mm 0}
+</style></head><body>
+
+<div class="callout"><b>Mockup - PDF record lists grouped by day (nothing is built yet).</b> Page 1 is the current layout, page 2 is the proposed layout for the same records. Only the section "3 Supplier loads delivered" is drawn.</div>
+
+<div class="label">1. BEFORE <span>(current: one continuous list)</span></div>
+<div class="page before">
+<div class="bar"><span class="n">3</span><span class="t">Supplier loads delivered <small>· incoming from suppliers</small></span><span class="r">3620 M³ · 167 loads</span></div>
+<table>
+<thead><tr><th>Date, time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th class="num">Quantity</th></tr></thead>
+<tbody>
+<tr><td>19 Oct 2026 15:45</td><td>SUP-20261019-0I5O-00109</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:45</td><td>SUP-20261019-0I5O-00110</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:45</td><td>SUP-20261019-0I5O-00111</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:45</td><td>SUP-20261019-0I5O-00112</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:50</td><td>SUP-20261019-0I5O-00113</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:50</td><td>SUP-20261019-0I5O-00114</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:50</td><td>SUP-20261019-0I5O-00115</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>19 Oct 2026 15:50</td><td>SUP-20261019-0I5O-00116</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>20 Oct 2026 08:42</td><td>SUP-20261020-0I5O-00118</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>20 Oct 2026 08:42</td><td>SUP-20261020-0I5O-00119</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>20 Oct 2026 10:02</td><td>SUP-20261020-0I5O-00120</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>20 Oct 2026 10:02</td><td>SUP-20261020-0I5O-00121</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>21 Oct 2026 10:37</td><td>SUP-20261021-0I5O-00124</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mahmoud doughman</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>21 Oct 2026 10:39</td><td>SUP-20261021-0I5O-00125</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>21 Oct 2026 11:22</td><td>SUP-20261021-0I5O-00126</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Abbas Sabbah</td><td>OUTGOING TRUCK</td><td class="num">20 M³</td></tr>
+<tr><td>21 Oct 2026 11:57</td><td>SUP-20261021-0I5O-00128</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>21 Oct 2026 12:11</td><td>SUP-20261021-0I5O-00129</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Abbas Sabbah</td><td>OUTGOING TRUCK</td><td class="num">20 M³</td></tr>
+<tr><td>21 Oct 2026 13:34</td><td>SUP-20261021-0I5O-00130</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mahmoud doughman</td><td>M358645</td><td class="num">20 M³</td></tr>
+</tbody></table>
+</div>
+
+<div class="label">2. AFTER <span>(proposed: a band per day with its count and total)</span></div>
+<div class="page">
+<div class="bar"><span class="n">3</span><span class="t">Supplier loads delivered <small>· incoming from suppliers</small></span><span class="r">3620 M³ · 167 loads</span></div>
+<table>
+<thead><tr><th>Time</th><th>Load No.</th><th>Item</th><th>Supplier</th><th>Customer</th><th>Driver</th><th>Truck plate</th><th class="num">Quantity</th></tr></thead>
+<tbody>
+<tr class="day"><td colspan="7">Mon 19 Oct 2026 · 8 loads</td><td class="num">160 M³</td></tr>
+<tr><td>15:45</td><td>SUP-20261019-0I5O-00109</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>15:45</td><td>SUP-20261019-0I5O-00110</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>15:45</td><td>SUP-20261019-0I5O-00111</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>15:45</td><td>SUP-20261019-0I5O-00112</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>15:50</td><td>SUP-20261019-0I5O-00113</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>15:50</td><td>SUP-20261019-0I5O-00114</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>15:50</td><td>SUP-20261019-0I5O-00115</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>15:50</td><td>SUP-20261019-0I5O-00116</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr class="day"><td colspan="7">Tue 20 Oct 2026 · 4 loads</td><td class="num">80 M³</td></tr>
+<tr><td>08:42</td><td>SUP-20261020-0I5O-00118</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>08:42</td><td>SUP-20261020-0I5O-00119</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>10:02</td><td>SUP-20261020-0I5O-00120</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Bou Hussien</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>10:02</td><td>SUP-20261020-0I5O-00121</td><td>BaseCourse</td><td>Choukine supplier</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr class="day"><td colspan="7">Wed 21 Oct 2026 · 6 loads</td><td class="num">120 M³</td></tr>
+<tr><td>10:37</td><td>SUP-20261021-0I5O-00124</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mahmoud doughman</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr><td>10:39</td><td>SUP-20261021-0I5O-00125</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>11:22</td><td>SUP-20261021-0I5O-00126</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Abbas Sabbah</td><td>OUTGOING TRUCK</td><td class="num">20 M³</td></tr>
+<tr><td>11:57</td><td>SUP-20261021-0I5O-00128</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mohamad mohsen</td><td>M355965</td><td class="num">20 M³</td></tr>
+<tr><td>12:11</td><td>SUP-20261021-0I5O-00129</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Abbas Sabbah</td><td>OUTGOING TRUCK</td><td class="num">20 M³</td></tr>
+<tr><td>13:34</td><td>SUP-20261021-0I5O-00130</td><td>BaseCourse</td><td>Adel zorkot</td><td>Fakih Brothers Construction S.A.R.L</td><td>Mahmoud doughman</td><td>M358645</td><td class="num">20 M³</td></tr>
+<tr class="tot"><td colspan="7">Section total · 167 loads</td><td class="num">3620 M³</td></tr>
+</tbody></table>
+<div class="cap">Rows are copied from the photo the Owner sent. Day totals shown cover 19 to 21 Oct only; the section continues with later days. Section total appears at the top (header) and at the bottom, unchanged. Day totals are per unit and are never added across different units.</div>
+</div>
+
+<div class="note"><h2>What changes</h2>
+<ul>
+<li>Each day gets its own tinted band with the weekday and date, the number of loads and the day total.</li>
+<li>Day totals are per unit: if a day has M³ and tonnes, the band shows each unit separately and never adds different units together.</li>
+<li>The section total (top and bottom) is unchanged.</li>
+<li>Nothing else in the PDF changes: header, key figures, other sections, fonts and colours stay as they are.</li>
+<li>The same day grouping would apply to: Load History PDF, Company Totals loads list, Project Totals load lists (company loads, supplier loads, fuel, waste), and other PDF record lists. Listed only, not drawn here.</li>
+</ul></div>
+
+</body></html>

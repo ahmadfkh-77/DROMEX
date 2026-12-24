@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phase 3 mockup - After confirming</title><style>
+:root{--brand:#C84B31;--brandDark:#8E2E1B;--navy:#173F67;--cream:#FFF8ED;--bg:#F5F2EC;--ink:#17212B;--muted:#65717D;--line:#DDD7CC;--ok:#287A55;--warn:#9A6512;--danger:#B3261E}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#E4DED2;color:var(--ink);margin:0;padding:24px}
+h1{font-size:20px;color:var(--navy);margin:0 0 6px}p.note{color:#4F5B66;font-size:13px;max-width:1000px;margin:0 0 20px;line-height:1.5}
+.boards{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.board{width:380px}.cap{font-size:11px;font-weight:900;letter-spacing:1.2px;color:var(--brand);margin:0 0 4px}.capt{font-size:13px;color:#4F5B66;margin:0 0 10px;line-height:1.4;min-height:54px}
+.phone{background:var(--bg);width:380px;border-radius:26px;border:8px solid #17212B;padding:20px 20px 28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 6px 22px rgba(0,0,0,.22)}
+.helper{color:var(--muted);font-size:12.5px;line-height:1.45}
+.hdr{display:flex;gap:14px;align-items:center}.back{background:#fff;border-radius:10px;min-height:48px;min-width:56px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}.eyebrow{color:var(--brand);font-size:11px;font-weight:900;letter-spacing:1.4px}.title{font-size:26px;font-weight:900;line-height:1.1}
+.hero{background:var(--navy);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:4px;border-bottom:4px solid var(--brand)}.hero .k{color:#75C99A;font-size:11px;font-weight:900;letter-spacing:1px}.hero .n{color:#fff;font-size:25px;font-weight:900}.hero .h{color:#D8E4ED;font-size:12px;line-height:1.5}
+.card{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}.ct{font-size:16px;font-weight:900}
+.pick{display:flex;gap:8px}.pk{flex:1;min-height:76px;border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}.pk b{display:block;font-size:14px}.pk small{display:block;font-size:11px;color:var(--muted);margin-top:4px;line-height:1.35}.pk.sel{background:var(--navy);border-color:var(--navy);color:#fff}.pk.sel small{color:#D8E4ED}
+.seg{display:flex;background:#EEEAE2;border-radius:11px;padding:4px;gap:4px}.seg .o{flex:1;min-height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--muted)}.seg .o.on{background:var(--navy);color:#fff}
+.opt{display:flex;gap:8px}.opt .x{flex:1;min-height:72px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}.opt .x.sel{background:var(--navy);border-color:var(--navy);color:#fff}.opt b{display:block;font-size:14px}.opt small{display:block;font-size:11px;color:var(--muted);margin-top:3px}.opt .sel small{color:#D8E4ED}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.box{width:26px;height:26px;border-radius:7px;border:2px solid var(--navy);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:14px;flex-shrink:0}.box.on{background:var(--navy)}
+.btn{min-height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;padding:10px 14px;text-align:center}.btn.p{background:var(--brand);color:#fff}.btn.s{background:#fff;border:1px solid var(--navy);color:var(--navy)}.btn.n{background:var(--navy);color:#fff}.btn.off{opacity:.45}
+.fb{border-radius:12px;padding:12px;font-size:13px;font-weight:700;line-height:1.4}.fb.ok{background:#E5F3EC;color:var(--ok)}.fb.e{background:#FCE8E6;color:var(--danger)}.fb.w{background:#FFF3D8;color:#6B4A0E;border:1px solid #E3C681}
+.slip{background:#fff;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:12px;line-height:1.45;border-top:4px solid var(--brand)}.slip.proj{border-top-color:var(--navy)}.slip h2{margin:0;text-align:center;font-size:16px;color:var(--navy)}.slip .c{text-align:center;color:#4F5B66;font-size:10.5px}.slip hr{border:0;border-top:1px dashed #9AA3AB;margin:7px 0}
+.kv{display:flex;justify-content:space-between;gap:8px}.kv span:first-child{color:#5A6570}.kv b{text-align:right}.hl{background:#FFF3D8;margin:0 -14px;padding:4px 14px;border-top:1px solid #EAD9AE;border-bottom:1px solid #EAD9AE}.ttl{text-align:center;font-weight:900;letter-spacing:.8px;color:var(--navy);margin:2px 0}
+.sigl{border-top:1px solid #AAA;margin-top:6px;padding-top:2px;text-align:center;font-size:10px;color:#222}
+.next{background:#FFF8ED;border:1px solid #E8DED0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.rule{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:700}.rule:before,.rule:after{content:"";flex:1;border-top:1px solid var(--line)}
+.lbl{font-size:11px;font-weight:900;letter-spacing:1px;color:var(--navy)}
+.spec{background:#fff;border-radius:12px;padding:14px;font-size:12.5px;line-height:1.5;max-width:380px}.spec h3{margin:0 0 6px;font-size:13px;color:var(--navy)}.spec li{margin-bottom:4px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;background:#fff}
+</style></head><body>
+<h1>Phase 3 mockup: after confirming a load</h1>
+<p class="note">Mockup only, not the app. Same Load confirmed screen layout, tokens and buttons as today. New order on this screen: <b>1</b> pick what to print, <b>2</b> pick the Header company, <b>3</b> see a live preview with both signatures, <b>4</b> Bluetooth Print, <b>5</b> Share PDF, and only then <b>6</b> start something new. <b>Nothing starts a new load until you tap.</b> Load numbers show the real format (ASP-00001, Transaction 20261009-A-00127).</p>
+<div class="boards">
+
+<div class="board"><p class="cap">BOARD 1 · TOP OF THE SCREEN</p><p class="capt">The confirmed record, then "What do you want to print?". Receipt is selected first. The paper size toggle sits beside it (the duplicate 58 mm button that exists today is removed).</p>
+<div class="phone">
+<div class="hdr"><div class="back">Back</div><div><div class="eyebrow">LOAD WORKFLOW</div><div class="title">Load confirmed</div></div></div>
+<div class="hero"><div class="k">CONFIRMED OFFLINE</div><div class="n">ASP-00001</div><div class="h">Load number · Transaction 20261009-A-00127 (Receipt and Delivery Authorization)<br>The permanent record is saved even if printing fails. The driver signed while the receipt was made.</div></div>
+<div class="card"><div class="ct">What do you want to print?</div>
+<div class="pick"><div class="pk sel"><b>Receipt</b><small>Quantity, price and total for the customer</small></div><div class="pk"><b>Delivery Authorization</b><small>Driver, truck and both signatures</small></div></div>
+<div class="lbl">PAPER</div><div class="seg"><div class="o on">58 mm</div><div class="o">80 mm</div></div></div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 2 · HEADER COMPANY AND PREVIEW (RECEIPT)</p><p class="capt">The same Header company picker as on the Totals export, defaulting to the project's saved choice. The preview below it is live and follows both choices.</p>
+<div class="phone">
+<div class="card"><div class="ct">Header company</div>
+<div class="helper">Its name, logo, contact details and signature go on this PDF. Records and numbers do not change. Remembered for this project.</div>
+<div class="opt"><div class="x sel"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="x"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="chk"><div class="box">&nbsp;</div><div class="helper" style="color:var(--ink);font-weight:700">Use for every export in this project</div></div></div>
+<div class="lbl">PREVIEW · RECEIPT · 58 MM</div>
+<div class="slip"><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut industrial zone<br>+961 1 234 567 · Tax/VAT: 1234567-001</div><hr><div class="ttl">RECEIPT</div>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Transaction</span><b>20261009-A-00127</b></div>
+<div class="kv"><span>Customer</span><b>Al Amal Contracting</b></div><div class="kv"><span>Project</span><b>Highway Link</b></div><div class="kv"><span>Item</span><b>Asphalt, Base Course</b></div>
+<div class="kv"><span>Entered</span><b>10 t</b></div><div class="kv"><span>Conversion</span><b>1 t = 0.4167 m³</b></div><div class="kv"><span>Quantity</span><b>4.167 m³</b></div>
+<div class="kv"><span>Unit price</span><b>$180.00</b></div><div class="kv"><span>Final total</span><b>$750.06</b></div></div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 3 · DELIVERY AUTHORIZATION, BOTH SIGNATURES</p><p class="capt">Authorization chosen. Plant Company header: the supplier signature is the one the load was confirmed with. The driver's drawn signature prints above it.</p>
+<div class="phone">
+<div class="card"><div class="ct">What do you want to print?</div>
+<div class="pick"><div class="pk"><b>Receipt</b><small>Quantity, price and total</small></div><div class="pk sel"><b>Delivery Authorization</b><small>Driver, truck and both signatures</small></div></div></div>
+<div class="slip"><h2>DROMEX Asphalt Co.</h2><div class="c">Beirut industrial zone · +961 1 234 567</div><hr><div class="ttl">DELIVERY AUTHORIZATION</div>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Destination</span><b>Highway Link, Zahle</b></div>
+<div class="kv"><span>Driver</span><b>Walid Khoury</b></div><div class="kv"><span>Truck plate</span><b>B 884211</b></div><div class="kv"><span>Entered</span><b>10 t</b></div><div class="kv"><span>Quantity</span><b>4.167 m³</b></div>
+<div class="sigl"><svg width="120" height="34" viewBox="0 0 220 90"><path d="M12 60 C 30 10, 50 10, 58 50 S 90 78, 110 30 S 160 8, 205 56" fill="none" stroke="#111" stroke-width="3"/></svg><br>Driver signature: Walid Khoury</div>
+<div class="sigl"><svg width="120" height="34" viewBox="0 0 140 50"><path d="M6 36 C 20 4, 34 4, 40 30 S 62 44, 74 18 S 100 8, 134 30" fill="none" stroke="#111" stroke-width="2.4"/></svg><br>Supplier signature: M. Fakih<br>Owner · DROMEX</div></div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 4 · PROJECT COMPANY HEADER</p><p class="capt">Choosing Project Company swaps only the header and the supplier signature line for this PDF. The record, numbers and totals stay identical.</p>
+<div class="phone">
+<div class="card"><div class="ct">Header company</div>
+<div class="opt"><div class="x"><b>Plant Company</b><small>DROMEX Asphalt Co.</small></div><div class="x sel"><b>Project Company</b><small>Al Amal Contracting</small></div></div>
+<div class="chk"><div class="box on">✓</div><div class="helper" style="color:var(--ink);font-weight:700">Use for every export in this project</div></div></div>
+<div class="slip proj"><h2>Al Amal Contracting</h2><div class="c">Zahle, Bekaa · +961 8 555 123</div><hr><div class="ttl">DELIVERY AUTHORIZATION</div>
+<div class="kv hl"><span>Load No.</span><b>ASP-00001</b></div><div class="kv"><span>Driver</span><b>Walid Khoury</b></div><div class="kv"><span>Truck plate</span><b>B 884211</b></div><div class="kv"><span>Quantity</span><b>4.167 m³</b></div>
+<div class="sigl">Driver signature: Walid Khoury</div>
+<div class="sigl">Supplier signature: Site Manager<br>Manager (name only)</div></div>
+<div class="fb w">Project Company signer shown. If it has no signer, the supplier signature line is left off this PDF.</div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 5 · BUTTONS AND "WHAT NEXT"</p><p class="capt">Print and share come first. Starting something new is separated below, with an explicit line, so nothing starts by accident.</p>
+<div class="phone">
+<div class="btn n">Bluetooth Print Receipt</div>
+<div class="btn p">Share Receipt PDF</div>
+<div class="rule">Done printing? Choose what is next.</div>
+<div class="helper" style="text-align:center">Nothing starts until you tap.</div>
+<div class="next"><div class="ct">Same truck, another item?</div><div class="helper">Starts a fresh draft for the same customer, project, destination, driver, and truck. Item, quantity, weights, price, and notes all start empty.</div><div class="btn s">Create Another Item for Same Delivery</div></div>
+<div class="btn s">Start Another Load</div>
+</div></div>
+
+<div class="board"><p class="cap">BOARD 6 · STATES</p><p class="capt">Printing, success, errors and the picker's own states. The confirmed record is never at risk.</p>
+<div class="phone">
+<div class="btn n" style="opacity:.7">Printing…</div>
+<div class="fb ok">Receipt sent to MTP-II.</div>
+<div class="fb e">Could not print. Reconnect the printer and retry. The confirmed record is still saved.</div>
+<div class="btn s">Retry Print</div>
+<div class="btn p" style="opacity:.7">Creating PDF…</div>
+<div class="fb ok">Delivery Authorization PDF created.</div>
+<div class="empty"><b style="font-size:14px">Project Company is not set up</b><div class="helper">Set it up in Settings › Company setups to use it as a header.</div><div class="btn s">Open Company setups</div></div>
+<div class="fb e">The companies could not be loaded. The Plant Company header will be used.</div>
+<div class="helper">While printing or creating a PDF, both buttons are disabled so a tap cannot send it twice. Start Another Load and Create Another Item stay available.</div>
+</div></div>
+
+<div class="board"><p class="cap">WHAT THIS PHASE CHANGES</p>
+<div class="spec"><h3>In plain language</h3><ul>
+<li>The "Load confirmed" screen only. Make Receipt entry, confirm flow and numbering are untouched.</li>
+<li>You choose Receipt or Delivery Authorization once; the preview, Bluetooth Print and Share PDF all use that choice and the paper size.</li>
+<li>Header company: defaults to the project's saved choice (Plant Company when none). It changes only the printed header and supplier signature, never the record. Tick the checkbox to remember it for the project.</li>
+<li>Bluetooth printing and the PDF both use the chosen header, so what you preview is what prints.</li>
+<li>No migration, no new table.</li>
+<li>The duplicated "58 mm" toggle in the document preview is fixed.</li>
+<li>Load History's own print card gets the same picker in Phase 5.</li>
+</ul>
+<h3 style="margin-top:12px">Two things for you to confirm</h3>
+<ul><li>With the <b>Project Company</b> header and no signer saved for it, the supplier signature line is <b>left off</b> that PDF (rather than showing the Plant signer). OK?</li>
+<li>The thermal slip prints the header name and contact lines only, as today (no logo). OK?</li></ul>
+</div></div>
+
+</div></body></html>

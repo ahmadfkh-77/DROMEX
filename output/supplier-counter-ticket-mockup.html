@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supplier counter - ticket number mockup</title>
+<style>
+:root{--navy:#173B66;--brand:#C64B2F;--ink:#1D2733;--muted:#6B7480;--line:#E0D9CB;--bg:#F6F2EA}
+*{box-sizing:border-box}body{margin:0;background:#d9d4c8;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink);display:flex;gap:28px;justify-content:center;flex-wrap:wrap;padding:24px}
+.col{width:360px}.tag{font-weight:800;font-size:13px;margin:0 0 8px;color:#444}
+.phone{background:var(--bg);border-radius:22px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.group{color:var(--brand);font-weight:800;font-size:13px;margin:2px 2px 8px}
+.counter{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:11px}.copy{flex:1;min-width:0}
+.truck{color:var(--navy);font-weight:800;font-size:14px}.item{color:#8A2F1B;font-weight:800;font-size:12px}.sup{color:var(--muted);font-size:11px}
+.trips{background:var(--navy);color:#fff;border-radius:11px;padding:4px 8px;text-align:center;font-weight:900;font-size:17px;line-height:19px}
+.trips small{display:block;color:#F2A184;font-size:8px;letter-spacing:.7px}.qty{font-weight:800;font-size:12px}
+.actions{display:flex;gap:8px;padding:2px 11px 11px}.plus{flex:1;background:var(--brand);color:#fff;border-radius:12px;min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+.fin{border:1.5px solid var(--ink);border-radius:12px;min-width:76px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.panel{margin:0 11px 11px;border:1px solid #D9E3E8;border-radius:13px;padding:13px;display:flex;flex-direction:column;gap:8px}
+.panel h4{margin:0;font-size:15px}.panel p{margin:0;color:var(--muted);font-size:13px;line-height:19px}
+label{font-size:13px;font-weight:700}.input{min-height:48px;border:1px solid var(--line);border-radius:11px;background:#FCFBF8;padding:0 13px;display:flex;align-items:center}
+.ph{color:#9AA1AA}.new{outline:2.5px dashed #2E9E5B;outline-offset:3px;border-radius:12px;padding:4px 0}
+.badge{display:inline-block;background:#2E9E5B;color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+.btns{display:flex;gap:9px}.close{flex:1;border:1px solid var(--navy);color:var(--navy);border-radius:11px;min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.ok{flex:2;background:var(--navy);color:#fff;border-radius:11px;min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:700}
+</style></head><body>
+<div class="col"><p class="tag">BEFORE (today)</p><div class="phone"><div class="group">Zebdine -Choukine Road</div><div class="counter">
+<div class="top"><div class="copy"><div class="truck">M358645 · Bou Hussien</div><div class="item">BaseCourse</div><div class="sup">Mohamad harb</div></div><div class="trips">2<small>TRIPS</small></div><div class="qty">40 M³</div></div>
+<div class="actions"><div class="plus">+1 Trip</div><div class="fin">Finish</div></div>
+<div class="panel"><h4>Confirm this trip</h4><p>The previous trip quantity is ready. Change it only if this truck carried a different quantity this time.</p>
+<label>This trip quantity *</label><div class="input">20</div>
+<div class="btns"><div class="close">Close</div><div class="ok">Confirm +1 Trip</div></div></div></div></div></div>
+
+<div class="col"><p class="tag">AFTER (implemented)</p><div class="phone"><div class="group">Zebdine -Choukine Road</div><div class="counter">
+<div class="top"><div class="copy"><div class="truck">M358645 · Bou Hussien</div><div class="item">BaseCourse</div><div class="sup">Mohamad harb</div></div><div class="trips">2<small>TRIPS</small></div><div class="qty">40 M³</div></div>
+<div class="actions"><div class="plus">+1 Trip</div><div class="fin">Finish</div></div>
+<div class="panel"><h4>Confirm this trip</h4><p>The previous trip quantity is ready. Change it only if this truck carried a different quantity this time.</p>
+<label>This trip quantity *</label><div class="input">20</div>
+<div class="new"><label>Supplier ticket / invoice number<span class="badge">NEW</span></label><div class="input ph" style="margin-top:8px">Optional · this trip's ticket</div></div>
+<div class="btns"><div class="close">Close</div><div class="ok">Confirm +1 Trip</div></div></div></div></div></div>
+</body></html>
