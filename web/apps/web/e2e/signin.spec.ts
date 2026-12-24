@@ -332,7 +332,7 @@ test.describe('account page', () => {
     await stubApi(page, { [SESSION]: OWNER_SESSION });
     await page.goto('/account');
     await expect(page.getByText('Owner', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Manage Admin accounts' })).toHaveAttribute('href', '/owner/accounts');
+    await expect(page.getByRole('link', { name: 'Manage people' })).toHaveAttribute('href', '/owner/accounts');
   });
 
   test('sign out calls the server, and only then shows the signed-out confirmation', async ({ page }) => {

@@ -1,14 +1,16 @@
 /**
- * Same-origin JSON requests for Owner account management (checkpoint 4E).
- * The session cookie travels automatically and is never readable here;
- * nothing is written to browser storage. `status: 0` means the request never
- * completed (offline, DNS, reset connection).
+ * Same-origin JSON requests and response shapes for the Owner's Accounts
+ * screens (DEC-716, section 27). The session cookie travels automatically and
+ * is never readable here; nothing is written to browser storage. `status: 0`
+ * means the request never completed (offline, DNS, reset connection).
+ *
+ * A body can carry a password or a code, so nothing here logs one.
  */
 
-export interface ApiResult {
-  status: number;
-  data: Record<string, unknown>;
-}
+import type { ApiResult } from '../recovery-status/machine.ts';
+import type { Area } from './logic.ts';
+
+export type { ApiResult };
 
 async function request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<ApiResult> {
   let response: Response;
@@ -21,96 +23,75 @@ async function request(method: 'GET' | 'POST', path: string, body?: unknown): Pr
       ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}),
     });
   } catch {
-    return { status: 0, data: {} };
+    return { status: 0, data: {}, retryAfter: null };
   }
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: response.status, data: typeof data === 'object' && data !== null ? data : {} };
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown> | null;
+  return {
+    status: response.status,
+    data: typeof data === 'object' && data !== null && !Array.isArray(data) ? data : {},
+    retryAfter: response.headers.get('retry-after'),
+  };
 }
 
 export const getJson = (path: string) => request('GET', path);
 export const postJson = (path: string, body?: unknown) => request('POST', path, body);
 
-/** A Better Auth identifier as the API accepts it in a path. */
-export const USER_ID = /^[A-Za-z0-9_-]{1,100}$/;
+export const PEOPLE_API = '/api/owner/people';
+export const personApi = (userId: string) => `${PEOPLE_API}/${encodeURIComponent(userId)}`;
 
-export const accountPath = (userId: string) => `/api/owner/accounts/${encodeURIComponent(userId)}`;
+export type PersonState = 'waiting' | 'active' | 'deactivated';
 
-// ---------------------------------------------------------------------------
-// The shapes the API returns. Anything missing or malformed is treated as an
-// unexpected response rather than trusted.
-// ---------------------------------------------------------------------------
-
-export type AccountState =
-  | 'active'
-  | 'disabled'
-  | 'enrolment_in_progress'
-  | 'invitation_pending'
-  | 'invitation_expired'
-  | 'invitation_cancelled';
-
-export type DeliveryStatus = 'sending' | 'provider_accepted' | 'failed' | 'not_sent';
-
-export interface InvitationSnapshot {
-  id: string;
-  status: 'pending' | 'accepted' | 'superseded' | 'cancelled' | 'expired';
-  createdAt: string;
-  expiresAt: string;
-  endedAt: string | null;
-  delivery: { status: DeliveryStatus; reason: string | null };
-}
-
-export interface AccountSummary {
+export interface PersonSummary {
   userId: string;
   name: string;
-  email: string;
-  state: AccountState;
-  activeSessions: number | null;
-  invitation: InvitationSnapshot | null;
-}
-
-export interface InvitationEntry {
-  invitationId: string;
-  email: string;
-  state: AccountState;
+  signInName: string;
+  state: PersonState;
   createdAt: string;
-  expiresAt: string;
-  endedAt: string | null;
-  delivery: { status: DeliveryStatus; reason: string | null };
+  firstSignInAt: string | null;
+  tickCount: number;
+  allProjects: boolean;
 }
 
-export interface ActionAvailability {
-  available: boolean;
-  reason: 'account_not_active' | 'account_not_disabled' | null;
+export interface HistoryEntry {
+  kind: 'created' | 'password_reset' | 'deactivated' | 'reactivated' | 'permissions_changed';
+  at: string;
+  byName: string;
+  reason: string | null;
 }
 
-export interface AccountDetail {
-  userId: string;
-  name: string;
-  email: string;
-  state: AccountState;
-  identityCreatedAt: string;
-  setupCompletedAt: string | null;
-  invitation: InvitationSnapshot | null;
-  lastStatusChange: { action: 'disabled' | 'enabled'; reason: string; changedAt: string; changedByName: string } | null;
-  sessions: Array<{ ref: string; signedInAt: string; expiresAt: string }>;
-  actions: { disable: ActionAvailability; enable: ActionAvailability; revokeAllSessions: ActionAvailability };
+export interface Person extends PersonSummary {
+  version: number;
+  permissions: string[];
+  history: HistoryEntry[];
 }
 
-export function isAccountDetail(value: unknown): value is AccountDetail {
-  const detail = value as AccountDetail | null;
+// Anything missing or malformed is treated as an unexpected response rather than trusted.
+
+const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const texts = (value: Record<string, unknown>, ...keys: string[]) => keys.every((key) => typeof value[key] === 'string');
+
+export function isSummary(value: unknown): value is PersonSummary {
   return (
-    typeof detail === 'object' &&
-    detail !== null &&
-    typeof detail.userId === 'string' &&
-    typeof detail.name === 'string' &&
-    typeof detail.email === 'string' &&
-    typeof detail.state === 'string' &&
-    Array.isArray(detail.sessions) &&
-    typeof detail.actions === 'object' &&
-    detail.actions !== null
+    record(value) &&
+    texts(value, 'userId', 'name', 'signInName', 'state', 'createdAt') &&
+    typeof value['tickCount'] === 'number' &&
+    typeof value['allProjects'] === 'boolean'
   );
 }
 
-export function isAccountList(value: Record<string, unknown>): value is { accounts: AccountSummary[]; invitations: InvitationEntry[] } {
-  return Array.isArray(value.accounts) && Array.isArray(value.invitations);
+export function isPerson(value: unknown): value is Person {
+  return (
+    isSummary(value) &&
+    typeof (value as unknown as Person).version === 'number' &&
+    Array.isArray((value as unknown as Person).permissions) &&
+    Array.isArray((value as unknown as Person).history)
+  );
+}
+
+export function isAreas(value: unknown): value is Area[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((area) => record(area) && texts(area, 'id', 'label') && Array.isArray(area['actions']) && area['actions'].every((action) => record(action) && texts(action, 'key', 'label')))
+  );
 }

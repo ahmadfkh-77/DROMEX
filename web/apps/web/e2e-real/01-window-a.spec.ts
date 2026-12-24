@@ -104,7 +104,7 @@ test.describe('window A: sessions', () => {
     await page.goto('/account');
     await expect(page.getByText('Admin', { exact: true })).toBeVisible();
     await expect(page.getByText('Owner', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Manage Admin accounts' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Manage people' })).toHaveCount(0);
     // Positive control for the probe used after the account is disabled.
     expect(await statusFromPage(page, '/api/session')).toBe(200);
   });

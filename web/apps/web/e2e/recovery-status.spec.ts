@@ -332,7 +332,7 @@ test.describe('Recovery status', () => {
     let refuse = false;
     await stub(page, {
       'GET /api/session': { body: OWNER },
-      'GET /api/owner/accounts': { body: { accounts: [], invitations: [] } },
+      'GET /api/owner/people': { body: { people: [] } },
       [STATUS]: () => (refuse ? { status: 401, body: { error: 'unauthorized' } } : { body: { recovery: NOTICE } }),
     });
     await page.goto('/owner/accounts');
@@ -345,7 +345,7 @@ test.describe('Recovery status', () => {
   test('the warning bar shows on the accounts page while a recovery is open, and not otherwise', async ({ page }) => {
     await stub(page, {
       'GET /api/session': { body: OWNER },
-      'GET /api/owner/accounts': { body: { accounts: [], invitations: [] } },
+      'GET /api/owner/people': { body: { people: [] } },
       [STATUS]: { body: { recovery: NOTICE } },
     });
     await page.goto('/owner/accounts');
@@ -356,7 +356,7 @@ test.describe('Recovery status', () => {
     const quiet = await page.context().newPage();
     await stub(quiet, {
       'GET /api/session': { body: OWNER },
-      'GET /api/owner/accounts': { body: { accounts: [], invitations: [] } },
+      'GET /api/owner/people': { body: { people: [] } },
       [STATUS]: { body: { recovery: null } },
     });
     await quiet.goto('/owner/accounts');
@@ -367,7 +367,7 @@ test.describe('Recovery status', () => {
   test('the warning bar stays hidden when the status cannot be read, and the page still works', async ({ page }) => {
     await stub(page, {
       'GET /api/session': { body: OWNER },
-      'GET /api/owner/accounts': { body: { accounts: [], invitations: [] } },
+      'GET /api/owner/people': { body: { people: [] } },
       [STATUS]: { status: 500, body: { error: 'internal_error' } },
     });
     await page.goto('/owner/accounts');

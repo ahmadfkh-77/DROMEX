@@ -134,7 +134,7 @@ const PAGES: Record<string, ComponentType> = {
   '/owner/recovery': RecoveryStatusPage,
 };
 
-/** Owner account management (checkpoint 4E): the list and one account per path. */
+/** The Owner’s accounts (DEC-716): the people list, and one person per path. */
 function isAccountsPath(pathname: string): boolean {
   return pathname === '/owner/accounts' || pathname === '/owner/accounts/' || pathname.startsWith('/owner/accounts/');
 }
@@ -194,7 +194,7 @@ export function App() {
           <section className="card">
             <h2>Accounts</h2>
             <p>
-              For the Owner: Admin accounts, invitations, and sessions.{' '}
+              For the Owner: the people who may use DROMEX, and what each may do.{' '}
               <a className="link" href="/owner/accounts">
                 Open accounts
               </a>

@@ -41,7 +41,7 @@ export const SIGNIN_STRINGS = {
   roleLabel: 'Role',
   roleOwner: 'Owner',
   roleAdmin: 'Admin',
-  manageAccounts: 'Manage Admin accounts',
+  manageAccounts: 'Manage people',
   signOut: 'Sign out',
   signingOut: 'Signing out…',
   signOutFailed: 'Sign-out could not be confirmed. You may still be signed in. Try again.',
