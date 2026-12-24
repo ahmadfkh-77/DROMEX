@@ -149,6 +149,13 @@ export interface AdminAccountDependencies {
   onCleanupError?: (errorName: string) => void;
 }
 
+/**
+ * People the Owner created (DEC-716) are not Admin accounts. They are left out
+ * of the list and are simply not found here, because these routes do not ask
+ * for the password and code that every change to a person needs (people.ts).
+ */
+const NOT_A_PERSON = 'NOT EXISTS (SELECT 1 FROM dromex_person d WHERE d.user_id = p.user_id)';
+
 /** A Better Auth identifier as the routes accept it. Anything else is simply not found. */
 const USER_ID = /^[A-Za-z0-9_-]{1,255}$/;
 const SESSION_REF = /^[0-9a-f]{32}$/;
@@ -320,7 +327,8 @@ export function createAdminAccountService(deps: AdminAccountDependencies): Admin
     if (!USER_ID.test(userId)) throw new Refusal('not_found');
     if (userId === actor.userId) throw new Refusal('owner_protected', userId);
     const { rows } = await client.query<TargetRow>(
-      `SELECT user_id, status, is_owner, mfa_completed_at FROM dromex_principal WHERE user_id = $1 FOR UPDATE`,
+      `SELECT p.user_id, p.status, p.is_owner, p.mfa_completed_at FROM dromex_principal p
+        WHERE p.user_id = $1 AND ${NOT_A_PERSON} FOR UPDATE`,
       [userId],
     );
     const target = rows[0];
@@ -368,7 +376,7 @@ export function createAdminAccountService(deps: AdminAccountDependencies): Admin
          FROM dromex_principal p
          JOIN "user" u ON u.id = p.user_id
          LEFT JOIN dromex_admin_enrolment e ON e.user_id = p.user_id
-        WHERE p.user_id = $1 AND NOT p.is_owner`,
+        WHERE p.user_id = $1 AND NOT p.is_owner AND ${NOT_A_PERSON}`,
       [userId],
     );
     const row = found.rows[0];
@@ -522,7 +530,7 @@ export function createAdminAccountService(deps: AdminAccountDependencies): Admin
            FROM dromex_principal p
            JOIN "user" u ON u.id = p.user_id
            LEFT JOIN (${LATEST_INVITATIONS}) latest ON latest.email = lower(u.email)
-          WHERE NOT p.is_owner
+          WHERE NOT p.is_owner AND ${NOT_A_PERSON}
           ORDER BY u.name, u.email
           LIMIT $1`,
         [ADMIN_ACCOUNT_POLICY.listLimit],

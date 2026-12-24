@@ -37,12 +37,13 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
     while (servers.length > 0) await servers.pop()!.close();
   });
 
-  it('is imported by the password-reset service and by nothing else', async () => {
+  it('is imported by the password-reset service and the Owner’s people service, and by nothing else', async () => {
     const importers: string[] = [];
     for (const file of await tree.files()) {
       if ((await tree.importsOf(file)).includes(RESET_IDENTITY)) importers.push(label(file));
     }
-    expect(importers).toEqual([label(RESET_SERVICE)]);
+    // DEC-716: the Owner sets a created person's password through the same write.
+    expect(importers.sort()).toEqual(['accounts/people.ts', label(RESET_SERVICE)]);
   });
 
   it('exports only its constructor', () => {
@@ -75,6 +76,7 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
     }
     expect(constructions.sort()).toEqual(
       [
+        'accounts/person-identity.ts',
         'auth/instance.ts',
         'invitations/enrolment-identity.ts',
         'password-reset/reset-identity.ts',

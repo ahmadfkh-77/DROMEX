@@ -17,6 +17,7 @@ import {
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
+  storedSessionFor,
   type EnrolledUser,
 } from '../helpers/auth-fixtures.ts';
 import { TEST_TRUSTED_ORIGIN, settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
@@ -227,7 +228,8 @@ beforeAll(async () => {
   admin = await enrollSyntheticMfa(pool, settings, adminUser);
   app = await startServer();
   ownerCookie = await signIn(app, owner);
-  adminCookie = await signIn(app, admin);
+  // The website admits the Owner only (DEC-703), so an Admin's session is made without it.
+  adminCookie = await storedSessionFor(pool, settings, admin);
 }, 300_000);
 
 beforeEach(() => {

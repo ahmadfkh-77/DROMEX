@@ -114,6 +114,14 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'lost_recovery_applied',
   'lost_recovery_failed',
   'lost_recovery_refused',
+  // People whose accounts the Owner creates (DEC-716, migration 0015).
+  'person_create_started',
+  'person_created',
+  'person_password_changed',
+  'person_deactivated',
+  'person_reactivated',
+  'person_change_refused',
+  'person_change_failed',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

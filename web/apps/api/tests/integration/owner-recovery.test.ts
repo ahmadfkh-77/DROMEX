@@ -11,11 +11,13 @@ import { createTotpReplayGuard } from '../../src/auth/totp-replay.ts';
 import { generateResetToken } from '../../src/password-reset/reset-token.ts';
 import { buildServer } from '../../src/server.ts';
 import {
+  cookiePair,
   enrollSyntheticMfa,
   fixtureAuth,
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
+  storedSessionFor,
   twoFactorRowsMissingRuntimeDefaults,
   type EnrolledUser,
 } from '../helpers/auth-fixtures.ts';
@@ -477,24 +479,26 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
     });
 
     it('refuses a non-Owner principal, and a disabled Owner, before any recovery state exists', async () => {
+      // DEC-703: anyone but the Owner is stopped at the password, so there is
+      // no challenge to answer with a recovery code.
       const admin = await enrolled('admin', false);
+      const atPassword = await post(SIGN_IN, { email: admin.email, password: admin.password }, {}, nextAddress());
+      expect(atPassword.statusCode).toBe(401);
+      expect(liveCookie(atPassword, 'two_factor')).toBeUndefined();
 
-      const refused = await recoveryCodeStep(admin, admin.recoveryCodes[0]!);
+      // Even with a genuine challenge, made without the website, a valid code starts nothing.
+      const challenged = await fixtureAuth(pool, settings).api.signInEmail({
+        body: { email: admin.email, password: admin.password },
+        returnHeaders: true,
+      });
+      const refused = await post(VERIFY_CODE, { code: admin.recoveryCodes[0]! }, { cookie: cookiePair(challenged.headers, 'two_factor') }, nextAddress());
 
-      expect(refused.statusCode).toBe(401);
-      expect(refused.json()).toEqual({ error: 'invalid_code' });
+      expect(refused.statusCode).toBeGreaterThanOrEqual(400);
       expect(liveCookie(refused, 'session_token')).toBeUndefined();
       expect(await sessionsOf(admin.id)).toEqual([]);
       expect(await recoveries(admin.id)).toEqual([]);
       expect(await mfaCompletedAt(admin.id)).not.toBeNull();
-      expect(await auditEvents()).toEqual([
-        expect.objectContaining({
-          event_type: 'recovery_code_rejected',
-          outcome: 'failure',
-          actor_user_id: admin.id,
-          reason: 'not_eligible',
-        }),
-      ]);
+      expect((await auditEvents()).filter((row) => row.event_type === 'recovery_code_accepted' || row.event_type === 'recovery_session_created')).toEqual([]);
 
       const owner = await enrolled('owner');
       const address = nextAddress();
@@ -835,7 +839,7 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
     it('fails closed for a missing, malformed, ordinary, or unbound session', async () => {
       const owner = await enrolled('owner');
       const admin = await enrolled('admin', false);
-      const adminCookie = namedCookie(await signInWith(admin, admin.totp), 'session_token');
+      const adminCookie = await storedSessionFor(pool, settings, admin);
       const recoveryCookie = await enterRecovery(owner);
 
       const outcomes = [

@@ -15,6 +15,7 @@ import {
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
+  storedSessionFor,
   type EnrolledUser,
 } from '../helpers/auth-fixtures.ts';
 import { TEST_TRUSTED_ORIGIN, settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
@@ -129,6 +130,9 @@ async function signIn(user: EnrolledUser): Promise<string> {
   expect(totp.statusCode, logs.join('').match(/"errorName":"[A-Za-z]+"/g)?.slice(-5).join(' ') ?? 'no error logged').toBe(200);
   return cookieFrom(totp, 'session_token');
 }
+
+/** The website admits the Owner only (DEC-703), so an Admin's session is made without it. */
+const adminSession = (user: EnrolledUser) => storedSessionFor(pool, settings, user);
 
 async function enrolledAdmin(label: string): Promise<EnrolledUser> {
   const user = await provisionSyntheticUser(pool, settings, label);
@@ -272,8 +276,8 @@ describe('the Owner account list and detail (checkpoint 4E)', () => {
 
   it('shows one account in detail with a safe session summary, opaque session references, and honest timestamps', async () => {
     const admin = await enrolledAdmin('detail');
-    const first = await signIn(admin);
-    await signIn(admin);
+    const first = await adminSession(admin);
+    await adminSession(admin);
 
     const response = await get(accountUrl(admin.id));
     expect(response.statusCode).toBe(200);
@@ -325,7 +329,7 @@ describe('who may reach account management', () => {
   it('refuses every use case to anyone but the MFA-complete Owner, even when called without the HTTP guard (DEC-428)', async () => {
     const admin = await enrolledAdmin('direct-caller');
     const target = await enrolledAdmin('direct-target');
-    const targetCookie = await signIn(target);
+    const targetCookie = await adminSession(target);
     const service = createAdminAccountService({
       pool,
       audit: createSecurityAudit(pool),
@@ -369,8 +373,8 @@ describe('who may reach account management', () => {
   it('refuses an Admin on every account route, audits the attempt, and changes nothing', async () => {
     const admin = await enrolledAdmin('intruder');
     const victim = await enrolledAdmin('intruder-target');
-    const adminCookie = await signIn(admin);
-    const victimCookie = await signIn(victim);
+    const adminCookie = await adminSession(admin);
+    const victimCookie = await adminSession(victim);
 
     for (const [method, url] of [
       ['GET', ACCOUNTS],
@@ -416,7 +420,7 @@ describe('who may reach account management', () => {
 describe('disabling and re-enabling an Admin', () => {
   it('refuses a missing, blank, oversized, or unsafe reason, audits the refusal, and changes nothing', async () => {
     const admin = await enrolledAdmin('reason');
-    const cookie = await signIn(admin);
+    const cookie = await adminSession(admin);
 
     for (const payload of [
       {},
@@ -443,8 +447,8 @@ describe('disabling and re-enabling an Admin', () => {
 
   it('disables in one step: status, reason, sessions, and audit together, and the Admin is locked out everywhere', async () => {
     const admin = await enrolledAdmin('disable');
-    const first = await signIn(admin);
-    const second = await signIn(admin);
+    const first = await adminSession(admin);
+    const second = await adminSession(admin);
     expect(await storedSessions(admin.id)).toBe(2);
 
     const response = await post(disableUrl(admin.id), { reason: `  ${REASON}  ` });
@@ -509,7 +513,7 @@ describe('disabling and re-enabling an Admin', () => {
 
   it('re-enables with a reason, never revives an old session even when Better Auth cleanup failed, and requires a new sign-in', async () => {
     const admin = await enrolledAdmin('reenable');
-    const old = await signIn(admin);
+    const old = await adminSession(admin);
 
     failNextCleanup = true;
     expect((await post(disableUrl(admin.id), { reason: REASON })).statusCode).toBe(200);
@@ -535,7 +539,7 @@ describe('disabling and re-enabling an Admin', () => {
     expect(await session(old)).toBe(401);
     expect(enabled.json().account.sessions).toEqual([]);
 
-    const fresh = await signIn(admin);
+    const fresh = await adminSession(admin);
     expect(await session(fresh)).toBe(200);
     expect(await session(old)).toBe(401);
 
@@ -599,9 +603,9 @@ describe('disabling and re-enabling an Admin', () => {
 describe('Owner session revocation', () => {
   it('revokes exactly one selected session and leaves the others signed in', async () => {
     const admin = await enrolledAdmin('revoke-one');
-    const kept = await signIn(admin);
+    const kept = await adminSession(admin);
     const before = new Set(await sessionRefs(admin.id));
-    const target = await signIn(admin);
+    const target = await adminSession(admin);
     const targetRef = (await sessionRefs(admin.id)).find((ref) => !before.has(ref))!;
 
     const response = await post(revokeUrl(admin.id, targetRef));
@@ -628,7 +632,7 @@ describe('Owner session revocation', () => {
   it('never revokes another Admin’s session through the wrong account', async () => {
     const first = await enrolledAdmin('cross-one');
     const second = await enrolledAdmin('cross-two');
-    const secondCookie = await signIn(second);
+    const secondCookie = await adminSession(second);
     const [secondRef] = await sessionRefs(second.id);
 
     const response = await post(revokeUrl(first.id, secondRef!));
@@ -640,9 +644,9 @@ describe('Owner session revocation', () => {
   it('revokes every session of one Admin, leaves other people alone, and allows a fresh sign-in', async () => {
     const admin = await enrolledAdmin('revoke-all');
     const bystander = await enrolledAdmin('revoke-bystander');
-    const one = await signIn(admin);
-    const two = await signIn(admin);
-    const bystanderCookie = await signIn(bystander);
+    const one = await adminSession(admin);
+    const two = await adminSession(admin);
+    const bystanderCookie = await adminSession(bystander);
 
     const response = await post(revokeAllUrl(admin.id));
     expect(response.statusCode).toBe(200);
@@ -657,7 +661,7 @@ describe('Owner session revocation', () => {
       expect.objectContaining({ event_type: 'admin_account_sessions_revoked', outcome: 'success', revoked_session_count: 2 }),
     ]);
 
-    const fresh = await signIn(admin);
+    const fresh = await adminSession(admin);
     expect(await session(fresh)).toBe(200);
   });
 });
@@ -665,7 +669,7 @@ describe('Owner session revocation', () => {
 describe('concurrency, audit content, and logs', () => {
   it('resolves concurrent disables, re-enables, and revocations to one consistent state with no partial change', async () => {
     const admin = await enrolledAdmin('race');
-    const cookie = await signIn(admin);
+    const cookie = await adminSession(admin);
 
     const results = await Promise.all([
       post(disableUrl(admin.id), { reason: 'Synthetic race one' }),
@@ -696,7 +700,7 @@ describe('concurrency, audit content, and logs', () => {
 
   it('keeps every reason, session value, password, and code out of the audit trail and the logs', async () => {
     const admin = await enrolledAdmin('secrets');
-    const cookie = await signIn(admin);
+    const cookie = await adminSession(admin);
     const secretReason = 'Synthetic distinctive reason marker 7F3A';
     expect((await post(disableUrl(admin.id), { reason: secretReason })).statusCode).toBe(200);
 

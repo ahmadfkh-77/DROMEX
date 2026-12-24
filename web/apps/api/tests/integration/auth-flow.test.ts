@@ -17,6 +17,7 @@ import { buildServer } from '../../src/server.ts';
 import {
   cookiePair,
   enrollSyntheticMfa,
+  makeSoleOwner,
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
@@ -104,6 +105,7 @@ const challengeCookie = (response: LightMyRequestResponse) => namedCookie(respon
 const sessionCookie = (response: LightMyRequestResponse) => namedCookie(response, 'session_token');
 
 async function challengeFor(user: EnrolledUser, remoteAddress?: string, server = app): Promise<string> {
+  await makeSoleOwner(pool, user.id);
   const response = await passwordStep(server, user.email, user.password, {}, remoteAddress);
   expect(response.statusCode).toBe(200);
   expect(response.json()).toEqual({ mfaRequired: true });
@@ -127,9 +129,11 @@ async function countRows(table: string, where = '', values: unknown[] = []): Pro
   return rows[0]!.n;
 }
 
-async function activeUser(label: string, isOwner = false, auth = settings): Promise<EnrolledUser> {
+/** An enrolled account that may sign in to the website, so the one Owner of the moment (DEC-703). */
+async function activeUser(label: string, auth = settings): Promise<EnrolledUser> {
   const user = await provisionSyntheticUser(pool, auth, label);
-  await setPrincipal(pool, user.id, 'active', isOwner);
+  await setPrincipal(pool, user.id, 'active');
+  await makeSoleOwner(pool, user.id);
   return enrollSyntheticMfa(pool, auth, user);
 }
 
@@ -203,13 +207,17 @@ describe('authentication flow against PostgreSQL 18.6', () => {
       expect(await countRows('session')).toBe(0);
     });
 
-    it('makes unknown email, wrong password, missing principal, disabled principal, and incomplete MFA indistinguishable', async () => {
+    it('makes unknown email, wrong password, missing principal, disabled principal, incomplete MFA, and anyone but the Owner indistinguishable', async () => {
       const active = await activeUser('known');
       const orphan = await provisionSyntheticUser(pool, settings, 'orphan');
       const disabled = await activeUser('off');
       await setPrincipal(pool, disabled.id, 'disabled');
       const unenrolled = await provisionSyntheticUser(pool, settings, 'unenrolled');
       await setPrincipal(pool, unenrolled.id, 'active');
+      await makeSoleOwner(pool, unenrolled.id);
+      const other = await provisionSyntheticUser(pool, settings, 'not-the-owner');
+      await setPrincipal(pool, other.id, 'active');
+      const member = await enrollSyntheticMfa(pool, settings, other);
 
       const outcomes = [
         await passwordStep(app, 'nobody-here@synthetic.invalid', 'a synthetic wrong passphrase'),
@@ -217,6 +225,8 @@ describe('authentication flow against PostgreSQL 18.6', () => {
         await passwordStep(app, orphan.email, orphan.password),
         await passwordStep(app, disabled.email, disabled.password),
         await passwordStep(app, unenrolled.email, unenrolled.password),
+        // DEC-703: a complete account that is not the Owner's, with the right password.
+        await passwordStep(app, member.email, member.password, {}, '198.51.100.9'),
       ].map((response) => ({ status: response.statusCode, body: response.body, cookies: setCookies(response) }));
 
       for (const outcome of outcomes) {
@@ -227,6 +237,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
     it('never leaves a usable password-only session for an account without mandatory MFA', async () => {
       const unenrolled = await provisionSyntheticUser(pool, settings, 'password-only');
       await setPrincipal(pool, unenrolled.id, 'active');
+      await makeSoleOwner(pool, unenrolled.id);
 
       const response = await passwordStep(app, unenrolled.email, unenrolled.password);
 
@@ -381,6 +392,17 @@ describe('authentication flow against PostgreSQL 18.6', () => {
       expect(await countRows('session')).toBe(0);
     });
 
+    it('refuses a completed challenge for an account that is not the Owner’s, leaving no session (DEC-703)', async () => {
+      const user = await activeUser('not-owner-mid');
+      const challenge = await challengeFor(user);
+      await setPrincipal(pool, user.id, 'active', false);
+
+      const response = await totpStep(app, challenge, await user.totp.next());
+
+      expect(response.statusCode).toBe(401);
+      expect(await countRows('session')).toBe(0);
+    });
+
     it('refuses a completed challenge for a principal disabled in the meantime, leaving no session', async () => {
       const user = await activeUser('disabled-mid');
       const challenge = await challengeFor(user);
@@ -453,7 +475,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
 
   describe('GET /api/session', () => {
     it('returns only the sanitized shape for a fully authenticated Owner', async () => {
-      const user = await activeUser('owner', true);
+      const user = await activeUser('owner');
       const cookie = sessionCookie(await signIn(app, user));
 
       const response = await getSession(app, cookie);
@@ -672,7 +694,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
       expect(await countRows('verification')).toBe(0);
       expect(await countRows('dromex_principal')).toBe(1);
       expect(await countRows('dromex_totp_replay')).toBe(1);
-      expect(await countRows('dromex_migration')).toBe(14);
+      expect(await countRows('dromex_migration')).toBe(15);
     });
   });
 
@@ -681,7 +703,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
       vi.stubEnv('BETTER_AUTH_SECRETS', `9:${syntheticSecret()}`);
       const versioned = syntheticAuthSettings({ secrets: [{ version: 7, value: syntheticSecret() }] });
 
-      const user = await activeUser('envelope', false, versioned);
+      const user = await activeUser('envelope', versioned);
 
       const { rows } = await pool.query<{ secret: string; backupCodes: string }>(
         `SELECT secret, "backupCodes" FROM "twoFactor" WHERE "userId" = $1`,
@@ -694,7 +716,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
 
     it('still verifies TOTP enrolled under an older version after a newer version is added', async () => {
       const original = syntheticAuthSettings({ secrets: [{ version: 1, value: syntheticSecret() }] });
-      const user = await activeUser('rotation', false, original);
+      const user = await activeUser('rotation', original);
       const rotated = await startServer(undefined, {
         ...original,
         secrets: [{ version: 2, value: syntheticSecret() }, ...original.secrets],

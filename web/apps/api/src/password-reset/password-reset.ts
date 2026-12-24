@@ -134,6 +134,7 @@ interface Account {
   name: string;
   status: 'pending' | 'active' | 'disabled' | null;
   hasCredential: boolean;
+  isPerson: boolean;
 }
 
 const INVALID = { ok: false, error: 'reset_link_invalid' } as const;
@@ -276,9 +277,10 @@ export function createPasswordResetService(deps: PasswordResetDependencies): Pas
   }
 
   async function findAccount(db: Pool | PoolClient, where: 'email' | 'id', value: string, lock = false): Promise<Account | null> {
-    const { rows } = await db.query<{ id: string; email: string; name: string; status: Account['status']; has_credential: boolean }>(
+    const { rows } = await db.query<{ id: string; email: string; name: string; status: Account['status']; has_credential: boolean; is_person: boolean }>(
       `SELECT u.id, u.email, u.name, p.status,
-              EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS has_credential
+              EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS has_credential,
+              EXISTS (SELECT 1 FROM dromex_person d WHERE d.user_id = u.id) AS is_person
          FROM "user" u
          LEFT JOIN dromex_principal p ON p.user_id = u.id
         WHERE ${where === 'email' ? 'lower(u.email) = $1' : 'u.id = $1'}
@@ -289,7 +291,7 @@ export function createPasswordResetService(deps: PasswordResetDependencies): Pas
     const row = rows[0];
     return row === undefined
       ? null
-      : { userId: row.id, email: row.email, name: row.name, status: row.status, hasCredential: row.has_credential === true };
+      : { userId: row.id, email: row.email, name: row.name, status: row.status, hasCredential: row.has_credential === true, isPerson: row.is_person !== false };
   }
 
   /** DEC-441 (1), DEC-487 (4). */
@@ -297,6 +299,8 @@ export function createPasswordResetService(deps: PasswordResetDependencies): Pas
     if (account.status === 'disabled') return 'account_disabled';
     if (account.status !== 'active' && account.status !== 'pending') return 'not_eligible';
     if (!account.hasCredential) return 'not_eligible';
+    // DEC-716: only the Owner sets a created person's password, and nothing is ever mailed to them.
+    if (account.isPerson) return 'not_eligible';
     return null;
   }
 

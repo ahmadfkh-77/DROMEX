@@ -10,6 +10,7 @@ import {
   signIn,
   statusFromPage,
   submitPassword,
+  useSeededSession,
 } from './support.ts';
 
 /**
@@ -17,8 +18,8 @@ import {
  * allows 5 requests per minute to each of the sign-in and verify paths for the
  * one CI client, and a window ends only after 60 quiet seconds, so the tests
  * are grouped and spaced. Window A spends 4 sign-in requests (Owner, Admin A,
- * wrong password, unknown user) and 2 verify requests (Owner, Admin A): one
- * request of spare room on each path. The header and cookie checks below send
+ * wrong password, unknown user) and 1 verify request (Owner): one request of
+ * spare room on the sign-in path. The header and cookie checks below send
  * no sign-in or verify request at all.
  */
 
@@ -88,9 +89,19 @@ test.describe('window A: sessions', () => {
     expect(lacksAll(consoleLines.join('\n'), secrets)).toBe(true);
   });
 
-  test('an Admin signs in and sees the Admin role, not Owner', async () => {
-    const { page } = adminASession;
-    await signIn(page, adminA);
+  test('an Admin with the right password is refused with the generic message: the website is the Owner’s', async ({ browser }) => {
+    const { page, context } = await newSession(browser);
+    await submitPassword(page, adminA.email, adminA.password);
+    await expect(page.getByRole('alert')).toHaveText(GENERIC_CREDENTIALS_MESSAGE);
+    await expect(page.getByLabel('Authenticator code')).toHaveCount(0);
+    expect((await context.cookies()).length).toBe(0);
+    await context.close();
+  });
+
+  test('a session of an Admin shows the Admin role, not Owner', async () => {
+    const { page, context } = adminASession;
+    await useSeededSession(context, 'ADMIN_A');
+    await page.goto('/account');
     await expect(page.getByText('Admin', { exact: true })).toBeVisible();
     await expect(page.getByText('Owner', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Manage Admin accounts' })).toHaveCount(0);

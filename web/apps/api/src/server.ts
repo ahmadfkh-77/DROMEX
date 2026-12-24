@@ -5,6 +5,8 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { registerAccountRoutes } from './accounts/account-http.ts';
 import { createAdminAccountService, type SessionControlPort } from './accounts/admin-accounts.ts';
+import { createPeopleService } from './accounts/people.ts';
+import { registerPeopleRoutes } from './accounts/people-http.ts';
 import { createSessionControl } from './accounts/session-control.ts';
 import { authCookieNames, type AuthSettings } from './auth/config.ts';
 import {
@@ -245,11 +247,21 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   // Owner account and session management (checkpoint 4E). The session-control
   // port is the only route into Better Auth's session store (DEC-431).
   const sessionControl = createSessionControl(auth);
+  const accountSessions = options.accountTestSeams?.wrapSessionControl?.(sessionControl) ?? sessionControl;
   const accounts = createAdminAccountService({
     pool,
     audit,
-    sessions: options.accountTestSeams?.wrapSessionControl?.(sessionControl) ?? sessionControl,
+    sessions: accountSessions,
     onCleanupError: (name) => app.log.error({ errorName: name }, 'account session cleanup failed'),
+  });
+  // People whose accounts the Owner creates (DEC-716). Owns the
+  // server-internal, never-routed ability to create their identity.
+  const people = createPeopleService({
+    pool,
+    audit,
+    settings: options.auth,
+    sessions: accountSessions,
+    onCleanupError: (name) => app.log.error({ errorName: name }, 'person session cleanup failed'),
   });
 
   const authDependencies: AuthRoutesDependencies = {
@@ -329,6 +341,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerAuthRoutes(app, authDependencies);
   registerInvitationRoutes(app, invitations);
   registerAccountRoutes(app, accounts);
+  registerPeopleRoutes(app, { people, confirmation });
   registerInvitationAcceptanceRoutes(app, { acceptance, cookies: authDependencies.cookies });
   registerPasswordResetRoutes(app, { resets, cookies: authDependencies.cookies });
   // Device sign-in for the Owner's phone and Windows program (section 26.2).

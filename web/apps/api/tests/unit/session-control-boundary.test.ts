@@ -81,12 +81,15 @@ describe('Owner session-revocation capability boundary (checkpoint 4E)', () => {
     expect(Object.keys(sessionControlModule)).toEqual(['createSessionControl']);
   });
 
-  it('is the only module that reaches Better Auth’s internal session store', async () => {
+  it('is the only module that reaches Better Auth’s internal session store; one other only corrects a name', async () => {
     const reaching: string[] = [];
     for (const file of await sourceFiles(SRC)) {
       if (/\$context|internalAdapter/.test(await codeOf(file))) reaching.push(label(file));
     }
-    expect(reaching).toEqual(['accounts/session-control.ts']);
+    expect(reaching.sort()).toEqual(['accounts/person-identity.ts', 'accounts/session-control.ts']);
+    const person = await codeOf(join(SRC, 'accounts', 'person-identity.ts'));
+    expect([...person.matchAll(/internalAdapter\.(\w+)\(([^)]*)\)/g)].map((match) => [match[1], match[2]])).toEqual([['updateUser', 'userId, { name }']]);
+    expect(person.match(/\$context|internalAdapter/g)).toHaveLength(2);
   });
 
   it('uses exactly three session operations, and no user, account, or session-creating call', async () => {

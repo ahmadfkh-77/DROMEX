@@ -10,6 +10,7 @@ import {
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
+  storedSessionFor,
   type EnrolledUser,
 } from '../helpers/auth-fixtures.ts';
 import { assertDisposableCiDatabase } from './guard.ts';
@@ -40,8 +41,6 @@ const ACCOUNTS: readonly Account[] = [
   { prefix: 'OWNER', label: 'owner', status: 'active', isOwner: true },
   { prefix: 'ADMIN_A', label: 'admin-a', status: 'active', isOwner: false },
   { prefix: 'ADMIN_B', label: 'admin-b', status: 'disabled', isOwner: false },
-  { prefix: 'ADMIN_C', label: 'admin-c', status: 'active', isOwner: false },
-  { prefix: 'ADMIN_D', label: 'admin-d', status: 'active', isOwner: false },
 ];
 
 function mask(value: string): void {
@@ -75,6 +74,16 @@ async function main(): Promise<void> {
         const enrolled: EnrolledUser = await enrollSyntheticMfa(pool, config.auth, user);
         mask(enrolled.totpSecret);
         lines.push(`DROMEX_E2E_${account.prefix}_TOTP_SECRET=${enrolled.totpSecret}`);
+        if (!account.isOwner) {
+          // The website admits the Owner only (DEC-703), so a session for
+          // somebody else can only be made here, without the website.
+          const cookie = await storedSessionFor(pool, config.auth, enrolled);
+          const value = cookie.slice(cookie.indexOf('=') + 1);
+          mask(value);
+          mask(decodeURIComponent(value));
+          mask(decodeURIComponent(value).split('.')[0]!);
+          lines.push(`DROMEX_E2E_${account.prefix}_SESSION_COOKIE=${cookie}`);
+        }
       }
     }
 

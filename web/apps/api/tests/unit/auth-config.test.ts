@@ -497,16 +497,25 @@ describe('principal gate at session issuance', () => {
     return before!;
   }
 
-  const row = (status: string) => ({
+  const row = (status: string, isOwner = true) => ({
     user_id: 'user_x',
     status,
-    is_owner: false,
+    is_owner: isOwner,
     mfa_completed_at: null,
   });
 
-  it('allows session creation for an active principal', async () => {
+  it('allows session creation for the active Owner', async () => {
     const hook = sessionCreateHook(poolReturning([row('active')]));
     await expect(hook({ userId: 'user_x' } as never, null as never)).resolves.not.toBe(false);
+  });
+
+  it('aborts session creation for everyone but the Owner: the website is the Owner’s (DEC-703)', async () => {
+    for (const status of ['active', 'pending', 'disabled']) {
+      await expect(
+        sessionCreateHook(poolReturning([row(status, false)]))({ userId: 'user_x' } as never, null as never),
+        status,
+      ).resolves.toBe(false);
+    }
   });
 
   it('aborts session creation when the principal is missing or disabled', async () => {

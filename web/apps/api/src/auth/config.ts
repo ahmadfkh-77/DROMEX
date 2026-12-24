@@ -425,9 +425,13 @@ export function createAuthOptions(input: AuthConfigInput): BetterAuthOptions {
           // insert when it returns false, so a user without an active
           // principal is never issued a session at all. A failed lookup
           // throws, which also aborts the insert.
+          //
+          // DEC-703 (1): the website is the Owner's. Anyone else is refused
+          // here exactly as an unknown name or a wrong password is, so the
+          // answer never shows that the account exists.
           before: async (session) => {
             const principal = await createPrincipalRepository(input.database).findByUserId(session.userId);
-            if (principal === null || principal.status !== 'active') {
+            if (principal === null || principal.status !== 'active' || principal.isOwner !== true) {
               return false;
             }
             // DEC-487 (3): no session begins while a password reset is being written.

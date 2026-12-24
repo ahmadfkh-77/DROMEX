@@ -36,7 +36,13 @@ export async function migrateAuthSchema(pool: Pool): Promise<void> {
   await applyMigrations(pool, await loadDromexMigrations());
 }
 
-/** A Better Auth instance with sign-up enabled, for fixtures only. */
+/**
+ * A Better Auth instance with sign-up enabled, for fixtures only.
+ *
+ * It admits a session for any active principal. The website admits the Owner
+ * only (DEC-703), so this is how a test gets an enrolled account, or a stored
+ * session, for somebody else.
+ */
 export function fixtureAuth(pool: Pool, settings: AuthSettings) {
   const options = createAuthOptions({ ...settings, database: pool });
   return betterAuth({
@@ -48,7 +54,47 @@ export function fixtureAuth(pool: Pool, settings: AuthSettings) {
       disableSignUp: false,
       autoSignIn: false,
     },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const { rows } = await pool.query<{ status: string }>(`SELECT status FROM dromex_principal WHERE user_id = $1`, [session.userId]);
+            return rows[0]?.status === 'active' ? undefined : false;
+          },
+        },
+      },
+    },
   });
+}
+
+/**
+ * Makes this active account the one Owner, so that it may sign in to the
+ * website. Whoever was the Owner before keeps their sessions and stops being
+ * the Owner.
+ */
+export async function makeSoleOwner(pool: Pool, userId: string): Promise<void> {
+  await pool.query(`UPDATE dromex_principal SET is_owner = FALSE WHERE is_owner AND user_id <> $1`, [userId]);
+  await pool.query(`UPDATE dromex_principal SET is_owner = TRUE WHERE user_id = $1 AND status <> 'pending'`, [userId]);
+}
+
+/**
+ * The cookie of a stored, fully authenticated session for any active account,
+ * made without the website: password and code through Better Auth's own server
+ * API, signed with the same secret the server under test uses.
+ */
+export async function storedSessionFor(
+  pool: Pool,
+  settings: AuthSettings,
+  user: { email: string; password: string; totp: TotpSequence },
+): Promise<string> {
+  const { api } = fixtureAuth(pool, settings);
+  const challenged = await api.signInEmail({ body: { email: user.email, password: user.password }, returnHeaders: true });
+  const verified = await api.verifyTOTP({
+    body: { code: await user.totp.next() },
+    headers: new Headers({ cookie: cookiePair(challenged.headers, 'two_factor') }),
+    returnHeaders: true,
+  });
+  return cookiePair(verified.headers, 'session_token');
 }
 
 export interface SyntheticUser {

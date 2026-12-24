@@ -79,6 +79,15 @@ export async function signIn(page: Page, who: Account): Promise<void> {
   await expect(page).toHaveURL(`${WEB_ORIGIN}/account`);
 }
 
+/** Gives the browser a session the seed made without the website, for an account the website does not admit (DEC-703). */
+export async function useSeededSession(context: BrowserContext, prefix: 'ADMIN_A'): Promise<void> {
+  const cookie = envValue(`DROMEX_E2E_${prefix}_SESSION_COOKIE`);
+  const split = cookie.indexOf('=');
+  await context.addCookies([
+    { name: cookie.slice(0, split), value: cookie.slice(split + 1), domain: '127.0.0.1', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' },
+  ]);
+}
+
 /** A request context carrying the browser context's cookies and the trusted Origin. */
 export function apiAs(context: BrowserContext): APIRequestContext {
   return context.request;

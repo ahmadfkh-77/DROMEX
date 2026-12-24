@@ -15,6 +15,7 @@ import { generateResetToken, hashResetToken } from '../../src/password-reset/res
 import { buildServer } from '../../src/server.ts';
 import {
   enrollSyntheticMfa,
+  makeSoleOwner,
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
@@ -136,6 +137,7 @@ function passwordStep(email: string, password: string, server = app) {
 
 /** A full password-and-TOTP sign-in; the ordinary session cookie. */
 async function signIn(user: EnrolledUser, password = user.password, server = app): Promise<string> {
+  await makeSoleOwner(pool, user.id);
   const first = await passwordStep(user.email, password, server);
   expect(first.json()).toEqual({ mfaRequired: true });
   const verified = await post(server, '/api/auth/two-factor/verify-totp', { code: await user.totp.next() }, nextAddress(), {
@@ -147,9 +149,11 @@ async function signIn(user: EnrolledUser, password = user.password, server = app
 
 const session = (cookie: string, server = app) => server.inject({ method: 'GET', url: '/api/session', headers: { cookie } });
 
-async function activeUser(label: string, isOwner = false): Promise<EnrolledUser> {
+/** An enrolled account that may sign in to the website, so the one Owner of the moment (DEC-703). */
+async function activeUser(label: string): Promise<EnrolledUser> {
   const user = await provisionSyntheticUser(pool, settings, label);
-  await setPrincipal(pool, user.id, 'active', isOwner);
+  await setPrincipal(pool, user.id, 'active');
+  await makeSoleOwner(pool, user.id);
   return enrollSyntheticMfa(pool, settings, user);
 }
 
@@ -281,7 +285,7 @@ describe('password reset, end to end (DEC-441, DEC-487)', () => {
   });
 
   it('lets the Owner reset, and still requires TOTP afterwards (DEC-441 (2))', async () => {
-    const owner = await activeUser('owner', true);
+    const owner = await activeUser('owner');
     await requestReset(owner.email);
     await service.drain();
     expect((await complete(tokenFor(owner.email))).statusCode).toBe(200);

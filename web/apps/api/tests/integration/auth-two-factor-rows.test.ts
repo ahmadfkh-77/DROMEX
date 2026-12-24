@@ -8,6 +8,7 @@ import {
   cookiePair,
   enrollSyntheticMfa,
   fixtureAuth,
+  makeSoleOwner,
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
@@ -94,6 +95,7 @@ async function failFiveTimes(user: EnrolledUser, remoteAddress: string): Promise
 async function activeUser(label: string): Promise<EnrolledUser> {
   const user = await provisionSyntheticUser(pool, settings, label);
   await setPrincipal(pool, user.id, 'active');
+  await makeSoleOwner(pool, user.id);
   return enrollSyntheticMfa(pool, settings, user);
 }
 

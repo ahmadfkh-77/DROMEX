@@ -20,6 +20,8 @@ const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
 const ENROLMENT_IDENTITY = join(SRC, 'invitations', 'enrolment-identity.ts');
 const ACCEPTANCE_SERVICE = join(SRC, 'invitations', 'invitation-acceptance.ts');
 const OWNER_IDENTITY = join(SRC, 'provisioning', 'owner-identity.ts');
+/** People the Owner creates (DEC-716); its own boundary is person-identity-boundary.test.ts. */
+const PERSON_IDENTITY = 'accounts/person-identity.ts';
 const RUNTIME_INSTANCE = join(SRC, 'auth', 'instance.ts');
 
 // Every source file is read once and shared by all the scans below.
@@ -62,7 +64,7 @@ describe('internal invitation sign-up capability boundary (DEC-444 (5))', () => 
     expect(code).not.toMatch(/return\s+auth\b|export\s+(const|let)\s+auth\b|auth\s*,\s*\}/);
   });
 
-  it('keeps sign-up-capable Better Auth construction to exactly the two approved internal modules', async () => {
+  it('keeps sign-up-capable Better Auth construction to exactly the three approved internal modules', async () => {
     const signUp: string[] = [];
     const enabledSignUp: string[] = [];
     const constructions: string[] = [];
@@ -72,12 +74,13 @@ describe('internal invitation sign-up capability boundary (DEC-444 (5))', () => 
       if (/disableSignUp:\s*false/.test(code)) enabledSignUp.push(label(file));
       if (/\bbetterAuth\s*\(/.test(code)) constructions.push(label(file));
     }
-    expect(signUp.sort()).toEqual([label(ENROLMENT_IDENTITY), label(OWNER_IDENTITY)].sort());
-    expect(enabledSignUp.sort()).toEqual([label(ENROLMENT_IDENTITY), label(OWNER_IDENTITY)].sort());
+    expect(signUp.sort()).toEqual([PERSON_IDENTITY, label(ENROLMENT_IDENTITY), label(OWNER_IDENTITY)].sort());
+    expect(enabledSignUp.sort()).toEqual([PERSON_IDENTITY, label(ENROLMENT_IDENTITY), label(OWNER_IDENTITY)].sort());
     // The terminal recovery identity (DEC-437) and the password-write identity
     // (DEC-487 (2)) build instances too, with sign-up still disabled.
     expect(constructions.sort()).toEqual(
       [
+        PERSON_IDENTITY,
         label(RUNTIME_INSTANCE),
         label(ENROLMENT_IDENTITY),
         label(OWNER_IDENTITY),

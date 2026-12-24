@@ -24,6 +24,7 @@ import {
   migrateAuthSchema,
   provisionSyntheticUser,
   setPrincipal,
+  storedSessionFor,
   type EnrolledUser,
 } from '../helpers/auth-fixtures.ts';
 import { TEST_TRUSTED_ORIGIN, settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
@@ -416,7 +417,7 @@ describe('new Admin identity: the complete restricted acceptance (DEC-440 (7)-(9
     ]);
   });
 
-  it('revokes every setup session and requires a fresh password-and-TOTP sign-in before any access', async () => {
+  it('revokes every setup session, and never lets the finished Admin into the Owner’s website (DEC-703)', async () => {
     const { invitee, setupCookie, invitationId } = await acceptFully();
 
     expect((await session(setupCookie)).statusCode).toBe(401);
@@ -424,12 +425,15 @@ describe('new Admin identity: the complete restricted acceptance (DEC-440 (7)-(9
     expect(reused.statusCode).toBe(401);
     expect(await invitationStatus(invitationId)).toBe('accepted');
 
-    const fresh = await signIn(invitee);
-    expect(fresh.status).toBe(200);
-    const me = await session(fresh.cookie!);
+    // The right password and an authenticator are not enough: the website is the Owner's.
+    expect(await signIn(invitee)).toEqual({ status: 401, cookie: null });
+    expect(await sessionCount(invitee.userId)).toBe(0);
+    // The account itself is complete, and a session made without the website still reaches no Owner route.
+    const fresh = { cookie: await storedSessionFor(pool, settings, invitee) };
+    const me = await session(fresh.cookie);
     expect(me.statusCode).toBe(200);
     expect(me.json()).toEqual({ user: { id: invitee.userId, name: 'Synthetic Invitee', email: invitee.email }, isOwner: false });
-    const ownerRoute = await app.inject({ method: 'GET', url: '/api/owner/invitations', headers: { cookie: fresh.cookie! } });
+    const ownerRoute = await app.inject({ method: 'GET', url: '/api/owner/invitations', headers: { cookie: fresh.cookie } });
     expect(ownerRoute.statusCode).toBe(403);
   });
 
@@ -560,8 +564,8 @@ describe('pending principals fail closed everywhere (DEC-444 (1), (4))', () => {
 
   it('refuses any session ever bound to invitation setup, even once the principal is active', async () => {
     const { invitee, invitationId } = await acceptFully();
-    const fresh = await signIn(invitee);
-    expect((await session(fresh.cookie!)).statusCode).toBe(200);
+    const fresh = { cookie: await storedSessionFor(pool, settings, invitee) };
+    expect((await session(fresh.cookie)).statusCode).toBe(200);
     const { rows } = await pool.query<{ id: string }>(`SELECT id FROM "session" WHERE "userId" = $1`, [invitee.userId]);
     const enrolment = await enrolmentOf(invitee.email);
     // DROMEX's own table, in a disposable database: simulate a binding that survived.
@@ -570,7 +574,7 @@ describe('pending principals fail closed everywhere (DEC-444 (1), (4))', () => {
       enrolment!.id,
       invitationId,
     ]);
-    expect((await session(fresh.cookie!)).statusCode).toBe(401);
+    expect((await session(fresh.cookie)).statusCode).toBe(401);
   });
 
   it('refuses a pending principal at the principal gate itself, whatever its sessions', async () => {
@@ -938,7 +942,7 @@ describe('re-inviting a pending identity resumes it after password proof (DEC-44
     const completed = await acknowledge(created.invitee, cookieFrom(verified, 'session_token')!);
     expect(completed.statusCode).toBe(200);
     expect(await principalOf(created.invitee.userId)).toMatchObject({ status: 'active' });
-    expect((await signIn(created.invitee)).status).toBe(200);
+    expect((await session(await storedSessionFor(pool, settings, created.invitee))).statusCode).toBe(200);
   });
 
   it('refuses a TOTP code that was already accepted, on the existing-factor path', async () => {

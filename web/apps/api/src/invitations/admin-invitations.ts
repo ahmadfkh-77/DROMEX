@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Pool, PoolClient } from 'pg';
 
+import { isPersonAddress } from '../accounts/person-input.ts';
 import { securityEvent, type SecurityAudit, type SecurityAuditActor, type SecurityAuditEventType } from '../auth/security-audit.ts';
 import type { EmailSender } from '../email/message.ts';
 import type { EmailSendResult, EmailTransport } from '../email/result.ts';
@@ -384,7 +385,8 @@ export function createAdminInvitationService(deps: AdminInvitationDependencies):
       const { token, hash } = generateInvitationToken();
 
       const outcome = await operate(actor, clientAddress, async (client) => {
-        if (email === null) throw new Refusal('invalid_email');
+        // A created person's address (DEC-716) can never receive an invitation.
+        if (email === null || isPersonAddress(email)) throw new Refusal('invalid_email');
         await lockEmail(client, email);
         await expireDue(client, clientAddress);
 

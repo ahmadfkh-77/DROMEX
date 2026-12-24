@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -619,6 +619,34 @@ describe('DROMEX migration mechanism', () => {
         pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, device_id) VALUES ('device_registered', 'success', 0)`),
       ).rejects.toThrow(/check constraint/i);
     });
+  });
+
+  it('applies 0015 over existing accounts, and a second time, changing none of them', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0014'));
+    for (const id of ['kept_owner', 'kept_disabled', 'kept_pending']) await seedUser(pool, id);
+    await pool.query(
+      `INSERT INTO dromex_principal (user_id, status, is_owner, mfa_completed_at, sessions_revoked_at, created_at, updated_at) VALUES
+         ('kept_owner', 'active', TRUE, '2026-09-01T10:00:00Z', NULL, '2026-09-01T09:00:00Z', '2026-09-01T10:00:00Z'),
+         ('kept_disabled', 'disabled', FALSE, '2026-09-03T10:00:00Z', '2026-09-04T10:00:00Z', '2026-09-03T09:00:00Z', '2026-09-04T10:00:00Z'),
+         ('kept_pending', 'pending', FALSE, NULL, NULL, '2026-09-05T09:00:00Z', '2026-09-05T09:00:00Z')`,
+    );
+    await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('lost_recovery_refused', 'failure', 'kept_owner')`);
+    const snapshot = async () => ({
+      principals: (await pool.query(`SELECT * FROM dromex_principal ORDER BY user_id`)).rows,
+      audit: (await pool.query(`SELECT * FROM dromex_audit_event ORDER BY id`)).rows,
+    });
+    const before = await snapshot();
+
+    expect((await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0015'))).applied).toEqual(['0015']);
+    await pool.query(migrations.find((migration) => migration.id === '0015')!.sql);
+
+    expect(await snapshot()).toEqual(before);
+    expect((await pool.query(`SELECT 1 FROM dromex_person`)).rowCount).toBe(0);
+    const { rows: columns } = await pool.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns WHERE table_name IN ('dromex_person', 'dromex_person_password_change')`,
+    );
+    for (const { column_name } of columns) expect(column_name).not.toMatch(/password|hash|token|secret|code/);
   });
 
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {

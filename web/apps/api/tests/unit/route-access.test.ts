@@ -129,6 +129,8 @@ describe('route access classification (default-deny registration)', () => {
       ['GET /api/owner/accounts/:userId', 'owner'],
       ['GET /api/owner/devices', 'owner'],
       ['GET /api/owner/invitations', 'owner'],
+      ['GET /api/owner/people', 'owner'],
+      ['GET /api/owner/people/:userId', 'owner'],
       ['GET /api/owner/recovery/lost', 'owner'],
       ['GET /api/session', 'authenticated'],
       ['GET /health', 'public'],
@@ -137,6 +139,8 @@ describe('route access classification (default-deny registration)', () => {
       ['HEAD /api/owner/accounts/:userId', 'owner'],
       ['HEAD /api/owner/devices', 'owner'],
       ['HEAD /api/owner/invitations', 'owner'],
+      ['HEAD /api/owner/people', 'owner'],
+      ['HEAD /api/owner/people/:userId', 'owner'],
       ['HEAD /api/owner/recovery/lost', 'owner'],
       ['HEAD /api/session', 'authenticated'],
       ['HEAD /health', 'public'],
@@ -162,6 +166,10 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/owner/invitations', 'owner'],
       ['POST /api/owner/invitations/:id/cancel', 'owner'],
       ['POST /api/owner/invitations/:id/resend', 'owner'],
+      ['POST /api/owner/people', 'owner'],
+      ['POST /api/owner/people/:userId/deactivate', 'owner'],
+      ['POST /api/owner/people/:userId/password', 'owner'],
+      ['POST /api/owner/people/:userId/reactivate', 'owner'],
       ['POST /api/owner/recovery/lost/cancel', 'owner'],
       ['POST /api/password-reset/complete', 'password-reset'],
       ['POST /api/password-reset/inspect', 'password-reset'],
@@ -234,14 +242,21 @@ describe('route access classification (default-deny registration)', () => {
     }
   });
 
-  it('refuses every Owner device route without a session, before any database work (section 26.2)', async () => {
+  it('refuses every Owner device and people route without a session, before any database work (section 26.2, DEC-716)', async () => {
     app = await build();
     await app.ready();
 
+    const target = 'user_synthetic_person';
     for (const [method, url] of [
       ['GET', '/api/owner/devices'],
       ['POST', '/api/owner/devices'],
       ['POST', '/api/owner/devices/1/revoke'],
+      ['GET', '/api/owner/people'],
+      ['GET', `/api/owner/people/${target}`],
+      ['POST', '/api/owner/people'],
+      ['POST', `/api/owner/people/${target}/password`],
+      ['POST', `/api/owner/people/${target}/deactivate`],
+      ['POST', `/api/owner/people/${target}/reactivate`],
     ] as const) {
       const response = await app.inject({
         method,
@@ -277,6 +292,10 @@ describe('route access classification (default-deny registration)', () => {
     await app.ready();
 
     for (const url of [
+      '/api/owner/people',
+      '/api/owner/people/user_x/password',
+      '/api/owner/people/user_x/deactivate',
+      '/api/owner/people/user_x/reactivate',
       '/api/owner/accounts/user_x/disable',
       '/api/owner/accounts/user_x/enable',
       '/api/owner/accounts/user_x/sessions/revoke-all',
