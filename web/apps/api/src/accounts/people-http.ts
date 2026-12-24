@@ -2,10 +2,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { FORBIDDEN, INTERNAL_ERROR, UNAUTHORIZED, errorName } from '../auth/http.ts';
 import type { OwnerConfirmation } from '../auth/owner-confirmation.ts';
+import { PERMISSION_AREAS } from '../permissions/catalogue.ts';
 import type { ConfirmChange, PeopleService, PersonRefusalCode, PersonResult } from './people.ts';
 
 /**
- * The Owner's people routes (DEC-716, section 27). Each is classified `owner`,
+ * The Owner's people routes (DEC-716, section 27), with the list of ticks the
+ * page draws from (DEC-707). Each is classified `owner`,
  * so the authentication guard admits only a fully authenticated, MFA-complete
  * Owner session and, for POST, a trusted Origin; the service checks the Owner
  * again (DEC-428).
@@ -19,8 +21,11 @@ import type { ConfirmChange, PeopleService, PersonRefusalCode, PersonResult } fr
  */
 
 export const OWNER_PEOPLE_PATH = '/api/owner/people';
+export const OWNER_PERMISSIONS_PATH = '/api/owner/permissions';
 
 const BODY_LIMIT = 4096;
+/** Every tick at once, and a reason. */
+const PERMISSIONS_BODY_LIMIT = 16_384;
 const INVALID_REQUEST = { error: 'invalid_request' } as const;
 const AUDITABLE_ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
 
@@ -34,6 +39,8 @@ const STATUS: Record<PersonRefusalCode, number> = {
   invalid_reason: 400,
   person_deactivated: 409,
   person_not_deactivated: 409,
+  changed_elsewhere: 409,
+  no_change: 409,
 };
 
 /** An object with every required key and no key beyond the optional ones, or `null`. */
@@ -72,12 +79,13 @@ export function registerPeopleRoutes(app: FastifyInstance, { people, confirmatio
     method: 'GET' | 'POST',
     url: string,
     handler: (request: FastifyRequest<{ Params: Params }>, reply: FastifyReply, caller: Caller) => Promise<unknown>,
+    bodyLimit = BODY_LIMIT,
   ): void {
     app.route<{ Params: Params }>({
       method,
       url,
       config: { access: 'owner' },
-      ...(method === 'POST' ? { bodyLimit: BODY_LIMIT } : {}),
+      ...(method === 'POST' ? { bodyLimit } : {}),
       onSend: async (_request, reply, payload) => {
         reply.header('cache-control', 'no-store');
         return payload;
@@ -102,9 +110,26 @@ export function registerPeopleRoutes(app: FastifyInstance, { people, confirmatio
   function send(reply: FastifyReply, result: PersonResult, success = 200): FastifyReply {
     if (result.ok) return reply.code(success).send({ person: result.person, password: result.password });
     if (result.error === 'invalid_input') return reply.code(400).send({ error: result.error, fields: result.fields });
+    if (result.error === 'invalid_permissions') return reply.code(400).send({ error: result.error, problem: result.problem });
     if (result.error === 'forbidden') return reply.code(403).send(FORBIDDEN);
     return reply.code(STATUS[result.error]).send({ error: result.error });
   }
+
+  route('GET', OWNER_PERMISSIONS_PATH, async (_request, reply) => reply.send({ areas: PERMISSION_AREAS }));
+
+  route(
+    'POST',
+    `${OWNER_PEOPLE_PATH}/:userId/permissions`,
+    async (request, reply, { actor, address, confirm }) => {
+      const body = read(request.body, ['version', 'permissions', 'allProjects', 'reason']);
+      if (body === null || !Number.isSafeInteger(body['version']) || typeof body['allProjects'] !== 'boolean') {
+        return reply.code(400).send(INVALID_REQUEST);
+      }
+      const input = { version: body['version'], permissions: body['permissions'], allProjects: body['allProjects'], reason: body['reason'] };
+      return send(reply, await people.setPermissions(actor, request.params.userId, input, address, confirm));
+    },
+    PERMISSIONS_BODY_LIMIT,
+  );
 
   route('GET', OWNER_PEOPLE_PATH, async (_request, reply, { actor }) => {
     const result = await people.list(actor);

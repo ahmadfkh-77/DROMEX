@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -649,6 +649,31 @@ describe('DROMEX migration mechanism', () => {
     for (const { column_name } of columns) expect(column_name).not.toMatch(/password|hash|token|secret|code/);
   });
 
+  it('applies 0016 over 0015, and a second time, changing no account and ticking nothing', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0015'));
+    await seedUser(pool, 'kept_owner');
+    await seedUser(pool, 'kept_person');
+    await pool.query(
+      `INSERT INTO dromex_principal (user_id, status, is_owner, mfa_completed_at) VALUES
+         ('kept_owner', 'active', TRUE, '2026-09-01T10:00:00Z'), ('kept_person', 'pending', FALSE, NULL)`,
+    );
+    await pool.query(
+      `INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) VALUES ('kept', 'kept_person', 'kept_owner', CURRENT_TIMESTAMP)`,
+    );
+    const snapshot = async () => ({
+      principals: (await pool.query(`SELECT * FROM dromex_principal ORDER BY user_id`)).rows,
+      people: (await pool.query(`SELECT * FROM dromex_person`)).rows,
+    });
+    const before = await snapshot();
+
+    expect((await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0016'))).applied).toEqual(['0016']);
+    await pool.query(migrations.find((migration) => migration.id === '0016')!.sql);
+
+    expect(await snapshot()).toEqual(before);
+    expect((await pool.query(`SELECT 1 FROM dromex_person_permission_set`)).rowCount).toBe(0);
+  });
+
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {
     const migrations = await loadDromexMigrations();
     await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0011'));
@@ -1227,6 +1252,9 @@ describe('DROMEX migration mechanism', () => {
       // Migration 0015 (DEC-716).
       'dromex_person',
       'dromex_person_password_change',
+      // Migration 0016 (DEC-707).
+      'dromex_person_permission_change',
+      'dromex_person_permission_set',
       'dromex_principal',
       'dromex_rate_limit',
       'dromex_recovery_session',

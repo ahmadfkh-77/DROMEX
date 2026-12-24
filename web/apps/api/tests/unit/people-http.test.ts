@@ -7,6 +7,7 @@ import type { ConfirmChange, PeopleService, PersonDetail, PersonRefusalCode, Per
 import { registerPeopleRoutes } from '../../src/accounts/people-http.ts';
 import { registerAuthenticationGuard, type AuthRoutesDependencies } from '../../src/auth/http.ts';
 import type { Principal } from '../../src/auth/principal.ts';
+import { PERMISSION_KEYS } from '../../src/permissions/catalogue.ts';
 import { registerRouteAccessGuard } from '../../src/routeAccess.ts';
 import { TEST_BASE_URL, TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN } from '../helpers/auth-settings.ts';
 
@@ -35,7 +36,11 @@ const PERSON: PersonDetail = {
   state: 'waiting',
   createdAt: new Date(NOW).toISOString(),
   firstSignInAt: null,
-  history: [{ kind: 'created', at: new Date(NOW).toISOString(), byName: 'Synthetic Owner', reason: null }],
+  tickCount: 0,
+  allProjects: false,
+  permissions: [],
+  version: 0,
+  history: [{ kind: 'created', at: new Date(NOW).toISOString(), byName: 'Synthetic Owner', reason: null, change: null }],
 };
 
 function peopleService(result: PersonResult = { ok: true, person: PERSON, password: MADE }) {
@@ -50,6 +55,7 @@ function peopleService(result: PersonResult = { ok: true, person: PERSON, passwo
     setPassword: vi.fn(async (_actor, _id, _password, _address, confirm) => act(confirm)),
     deactivate: vi.fn(async (_actor, _id, _reason, _address, confirm) => act(confirm)),
     reactivate: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
+    setPermissions: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
   } satisfies PeopleService;
 }
 
@@ -117,11 +123,12 @@ function post(app: FastifyInstance, url: string, payload: unknown, headers: Reco
 
 const get = (app: FastifyInstance, url: string) => app.inject({ method: 'GET', url, headers: { cookie: COOKIE } });
 
-const CHANGES: Array<[string, string, object, 'create' | 'setPassword' | 'deactivate' | 'reactivate']> = [
+const CHANGES: Array<[string, string, object, 'create' | 'setPassword' | 'deactivate' | 'reactivate' | 'setPermissions']> = [
   ['create', PEOPLE, { name: 'Synthetic Person', signInName: 'person' }, 'create'],
   ['new password', `${PEOPLE}/user_person/password`, {}, 'setPassword'],
   ['deactivate', `${PEOPLE}/user_person/deactivate`, { reason: 'Left the company' }, 'deactivate'],
   ['reactivate', `${PEOPLE}/user_person/reactivate`, { reason: 'Came back' }, 'reactivate'],
+  ['save permissions', `${PEOPLE}/user_person/permissions`, { version: 0, permissions: ['fuel.view'], allProjects: true, reason: 'Fuel only' }, 'setPermissions'],
 ];
 
 afterEach(async () => {
@@ -177,12 +184,16 @@ describe('the Owner’s people routes', () => {
     ['new password for somebody named in the body', `${PEOPLE}/user_person/password`, { userId: 'user_other' }],
     ['deactivate without a reason', `${PEOPLE}/user_person/deactivate`, {}],
     ['reactivate without a reason', `${PEOPLE}/user_person/reactivate`, { password: TYPED }],
+    ['permissions without a version', `${PEOPLE}/user_person/permissions`, { permissions: [], allProjects: false, reason: 'Why' }],
+    ['permissions with a text version', `${PEOPLE}/user_person/permissions`, { version: '0', permissions: [], allProjects: false, reason: 'Why' }],
+    ['permissions with a project list', `${PEOPLE}/user_person/permissions`, { version: 0, permissions: [], allProjects: ['p1'], reason: 'Why' }],
+    ['permissions for a role', `${PEOPLE}/user_person/permissions`, { version: 0, permissions: [], allProjects: false, reason: 'Why', role: 'Recorder' }],
   ])('refuses %s without using up the confirmation', async (_label, url, body) => {
     const { app, people, confirmation } = await build();
     const response = await post(app, url, body);
     expect([response.statusCode, response.json()]).toEqual([400, { error: 'invalid_request' }]);
     expect(confirmation.consume).not.toHaveBeenCalled();
-    for (const method of ['create', 'setPassword', 'deactivate', 'reactivate'] as const) expect(people[method]).not.toHaveBeenCalled();
+    for (const method of ['create', 'setPassword', 'deactivate', 'reactivate', 'setPermissions'] as const) expect(people[method]).not.toHaveBeenCalled();
   });
 
   it('passes a typed password on, and asks the server to make one when there is none', async () => {
@@ -204,6 +215,8 @@ describe('the Owner’s people routes', () => {
     ['invalid_reason', 400],
     ['person_deactivated', 409],
     ['person_not_deactivated', 409],
+    ['changed_elsewhere', 409],
+    ['no_change', 409],
   ])('answers %s with %i and nothing else', async (error, status) => {
     const { app } = await build({ people: peopleService({ ok: false, error }) });
     const response = await post(app, `${PEOPLE}/user_person/password`, {});
@@ -229,6 +242,23 @@ describe('the Owner’s people routes', () => {
     expect(logs.join('')).toContain('a people operation failed');
     expect(logs.join('')).not.toContain(TYPED);
     expect(logs.join('')).not.toContain(MADE);
+  });
+
+  it('sends the tick list to the Owner only', async () => {
+    const { app } = await build();
+    const response = await get(app, '/api/owner/permissions');
+    expect(response.statusCode).toBe(200);
+    expect(response.json().areas).toHaveLength(28);
+    expect((await build({ principal: { ...OWNER, isOwner: false } }).then((other) => get(other.app, '/api/owner/permissions'))).statusCode).toBe(403);
+  });
+
+  it('accepts every tick at once, and names why a list is refused', async () => {
+    const { app } = await build();
+    const body = { version: 0, permissions: PERMISSION_KEYS, allProjects: true, reason: 'r'.repeat(500) };
+    expect((await post(app, `${PEOPLE}/user_person/permissions`, body)).statusCode).toBe(200);
+    const refused = await build({ people: peopleService({ ok: false, error: 'invalid_permissions', problem: 'needs_view' }) });
+    const response = await post(refused.app, `${PEOPLE}/user_person/permissions`, { ...body, permissions: [] });
+    expect([response.statusCode, response.json()]).toEqual([400, { error: 'invalid_permissions', problem: 'needs_view' }]);
   });
 
   it('refuses a body larger than it needs', async () => {

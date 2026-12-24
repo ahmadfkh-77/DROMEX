@@ -122,6 +122,8 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'person_reactivated',
   'person_change_refused',
   'person_change_failed',
+  // What a created person may do (DEC-707, migration 0016).
+  'person_permissions_changed',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

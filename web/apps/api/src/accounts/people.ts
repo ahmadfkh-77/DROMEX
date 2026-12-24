@@ -8,6 +8,7 @@ import {
   type SecurityAuditEventType,
 } from '../auth/security-audit.ts';
 import { createResetIdentity, type ResetIdentityPort } from '../password-reset/reset-identity.ts';
+import { comparePermissions, readPermissions, type PermissionError, type PermissionSet } from '../permissions/permissions.ts';
 import { parseStatusChangeReason } from './account-reason.ts';
 import type { SessionControlPort } from './admin-accounts.ts';
 import { createPersonIdentity, type PersonIdentityPort } from './person-identity.ts';
@@ -21,7 +22,7 @@ import {
 
 /**
  * The people whose accounts the Owner creates (DEC-716, section 27): create,
- * list, set a new password, deactivate, reactivate.
+ * list, set a new password, deactivate, reactivate, and save what they may do.
  *
  * **Every change** is made by the active, MFA-complete Owner, checked here as
  * well as by the route (DEC-428), and needs a fresh password-and-code
@@ -57,16 +58,22 @@ export interface PersonSummary {
   state: PersonState;
   createdAt: string;
   firstSignInAt: string | null;
+  tickCount: number;
+  allProjects: boolean;
 }
 
 export interface PersonHistoryEntry {
-  kind: 'created' | 'password_reset' | 'deactivated' | 'reactivated';
+  kind: 'created' | 'password_reset' | 'deactivated' | 'reactivated' | 'permissions_changed';
   at: string;
   byName: string;
   reason: string | null;
+  /** For `permissions_changed` only: the keys given and taken away, and the project choice if it changed. */
+  change: { added: string[]; removed: string[]; allProjects: boolean | null } | null;
 }
 
-export interface PersonDetail extends PersonSummary {
+export interface PersonDetail extends PersonSummary, PermissionSet {
+  /** Send it back with a save. 0 until the first one. */
+  version: number;
   /** Newest first. */
   history: PersonHistoryEntry[];
 }
@@ -80,13 +87,16 @@ export type PersonRefusalCode =
   | 'name_taken'
   | 'invalid_reason'
   | 'person_deactivated'
-  | 'person_not_deactivated';
+  | 'person_not_deactivated'
+  | 'changed_elsewhere'
+  | 'no_change';
 
 export type PersonResult =
   /** `password` is the one the server just made, or `null`. Shown once; it cannot be read again. */
   | { ok: true; person: PersonDetail; password: string | null }
   | { ok: false; error: PersonRefusalCode }
-  | { ok: false; error: 'invalid_input'; fields: PersonInputErrors };
+  | { ok: false; error: 'invalid_input'; fields: PersonInputErrors }
+  | { ok: false; error: 'invalid_permissions'; problem: PermissionError };
 
 /** Uses up the Owner's fresh confirmation. `false` when there is none. */
 export type ConfirmChange = () => Promise<boolean>;
@@ -121,6 +131,14 @@ export interface PeopleService {
     actor: SecurityAuditActor,
     userId: string,
     input: { reason: unknown; password: string | null },
+    clientAddress: string | null,
+    confirm: ConfirmChange,
+  ): Promise<PersonResult>;
+  /** Replaces the whole list, from the version the Owner was looking at. */
+  setPermissions(
+    actor: SecurityAuditActor,
+    userId: string,
+    input: { version: unknown; permissions: unknown; allProjects: unknown; reason: unknown },
     clientAddress: string | null,
     confirm: ConfirmChange,
   ): Promise<PersonResult>;
@@ -165,26 +183,40 @@ interface PersonRow {
   status: 'pending' | 'active' | 'disabled';
   completed_at: Date;
   mfa_completed_at: Date | null;
+  version: number;
+  all_projects: boolean;
+  permissions: string[];
 }
 
 const PERSON = `
-  SELECT d.user_id, u.name, d.sign_in_name, p.status, d.completed_at, p.mfa_completed_at
+  SELECT d.user_id, u.name, d.sign_in_name, p.status, d.completed_at, p.mfa_completed_at,
+         COALESCE(s.version, 0) AS version, COALESCE(s.all_projects, FALSE) AS all_projects,
+         COALESCE(s.permissions, '{}') AS permissions
     FROM dromex_person d
     JOIN "user" u ON u.id = d.user_id
-    JOIN dromex_principal p ON p.user_id = d.user_id`;
+    JOIN dromex_principal p ON p.user_id = d.user_id
+    LEFT JOIN dromex_person_permission_set s ON s.user_id = d.user_id`;
 
 /** A reactivation also sets a password; it is one entry, from the status change that carries the reason. */
 const HISTORY = `
-  SELECT h.kind, h.at, u.name AS by_name, h.reason
+  SELECT h.kind, h.at, u.name AS by_name, h.reason,
+         h.permissions_before, h.permissions_after, h.all_projects_before, h.all_projects_after
     FROM (
       SELECT CASE kind WHEN 'created' THEN 'created' ELSE 'password_reset' END AS kind,
-             changed_at AS at, changed_by_user_id AS by_id, NULL AS reason, 0 AS source, id
+             changed_at AS at, changed_by_user_id AS by_id, NULL AS reason, 0 AS source, id,
+             NULL::text[] AS permissions_before, NULL::text[] AS permissions_after,
+             NULL::boolean AS all_projects_before, NULL::boolean AS all_projects_after
         FROM dromex_person_password_change
        WHERE user_id = $1 AND kind <> 'reactivated'
       UNION ALL
       SELECT CASE action WHEN 'disabled' THEN 'deactivated' ELSE 'reactivated' END,
-             changed_at, changed_by_user_id, reason, 1, id
+             changed_at, changed_by_user_id, reason, 1, id, NULL, NULL, NULL, NULL
         FROM dromex_account_status_change
+       WHERE user_id = $1
+      UNION ALL
+      SELECT 'permissions_changed', changed_at, changed_by_user_id, reason, 2, id,
+             permissions_before, permissions_after, all_projects_before, all_projects_after
+        FROM dromex_person_permission_change
        WHERE user_id = $1
     ) h
     JOIN "user" u ON u.id = h.by_id
@@ -199,7 +231,32 @@ function summaryOf(row: PersonRow): PersonSummary {
     state: row.status === 'disabled' ? 'deactivated' : row.status === 'active' ? 'active' : 'waiting',
     createdAt: row.completed_at.toISOString(),
     firstSignInAt: row.mfa_completed_at === null ? null : row.mfa_completed_at.toISOString(),
+    tickCount: row.permissions.length,
+    allProjects: row.all_projects,
   };
+}
+
+interface HistoryRow {
+  kind: PersonHistoryEntry['kind'];
+  at: Date;
+  by_name: string;
+  reason: string | null;
+  permissions_before: string[] | null;
+  permissions_after: string[] | null;
+  all_projects_before: boolean | null;
+  all_projects_after: boolean | null;
+}
+
+function historyOf(entry: HistoryRow): PersonHistoryEntry {
+  let change: PersonHistoryEntry['change'] = null;
+  if (entry.kind === 'permissions_changed') {
+    const { added, removed } = comparePermissions(
+      { permissions: entry.permissions_before!, allProjects: entry.all_projects_before! },
+      { permissions: entry.permissions_after!, allProjects: entry.all_projects_after! },
+    );
+    change = { added, removed, allProjects: entry.all_projects_before === entry.all_projects_after ? null : entry.all_projects_after };
+  }
+  return { kind: entry.kind, at: entry.at.toISOString(), byName: entry.by_name, reason: entry.reason, change };
 }
 
 export function createPeopleService(deps: PeopleDependencies): PeopleService {
@@ -261,13 +318,12 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
   async function detailOf(db: Pool | PoolClient, userId: string): Promise<PersonDetail | null> {
     const row = await find(db, userId);
     if (row === null) return null;
-    const { rows } = await db.query<{ kind: PersonHistoryEntry['kind']; at: Date; by_name: string; reason: string | null }>(HISTORY, [
-      userId,
-      HISTORY_LIMIT,
-    ]);
+    const { rows } = await db.query<HistoryRow>(HISTORY, [userId, HISTORY_LIMIT]);
     return {
       ...summaryOf(row),
-      history: rows.map((entry) => ({ kind: entry.kind, at: entry.at.toISOString(), byName: entry.by_name, reason: entry.reason })),
+      version: row.version,
+      permissions: row.permissions,
+      history: rows.map(historyOf),
     };
   }
 
@@ -555,6 +611,47 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
           await audit.record(event('person_reactivated', actor, clientAddress, { targetUserId: userId, accountChangeId }), client);
         });
         return done(client, userId, made);
+      });
+    },
+
+    async setPermissions(actor, userId, input, clientAddress, confirm) {
+      const reason = parseStatusChangeReason(input.reason);
+      if (reason === null) return { ok: false, error: 'invalid_reason' };
+      const read = readPermissions(input.permissions);
+      if (!read.ok) return { ok: false, error: 'invalid_permissions', problem: read.error };
+      const after: PermissionSet = { permissions: read.permissions, allProjects: input.allProjects === true };
+
+      return change(actor, clientAddress, async (client, began) => {
+        const person = await target(client, actor, userId);
+        if (person.status === 'disabled') throw new Refusal('person_deactivated');
+        if (input.version !== person.version) throw new Refusal('changed_elsewhere');
+        const difference = comparePermissions({ permissions: person.permissions, allProjects: person.all_projects }, after);
+        if (!difference.changed) throw new Refusal('no_change');
+        await requireConfirmed(confirm, userId);
+
+        began(userId);
+        await transaction(client, async () => {
+          const version = person.version + 1;
+          await client.query(
+            `INSERT INTO dromex_person_permission_set (user_id, version, all_projects, permissions)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (user_id) DO UPDATE
+                SET version = EXCLUDED.version, all_projects = EXCLUDED.all_projects,
+                    permissions = EXCLUDED.permissions, updated_at = CURRENT_TIMESTAMP`,
+            [userId, version, after.allProjects, after.permissions],
+          );
+          await client.query(
+            `INSERT INTO dromex_person_permission_change
+               (user_id, version, permissions_before, permissions_after, all_projects_before, all_projects_after, reason, changed_by_user_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            [userId, version, person.permissions, after.permissions, person.all_projects, after.allProjects, reason, actor.userId],
+          );
+          // DEC-427: taking something away takes effect now, not at the next expiry.
+          if (difference.takesAway) await endSessions(client, userId);
+          await audit.record(event('person_permissions_changed', actor, clientAddress, { targetUserId: userId }), client);
+        });
+        if (difference.takesAway) await cleanUp(actor, userId, clientAddress);
+        return done(client, userId, null);
       });
     },
   };

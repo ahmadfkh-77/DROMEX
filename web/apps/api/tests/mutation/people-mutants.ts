@@ -161,6 +161,47 @@ const MUTANTS: Mutant[] = [
     replace: 'if (email === null)',
     tests: DATABASE_TESTS,
   },
+  // --- Permissions (DEC-707).
+  {
+    name: 'an action is allowed without View',
+    kind: 'unit',
+    file: 'src/permissions/permissions.ts',
+    find: "if (!ticked.has(`${area}.view`)) return { ok: false, error: 'needs_view' };",
+    replace: '',
+    tests: ['tests/unit/permissions.test.ts'],
+  },
+  {
+    name: 'a project’s records are shown without projects',
+    kind: 'unit',
+    file: 'src/permissions/permissions.ts',
+    find: 'return projectId === null || set.allProjects;',
+    replace: 'return true;',
+    tests: ['tests/unit/permissions.test.ts'],
+  },
+  {
+    name: 'somebody not active may act',
+    kind: 'db',
+    file: 'src/permissions/permissions.ts',
+    find: " AND p.status = 'active' AND p.mfa_completed_at IS NOT NULL",
+    replace: '',
+    tests: DATABASE_TESTS,
+  },
+  {
+    name: 'a save from an old page overwrites a newer one',
+    kind: 'db',
+    file: PEOPLE,
+    find: "if (input.version !== person.version) throw new Refusal('changed_elsewhere');",
+    replace: '',
+    tests: DATABASE_TESTS,
+  },
+  {
+    name: 'taking a tick away leaves the sessions',
+    kind: 'db',
+    file: PEOPLE,
+    find: 'if (difference.takesAway) await endSessions(client, userId);',
+    replace: '',
+    tests: DATABASE_TESTS,
+  },
 ];
 
 runMutants('people', MUTANTS);

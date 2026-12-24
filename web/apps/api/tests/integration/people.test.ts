@@ -8,6 +8,7 @@ import { createSessionControl } from '../../src/accounts/session-control.ts';
 import type { AuthSettings } from '../../src/auth/config.ts';
 import { verifyPassword } from '../../src/auth/hashing.ts';
 import { createSecurityAudit } from '../../src/auth/security-audit.ts';
+import { createPermissionCheck } from '../../src/permissions/permissions.ts';
 import { createCaptureTransport } from '../../src/email/transport.ts';
 import { createResetIdentity } from '../../src/password-reset/reset-identity.ts';
 import { buildServer } from '../../src/server.ts';
@@ -371,6 +372,90 @@ describe('deactivating and reactivating', () => {
   });
 });
 
+describe('what a person may do', () => {
+  const save = (userId: string, version: number, permissions: string[], allProjects: boolean, confirm = yes, reason = REASON) =>
+    service().setPermissions(actor(), userId, { version, permissions, allProjects, reason }, ADDRESS, confirm);
+
+  it('starts with nothing, saves exactly the ticked list with history, and answers from it only once active', async () => {
+    const may = createPermissionCheck(pool);
+    const { person } = await make();
+    expect(person).toMatchObject({ version: 0, permissions: [], allProjects: false, tickCount: 0 });
+    expect(await may(person.userId, 'fuel.view', null)).toBe(false);
+
+    const { person: saved } = done(await save(person.userId, 0, ['fuel.record_fill', 'fuel.view'], false));
+    expect(saved).toMatchObject({ version: 1, permissions: ['fuel.view', 'fuel.record_fill'], tickCount: 2 });
+    expect(saved.history[0]).toMatchObject({
+      kind: 'permissions_changed',
+      byName: owner.name,
+      reason: REASON,
+      change: { added: ['fuel.view', 'fuel.record_fill'], removed: [], allProjects: null },
+    });
+    expect((await newEvents()).at(-1)).toMatchObject({ event_type: 'person_permissions_changed', target_user_id: person.userId });
+
+    // Waiting for a first sign-in: ticks alone open nothing.
+    expect(await may(person.userId, 'fuel.view', null)).toBe(false);
+    await firstSignIn(person);
+    expect(await may(person.userId, 'fuel.view', null)).toBe(true);
+    expect(await may(person.userId, 'fuel.view', 'project-1')).toBe(false);
+    expect(await may(person.userId, 'fuel.cancel', null)).toBe(false);
+
+    done(await service().deactivate(actor(), person.userId, REASON, ADDRESS, yes));
+    expect(await may(person.userId, 'fuel.view', null)).toBe(false);
+  });
+
+  it('ends the sessions when something is taken away, and not when something is given', async () => {
+    const { person } = await make();
+    const enrolled = await firstSignIn(person);
+    done(await save(person.userId, 0, ['fuel.view'], true));
+    await storedSessionFor(pool, settings, enrolled);
+
+    done(await save(person.userId, 1, ['fuel.view', 'walls.view'], true));
+    expect(await count('"session"', '"userId" = $1', [person.userId])).toBe(1);
+
+    done(await save(person.userId, 2, ['fuel.view', 'walls.view'], false));
+    expect(await count('"session"', '"userId" = $1', [person.userId])).toBe(0);
+    expect((await principal(person.userId)).sessions_revoked_at).not.toBeNull();
+
+    await storedSessionFor(pool, settings, enrolled);
+    const { person: last } = done(await save(person.userId, 3, ['fuel.view'], false));
+    expect(await count('"session"', '"userId" = $1', [person.userId])).toBe(0);
+    expect(last.history[0]!.change).toEqual({ added: [], removed: ['walls.view'], allProjects: null });
+    expect(last.history[1]!.change).toEqual({ added: [], removed: [], allProjects: false });
+  });
+
+  it('refuses a save from an old page, a save that changes nothing, a wrong list, and somebody deactivated, before asking for a code', async () => {
+    const { person } = await make();
+    done(await save(person.userId, 0, ['fuel.view'], false));
+    const confirm = vi.fn(yes);
+
+    expect(await save(person.userId, 0, ['walls.view'], false, confirm)).toEqual({ ok: false, error: 'changed_elsewhere' });
+    expect(await save(person.userId, 1, ['fuel.view'], false, confirm)).toEqual({ ok: false, error: 'no_change' });
+    expect(await save(person.userId, 1, ['fuel.record_fill'], false, confirm)).toEqual({ ok: false, error: 'invalid_permissions', problem: 'needs_view' });
+    expect(await save(person.userId, 1, ['walls.view'], false, confirm, 'x')).toEqual({ ok: false, error: 'invalid_reason' });
+    expect(await save(owner.id, 0, ['walls.view'], false, confirm)).toEqual({ ok: false, error: 'owner_protected' });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(await save(person.userId, 1, ['walls.view'], false, async () => false)).toEqual({ ok: false, error: 'confirmation_required' });
+    done(await service().deactivate(actor(), person.userId, REASON, ADDRESS, yes));
+    expect(await save(person.userId, 1, ['walls.view'], false, confirm)).toEqual({ ok: false, error: 'person_deactivated' });
+    expect(await count('dromex_person_permission_change', 'user_id = $1', [person.userId])).toBe(1);
+  });
+
+  it('keeps the list when a person is deactivated and reactivated', async () => {
+    const { person } = await make();
+    done(await save(person.userId, 0, ['fuel.view'], true));
+    done(await service().deactivate(actor(), person.userId, REASON, ADDRESS, yes));
+    const { person: back } = done(await service().reactivate(actor(), person.userId, { reason: BACK, password: null }, ADDRESS, yes));
+    expect(back).toMatchObject({ permissions: ['fuel.view'], allProjects: true, version: 1 });
+  });
+
+  it('never changes or deletes an entry of the history', async () => {
+    const { person } = await make();
+    done(await save(person.userId, 0, ['fuel.view'], false));
+    await expect(pool.query(`UPDATE dromex_person_permission_change SET reason = 'rewritten' WHERE user_id = $1`, [person.userId])).rejects.toThrow();
+    await expect(pool.query(`DELETE FROM dromex_person_permission_change WHERE user_id = $1`, [person.userId])).rejects.toThrow();
+  });
+});
+
 describe('who may do this, and to whom', () => {
   it('refuses anybody but the active Owner on every operation, and audits it', async () => {
     const { person } = await make();
@@ -387,10 +472,14 @@ describe('who may do this, and to whom', () => {
       expect(await people.setPassword(other, person.userId, null, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.deactivate(other, person.userId, REASON, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.reactivate(other, person.userId, { reason: REASON, password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
+      expect(await people.setPermissions(other, person.userId, { version: 0, permissions: ['fuel.view'], allProjects: true, reason: REASON }, ADDRESS, confirm)).toEqual({
+        ok: false,
+        error: 'forbidden',
+      });
     }
     expect(confirm).not.toHaveBeenCalled();
     const refused = (await events()).slice(started);
-    expect(refused).toHaveLength(12);
+    expect(refused).toHaveLength(14);
     for (const event of refused) expect(event).toMatchObject({ event_type: 'person_change_refused', outcome: 'failure', reason: 'forbidden' });
     expect(await passwordIs(person.userId, TYPED)).toBe(true);
   });
