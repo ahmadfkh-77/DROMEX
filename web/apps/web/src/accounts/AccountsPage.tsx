@@ -646,12 +646,14 @@ function PersonPage({
       {staffOff && STAFF_SIGN_IN_OFF}
       {off && (
         <p className="notice notice-error">
-          {ended !== undefined && (
-            <>
-              Deactivated on <When iso={ended.at} />. Reason: “{ended.reason}”.{' '}
-            </>
-          )}
-          They cannot sign in, and their app locks when it next connects. Their history is kept.
+          <span>
+            {ended !== undefined && (
+              <>
+                Deactivated on <When iso={ended.at} />. Reason: “{ended.reason}”.{' '}
+              </>
+            )}
+            They cannot sign in, and their app locks when it next connects. Their history is kept.
+          </span>
         </p>
       )}
       {status === 'waiting' && person.passwordUseBy !== null && (

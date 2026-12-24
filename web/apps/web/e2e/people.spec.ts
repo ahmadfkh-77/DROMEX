@@ -284,7 +284,10 @@ test.describe('One person', () => {
     await page.goto('/owner/accounts/p_ahmad');
     await page.getByRole('button', { name: 'Deactivate' }).click();
     await confirm(page, 'Deactivate', 'Left the company');
-    await expect(page.getByText('Deactivated on 23 Dec 2026. Reason: “Left the company”.')).toBeVisible();
+    const ended = page.getByText('Deactivated on 23 Dec 2026. Reason: “Left the company”.');
+    await expect(ended).toBeVisible();
+    // One running sentence: the date stands after the words, not on a line of its own.
+    expect(await ended.evaluate((box) => box.querySelector('time')!.getBoundingClientRect().left - box.getBoundingClientRect().left)).toBeGreaterThan(80);
     await expect(page.getByRole('button', { name: 'Change permissions' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Reactivate' }).click();
