@@ -663,7 +663,10 @@ describe('the Owner’s list of devices', () => {
     await save(['fuel.view'], false);
     expect(await ends(person)).toEqual(['permissions_changed', 'permissions_changed']);
 
+    // Something given is never why a device stopped, not even when it came first.
     await again('Third');
+    await save(['fuel.view', 'walls.view'], false);
+    expect(await ends(person)).toEqual([null, 'permissions_changed', 'permissions_changed']);
     done(await people().signOutEverywhere(actor(), person.userId, null, yes));
     // The password and the authenticator still work.
     await again('Fourth');
