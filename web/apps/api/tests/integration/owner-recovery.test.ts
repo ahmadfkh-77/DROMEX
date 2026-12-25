@@ -61,7 +61,10 @@ const CANONICAL_CODE = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){5}$/;
 const UNAUTHORIZED = { error: 'unauthorized' };
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let app: FastifyInstance;
 let logs: string[];
@@ -78,7 +81,7 @@ async function startServer(): Promise<FastifyInstance> {
       callback();
     },
   });
-  const server = await buildServer({ databaseUrl: database.uri, auth: settings, logStream });
+  const server = await buildServer({ databaseUrl: database.serverUri, auth: settings, logStream });
   for (const url of BUSINESS_PROBES) {
     server.get(url, { config: { access: 'authenticated' } }, async () => ({ business: true }));
     server.post(url, { config: { access: 'authenticated' } }, async () => ({ business: true }));
@@ -268,6 +271,7 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });
+    serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
     await migrateAuthSchema(pool);
     migrated = true;
     settings = syntheticAuthSettings();
@@ -291,6 +295,7 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
       }
     } finally {
       migrated = false;
+      await serverPool?.end().catch(() => undefined);
       await pool?.end().catch(() => undefined);
       await database?.drop().catch(() => undefined);
     }
@@ -907,7 +912,8 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
 
         const deadline = Date.now() + 15_000;
         for (;;) {
-          const { rows } = await pool.query<{ n: number }>(
+          // Asked with the server's own key: PostgreSQL shows a user only its own waiting queries.
+          const { rows } = await serverPool.query<{ n: number }>(
             `SELECT count(*)::int AS n FROM pg_stat_activity
               WHERE datname = current_database() AND wait_event_type = 'Lock'
                 AND query ILIKE '%update dromex_owner_recovery%'`,
@@ -951,7 +957,8 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
 
         const deadline = Date.now() + 15_000;
         for (;;) {
-          const { rows } = await pool.query<{ n: number }>(
+          // Asked with the server's own key: PostgreSQL shows a user only its own waiting queries.
+          const { rows } = await serverPool.query<{ n: number }>(
             `SELECT count(*)::int AS n FROM pg_stat_activity
               WHERE datname = current_database() AND wait_event_type = 'Lock'
                 AND query ILIKE '%update dromex_owner_recovery%'`,
@@ -1138,7 +1145,7 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
       const owner = await enrolled('owner');
       const replacement = await startReplacement(owner);
       const code = await replacement.sequence.next();
-      expect(await createTotpReplayGuard(pool).record(owner.id, code)).toBe('accepted');
+      expect(await createTotpReplayGuard(serverPool).record(owner.id, code)).toBe('accepted');
 
       const response = await verifyNew(replacement.enrolmentCookie, code);
 
@@ -1264,7 +1271,8 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
 
         const deadline = Date.now() + 15_000;
         for (;;) {
-          const { rows } = await pool.query<{ n: number }>(
+          // Asked with the server's own key: PostgreSQL shows a user only its own waiting queries.
+          const { rows } = await serverPool.query<{ n: number }>(
             `SELECT count(*)::int AS n FROM pg_stat_activity
               WHERE datname = current_database() AND wait_event_type = 'Lock'
                 AND query ILIKE '%update dromex_principal set mfa_completed_at%'`,

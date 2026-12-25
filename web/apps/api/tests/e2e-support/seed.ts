@@ -14,6 +14,7 @@ import {
   type EnrolledUser,
 } from '../helpers/auth-fixtures.ts';
 import { assertDisposableCiDatabase } from './guard.ts';
+import { makeDatabaseKeys } from './keys.ts';
 
 /**
  * TEST-ONLY seed for the real end-to-end sign-in tests (batch 4b-2, D5).
@@ -52,7 +53,9 @@ async function main(): Promise<void> {
   const config = loadRuntimeConfig(process.env);
   const envFile = process.env['GITHUB_ENV']!;
 
-  const pool = new Pool({ connectionString: config.databaseUrl, max: 2 });
+  const keys = await makeDatabaseKeys(config.databaseUrl);
+  mask(keys.serverUrl);
+  const pool = new Pool({ connectionString: keys.masterUrl, max: 2 });
   try {
     const { rows } = await pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'",
@@ -61,7 +64,8 @@ async function main(): Promise<void> {
 
     await migrateAuthSchema(pool);
 
-    const lines: string[] = [];
+    // From here on, this job's server has the limited key only.
+    const lines: string[] = [`DATABASE_URL=${keys.serverUrl}`];
     for (const account of ACCOUNTS) {
       const user = await provisionSyntheticUser(pool, config.auth, account.label);
       await setPrincipal(pool, user.id, account.status, account.isOwner);

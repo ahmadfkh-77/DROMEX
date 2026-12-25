@@ -76,7 +76,7 @@ interface StartOptions {
 
 async function start(options: StartOptions = {}): Promise<FastifyInstance> {
   const server = await buildServer({
-    databaseUrl: database.uri,
+    databaseUrl: database.serverUri,
     auth: settings,
     ...(options.logStream === undefined ? {} : { logStream: options.logStream }),
     email: { transport: options.transport ?? capture, from: FROM, linkOrigin: LINK_ORIGIN },
@@ -629,7 +629,7 @@ describe('secrets and links (DEC-441 (10), DEC-442)', () => {
   it('stores Better Auth\'s internal reset identifier only as a hash, with a short life, and leaves none behind', async () => {
     await pool.query(`CREATE TABLE seen_verification (identifier TEXT, lifetime INTERVAL)`);
     await pool.query(`
-      CREATE FUNCTION record_verification() RETURNS trigger LANGUAGE plpgsql AS $$
+      CREATE FUNCTION record_verification() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
       BEGIN
         INSERT INTO seen_verification VALUES (NEW.identifier, NEW."expiresAt" - NEW."createdAt");
         RETURN NEW;

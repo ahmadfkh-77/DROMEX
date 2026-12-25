@@ -16,6 +16,7 @@ const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
 const SUPPORT = new URL('../e2e-support/', import.meta.url);
 const WORKFLOW = new URL('../../../../../.github/workflows/web-tests.yml', import.meta.url);
 const DEMO_WORKFLOW = new URL('../../../../../.github/workflows/web-demo.yml', import.meta.url);
+const DEMO_SEED = new URL('../demo/seed-demo.ts', import.meta.url);
 const E2E_CONFIG = new URL('../../../web/playwright.e2e.config.ts', import.meta.url);
 
 const tree = createSourceTree(SRC);
@@ -89,6 +90,21 @@ describe('the end-to-end seed boundary', () => {
       const text = (await readFile(new URL(name, SUPPORT), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
       expect(text).not.toMatch(/provisioning|owner-command|owner-activation|owner-recovery|terminal/i);
       expect(text).not.toMatch(/\bfastify\b|\.listen\(|app\.(get|post|put|delete)\(|buildServer/i);
+    }
+  });
+
+  it('gives the server under test the limited database key, never the one that made the tables', async () => {
+    for (const file of [new URL('seed.ts', SUPPORT), DEMO_SEED]) {
+      const seed = await readFile(file, 'utf8');
+      const guard = seed.indexOf('assertDisposableCiDatabase(process');
+      const keys = seed.indexOf('await makeDatabaseKeys(');
+      const handedOver = seed.indexOf('DATABASE_URL=${keys.serverUrl}');
+      expect(guard).toBeGreaterThan(-1);
+      expect(keys).toBeGreaterThan(guard);
+      expect(seed).toContain('new Pool({ connectionString: keys.masterUrl');
+      expect(seed.indexOf('mask(keys.serverUrl)')).toBeGreaterThan(keys);
+      expect(handedOver).toBeGreaterThan(seed.indexOf('mask(keys.serverUrl)'));
+      expect(seed.match(/DATABASE_URL=/g)).toHaveLength(1);
     }
   });
 

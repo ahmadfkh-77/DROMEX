@@ -78,7 +78,10 @@ function scriptedTransport(): ScriptedTransport {
 }
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let owner: EnrolledUser;
 let admin: EnrolledUser;
@@ -99,7 +102,7 @@ async function startServer(email: 'scripted' | 'disabled' | 'none' = 'scripted')
     },
   });
   const server = await buildServer({
-    databaseUrl: database.uri,
+    databaseUrl: database.serverUri,
     auth: settings,
     logStream,
     ...(email === 'none'
@@ -218,6 +221,7 @@ const freshEmail = (label = 'invitee') => `${label}-${(emailCounter += 1)}@invit
 beforeAll(async () => {
   database = await createEphemeralDatabase();
   pool = new Pool({ connectionString: database.uri });
+  serverPool = new Pool({ connectionString: database.serverUri });
   settings = syntheticAuthSettings();
   await migrateAuthSchema(pool);
   const ownerUser = await provisionSyntheticUser(pool, settings, 'owner');
@@ -240,6 +244,7 @@ beforeEach(() => {
 afterAll(async () => {
   await settle();
   for (const server of servers.splice(0)) await server.close();
+  await serverPool.end();
   await pool.end();
   await database.drop();
 });
@@ -293,7 +298,7 @@ describe('Owner invitation routes: authorization (DEC-428, DEC-440)', () => {
     try {
       const response = await post(CREATE, { email: freshEmail() });
       expect(response.statusCode).toBe(401);
-      const service = createAdminInvitationService({ pool, audit: createSecurityAudit(pool), delivery: null });
+      const service = createAdminInvitationService({ pool: serverPool, audit: createSecurityAudit(serverPool), delivery: null });
       expect(await service.create({ userId: owner.id, name: owner.name }, freshEmail(), null)).toEqual({
         ok: false,
         error: 'forbidden',
@@ -304,7 +309,7 @@ describe('Owner invitation routes: authorization (DEC-428, DEC-440)', () => {
   });
 
   it('re-checks the Owner inside the use case, so a non-Owner caller is refused without any route', async () => {
-    const service = createAdminInvitationService({ pool, audit: createSecurityAudit(pool), delivery: null });
+    const service = createAdminInvitationService({ pool: serverPool, audit: createSecurityAudit(serverPool), delivery: null });
     const email = freshEmail();
     const actor = { userId: admin.id, name: admin.name };
     expect(await service.create(actor, email, null)).toEqual({ ok: false, error: 'forbidden' });
@@ -318,7 +323,7 @@ describe('Owner invitation routes: authorization (DEC-428, DEC-440)', () => {
   });
 
   it('refuses an Owner whose MFA completion is missing at the service boundary', async () => {
-    const service = createAdminInvitationService({ pool, audit: createSecurityAudit(pool), delivery: null });
+    const service = createAdminInvitationService({ pool: serverPool, audit: createSecurityAudit(serverPool), delivery: null });
     const { rows: before } = await pool.query(`SELECT mfa_completed_at FROM dromex_principal WHERE user_id = $1`, [owner.id]);
     await pool.query(`UPDATE dromex_principal SET mfa_completed_at = NULL WHERE user_id = $1`, [owner.id]);
     try {

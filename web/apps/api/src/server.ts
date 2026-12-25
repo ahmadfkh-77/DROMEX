@@ -36,6 +36,7 @@ import { createSignInAudit } from './auth/sign-in-audit.ts';
 import { createTotpReplayGuard } from './auth/totp-replay.ts';
 import { loadRuntimeConfig, type RuntimeConfig } from './config/runtime.ts';
 import { checkDatabase, createPool } from './db.ts';
+import { refusePowerfulDatabaseUser } from './db/database-users.ts';
 import { registerDeviceRoutes } from './devices/device-http.ts';
 import { createDeviceIdentity } from './devices/device-identity.ts';
 import { createDeviceRegistry } from './devices/device-registry.ts';
@@ -425,6 +426,16 @@ export async function buildServerFromConfig(
   options: ServerStartupOptions = {},
 ): Promise<FastifyInstance> {
   const { secretFile, resend, ...server } = options;
+  if (config.auth.environment === 'production') {
+    // Asked once, before anything is served: the real server never runs with a
+    // key that can change tables (DEC-429, DEC-718).
+    const pool = createPool(config.databaseUrl);
+    try {
+      await refusePowerfulDatabaseUser(pool);
+    } finally {
+      await pool.end();
+    }
+  }
   const email = await createEmailDelivery(config.email, {
     environment: config.auth.environment,
     ...(secretFile === undefined ? {} : { secretFile }),

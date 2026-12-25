@@ -2,11 +2,19 @@ import {
   PostgreSqlContainer,
   type StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql';
+import { Pool } from 'pg';
 import type { TestProject } from 'vitest/node';
+
+import { createDatabaseUsers, type DatabasePasswords } from '../../src/db/database-users.ts';
+import { syntheticSecret } from '../helpers/auth-settings.ts';
 
 declare module 'vitest' {
   interface ProvidedContext {
+    /** The administrator of the throwaway PostgreSQL. Makes and drops databases, nothing else. */
     testDatabaseUri: string;
+    /** The three users of DEC-718, made once per run because users belong to the whole PostgreSQL. */
+    databasePasswords: DatabasePasswords;
+    databaseContainer: string;
   }
 }
 
@@ -47,7 +55,14 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const uri = container.getConnectionUri();
   assertNotDevelopmentDatabase(uri);
 
+  const passwords = { master: syntheticSecret(), server: syntheticSecret(), reader: syntheticSecret() };
+  const admin = new Pool({ connectionString: uri, max: 1 });
+  await createDatabaseUsers(admin, passwords);
+  await admin.end();
+
   project.provide('testDatabaseUri', uri);
+  project.provide('databasePasswords', passwords);
+  project.provide('databaseContainer', container.getId());
 
   return async () => {
     await container?.stop();

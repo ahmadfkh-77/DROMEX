@@ -137,7 +137,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
     pool = new Pool({ connectionString: database.uri, max: 20 });
     await migrateAuthSchema(pool);
     settings = syntheticAuthSettings();
-    app = await buildServer({ databaseUrl: database.uri, auth: settings });
+    app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
     await app.ready();
   });
 

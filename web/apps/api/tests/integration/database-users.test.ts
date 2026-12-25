@@ -1,0 +1,324 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+import { Client, Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+
+import { loadRuntimeConfig } from '../../src/config/runtime.ts';
+import {
+  SERVER_ACCESS,
+  applyDatabaseAccess,
+  createDatabaseUsers,
+  refusePowerfulDatabaseUser,
+} from '../../src/db/database-users.ts';
+import { buildServerFromConfig } from '../../src/server.ts';
+import { migrateAuthSchema } from '../helpers/auth-fixtures.ts';
+import { settle, syntheticSecret } from '../helpers/auth-settings.ts';
+import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
+
+/**
+ * The three database users (DEC-718, step 2) against a real PostgreSQL.
+ *
+ * - the master key owns the tables and runs the migrations;
+ * - the server key is the limited one the running server uses;
+ * - the reader key takes backups and can change nothing.
+ *
+ * The other integration tests prove the other half: they run the whole server
+ * with the server key (`database.serverUri`).
+ */
+
+const RIGHTS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'] as const;
+const DENIED = { code: '42501' };
+
+let database: EphemeralDatabase;
+let master: Pool;
+let server: Pool;
+let reader: Pool;
+
+/** What this user may really do, asked of PostgreSQL itself. */
+async function rightsOf(user: string): Promise<Record<string, string[]>> {
+  const { rows } = await master.query<{ name: string; rights: string[] }>(
+    `SELECT c.relname AS name,
+            ARRAY(SELECT r FROM unnest($2::text[]) r WHERE has_table_privilege($1, c.oid, r)) AS rights
+       FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'`,
+    [user, [...RIGHTS]],
+  );
+  return Object.fromEntries(rows.map((row) => [row.name, [...row.rights].sort()]));
+}
+
+const quoted = (table: string) => `"${table}"`;
+
+beforeAll(async () => {
+  database = await createEphemeralDatabase();
+  master = new Pool({ connectionString: database.uri });
+  server = new Pool({ connectionString: database.serverUri });
+  reader = new Pool({ connectionString: database.readerUri });
+  await migrateAuthSchema(master);
+});
+
+afterAll(async () => {
+  await Promise.all([master?.end(), server?.end(), reader?.end()]);
+  await database?.drop();
+});
+
+describe('the three users', () => {
+  it('are ordinary users: none is an administrator, and none belongs to another', async () => {
+    const { rows } = await master.query(
+      `SELECT rolname, rolcanlogin, rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls AS powerful,
+              EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = r.oid) AS member
+         FROM pg_roles r WHERE rolname LIKE 'dromex\\_%' AND rolname <> 'dromex_test' ORDER BY rolname`,
+    );
+    expect(rows).toEqual(
+      ['dromex_master', 'dromex_reader', 'dromex_server'].map((rolname) => ({ rolname, rolcanlogin: true, powerful: false, member: false })),
+    );
+  });
+
+  it('are made once more without harm, and only a fingerprint of each password reaches the database', async () => {
+    const passwords = inject('databasePasswords');
+    const admin = new Pool({ connectionString: database.adminUri, max: 1 });
+    try {
+      const sent: string[] = [];
+      const client = await admin.connect();
+      const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+      client.query = ((...args: unknown[]) => {
+        sent.push(JSON.stringify(args));
+        return query(...args);
+      }) as typeof client.query;
+      client.release();
+      await createDatabaseUsers(admin, passwords);
+
+      const text = sent.join('\n');
+      expect(text).toContain('SCRAM-SHA-256$');
+      for (const password of Object.values(passwords)) expect(text).not.toContain(password);
+      const { rows } = await admin.query<{ rolpassword: string }>(
+        `SELECT rolpassword FROM pg_authid WHERE rolname IN ('dromex_master', 'dromex_server', 'dromex_reader')`,
+      );
+      expect(rows).toHaveLength(3);
+      for (const row of rows) expect(row.rolpassword).toMatch(/^SCRAM-SHA-256\$/);
+    } finally {
+      await admin.end();
+    }
+
+    for (const uri of [database.uri, database.serverUri, database.readerUri]) {
+      const client = new Client({ connectionString: uri });
+      await client.connect();
+      await client.end();
+    }
+    const wrong = new URL(database.serverUri);
+    wrong.password = 'w'.repeat(32);
+    await expect(new Client({ connectionString: wrong.toString() }).connect()).rejects.toMatchObject({ code: '28P01' });
+  });
+
+  it('the master key ran every migration and owns every table', async () => {
+    const { rows } = await master.query<{ owner: string; n: number }>(
+      `SELECT pg_get_userbyid(relowner) AS owner, count(*)::int AS n FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' GROUP BY 1`,
+    );
+    expect(rows).toEqual([{ owner: 'dromex_master', n: Object.keys(SERVER_ACCESS).length }]);
+  });
+});
+
+describe('the server key', () => {
+  it('may do exactly what the list says with each table, and nothing else', async () => {
+    const expected = Object.fromEntries(Object.entries(SERVER_ACCESS).map(([table, rights]) => [table, [...rights].sort()]));
+    expect(await rightsOf('dromex_server')).toEqual(expected);
+  });
+
+  it.each([
+    ['make a table', 'CREATE TABLE synthetic (a int)'],
+    ['make a table of its own for a moment', 'CREATE TEMP TABLE synthetic (a int)'],
+    ['make a group of tables', 'CREATE SCHEMA synthetic'],
+    ['add a column', 'ALTER TABLE dromex_person ADD COLUMN synthetic int'],
+    ['remove a table', 'DROP TABLE dromex_rate_limit'],
+    ['switch a protection rule off', 'ALTER TABLE dromex_audit_event DISABLE TRIGGER ALL'],
+    ['replace a protection rule', `CREATE OR REPLACE FUNCTION dromex_audit_event_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$`],
+    ['skip the protection rules', 'SET session_replication_role = replica'],
+    ['become the master key', 'SET ROLE dromex_master'],
+    ['make a user', 'CREATE ROLE synthetic'],
+    ['read the passwords of the database users', 'SELECT rolpassword FROM pg_authid'],
+    ['run a program on the computer', `COPY dromex_person TO PROGRAM 'cat'`],
+    ['read the list of migrations', 'SELECT * FROM dromex_migration'],
+  ])('cannot %s', async (_what, statement) => {
+    await expect(server.query(statement)).rejects.toMatchObject(DENIED);
+  });
+
+  it('gains nothing when it tries to give itself a right', async () => {
+    const before = await rightsOf('dromex_server');
+    // PostgreSQL answers this with a warning, not an error.
+    await server.query('GRANT ALL ON dromex_audit_event TO dromex_server');
+    await expect(server.query('GRANT ALL ON dromex_migration TO dromex_server')).rejects.toMatchObject(DENIED);
+    expect(await rightsOf('dromex_server')).toEqual(before);
+  });
+
+  it('cannot change, delete or empty any history', async () => {
+    const history = Object.keys(SERVER_ACCESS).filter(
+      (table) => SERVER_ACCESS[table]!.includes('INSERT') && !SERVER_ACCESS[table]!.includes('UPDATE'),
+    );
+    expect(history).toContain('dromex_audit_event');
+    for (const table of history) {
+      const { rows } = await master.query<{ name: string }>(
+        `SELECT attname AS name FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND attidentity = '' LIMIT 1`,
+        [quoted(table)],
+      );
+      const column = quoted(rows[0]!.name);
+      // "permission denied" is the user's own limit. The protection rules of the tables say something else.
+      for (const statement of [`UPDATE ${quoted(table)} SET ${column} = ${column}`, `DELETE FROM ${quoted(table)}`, `TRUNCATE ${quoted(table)} CASCADE`]) {
+        await expect(server.query(statement), statement).rejects.toMatchObject({ ...DENIED, message: expect.stringContaining('permission denied') });
+      }
+    }
+  });
+
+  it('may run none of the functions behind the protection rules itself', async () => {
+    const { rows } = await master.query<{ n: number; open: number }>(
+      `SELECT count(*)::int AS n, count(*) FILTER (WHERE has_function_privilege('dromex_server', oid, 'EXECUTE'))::int AS open
+         FROM pg_proc WHERE pronamespace = 'public'::regnamespace`,
+    );
+    expect(rows[0]!.n).toBeGreaterThan(10);
+    expect(rows[0]!.open).toBe(0);
+  });
+
+  it('takes a new number only for a device', async () => {
+    const { rows } = await master.query<{ name: string }>(
+      `SELECT sequencename AS name FROM pg_sequences
+        WHERE schemaname = 'public' AND has_sequence_privilege('dromex_server', quote_ident(sequencename), 'USAGE, UPDATE')`,
+    );
+    expect(rows).toEqual([{ name: 'dromex_device_id_seq' }]);
+  });
+});
+
+describe('the reader key', () => {
+  it('reads every table and every number series, and may do nothing else', async () => {
+    expect(await rightsOf('dromex_reader')).toEqual(Object.fromEntries(Object.keys(SERVER_ACCESS).map((table) => [table, ['SELECT']])));
+    const { rows } = await reader.query<{ name: string }>(
+      `SELECT relname AS name FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'S'`,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const { name } of rows) await reader.query(`SELECT last_value FROM ${quoted(name)}`);
+  });
+
+  it('cannot write, not even after it switches its own "read only" off', async () => {
+    const statement = `INSERT INTO dromex_rate_limit (key, count, last_request_ms) VALUES ('synthetic', 1, 1)`;
+    await expect(reader.query(statement)).rejects.toMatchObject({ code: '25006' });
+    const client = await reader.connect();
+    try {
+      await client.query('SET default_transaction_read_only = off');
+      await expect(client.query(statement)).rejects.toMatchObject(DENIED);
+      await expect(client.query('CREATE TABLE synthetic (a int)')).rejects.toMatchObject(DENIED);
+    } finally {
+      client.release(true);
+    }
+  });
+
+  it('takes a complete backup of the database with the ordinary PostgreSQL tool', async () => {
+    const uri = new URL(database.readerUri);
+    const { stdout } = await promisify(execFile)(
+      'docker',
+      ['exec', '-e', 'PGPASSWORD', inject('databaseContainer'), 'pg_dump', '-h', '127.0.0.1', '-U', uri.username, '-d', uri.pathname.slice(1)],
+      { env: { ...process.env, PGPASSWORD: uri.password }, maxBuffer: 32 * 1024 * 1024 },
+    );
+    const copied = [...stdout.matchAll(/^COPY public\."?(\w+)"? /gm)].map((match) => match[1]!);
+    expect(copied.sort()).toEqual(Object.keys(SERVER_ACCESS).sort());
+  });
+});
+
+describe('when the tables or the rights are not as they should be', () => {
+  it('refuses a table nobody made a rule for, by name, and leaves both keys out of it', async () => {
+    await master.query('CREATE TABLE dromex_synthetic (a int)');
+    await master.query('CREATE SCHEMA synthetic');
+    await master.query('CREATE TABLE synthetic.other (a int)');
+    try {
+      await expect(applyDatabaseAccess(master)).rejects.toThrow(/dromex_synthetic, synthetic\.other/);
+      for (const pool of [server, reader]) {
+        await expect(pool.query('SELECT * FROM dromex_synthetic')).rejects.toMatchObject(DENIED);
+        await expect(pool.query('SELECT * FROM synthetic.other')).rejects.toMatchObject(DENIED);
+      }
+    } finally {
+      await master.query('DROP SCHEMA synthetic CASCADE');
+      await master.query('DROP TABLE dromex_synthetic');
+    }
+    await applyDatabaseAccess(master);
+  });
+
+  it('refuses when a table of the list is missing, and changes nothing', async () => {
+    const before = await rightsOf('dromex_server');
+    await master.query('ALTER TABLE dromex_rate_limit RENAME TO dromex_moved');
+    try {
+      await expect(applyDatabaseAccess(master)).rejects.toThrow(/dromex_moved.*dromex_rate_limit|dromex_rate_limit.*dromex_moved/);
+    } finally {
+      await master.query('ALTER TABLE dromex_moved RENAME TO dromex_rate_limit');
+    }
+    expect(await rightsOf('dromex_server')).toEqual(before);
+  });
+
+  it('takes away rights that somebody added by hand', async () => {
+    const [serverBefore, readerBefore] = [await rightsOf('dromex_server'), await rightsOf('dromex_reader')];
+    await master.query('GRANT ALL ON dromex_audit_event TO dromex_server, PUBLIC');
+    await master.query('GRANT UPDATE (sign_in_name) ON dromex_person TO dromex_reader');
+    await master.query('GRANT CREATE ON SCHEMA public TO PUBLIC');
+    await master.query('GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dromex_server');
+    await applyDatabaseAccess(master);
+
+    expect(await rightsOf('dromex_server')).toEqual(serverBefore);
+    expect(await rightsOf('dromex_reader')).toEqual(readerBefore);
+    const { rows } = await master.query(
+      `SELECT has_any_column_privilege('dromex_reader', 'dromex_person', 'UPDATE') AS person,
+              has_schema_privilege('dromex_server', 'public', 'CREATE') AS make,
+              has_sequence_privilege('dromex_server', 'dromex_audit_event_id_seq', 'USAGE, UPDATE') AS number`,
+    );
+    expect(rows).toEqual([{ person: false, make: false, number: false }]);
+  });
+
+  it('gives the same result when two runs start at the same moment', async () => {
+    const before = await rightsOf('dromex_server');
+    await Promise.all([applyDatabaseAccess(master), applyDatabaseAccess(master), applyDatabaseAccess(master)]);
+    expect(await rightsOf('dromex_server')).toEqual(before);
+  });
+});
+
+describe('the real server and its key', () => {
+  const production = (databaseUrl: string) =>
+    loadRuntimeConfig({
+      DATABASE_URL: databaseUrl,
+      DROMEX_ENVIRONMENT: 'production',
+      DROMEX_AUTH_SECRETS: `1:${syntheticSecret()}`,
+      DROMEX_AUTH_BASE_URL: 'https://api.example.test',
+      DROMEX_AUTH_TRUSTED_ORIGINS: 'https://app.example.test',
+    });
+
+  it('starts with the server key', async () => {
+    const app = await buildServerFromConfig(production(database.serverUri));
+    try {
+      expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200);
+      await settle();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each([
+    ['the master key', () => database.uri],
+    ['the key of the database administrator', () => database.adminUri],
+  ])('refuses to start with %s, and never shows the address or the password', async (_what, address) => {
+    const refusal = await buildServerFromConfig(production(address())).then(
+      () => null,
+      (error: unknown) => String(error),
+    );
+    expect(refusal).toMatch(/can change tables/);
+    expect(refusal).not.toContain(new URL(address()).password);
+    expect(refusal).not.toContain('127.0.0.1');
+  });
+
+  it('refuses to start when it cannot find out which key it has', async () => {
+    const nowhere = 'postgresql://dromex_server:synthetic-value@127.0.0.1:1/unused';
+    const refusal = await buildServerFromConfig(production(nowhere)).then(
+      () => null,
+      (error: unknown) => String(error),
+    );
+    expect(refusal).toMatch(/could not be checked/);
+    expect(refusal).not.toMatch(/synthetic-value|127\.0\.0\.1/);
+  });
+
+  it('accepts the server key when asked directly', async () => {
+    await expect(refusePowerfulDatabaseUser(server)).resolves.toBeUndefined();
+  });
+});

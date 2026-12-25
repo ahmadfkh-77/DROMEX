@@ -29,7 +29,10 @@ import { totpCode, wrongCode } from '../helpers/totp.ts';
  */
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let app: FastifyInstance;
 let staffApp: FastifyInstance;
@@ -131,12 +134,13 @@ async function asOwner(owner: EnrolledUser) {
 beforeAll(async () => {
   database = await createEphemeralDatabase();
   pool = new Pool({ connectionString: database.uri, max: 20 });
+  serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
   await migrateAuthSchema(pool);
   settings = syntheticAuthSettings();
-  app = await buildServer({ databaseUrl: database.uri, auth: settings });
+  app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
   // Through the configuration, as the running server starts.
   staffApp = await buildServerFromConfig({
-    databaseUrl: database.uri,
+    databaseUrl: database.serverUri,
     host: '127.0.0.1',
     port: 0,
     auth: settings,
@@ -149,6 +153,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await settle();
   await Promise.all([app?.close(), staffApp?.close()]);
+  await serverPool?.end().catch(() => undefined);
   await pool?.end().catch(() => undefined);
   await database?.drop().catch(() => undefined);
 });
@@ -403,8 +408,8 @@ describe('signing in on a device, against PostgreSQL 18.6', () => {
     const staff = await newPerson();
     const { id } = await signedIn(app, owner);
     const registry = createDeviceRegistry({
-      pool,
-      audit: createSecurityAudit(pool),
+      pool: serverPool,
+      audit: createSecurityAudit(serverPool),
       staffAllowed: true,
       keys: { next: [Buffer.alloc(32, 1)], tag: [Buffer.alloc(32, 2)] },
     });

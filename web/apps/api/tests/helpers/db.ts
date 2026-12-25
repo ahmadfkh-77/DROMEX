@@ -4,8 +4,17 @@ import { Client } from 'pg';
 import { inject } from 'vitest';
 
 export interface EphemeralDatabase {
-  /** Connection string for a database private to one test file. */
+  /**
+   * Connection string for a database private to one test file, with the master
+   * key: it owns the database, runs the migrations and prepares test records.
+   */
   uri: string;
+  /** The same database with the limited key of the running server. Everything that is the server uses this one. */
+  serverUri: string;
+  /** The same database with the key that only reads. */
+  readerUri: string;
+  /** The same database as the administrator, for what no key of ours may do. */
+  adminUri: string;
   drop: () => Promise<void>;
 }
 
@@ -24,16 +33,27 @@ export async function createEphemeralDatabase(): Promise<EphemeralDatabase> {
   await admin.connect();
   try {
     // Identifier is a generated UUID, never external input.
-    await admin.query(`CREATE DATABASE "${name}"`);
+    await admin.query(`CREATE DATABASE "${name}" OWNER dromex_master`);
   } finally {
     await admin.end();
   }
 
-  const uri = new URL(baseUri);
-  uri.pathname = `/${name}`;
+  const passwords = inject('databasePasswords');
+  const uriFor = (user?: keyof typeof passwords): string => {
+    const uri = new URL(baseUri);
+    uri.pathname = `/${name}`;
+    if (user) {
+      uri.username = `dromex_${user}`;
+      uri.password = passwords[user];
+    }
+    return uri.toString();
+  };
 
   return {
-    uri: uri.toString(),
+    uri: uriFor('master'),
+    serverUri: uriFor('server'),
+    readerUri: uriFor('reader'),
+    adminUri: uriFor(),
     drop: async () => {
       const cleanup = new Client({ connectionString: baseUri });
       await cleanup.connect();

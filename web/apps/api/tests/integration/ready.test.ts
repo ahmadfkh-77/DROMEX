@@ -13,7 +13,7 @@ describe('GET /ready when PostgreSQL is reachable', () => {
 
   beforeAll(async () => {
     database = await createEphemeralDatabase();
-    app = await buildServer({ databaseUrl: database.uri, auth: syntheticAuthSettings() });
+    app = await buildServer({ databaseUrl: database.serverUri, auth: syntheticAuthSettings() });
     await app.ready();
   });
 

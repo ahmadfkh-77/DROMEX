@@ -111,7 +111,7 @@ describe('Better Auth twoFactor rows written through supported flows', () => {
     pool = new Pool({ connectionString: database.uri, max: 20 });
     await migrateAuthSchema(pool);
     settings = syntheticAuthSettings();
-    server = await buildServer({ databaseUrl: database.uri, auth: settings });
+    server = await buildServer({ databaseUrl: database.serverUri, auth: settings });
     await server.ready();
   });
 

@@ -55,7 +55,10 @@ const DETAIL_KEYS = [
 const SESSION_KEYS = ['expiresAt', 'ref', 'signedInAt'];
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let app: FastifyInstance;
 let owner: EnrolledUser;
@@ -76,7 +79,7 @@ async function startServer(): Promise<FastifyInstance> {
     },
   });
   const server = await buildServer({
-    databaseUrl: database.uri,
+    databaseUrl: database.serverUri,
     auth: settings,
     logStream,
     email: { transport: capture, from: { address: 'no-reply@notify.example.test', name: 'DROMEX' }, linkOrigin: LINK_ORIGIN },
@@ -190,6 +193,7 @@ async function sessionRefs(userId: string): Promise<string[]> {
 beforeAll(async () => {
   database = await createEphemeralDatabase();
   pool = new Pool({ connectionString: database.uri });
+  serverPool = new Pool({ connectionString: database.serverUri });
   await migrateAuthSchema(pool);
   settings = syntheticAuthSettings();
 
@@ -204,6 +208,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await settle();
   await app?.close();
+  await serverPool?.end().catch(() => undefined);
   await pool?.end().catch(() => undefined);
   await database?.drop().catch(() => undefined);
 });
@@ -331,8 +336,8 @@ describe('who may reach account management', () => {
     const target = await enrolledAdmin('direct-target');
     const targetCookie = await adminSession(target);
     const service = createAdminAccountService({
-      pool,
-      audit: createSecurityAudit(pool),
+      pool: serverPool,
+      audit: createSecurityAudit(serverPool),
       sessions: {
         revokeSession: async () => {
           throw new Error('must not be reached');

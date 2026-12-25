@@ -38,7 +38,10 @@ const ADDRESS = '203.0.113.7';
 const PEOPLE = '/api/owner/people';
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let owner: EnrolledUser;
 let counter = 0;
@@ -48,11 +51,11 @@ const actor = () => ({ userId: owner.id, name: owner.name });
 const freshName = () => `person${(counter += 1)}`;
 
 function service(overrides: Partial<PeopleDependencies> = {}) {
-  const auth = fixtureAuth(pool, settings);
+  const auth = fixtureAuth(serverPool, settings);
   return createPeopleService({
-    pool,
+    pool: serverPool,
     settings,
-    audit: createSecurityAudit(pool),
+    audit: createSecurityAudit(serverPool),
     sessions: createSessionControl(auth),
     authenticators: createPersonAuthenticator(auth),
     ...overrides,
@@ -122,6 +125,7 @@ async function everythingStored(): Promise<string> {
 beforeAll(async () => {
   database = await createEphemeralDatabase();
   pool = new Pool({ connectionString: database.uri, max: 20 });
+  serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
   await migrateAuthSchema(pool);
   settings = syntheticAuthSettings();
   const user = await provisionSyntheticUser(pool, settings, 'owner');
@@ -131,6 +135,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await settle();
+  await serverPool?.end().catch(() => undefined);
   await pool?.end().catch(() => undefined);
   await database?.drop().catch(() => undefined);
 });
@@ -212,7 +217,7 @@ describe('creating a person', () => {
 
   it.each(['before', 'after'] as const)('leaves nothing usable when interrupted %s the identity is stored, and the same name finishes it', async (moment) => {
     const signInName = freshName();
-    const real = createPersonIdentity(settings, pool);
+    const real = createPersonIdentity(settings, serverPool);
     const interrupted = service({
       identity: {
         ...real,
@@ -381,7 +386,7 @@ describe('what a person may do', () => {
     service().setPermissions(actor(), userId, { version, permissions, allProjects, reason }, ADDRESS, confirm);
 
   it('starts with nothing, saves exactly the ticked list with history, and answers from it only once active', async () => {
-    const may = createPermissionCheck(pool);
+    const may = createPermissionCheck(serverPool);
     const { person } = await make();
     expect(person).toMatchObject({ version: 0, permissions: [], allProjects: false, tickCount: 0 });
     expect(await may(person.userId, 'fuel.view', null)).toBe(false);
@@ -509,9 +514,9 @@ describe('who may do this, and to whom', () => {
   it('keeps people out of the older account routes, which ask for no code', async () => {
     const { person } = await make();
     const accounts = createAdminAccountService({
-      pool,
-      audit: createSecurityAudit(pool),
-      sessions: createSessionControl(fixtureAuth(pool, settings)),
+      pool: serverPool,
+      audit: createSecurityAudit(serverPool),
+      sessions: createSessionControl(fixtureAuth(serverPool, settings)),
     });
     expect(JSON.stringify(await accounts.list(actor()))).not.toContain(person.userId);
     expect(await accounts.disable(actor(), person.userId, REASON, ADDRESS)).toMatchObject({ ok: false, error: 'not_found' });
@@ -557,7 +562,7 @@ describe('through the real server', () => {
   it('creates a person after one password-and-code confirmation; that person can neither sign in, reset, nor be invited', async () => {
     const capture = createCaptureTransport({ environment: 'test', linkOrigin: 'https://app.example.test' });
     const app = await buildServer({
-      databaseUrl: database.uri,
+      databaseUrl: database.serverUri,
       auth: settings,
       email: { transport: capture, from: { address: 'no-reply@notify.example.test', name: 'DROMEX' }, linkOrigin: 'https://app.example.test' },
     });
@@ -604,7 +609,7 @@ describe('through the real server', () => {
   });
 
   it('admits the Owner to the website with password and code, and an active person not even past the password', async () => {
-    const app = await buildServer({ databaseUrl: database.uri, auth: settings });
+    const app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
     try {
       await app.ready();
       const { person } = await make();
@@ -631,7 +636,7 @@ describe('through the real server', () => {
 
   it('writes the password through the same guarded writer production uses', async () => {
     const { person } = await make();
-    const real = createResetIdentity(settings, pool);
+    const real = createResetIdentity(settings, serverPool);
     expect(await real.writePassword({ userId: person.userId, email: `${person.signInName}@staff.dromex.invalid`, newPassword: 'short' })).toBe('rejected');
     expect(await passwordIs(person.userId, TYPED)).toBe(true);
   });

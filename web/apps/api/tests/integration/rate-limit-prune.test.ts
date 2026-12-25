@@ -24,20 +24,25 @@ const RULE = { window: 60, max: 5 };
 
 describe('pruning idle rate-limit rows on PostgreSQL 18.6 (SEC-1b)', () => {
   let database: EphemeralDatabase;
+  /** The master key: prepares records and looks at the result. */
   let pool: Pool;
+  /** The limited key of the running server: everything under test uses this one. */
+  let serverPool: Pool;
 
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });
+    serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
     await migrateAuthSchema(pool);
   });
 
   afterEach(async () => {
+    await serverPool?.end().catch(() => undefined);
     await pool?.end().catch(() => undefined);
     await database?.drop().catch(() => undefined);
   });
 
-  const storage = () => createRateLimitStorage(pool, () => NOW);
+  const storage = () => createRateLimitStorage(serverPool, () => NOW);
 
   async function seed(key: string, count: number, lastRequestMs: number): Promise<void> {
     await pool.query('INSERT INTO dromex_rate_limit (key, count, last_request_ms) VALUES ($1, $2, $3)', [key, count, String(lastRequestMs)]);
@@ -165,7 +170,7 @@ describe('pruning idle rate-limit rows on PostgreSQL 18.6 (SEC-1b)', () => {
     await seedStale('stale', 5);
     let clock = NOW;
     let failures = 0;
-    const live = createRateLimitStorage(pool, () => clock, { pruneIntervalMs: 1_000, onPruneError: () => (failures += 1) });
+    const live = createRateLimitStorage(serverPool, () => clock, { pruneIntervalMs: 1_000, onPruneError: () => (failures += 1) });
 
     expect(await live.consume('trigger', RULE)).toEqual({ allowed: true, retryAfter: null }); // starts the interval
     expect(await keysLeft()).toHaveLength(6);

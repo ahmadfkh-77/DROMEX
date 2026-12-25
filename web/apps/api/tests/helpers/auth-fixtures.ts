@@ -10,6 +10,7 @@ import {
   createTwoFactorPlugin,
   type AuthSettings,
 } from '../../src/auth/config.ts';
+import { applyDatabaseAccess } from '../../src/db/database-users.ts';
 import { loadDromexMigrations } from '../../src/db/dromex-migrations.ts';
 import { applyMigrations } from '../../src/db/migrator.ts';
 import { TotpSequence } from './totp.ts';
@@ -28,12 +29,13 @@ const BETTER_AUTH_MIGRATIONS = ['0001_better_auth_init.sql', '0002_two_factor.sq
   fileURLToPath(new URL(`../../migrations/better-auth/${file}`, import.meta.url)),
 );
 
-/** Better Auth's generated sequence first, then the DROMEX ledger. */
+/** Better Auth's generated sequence first, then the DROMEX ledger, then who may do what. */
 export async function migrateAuthSchema(pool: Pool): Promise<void> {
   for (const file of BETTER_AUTH_MIGRATIONS) {
     await pool.query(await readFile(file, 'utf8'));
   }
   await applyMigrations(pool, await loadDromexMigrations());
+  await applyDatabaseAccess(pool);
 }
 
 /**

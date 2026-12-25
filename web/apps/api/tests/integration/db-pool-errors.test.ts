@@ -22,14 +22,14 @@ describe('the production database pool when an idle connection is killed', () =>
 
   it('reports one short code, stays alive, and serves the next request on a fresh connection', async () => {
     const reports: string[] = [];
-    const pool = createPool(database.uri, (code) => reports.push(code));
+    const pool = createPool(database.serverUri, (code) => reports.push(code));
     try {
       const idle = await pool.connect();
       const { rows } = await idle.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
       idle.release();
       expect(pool.idleCount).toBe(1);
 
-      const killer = new Client({ connectionString: database.uri });
+      const killer = new Client({ connectionString: database.adminUri });
       await killer.connect();
       try {
         await killer.query('SELECT pg_terminate_backend($1)', [rows[0]!.pid]);

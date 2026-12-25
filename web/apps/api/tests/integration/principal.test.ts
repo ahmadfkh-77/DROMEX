@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-
 import { Pool } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,36 +7,35 @@ import {
   requireActivePrincipal,
   type PrincipalRepository,
 } from '../../src/auth/principal.ts';
-import { loadDromexMigrations } from '../../src/db/dromex-migrations.ts';
-import { applyMigrations } from '../../src/db/migrator.ts';
+import { migrateAuthSchema } from '../helpers/auth-fixtures.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
-
-const BETTER_AUTH_MIGRATION = fileURLToPath(
-  new URL('../../migrations/better-auth/0001_better_auth_init.sql', import.meta.url),
-);
 
 describe('principal lookup', () => {
   let database: EphemeralDatabase;
+  /** The master key: prepares records and looks at the result. */
   let pool: Pool;
+  /** The limited key of the running server: everything under test uses this one. */
+  let serverPool: Pool;
   let repository: PrincipalRepository;
 
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri });
+    serverPool = new Pool({ connectionString: database.serverUri });
 
-    await pool.query(await readFile(BETTER_AUTH_MIGRATION, 'utf8'));
-    await applyMigrations(pool, await loadDromexMigrations());
+    await migrateAuthSchema(pool);
 
     // Synthetic identities only; they vanish with the disposable database.
     await seedPrincipal(pool, 'synthetic_active', 'active', false);
     await seedPrincipal(pool, 'synthetic_disabled', 'disabled', false);
     await seedPrincipal(pool, 'synthetic_owner', 'active', true);
 
-    repository = createPrincipalRepository(pool);
+    repository = createPrincipalRepository(serverPool);
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    await serverPool?.end().catch(() => undefined);
     await pool?.end().catch(() => undefined);
     await database?.drop().catch(() => undefined);
   });
@@ -83,7 +79,7 @@ describe('principal lookup', () => {
   });
 
   it('uses parameterised SQL, never interpolation', async () => {
-    const spy = vi.spyOn(pool, 'query');
+    const spy = vi.spyOn(serverPool, 'query');
 
     await repository.findByUserId("bobby'; DROP TABLE dromex_principal; --");
 

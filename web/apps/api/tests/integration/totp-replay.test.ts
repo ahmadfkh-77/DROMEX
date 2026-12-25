@@ -11,7 +11,10 @@ import { settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let guard: TotpReplayGuard;
 let alice: SyntheticUser;
 let bob: SyntheticUser;
@@ -36,16 +39,18 @@ describe('DROMEX TOTP replay protection on PostgreSQL 18.6', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });
+    serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
     await migrateAuthSchema(pool);
     const settings = syntheticAuthSettings();
     alice = await provisionSyntheticUser(pool, settings, 'alice');
     bob = await provisionSyntheticUser(pool, settings, 'bob');
-    guard = createTotpReplayGuard(pool);
+    guard = createTotpReplayGuard(serverPool);
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     await settle();
+    await serverPool?.end().catch(() => undefined);
     await pool?.end().catch(() => undefined);
     await database?.drop().catch(() => undefined);
   });
@@ -127,8 +132,8 @@ describe('DROMEX TOTP replay protection on PostgreSQL 18.6', () => {
     ['a non-digit code', 'alice', '12345a'],
     ['an empty user', '', '123456'],
   ])('fails closed on %s without touching the database', async (_label, who, code) => {
-    const connect = vi.spyOn(pool, 'connect');
-    const query = vi.spyOn(pool, 'query');
+    const connect = vi.spyOn(serverPool, 'connect');
+    const query = vi.spyOn(serverPool, 'query');
     const userId = who === 'alice' ? alice.id : who;
 
     await expect(guard.record(userId, code)).rejects.toThrow(/TOTP replay/i);

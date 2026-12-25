@@ -66,7 +66,7 @@ function nextAddress(): string {
 
 function environment(extra: Record<string, string> = {}): Record<string, string> {
   return {
-    DATABASE_URL: database.uri,
+    DATABASE_URL: database.serverUri,
     DROMEX_ENVIRONMENT: 'test',
     DROMEX_AUTH_SECRETS: `1:${settings.secrets[0]!.value}`,
     DROMEX_AUTH_BASE_URL: TEST_BASE_URL,

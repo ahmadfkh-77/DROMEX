@@ -38,13 +38,16 @@ import { totpCode, waitForFreshStep, wrongCode } from '../helpers/totp.ts';
 // replay state from one test can never leak into another.
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let app: FastifyInstance;
 const servers: FastifyInstance[] = [];
 
 async function startServer(logStream?: Writable, auth: AuthSettings = settings): Promise<FastifyInstance> {
-  const server = await buildServer({ databaseUrl: database.uri, auth, logStream });
+  const server = await buildServer({ databaseUrl: database.serverUri, auth, logStream });
   await server.ready();
   servers.push(server);
   return server;
@@ -143,6 +146,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });
+    serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
     await migrateAuthSchema(pool);
     migrated = true;
     settings = syntheticAuthSettings();
@@ -162,6 +166,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
       if (migrated) incomplete = await twoFactorRowsMissingRuntimeDefaults(pool);
     } finally {
       migrated = false;
+      await serverPool?.end().catch(() => undefined);
       await pool?.end().catch(() => undefined);
       await database?.drop().catch(() => undefined);
     }
@@ -429,7 +434,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
 
       // Mint a real trusted-device cookie with Better Auth's own server API,
       // on an instance whose trust lifetime is long enough to be honoured.
-      const options = createAuthOptions({ ...settings, database: pool });
+      const options = createAuthOptions({ ...settings, database: serverPool });
       const minting = betterAuth({
         ...options,
         plugins: [twoFactor({ ...createTwoFactorPlugin().options, trustDeviceMaxAge: 3600 })],
@@ -457,7 +462,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
 
       // Positive control: the same cookie really does bypass TOTP when sent
       // straight to Better Auth, so the refusal above is the transport's doing.
-      const direct = await createAuth({ ...settings, database: pool }).handler(
+      const direct = await createAuth({ ...settings, database: serverPool }).handler(
         new Request(`${TEST_BASE_URL}/api/auth/sign-in/email`, {
           method: 'POST',
           headers: {

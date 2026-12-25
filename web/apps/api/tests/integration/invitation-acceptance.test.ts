@@ -50,7 +50,10 @@ const COMPLETE = '/api/invitation/complete';
 const CANONICAL_CODE = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){5}$/;
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let owner: EnrolledUser;
 let ownerCookie: string;
@@ -77,7 +80,7 @@ async function startServer(): Promise<FastifyInstance> {
     },
   });
   const server = await buildServer({
-    databaseUrl: database.uri,
+    databaseUrl: database.serverUri,
     auth: settings,
     logStream,
     email: { transport: capture, from: FROM, replyTo: 'support@example.test', linkOrigin: LINK_ORIGIN },
@@ -290,8 +293,8 @@ async function session(cookie: string) {
 
 function service(interrupt?: (point: AcceptanceInterruption) => void | Promise<void>): InvitationAcceptance {
   return createInvitationAcceptance({
-    pool,
-    audit: createSecurityAudit(pool),
+    pool: serverPool,
+    audit: createSecurityAudit(serverPool),
     settings,
     ...(interrupt === undefined ? {} : { interrupt }),
   });
@@ -302,6 +305,7 @@ const pairOf = (setCookie: readonly string[], fragment: string) => cookieFrom([.
 beforeAll(async () => {
   database = await createEphemeralDatabase();
   pool = new Pool({ connectionString: database.uri });
+  serverPool = new Pool({ connectionString: database.serverUri });
   settings = syntheticAuthSettings();
   await migrateAuthSchema(pool);
   const ownerUser = await provisionSyntheticUser(pool, settings, 'owner');
@@ -321,6 +325,7 @@ beforeEach(() => {
 afterAll(async () => {
   await settle();
   for (const server of servers.splice(0)) await server.close();
+  await serverPool.end();
   await pool.end();
   await database.drop();
 });
@@ -582,10 +587,10 @@ describe('pending principals fail closed everywhere (DEC-444 (1), (4))', () => {
     const { token } = await invite(email);
     const created = await createPassword(email, token);
     const { requireActivePrincipal, createPrincipalRepository, PrincipalAccessDeniedError } = await import('../../src/auth/principal.ts');
-    await expect(requireActivePrincipal(createPrincipalRepository(pool), created.invitee.userId)).rejects.toBeInstanceOf(
+    await expect(requireActivePrincipal(createPrincipalRepository(serverPool), created.invitee.userId)).rejects.toBeInstanceOf(
       PrincipalAccessDeniedError,
     );
-    expect((await createPrincipalRepository(pool).findByUserId(created.invitee.userId))?.status).toBe('pending');
+    expect((await createPrincipalRepository(serverPool).findByUserId(created.invitee.userId))?.status).toBe('pending');
   });
 });
 

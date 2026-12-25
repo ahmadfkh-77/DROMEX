@@ -37,7 +37,10 @@ const OWN = 'a synthetic passphrase of their own';
 const REASON = 'Synthetic reason: lost the phone';
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 /** Staff sign-in on. */
 let app: FastifyInstance;
@@ -51,11 +54,11 @@ const actor = () => ({ userId: owner.id, name: owner.name });
 const nextAddress = () => `203.0.${Math.floor((counter += 1) / 250) % 250}.${(counter % 250) + 1}`;
 
 function people(overrides: Partial<PeopleDependencies> = {}) {
-  const auth = fixtureAuth(pool, settings);
+  const auth = fixtureAuth(serverPool, settings);
   return createPeopleService({
-    pool,
+    pool: serverPool,
     settings,
-    audit: createSecurityAudit(pool),
+    audit: createSecurityAudit(serverPool),
     sessions: createSessionControl(auth),
     authenticators: createPersonAuthenticator(auth),
     ...overrides,
@@ -152,20 +155,22 @@ const agePassword = (person: PersonDetail, hours: number) =>
 beforeAll(async () => {
   database = await createEphemeralDatabase();
   pool = new Pool({ connectionString: database.uri, max: 20 });
+  serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
   await migrateAuthSchema(pool);
   settings = syntheticAuthSettings();
   const user = await provisionSyntheticUser(pool, settings, 'owner');
   await setPrincipal(pool, user.id, 'active', false);
   owner = await enrollSyntheticMfa(pool, settings, user);
   await makeSoleOwner(pool, user.id);
-  app = await buildServer({ databaseUrl: database.uri, auth: settings, staffDeviceSignIn: true });
-  offApp = await buildServer({ databaseUrl: database.uri, auth: settings });
+  app = await buildServer({ databaseUrl: database.serverUri, auth: settings, staffDeviceSignIn: true });
+  offApp = await buildServer({ databaseUrl: database.serverUri, auth: settings });
   await Promise.all([app.ready(), offApp.ready()]);
 });
 
 afterAll(async () => {
   await settle();
   await Promise.all([app?.close(), offApp?.close()]);
+  await serverPool?.end().catch(() => undefined);
   await pool?.end().catch(() => undefined);
   await database?.drop().catch(() => undefined);
 });
@@ -314,7 +319,7 @@ describe('the first sign-in', () => {
     const { signIn: ticket, totp } = await begin(person);
     const code = await totp.next();
     let release = () => undefined as void;
-    const changing = createPersonLock(pool)(() => new Promise<void>((resolve) => (release = resolve)));
+    const changing = createPersonLock(serverPool)(() => new Promise<void>((resolve) => (release = resolve)));
     const busy = await Promise.all([start(person), connect(ticket, code)]);
     for (const answer of busy) expect(said(answer)).toEqual([409, { error: 'busy' }]);
     // Still trying when the change ends: it goes through.
@@ -588,10 +593,10 @@ describe('changing one’s own password on a device', () => {
     const person = await make();
     const here = await firstSignIn(person);
     const interrupted = createOwnPassword({
-      pool,
+      pool: serverPool,
       settings,
-      audit: createSecurityAudit(pool),
-      lock: createPersonLock(pool),
+      audit: createSecurityAudit(serverPool),
+      lock: createPersonLock(serverPool),
       devices: { holder: async () => ({ deviceId: here.id, account: { id: person.userId, name: person.name, isOwner: false } }) },
       identity: { checkPassword: async () => ({ kind: 'code_needed', challenge: 'c', userId: person.userId }), checkCode: async () => 'right' },
       replay: { record: async () => 'accepted' },
@@ -609,7 +614,7 @@ describe('the Owner’s list of devices', () => {
   /** As the server lists them, without a session: the routes are proven elsewhere. */
   async function listed(person: PersonDetail, staffAllowed = true): Promise<DeviceView[]> {
     const keys = { tag: [Buffer.alloc(32, 1)], next: [Buffer.alloc(32, 2)] };
-    const result = await createDeviceRegistry({ pool, audit: createSecurityAudit(pool), keys, staffAllowed }).list(actor());
+    const result = await createDeviceRegistry({ pool: serverPool, audit: createSecurityAudit(serverPool), keys, staffAllowed }).list(actor());
     if (!result.ok) throw new Error(result.error);
     return result.devices.filter((device) => device.person.id === person.userId);
   }

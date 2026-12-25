@@ -442,7 +442,7 @@ async function startServer(authSettings: AuthSettings = settings): Promise<Fasti
       callback();
     },
   });
-  const app = await buildServer({ databaseUrl: database.uri, auth: authSettings, logStream });
+  const app = await buildServer({ databaseUrl: database.serverUri, auth: authSettings, logStream });
   app.get('/api/projects', { config: { access: 'authenticated' } }, async () => ({ business: true }));
   await app.ready();
   servers.push(app);

@@ -252,7 +252,7 @@ function watchedIdentity() {
 }
 
 async function webPasswordStep(email = OWNER_EMAIL, password = PASSPHRASE) {
-  const server = await buildServer({ databaseUrl: database.uri, auth: settings });
+  const server = await buildServer({ databaseUrl: database.serverUri, auth: settings });
   servers.push(server);
   await server.ready();
   return server.inject({
@@ -386,7 +386,7 @@ describe('Owner activation against PostgreSQL 18.6', () => {
     it('lets the activated Owner sign in through the unchanged transport with password and TOTP', async () => {
       const script = scriptedTerminal();
       await provision({}, identity(), script.terminal);
-      const server = await buildServer({ databaseUrl: database.uri, auth: settings });
+      const server = await buildServer({ databaseUrl: database.serverUri, auth: settings });
       servers.push(server);
       await server.ready();
 

@@ -14,15 +14,20 @@ const T0 = 1_789_289_796_705;
 
 describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
   let database: EphemeralDatabase;
+  /** The master key: prepares records and looks at the result. */
   let pool: Pool;
+  /** The limited key of the running server: everything under test uses this one. */
+  let serverPool: Pool;
 
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });
+    serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
     await migrateAuthSchema(pool);
   });
 
   afterEach(async () => {
+    await serverPool?.end().catch(() => undefined);
     await pool?.end().catch(() => undefined);
     await database?.drop().catch(() => undefined);
   });
@@ -71,7 +76,7 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
 
   it('round-trips a stored millisecond timestamp exactly', async () => {
     let clock = T0;
-    const storage = createRateLimitStorage(pool, () => clock);
+    const storage = createRateLimitStorage(serverPool, () => clock);
 
     await storage.consume(KEY, RULE);
     expect(await storedRow()).toEqual({ count: 1, last_request_ms: String(T0) });
@@ -86,7 +91,7 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
 
   it('allows five requests, blocks the sixth with a bounded retry time, and resets after the window', async () => {
     let clock = T0;
-    const storage = createRateLimitStorage(pool, () => clock);
+    const storage = createRateLimitStorage(serverPool, () => clock);
 
     for (let i = 0; i < 5; i += 1) {
       expect(await storage.consume(KEY, RULE)).toEqual({ allowed: true, retryAfter: null });
@@ -106,7 +111,7 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
       `INSERT INTO dromex_rate_limit (key, count, last_request_ms) VALUES ($1, 5, $2)`,
       [KEY, String(T0 + 3_600_000)],
     );
-    const storage = createRateLimitStorage(pool, () => T0);
+    const storage = createRateLimitStorage(serverPool, () => T0);
 
     expect(await storage.consume(KEY, RULE)).toEqual({ allowed: false, retryAfter: 60 });
   });
@@ -125,27 +130,27 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
       `INSERT INTO dromex_rate_limit (key, count, last_request_ms) VALUES ($1, 1, 9007199254740993)`,
       [KEY],
     );
-    const storage = createRateLimitStorage(pool);
+    const storage = createRateLimitStorage(serverPool);
 
     await expect(storage.consume(KEY, RULE)).rejects.toBeInstanceOf(RateLimitStorageError);
     expect(await storedRow()).toEqual({ count: 1, last_request_ms: '9007199254740993' });
   });
 
   it('fails closed on an invalid clock or rule', async () => {
-    await expect(createRateLimitStorage(pool, () => -1).consume(KEY, RULE)).rejects.toBeInstanceOf(
+    await expect(createRateLimitStorage(serverPool, () => -1).consume(KEY, RULE)).rejects.toBeInstanceOf(
       RateLimitStorageError,
     );
-    await expect(createRateLimitStorage(pool, () => 1.5).consume(KEY, RULE)).rejects.toBeInstanceOf(
+    await expect(createRateLimitStorage(serverPool, () => 1.5).consume(KEY, RULE)).rejects.toBeInstanceOf(
       RateLimitStorageError,
     );
-    const storage = createRateLimitStorage(pool);
+    const storage = createRateLimitStorage(serverPool);
     await expect(storage.consume(KEY, { window: 0, max: 5 })).rejects.toBeInstanceOf(RateLimitStorageError);
     await expect(storage.consume(KEY, { window: 60, max: 1.5 })).rejects.toBeInstanceOf(RateLimitStorageError);
     expect(await storedRow()).toBeUndefined();
   });
 
   it('neither loses increments nor over-grants under concurrent requests', async () => {
-    const storage = createRateLimitStorage(pool);
+    const storage = createRateLimitStorage(serverPool);
 
     const results = await Promise.all(
       Array.from({ length: 25 }, () => storage.consume(KEY, RULE)),
@@ -160,7 +165,7 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
   });
 
   it('keeps separate keys in separate buckets', async () => {
-    const storage = createRateLimitStorage(pool, () => T0);
+    const storage = createRateLimitStorage(serverPool, () => T0);
     for (let i = 0; i < 5; i += 1) await storage.consume(KEY, RULE);
 
     expect(await storage.consume('198.51.100.7|/sign-in/email', RULE)).toEqual({
@@ -170,7 +175,7 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
   });
 
   it('does not change the global node-postgres BIGINT parser', () => {
-    createRateLimitStorage(pool);
+    createRateLimitStorage(serverPool);
     expect(types.getTypeParser(20, 'text')('9007199254740993')).toBe('9007199254740993');
   });
 });

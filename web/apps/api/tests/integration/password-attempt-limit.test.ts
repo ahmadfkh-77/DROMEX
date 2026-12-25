@@ -62,7 +62,7 @@ describe('per-account password attempt limit against PostgreSQL 18.6', () => {
     pool = new Pool({ connectionString: database.uri, max: 30 });
     await migrateAuthSchema(pool);
     settings = syntheticAuthSettings();
-    app = await buildServer({ databaseUrl: database.uri, auth: settings });
+    app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
     await app.ready();
   });
 

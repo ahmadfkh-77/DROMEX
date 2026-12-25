@@ -47,7 +47,10 @@ const INCIDENT = 'INC-20000101-01';
 const NEW_PASSWORD = 'a brand new synthetic passphrase 7391';
 
 let database: EphemeralDatabase;
+/** The master key: prepares records and looks at the result. */
 let pool: Pool;
+/** The limited key of the running server: everything under test uses this one. */
+let serverPool: Pool;
 let settings: AuthSettings;
 let app: FastifyInstance | null = null;
 let addressCounter = 0;
@@ -61,8 +64,8 @@ async function owner(): Promise<EnrolledUser> {
 
 const actorOf = (user: EnrolledUser): SecurityAuditActor => ({ userId: user.id, name: user.name });
 /** Sign-in under the server's own rules. `fixtureAuth` replaces them, so it could not show that they hold. */
-const websiteAuth = () => createAuth({ ...settings, database: pool });
-const store = () => createLostRecoveryStore(pool, createSecurityAudit(pool));
+const websiteAuth = () => createAuth({ ...settings, database: serverPool });
+const store = () => createLostRecoveryStore(serverPool, createSecurityAudit(serverPool));
 
 interface Script {
   email?: string;
@@ -115,6 +118,7 @@ async function run(
   const session = scripted(user, script);
   const auth = fixtureAuth(pool, settings);
   const outcome: { result: LostRecoveryOutcome | null; error: unknown } = await runLostRecovery(action, {
+    // A typed Owner command, not the server: it runs with the master key.
     pool,
     terminal: session.terminal,
     sessions: createSessionControl(auth),
@@ -202,6 +206,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });
+    serverPool = new Pool({ connectionString: database.serverUri, max: 20 });
     await migrateAuthSchema(pool);
     settings = syntheticAuthSettings();
   });
@@ -210,6 +215,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
     await settle();
     await app?.close();
     app = null;
+    await serverPool?.end().catch(() => undefined);
     await pool?.end().catch(() => undefined);
     await database?.drop().catch(() => undefined);
   });
@@ -599,7 +605,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
 
     it('shows the warning to the signed-in Owner and cancels only after a fresh password and code', async () => {
       const user = await owner();
-      app = await buildServer({ databaseUrl: database.uri, auth: settings });
+      app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
       await app.ready();
       const session = await signIn(app, user);
 
@@ -630,7 +636,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
     });
 
     it('is refused without a session, and a device credential cannot reach it', async () => {
-      app = await buildServer({ databaseUrl: database.uri, auth: settings });
+      app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
       await app.ready();
 
       const anonymous = await app.inject({ method: 'POST', url: '/api/owner/recovery/lost/cancel', headers: json, payload: {} });
