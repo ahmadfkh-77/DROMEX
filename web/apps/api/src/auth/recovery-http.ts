@@ -257,7 +257,7 @@ function recoveryGateFor(step: OpenRecoveryStep, deps: RecoveryRoutesDependencie
       principal.status !== 'active' ||
       principal.isOwner !== true ||
       principal.mfaCompletedAt !== null ||
-      // DEC-487 (3): a password reset since this session began ends the recovery.
+      // DEC-487 (3): a new password since this session began ends the recovery.
       sessionPredatesCredentialChange(principal, view.createdAt)
     ) {
       await deps.recovery.end(found, 'failed', 'not_eligible', actor, request.ip);

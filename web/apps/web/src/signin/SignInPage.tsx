@@ -170,11 +170,7 @@ export function SignInPage() {
           <button type="submit" disabled={busy || limited}>
             {busy ? T.checking : T.continue}
           </button>
-          <p>
-            <a className="link" href="/forgot-password">
-              {T.forgotPassword}
-            </a>
-          </p>
+          <p className="hint">{T.forgotPassword}</p>
         </form>
       ) : (
         <form key="code-step" className="card form" onSubmit={onCode} aria-busy={busy} noValidate>

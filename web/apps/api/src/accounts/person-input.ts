@@ -39,11 +39,6 @@ export function personAddress(signInName: string): string {
   return `${signInName}${PERSON_ADDRESS_ENDING}`;
 }
 
-/** Whether an address belongs to a created person, whatever its letter case. */
-export function isPersonAddress(address: string): boolean {
-  return address.trim().toLowerCase().endsWith(PERSON_ADDRESS_ENDING);
-}
-
 /** Twenty random characters in groups of five: about 115 bits. */
 export function makePersonPassword(): string {
   const group = () =>

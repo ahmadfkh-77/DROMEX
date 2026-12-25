@@ -43,7 +43,39 @@ describe('route access classification (default-deny registration)', () => {
     }).toThrow(/access/i);
   });
 
-  it('accepts each of the ten recognised classifications', async () => {
+  it('no longer knows the classifications of the old email pages (DEC-722)', async () => {
+    app = await build();
+    for (const access of ['invitation', 'password-reset']) {
+      expect(() => app!.post(`/${access}`, { config: { access: access as 'owner' } }, async () => ({ ok: true })), access).toThrow(/unrecognised/);
+    }
+  });
+
+  it('answers every old email and Admin account address with a plain 404 (DEC-722)', async () => {
+    app = await build();
+    await app.ready();
+    for (const url of [
+      '/api/password-reset/request',
+      '/api/password-reset/inspect',
+      '/api/password-reset/complete',
+      '/api/invitation/inspect',
+      '/api/invitation/password',
+      '/api/invitation/totp',
+      '/api/invitation/complete',
+      '/api/owner/invitations',
+      '/api/owner/accounts',
+      '/api/owner/accounts/user_x/disable',
+    ]) {
+      const response = await app.inject({
+        method: 'POST',
+        url,
+        headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' },
+        payload: { email: 'person@example.test' },
+      });
+      expect([url, response.statusCode, response.json()]).toEqual([url, 404, { error: 'not_found' }]);
+    }
+  });
+
+  it('accepts each of the eight recognised classifications', async () => {
     app = await build();
 
     expect(() => {
@@ -54,8 +86,6 @@ describe('route access classification (default-deny registration)', () => {
       app!.post('/e', { config: { access: 'mfa-challenge' } }, async () => ({ ok: true }));
       app!.post('/f', { config: { access: 'recovery' } }, async () => ({ ok: true }));
       app!.get('/g', { config: { access: 'owner' } }, async () => ({ ok: true }));
-      app!.post('/h', { config: { access: 'invitation' } }, async () => ({ ok: true }));
-      app!.post('/i', { config: { access: 'password-reset' } }, async () => ({ ok: true }));
       app!.post('/api/device/j', { config: { access: 'device-credential' } }, async () => ({ ok: true }));
     }).not.toThrow();
   });
@@ -125,10 +155,7 @@ describe('route access classification (default-deny registration)', () => {
     await app.ready();
 
     expect([...app.routeAccess.entries()].sort(([a], [b]) => a.localeCompare(b))).toEqual([
-      ['GET /api/owner/accounts', 'owner'],
-      ['GET /api/owner/accounts/:userId', 'owner'],
       ['GET /api/owner/devices', 'owner'],
-      ['GET /api/owner/invitations', 'owner'],
       ['GET /api/owner/people', 'owner'],
       ['GET /api/owner/people/:userId', 'owner'],
       ['GET /api/owner/permissions', 'owner'],
@@ -136,10 +163,7 @@ describe('route access classification (default-deny registration)', () => {
       ['GET /api/session', 'authenticated'],
       ['GET /health', 'public'],
       ['GET /ready', 'public'],
-      ['HEAD /api/owner/accounts', 'owner'],
-      ['HEAD /api/owner/accounts/:userId', 'owner'],
       ['HEAD /api/owner/devices', 'owner'],
-      ['HEAD /api/owner/invitations', 'owner'],
       ['HEAD /api/owner/people', 'owner'],
       ['HEAD /api/owner/people/:userId', 'owner'],
       ['HEAD /api/owner/permissions', 'owner'],
@@ -159,19 +183,8 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/device/sign-in/code', 'device-credential'],
       ['POST /api/device/sign-in/setup', 'device-credential'],
       ['POST /api/device/sign-out', 'device-credential'],
-      ['POST /api/invitation/complete', 'invitation'],
-      ['POST /api/invitation/inspect', 'invitation'],
-      ['POST /api/invitation/password', 'invitation'],
-      ['POST /api/invitation/totp', 'invitation'],
-      ['POST /api/owner/accounts/:userId/disable', 'owner'],
-      ['POST /api/owner/accounts/:userId/enable', 'owner'],
-      ['POST /api/owner/accounts/:userId/sessions/:sessionRef/revoke', 'owner'],
-      ['POST /api/owner/accounts/:userId/sessions/revoke-all', 'owner'],
       ['POST /api/owner/confirmation', 'owner'],
       ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
-      ['POST /api/owner/invitations', 'owner'],
-      ['POST /api/owner/invitations/:id/cancel', 'owner'],
-      ['POST /api/owner/invitations/:id/resend', 'owner'],
       ['POST /api/owner/people', 'owner'],
       ['POST /api/owner/people/:userId/authenticator', 'owner'],
       ['POST /api/owner/people/:userId/deactivate', 'owner'],
@@ -180,75 +193,7 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/owner/people/:userId/reactivate', 'owner'],
       ['POST /api/owner/people/:userId/sign-out', 'owner'],
       ['POST /api/owner/recovery/lost/cancel', 'owner'],
-      ['POST /api/password-reset/complete', 'password-reset'],
-      ['POST /api/password-reset/inspect', 'password-reset'],
-      ['POST /api/password-reset/request', 'password-reset'],
     ]);
-  });
-
-  it('refuses every password-reset route from a missing or foreign Origin, before any database work (DEC-487)', async () => {
-    app = await build();
-    await app.ready();
-
-    for (const url of ['/api/password-reset/request', '/api/password-reset/inspect', '/api/password-reset/complete']) {
-      for (const headers of [{}, { origin: 'https://evil.example' }, { origin: 'http://127.0.0.1:5173.evil.example' }]) {
-        const response = await app.inject({
-          method: 'POST',
-          url,
-          headers: { ...headers, 'content-type': 'application/json' },
-          payload: { email: 'person@example.test' },
-        });
-        expect(response.statusCode, url).toBe(403);
-        expect(response.json()).toEqual({ error: 'forbidden' });
-        expect(response.headers['cache-control']).toBe('no-store');
-        expect(response.headers['referrer-policy']).toBe('no-referrer');
-      }
-    }
-  });
-
-  it('refuses every Owner invitation route without a session, before any database work', async () => {
-    app = await build();
-    await app.ready();
-
-    for (const [method, url] of [
-      ['GET', '/api/owner/invitations'],
-      ['POST', '/api/owner/invitations'],
-      ['POST', '/api/owner/invitations/1/resend'],
-      ['POST', '/api/owner/invitations/1/cancel'],
-    ] as const) {
-      const response = await app.inject({
-        method,
-        url,
-        headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' },
-        ...(method === 'POST' ? { payload: { email: 'new.admin@example.test' } } : {}),
-      });
-      expect(response.statusCode, `${method} ${url}`).toBe(401);
-      expect(response.json()).toEqual({ error: 'unauthorized' });
-    }
-  });
-
-  it('refuses every Owner account route without a session, before any database work (checkpoint 4E)', async () => {
-    app = await build();
-    await app.ready();
-
-    const target = 'user_synthetic_admin';
-    for (const [method, url] of [
-      ['GET', '/api/owner/accounts'],
-      ['GET', `/api/owner/accounts/${target}`],
-      ['POST', `/api/owner/accounts/${target}/disable`],
-      ['POST', `/api/owner/accounts/${target}/enable`],
-      ['POST', `/api/owner/accounts/${target}/sessions/revoke-all`],
-      ['POST', `/api/owner/accounts/${target}/sessions/${'0'.repeat(32)}/revoke`],
-    ] as const) {
-      const response = await app.inject({
-        method,
-        url,
-        headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' },
-        ...(method === 'POST' ? { payload: { reason: 'Synthetic reason' } } : {}),
-      });
-      expect(response.statusCode, `${method} ${url}`).toBe(401);
-      expect(response.json()).toEqual({ error: 'unauthorized' });
-    }
   });
 
   it('refuses every Owner device and people route without a session, before any database work (section 26.2, DEC-716)', async () => {
@@ -264,6 +209,7 @@ describe('route access classification (default-deny registration)', () => {
       ['POST', '/api/owner/people'],
       ['POST', `/api/owner/people/${target}/password`],
       ['POST', `/api/owner/people/${target}/authenticator`],
+      ['POST', `/api/owner/people/${target}/sign-out`],
       ['POST', `/api/owner/people/${target}/deactivate`],
       ['POST', `/api/owner/people/${target}/reactivate`],
       ['GET', '/api/owner/permissions'],
@@ -309,10 +255,8 @@ describe('route access classification (default-deny registration)', () => {
       '/api/owner/people/user_x/deactivate',
       '/api/owner/people/user_x/reactivate',
       '/api/owner/people/user_x/permissions',
-      '/api/owner/accounts/user_x/disable',
-      '/api/owner/accounts/user_x/enable',
-      '/api/owner/accounts/user_x/sessions/revoke-all',
-      `/api/owner/accounts/user_x/sessions/${'a'.repeat(32)}/revoke`,
+      '/api/owner/people/user_x/sign-out',
+      '/api/owner/devices/1/revoke',
     ]) {
       for (const headers of [{}, { origin: 'https://evil.example.test' }, { origin: 'null' }]) {
         const response = await app.inject({ method: 'POST', url, headers, payload: {} });
@@ -331,54 +275,6 @@ describe('route access classification (default-deny registration)', () => {
       const response = await app.inject({ method: 'POST', url: '/owner-probe', headers, payload: {} });
       expect(response.statusCode).toBe(403);
       expect(response.json()).toEqual({ error: 'forbidden' });
-    }
-  });
-
-  it('refuses every invitation-classified request without a trusted Origin, before its handler runs (DEC-444)', async () => {
-    app = await build();
-    let reached = 0;
-    app.post('/invitation-probe', { config: { access: 'invitation' } }, async () => {
-      reached += 1;
-      return { reached: true };
-    });
-    await app.ready();
-
-    for (const headers of [{}, { origin: 'https://evil.example.test' }, { origin: 'null' }, { origin: 'http://127.0.0.1:5173/extra' }]) {
-      const response = await app.inject({ method: 'POST', url: '/invitation-probe', headers, payload: {} });
-      expect(response.statusCode).toBe(403);
-      expect(response.json()).toEqual({ error: 'forbidden' });
-    }
-    expect(reached).toBe(0);
-
-    const trusted = await app.inject({ method: 'POST', url: '/invitation-probe', headers: { origin: 'http://127.0.0.1:5173' }, payload: {} });
-    expect(trusted.statusCode).toBe(200);
-    expect(reached).toBe(1);
-  });
-
-  it('refuses every acceptance route from an untrusted Origin or without JSON, before any database work', async () => {
-    app = await build();
-    await app.ready();
-
-    for (const url of ['/api/invitation/inspect', '/api/invitation/password', '/api/invitation/totp', '/api/invitation/complete']) {
-      const hostile = await app.inject({
-        method: 'POST',
-        url,
-        headers: { origin: 'https://evil.example.test', 'content-type': 'application/json' },
-        payload: { token: 'x' },
-      });
-      expect(hostile.statusCode, url).toBe(403);
-      expect(hostile.json()).toEqual({ error: 'forbidden' });
-
-      const form = await app.inject({
-        method: 'POST',
-        url,
-        headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'text/plain' },
-        payload: '{"token":"x"}',
-      });
-      expect(form.statusCode, url).toBe(415);
-      expect(form.json()).toEqual({ error: 'unsupported_media_type' });
-      expect(form.headers['cache-control']).toBe('no-store');
-      expect(form.headers['referrer-policy']).toBe('no-referrer');
     }
   });
 

@@ -123,6 +123,30 @@ test.describe('password step', () => {
     await expect(page.getByRole('link', { name: /recover/i })).toHaveCount(0);
   });
 
+  test('says how a forgotten password is replaced, and offers no email for it', async ({ page }) => {
+    await stubApi(page, {});
+    await page.goto('/sign-in');
+    await expect(page.getByText('Forgot your password? A new one can only be made on the server itself. DROMEX never sends one by email.')).toBeVisible();
+    await expect(page.getByRole('link')).toHaveCount(0);
+    // The box has the same thin border on every side.
+    const border = await page.locator('form').evaluate((form) => {
+      const style = getComputedStyle(form);
+      return [style.borderLeftWidth, style.borderLeftColor, style.borderRightWidth, style.borderRightColor];
+    });
+    expect(border.slice(0, 2)).toEqual(border.slice(2));
+  });
+
+  test('the old pages for a password or an invitation by email are gone, and send nothing', async ({ page }) => {
+    const captured = await stubApi(page, {});
+    for (const path of ['/forgot-password', '/reset-password#token=synthetic', '/invitation#token=synthetic']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1, name: 'DROMEX Web' })).toBeVisible();
+      await expect(page.getByRole('textbox')).toHaveCount(0);
+      await expect(page.getByText(/forgot|invitation/i)).toHaveCount(0);
+    }
+    expect(captured).toEqual([]);
+  });
+
   test('Enter submits, and only the email and password are sent, to a same-origin path', async ({ page, baseURL }) => {
     const seen = watch(page);
     const captured = await stubApi(page, { [SIGN_IN]: MFA });

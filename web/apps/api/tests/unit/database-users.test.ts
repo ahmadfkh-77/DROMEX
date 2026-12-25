@@ -47,7 +47,6 @@ const mayDo = (right: 'UPDATE' | 'DELETE') =>
 /** What happened, and who did it. Only ever added to (DEC-430, DEC-710). */
 const HISTORY = [
   'dromex_account_status_change',
-  'dromex_admin_enrolment_session',
   'dromex_audit_event',
   'dromex_person_authenticator_reset',
   'dromex_person_password_change',
@@ -85,6 +84,10 @@ describe("what the server's own database user may do", () => {
   it('keeps out of what only the typed Owner commands and the migrations use', () => {
     expect(SERVER_ACCESS['dromex_owner_bootstrap']).toEqual([]);
     expect(SERVER_ACCESS['dromex_migration']).toEqual([]);
+    // The old invitations and emailed resets: what they hold stays, and the server no longer looks (DEC-722).
+    for (const table of ['dromex_admin_enrolment', 'dromex_admin_enrolment_session', 'dromex_admin_invitation', 'dromex_password_reset']) {
+      expect(SERVER_ACCESS[table], table).toEqual([]);
+    }
     // The server only looks whether such a recovery is running.
     expect(SERVER_ACCESS['dromex_terminal_recovery']).toEqual(['SELECT']);
     expect(SERVER_ACCESS['dromex_terminal_recovery_session']).toEqual(['SELECT']);

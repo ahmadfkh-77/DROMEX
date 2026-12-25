@@ -8,7 +8,7 @@ import { OWNER, confirm, device, ended, noSidewaysScroll, nothingKept, posts, st
  * stub; the server's own rules are proven by the API tests.
  */
 
-const ARABIC_NAME = 'أحمد خليل';
+const ARABIC_NAME = 'سامر حداد';
 const OWNERS = { person: { id: OWNER.user.id, name: 'Synthetic Owner', isOwner: true } };
 const DEVICES = [
   device(),

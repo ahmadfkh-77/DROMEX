@@ -43,8 +43,8 @@ test('the summary says when prices are hidden', () => {
 });
 
 test('a draft is cleaned and every wrong field is named', () => {
-  const good = checkDraft({ name: '  أحمد خليل ', signInName: ' Clerk.K ', typeOwn: false, password: '' });
-  assert.deepEqual([good.draft.name, good.draft.signInName, good.errors], ['أحمد خليل', 'clerk.k', {}]);
+  const good = checkDraft({ name: '  سامر حداد ', signInName: ' Clerk.K ', typeOwn: false, password: '' });
+  assert.deepEqual([good.draft.name, good.draft.signInName, good.errors], ['سامر حداد', 'clerk.k', {}]);
   const bad = checkDraft({ name: 'a', signInName: 'a..b', typeOwn: true, password: 'short' });
   assert.deepEqual(Object.keys(bad.errors), ['name', 'signInName', 'password']);
 });

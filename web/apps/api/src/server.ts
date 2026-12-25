@@ -3,8 +3,6 @@ import { pathToFileURL } from 'node:url';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 
-import { registerAccountRoutes } from './accounts/account-http.ts';
-import { createAdminAccountService, type SessionControlPort } from './accounts/admin-accounts.ts';
 import { createOwnPassword } from './accounts/own-password.ts';
 import { passwordExpired } from './accounts/password-use.ts';
 import { createPeopleService } from './accounts/people.ts';
@@ -41,20 +39,6 @@ import { registerDeviceRoutes } from './devices/device-http.ts';
 import { createDeviceIdentity } from './devices/device-identity.ts';
 import { createDeviceRegistry } from './devices/device-registry.ts';
 import { createDeviceSignIn } from './devices/device-sign-in.ts';
-import { parseLinkOrigin } from './email/message.ts';
-import type { ResendDependencies } from './email/resend.ts';
-import type { SecretFileOptions } from './email/secret-file.ts';
-import { createEmailDelivery } from './email/transport.ts';
-import { createAdminInvitationService, type InvitationDelivery } from './invitations/admin-invitations.ts';
-import { registerInvitationAcceptanceRoutes } from './invitations/acceptance-http.ts';
-import { createInvitationAcceptance } from './invitations/invitation-acceptance.ts';
-import { registerInvitationRoutes } from './invitations/invitation-http.ts';
-import {
-  createPasswordResetService,
-  type PasswordResetDependencies,
-  type PasswordResetService,
-} from './password-reset/password-reset.ts';
-import { registerPasswordResetRoutes } from './password-reset/reset-http.ts';
 import { registerRouteAccessGuard } from './routeAccess.ts';
 
 export interface BuildServerOptions {
@@ -68,28 +52,6 @@ export interface BuildServerOptions {
   logger?: boolean;
   /** Captures structured logs, so tests can prove what is never written. */
   logStream?: Writable;
-  /**
-   * How invitation, password-reset, and password-changed emails are sent; the
-   * one delivery serves all three. Absent means email is not configured:
-   * invitations and resets are still recorded, and honestly reported as not
-   * sent. The running server builds it from configuration through
-   * {@link buildServerFromConfig}; tests may inject a capture transport.
-   */
-  email?: InvitationDelivery;
-  /**
-   * Test seams for password reset: job scheduling, the password-write
-   * identity, interruption points, and access to the service so a test can
-   * wait for queued jobs. Production passes nothing.
-   */
-  passwordResetTestSeams?: Pick<PasswordResetDependencies, 'schedule' | 'identity' | 'interrupt'> & {
-    expose?: (service: PasswordResetService) => void;
-  };
-  /**
-   * Test seam for account management: wraps the Better Auth session-control
-   * port, so a test can make session cleanup fail after a committed change.
-   * Production passes nothing.
-   */
-  accountTestSeams?: { wrapSessionControl?: (control: SessionControlPort) => SessionControlPort };
 }
 
 /** The audit column accepts only an address; anything else is recorded as unknown. */
@@ -231,46 +193,14 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   const audit = createSecurityAudit(pool);
   const recovery = createOwnerRecovery(pool, audit);
 
-  let delivery: InvitationDelivery | null = null;
-  if (options.email !== undefined) {
-    try {
-      delivery = { ...options.email, linkOrigin: parseLinkOrigin(options.email.linkOrigin, options.auth.environment) };
-    } catch (cause) {
-      await pool.end().catch(() => undefined);
-      throw cause;
-    }
-  }
-  const invitations = createAdminInvitationService({ pool, audit, delivery });
-  // Owns the server-internal, never-routed sign-up capability (DEC-444 (5)).
-  const acceptance = createInvitationAcceptance({ pool, audit, settings: options.auth });
-  // Owns the server-internal, never-routed password-write capability (DEC-487 (2)).
-  const { expose, ...resetSeams } = options.passwordResetTestSeams ?? {};
-  const resets = createPasswordResetService({
-    pool,
-    audit,
-    settings: options.auth,
-    delivery,
-    ...resetSeams,
-    onJobError: (name) => app.log.error({ errorName: name }, 'password reset job failed'),
-  });
-  expose?.(resets);
-  // Owner account and session management (checkpoint 4E). The session-control
-  // port is the only route into Better Auth's session store (DEC-431).
-  const sessionControl = createSessionControl(auth);
-  const accountSessions = options.accountTestSeams?.wrapSessionControl?.(sessionControl) ?? sessionControl;
-  const accounts = createAdminAccountService({
-    pool,
-    audit,
-    sessions: accountSessions,
-    onCleanupError: (name) => app.log.error({ errorName: name }, 'account session cleanup failed'),
-  });
   // People whose accounts the Owner creates (DEC-716). Owns the
   // server-internal, never-routed ability to create their identity.
   const people = createPeopleService({
     pool,
     audit,
     settings: options.auth,
-    sessions: accountSessions,
+    // The only route into Better Auth's session store (DEC-431).
+    sessions: createSessionControl(auth),
     authenticators: createPersonAuthenticator(auth),
     onCleanupError: (name) => app.log.error({ errorName: name }, 'person session cleanup failed'),
   });
@@ -350,11 +280,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   const lostRecovery = createLostRecoveryStore(pool, audit);
   registerLostRecoveryRoutes(app, { auth: authDependencies, store: lostRecovery, confirmation });
   registerAuthRoutes(app, authDependencies);
-  registerInvitationRoutes(app, invitations);
-  registerAccountRoutes(app, accounts);
   registerPeopleRoutes(app, { people, confirmation, staffSignIn: options.staffDeviceSignIn === true });
-  registerInvitationAcceptanceRoutes(app, { acceptance, cookies: authDependencies.cookies });
-  registerPasswordResetRoutes(app, { resets, cookies: authDependencies.cookies });
   // Signing in on the phone and Windows apps (section 26.2, DEC-717). Keys are
   // derived per purpose from every retained authentication secret, newest
   // first, so a secret rotation keeps existing devices signed in for as long
@@ -397,35 +323,17 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   registerDeviceRoutes(app, { devices, signIn, ownPassword, confirmation, recovery: lostRecovery });
 
   app.addHook('onClose', async () => {
-    // Queued reset jobs finish before the pool they use closes.
-    await resets.close().catch(() => undefined);
     await pool.end().catch(() => undefined);
   });
 
   return app;
 }
 
-export interface ServerStartupOptions
-  extends Pick<BuildServerOptions, 'logger' | 'logStream' | 'passwordResetTestSeams'> {
-  /** Test seam: the key file opener and platform. The running server passes nothing. */
-  secretFile?: SecretFileOptions;
-  /** Test seam: Resend's `fetch`, clock, and timers. The running server passes nothing. */
-  resend?: Partial<ResendDependencies>;
-}
-
-/**
- * Builds the API from validated runtime configuration, as the entry point does
- * (DEC-489). Email delivery is built exactly once, here, and injected: when
- * disabled nothing is built and no file is opened; when Resend is configured
- * its key is read once through the secure secret-file loader. Startup checks
- * local configuration only: it sends nothing and never contacts the provider,
- * so a provider outage cannot stop the API from starting.
- */
+/** Builds the API from validated runtime configuration, as the entry point does. */
 export async function buildServerFromConfig(
   config: RuntimeConfig,
-  options: ServerStartupOptions = {},
+  options: Pick<BuildServerOptions, 'logger' | 'logStream'> = {},
 ): Promise<FastifyInstance> {
-  const { secretFile, resend, ...server } = options;
   if (config.auth.environment === 'production') {
     // Asked once, before anything is served: the real server never runs with a
     // key that can change tables (DEC-429, DEC-718).
@@ -436,27 +344,12 @@ export async function buildServerFromConfig(
       await pool.end();
     }
   }
-  const email = await createEmailDelivery(config.email, {
-    environment: config.auth.environment,
-    ...(secretFile === undefined ? {} : { secretFile }),
-    ...(resend === undefined ? {} : { resend }),
-  });
-
-  const app = await buildServer({
+  return buildServer({
     databaseUrl: config.databaseUrl,
     auth: config.auth,
     staffDeviceSignIn: config.staffDeviceSignIn,
-    ...server,
-    ...(email === null ? {} : { email }),
+    ...options,
   });
-  // The mode only: never the sender, the key file, or any other value.
-  app.log.info(
-    { emailDelivery: config.email.kind },
-    email === null
-      ? 'email delivery is disabled; invitation and password emails are recorded as not sent'
-      : 'email delivery is enabled; nothing is sent at startup',
-  );
-  return app;
 }
 
 function exitWithConfigurationError(cause: unknown): never {

@@ -1,7 +1,6 @@
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createAdminAccountService } from '../../src/accounts/admin-accounts.ts';
 import { createPeopleService, type PeopleDependencies, type PersonDetail, type PersonResult } from '../../src/accounts/people.ts';
 import { createPersonAuthenticator } from '../../src/accounts/person-authenticator.ts';
 import { createPersonIdentity } from '../../src/accounts/person-identity.ts';
@@ -10,8 +9,7 @@ import type { AuthSettings } from '../../src/auth/config.ts';
 import { verifyPassword } from '../../src/auth/hashing.ts';
 import { createSecurityAudit } from '../../src/auth/security-audit.ts';
 import { createPermissionCheck } from '../../src/permissions/permissions.ts';
-import { createCaptureTransport } from '../../src/email/transport.ts';
-import { createResetIdentity } from '../../src/password-reset/reset-identity.ts';
+import { createPasswordWriter } from '../../src/accounts/password-writer.ts';
 import { buildServer } from '../../src/server.ts';
 import {
   enrollSyntheticMfa,
@@ -547,18 +545,6 @@ describe('who may do this, and to whom', () => {
     expect(listed.people.map((person) => person.userId)).not.toContain(admin.id);
   });
 
-  it('keeps people out of the older account routes, which ask for no code', async () => {
-    const { person } = await make();
-    const accounts = createAdminAccountService({
-      pool: serverPool,
-      audit: createSecurityAudit(serverPool),
-      sessions: createSessionControl(fixtureAuth(serverPool, settings)),
-    });
-    expect(JSON.stringify(await accounts.list(actor()))).not.toContain(person.userId);
-    expect(await accounts.disable(actor(), person.userId, REASON, ADDRESS)).toMatchObject({ ok: false, error: 'not_found' });
-    expect(await accounts.enable(actor(), person.userId, REASON, ADDRESS)).toMatchObject({ ok: false, error: 'not_found' });
-    expect((await principal(person.userId)).status).toBe('pending');
-  });
 });
 
 describe('what the database itself refuses (migration 0015)', () => {
@@ -595,13 +581,8 @@ describe('what the database itself refuses (migration 0015)', () => {
 });
 
 describe('through the real server', () => {
-  it('creates a person after one password-and-code confirmation; that person can neither sign in, reset, nor be invited', async () => {
-    const capture = createCaptureTransport({ environment: 'test', linkOrigin: 'https://app.example.test' });
-    const app = await buildServer({
-      databaseUrl: database.serverUri,
-      auth: settings,
-      email: { transport: capture, from: { address: 'no-reply@notify.example.test', name: 'DROMEX' }, linkOrigin: 'https://app.example.test' },
-    });
+  it('creates a person after one password-and-code confirmation; that person cannot sign in to the website', async () => {
+    const app = await buildServer({ databaseUrl: database.serverUri, auth: settings });
     try {
       await app.ready();
       const cookie = await storedSessionFor(pool, settings, owner);
@@ -630,15 +611,6 @@ describe('through the real server', () => {
       const signIn = await post('/api/auth/sign-in/email', { email, password: TYPED }, false);
       const stranger = await post('/api/auth/sign-in/email', { email: 'nobody@staff.dromex.invalid', password: TYPED }, false);
       expect([signIn.statusCode, signIn.json()]).toEqual([401, stranger.json()]);
-
-      const known = await post('/api/password-reset/request', { email }, false);
-      const unknown = await post('/api/password-reset/request', { email: 'nobody@staff.dromex.invalid' }, false);
-      expect([known.statusCode, known.body]).toEqual([unknown.statusCode, unknown.body]);
-      const invited = await post('/api/owner/invitations', { email: `Someone@STAFF.dromex.invalid` });
-      expect([invited.statusCode, invited.json()]).toEqual([400, { error: 'invalid_email' }]);
-      await settle(1_500);
-      expect(await count('dromex_password_reset', 'user_id = $1', [created.json().person.userId])).toBe(0);
-      expect(capture.captured()).toHaveLength(0);
     } finally {
       await app.close();
     }
@@ -672,8 +644,31 @@ describe('through the real server', () => {
 
   it('writes the password through the same guarded writer production uses', async () => {
     const { person } = await make();
-    const real = createResetIdentity(settings, serverPool);
+    const real = createPasswordWriter(settings, serverPool);
     expect(await real.writePassword({ userId: person.userId, email: `${person.signInName}@staff.dromex.invalid`, newPassword: 'short' })).toBe('rejected');
     expect(await passwordIs(person.userId, TYPED)).toBe(true);
+  });
+
+  it('keeps Better Auth’s internal reset identifier only as a hash that lives a minute at most (DEC-441 (4))', async () => {
+    const { person } = await make();
+    await pool.query(`CREATE TABLE seen_verification (identifier TEXT, lifetime INTERVAL)`);
+    await pool.query(`
+      CREATE FUNCTION record_verification() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
+      BEGIN
+        INSERT INTO public.seen_verification VALUES (NEW.identifier, NEW."expiresAt" - NEW."createdAt");
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER record_verification BEFORE INSERT ON verification FOR EACH ROW EXECUTE FUNCTION record_verification();`);
+    try {
+      done(await service().setPassword(actor(), person.userId, OTHER, ADDRESS, yes));
+      const seen = await rows<{ identifier: string; life: number }>(`SELECT identifier, EXTRACT(EPOCH FROM lifetime)::float AS life FROM seen_verification`);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.identifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(seen[0]!.life).toBeGreaterThan(0);
+      expect(seen[0]!.life).toBeLessThanOrEqual(60);
+      expect(await count('verification', `identifier LIKE 'reset-password:%'`)).toBe(0);
+    } finally {
+      await pool.query(`DROP TRIGGER record_verification ON verification; DROP FUNCTION record_verification(); DROP TABLE seen_verification`);
+    }
   });
 });

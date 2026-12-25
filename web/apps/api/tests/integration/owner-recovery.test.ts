@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -8,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthSettings } from '../../src/auth/config.ts';
 import { generateRecoveryCodes } from '../../src/auth/recovery-codes.ts';
 import { createTotpReplayGuard } from '../../src/auth/totp-replay.ts';
-import { generateResetToken } from '../../src/password-reset/reset-token.ts';
 import { buildServer } from '../../src/server.ts';
 import {
   cookiePair,
@@ -464,22 +462,17 @@ describe('Owner recovery against PostgreSQL 18.6', () => {
       expect(revoked).toMatchObject({ outcome: 'success', actor_user_id: owner.id, revoked_session_count: 2 });
     });
 
-    it('ends a recovery session when the Owner password is reset meanwhile, and restores no access (DEC-487 (3))', async () => {
+    it('ends a recovery session when the Owner password is changed meanwhile, and restores no access (DEC-487 (3))', async () => {
       const owner = await enrolled('owner');
       const recoveryCookie = await enterRecovery(owner);
-      const reset = generateResetToken();
-      await pool.query(
-        `INSERT INTO dromex_password_reset (user_id, token_hash, status, expires_at, delivery_id, delivery_status, delivery_attempts)
-         VALUES ($1, $2, 'issued', CURRENT_TIMESTAMP + interval '30 minutes', $3, 'provider_accepted', 1)`,
-        [owner.id, reset.hash, randomUUID()],
-      );
-      const newPassword = 'a synthetic owner passphrase after reset';
-      const completed = await post('/api/password-reset/complete', { token: reset.token, newPassword });
-      expect(completed.statusCode, completed.body).toBe(200);
+      // The moment a new password leaves behind. The session itself is still
+      // there, and the password still right: only the rule refuses it.
+      await pool.query(`UPDATE dromex_principal SET credentials_changed_at = clock_timestamp() WHERE user_id = $1`, [owner.id]);
+      expect(await sessionsOf(owner.id)).toHaveLength(1);
 
-      expect((await startReplacementWith(recoveryCookie, newPassword)).statusCode).toBe(401);
+      expect((await startReplacementWith(recoveryCookie, owner.password)).statusCode).toBe(401);
       await expectNoBusinessAccess(recoveryCookie);
-      // The reset restores nothing: MFA completion stays cleared by the recovery.
+      // Nothing is restored: MFA completion stays cleared by the recovery.
       expect(await mfaCompletedAt(owner.id)).toBeNull();
     });
 

@@ -11,7 +11,7 @@ import { createSessionControl } from '../../src/accounts/session-control.ts';
  * Checkpoint 4E: the Owner revokes another person's sessions through Better
  * Auth's own session store, never by DROMEX SQL (DEC-431) and never through
  * the excluded admin plugin (DEC-422). The one module allowed to reach that
- * store is small, never routed, and limited to three session operations.
+ * store is small, never routed, and limited to two session operations.
  * Architectural and behavioural tests; none needs a database.
  */
 
@@ -55,10 +55,6 @@ interface FakeSession {
 function fakeAuth(sessions: FakeSession[]) {
   const internalAdapter = {
     listSessions: vi.fn(async (userId: string) => sessions.filter((session) => session.userId === userId)),
-    deleteSession: vi.fn(async (token: string) => {
-      const index = sessions.findIndex((session) => session.token === token);
-      if (index >= 0) sessions.splice(index, 1);
-    }),
     deleteUserSessions: vi.fn(async (userId: string) => {
       for (let index = sessions.length - 1; index >= 0; index -= 1) {
         if (sessions[index]!.userId === userId) sessions.splice(index, 1);
@@ -69,12 +65,16 @@ function fakeAuth(sessions: FakeSession[]) {
 }
 
 describe('Owner session-revocation capability boundary (checkpoint 4E)', () => {
-  it('is imported by the server alone, which hands it to the account service as a port', async () => {
+  it('is built by the server alone, which hands it to the people service as a port', async () => {
     const importers: string[] = [];
     for (const file of await sourceFiles(SRC)) {
       if ((await importsOf(file)).includes(SESSION_CONTROL)) importers.push(label(file));
     }
-    expect(importers).toEqual([label(SERVER)]);
+    expect(importers.sort()).toEqual(['accounts/people.ts', label(SERVER)]);
+    // The people service knows its shape only; the server gives it the port.
+    const people = await readFile(join(SRC, 'accounts', 'people.ts'), 'utf8');
+    expect(people).toMatch(/import type \{ SessionControlPort \} from '\.\/session-control\.ts';/);
+    expect(people).not.toMatch(/createSessionControl/);
   });
 
   it('exports only its constructor', () => {
@@ -92,32 +92,12 @@ describe('Owner session-revocation capability boundary (checkpoint 4E)', () => {
     expect(person.match(/\$context|internalAdapter/g)).toHaveLength(2);
   });
 
-  it('uses exactly three session operations, and no user, account, or session-creating call', async () => {
+  it('uses exactly two session operations, and no user, account, or session-creating call', async () => {
     const code = await codeOf(SESSION_CONTROL);
     const used = [...code.matchAll(/internalAdapter\.(\w+)/g)].map((match) => match[1]).sort();
-    expect([...new Set(used)]).toEqual(['deleteSession', 'deleteUserSessions', 'listSessions']);
+    expect([...new Set(used)]).toEqual(['deleteUserSessions', 'listSessions']);
     expect(code).not.toMatch(/\.handler\b|fastify|toNodeHandler|process\.env|dotenv|betterAuth\s*\(/i);
     expect(code).not.toMatch(/\bquery\s*\(/);
-  });
-
-  it('revokes only the named session of the named user, by Better Auth identifier, never trusting a token from outside', async () => {
-    const sessions: FakeSession[] = [
-      { id: 's1', token: 'token-one', userId: 'admin' },
-      { id: 's2', token: 'token-two', userId: 'admin' },
-      { id: 's3', token: 'token-three', userId: 'other' },
-    ];
-    const { auth, internalAdapter } = fakeAuth(sessions);
-    const control = createSessionControl(auth);
-
-    expect(await control.revokeSession('admin', 's2')).toBe(true);
-    expect(sessions.map((session) => session.id)).toEqual(['s1', 's3']);
-    expect(internalAdapter.deleteSession).toHaveBeenCalledWith('token-two');
-
-    // Another user's session, a missing one, or a token passed as an id is never deleted.
-    expect(await control.revokeSession('admin', 's3')).toBe(false);
-    expect(await control.revokeSession('admin', 'missing')).toBe(false);
-    expect(await control.revokeSession('admin', 'token-one')).toBe(false);
-    expect(sessions.map((session) => session.id)).toEqual(['s1', 's3']);
   });
 
   it('revokes every session of one user and reports how many remain', async () => {

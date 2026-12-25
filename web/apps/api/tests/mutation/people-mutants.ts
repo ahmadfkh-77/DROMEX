@@ -153,30 +153,6 @@ const MUTANTS: Mutant[] = [
     replace: 'return;',
     tests: DATABASE_TESTS,
   },
-  {
-    name: 'the older account routes reach a created person',
-    kind: 'db',
-    file: 'src/accounts/admin-accounts.ts',
-    find: "const NOT_A_PERSON = 'NOT EXISTS (SELECT 1 FROM dromex_person d WHERE d.user_id = p.user_id)';",
-    replace: "const NOT_A_PERSON = 'TRUE';",
-    tests: DATABASE_TESTS,
-  },
-  {
-    name: 'a created person can ask for a password-reset email',
-    kind: 'db',
-    file: 'src/password-reset/password-reset.ts',
-    find: "if (account.isPerson) return 'not_eligible';",
-    replace: '',
-    tests: DATABASE_TESTS,
-  },
-  {
-    name: 'a created person’s address can be invited',
-    kind: 'db',
-    file: 'src/invitations/admin-invitations.ts',
-    find: 'if (email === null || isPersonAddress(email))',
-    replace: 'if (email === null)',
-    tests: DATABASE_TESTS,
-  },
   // --- Permissions (DEC-707).
   {
     name: 'an action is allowed without View',

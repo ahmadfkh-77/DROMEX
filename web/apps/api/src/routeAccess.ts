@@ -26,18 +26,6 @@ import type { FastifyInstance, RouteOptions } from 'fastify';
  *                     must be the Owner (DEC-440). A state-changing method
  *                     also requires a trusted Origin, checked before the
  *                     session. The use case checks the Owner again (DEC-428).
- * - `invitation`      reachable only to accept an Admin invitation (DEC-440,
- *                     DEC-444), without an ordinary session. The guard
- *                     requires an exact trusted Origin before the handler
- *                     runs. The route itself establishes the invitee from the
- *                     invitation token or a bound setup session, re-checks the
- *                     invitation, and never grants business access.
- * - `password-reset`  reachable only to request or complete a password reset
- *                     (DEC-441, DEC-487), without any session. The guard
- *                     requires an exact trusted Origin before the handler
- *                     runs. The route never reads a session, never signs
- *                     anyone in, and establishes everything from the request
- *                     body alone.
  * - `device-credential` reachable only by a phone or Windows app, to get, swap,
  *                     or give up its device credential (section 26.2, DEC-580,
  *                     DEC-717). No cookie, session, or Origin is consulted and
@@ -59,8 +47,6 @@ export const ROUTE_ACCESS = [
   'mfa-challenge',
   'recovery',
   'owner',
-  'invitation',
-  'password-reset',
   'device-credential',
 ] as const;
 

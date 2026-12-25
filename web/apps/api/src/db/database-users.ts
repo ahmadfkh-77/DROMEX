@@ -50,9 +50,10 @@ export const SERVER_ACCESS: Readonly<Record<string, readonly Right[]>> = {
   verification: PASSING,
 
   dromex_account_status_change: HISTORY,
-  dromex_admin_enrolment: RECORD,
-  dromex_admin_enrolment_session: HISTORY,
-  dromex_admin_invitation: RECORD,
+  // The old invitations and emailed resets (DEC-722): kept, and no longer used.
+  dromex_admin_enrolment: NOTHING,
+  dromex_admin_enrolment_session: NOTHING,
+  dromex_admin_invitation: NOTHING,
   dromex_audit_event: HISTORY,
   dromex_change: READ,
   dromex_device: RECORD,
@@ -66,7 +67,7 @@ export const SERVER_ACCESS: Readonly<Record<string, readonly Right[]>> = {
   dromex_owner_confirmation: PASSING,
   dromex_owner_recovery: RECORD,
   dromex_password_attempt: PASSING,
-  dromex_password_reset: RECORD,
+  dromex_password_reset: NOTHING,
   dromex_person: RECORD,
   dromex_person_authenticator_reset: HISTORY,
   dromex_person_password_change: HISTORY,

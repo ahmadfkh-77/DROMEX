@@ -15,7 +15,7 @@ import type { Pool } from 'pg';
  */
 
 /**
- * `pending` (DEC-444) is an invited Admin whose setup has not completed. It
+ * `pending` (DEC-444) is a person whose first sign-in has not completed. It
  * is never active, never the Owner, and never MFA-complete, and every gate
  * refuses it exactly as it refuses a missing or disabled principal.
  */
@@ -33,8 +33,8 @@ export interface Principal {
    */
   mfaCompletedAt: Date | null;
   /**
-   * When the password last changed through password reset (DEC-487 (3)),
-   * read from the database. Every session gate refuses a session created
+   * When the password was last replaced (DEC-487 (3)), read from the
+   * database. Every session gate refuses a session created
    * before it. `null` means the password never changed that way.
    */
   credentialsChangedAt: Date | null;
@@ -157,33 +157,9 @@ export function sessionPredatesOwnerRevocation(
   return createdAt.getTime() < principal.sessionsRevokedAt.getTime();
 }
 
-/**
- * How long a claimed password reset blocks new sessions. The password write
- * takes well under this; a claim older than it is treated as crashed, swept to
- * `failed`, and no longer blocks sign-in (DEC-487 (3)).
- */
-export const PASSWORD_RESET_CLAIM_WINDOW_SECONDS = 120;
-
 /** Anything that runs a parameterised query: a pool or a transaction client. */
 interface QueryRunner {
   query<R extends object>(text: string, values: unknown[]): Promise<{ rows: R[] }>;
-}
-
-/**
- * Whether a password reset for this user is being written right now. Every
- * session-creation hook refuses a new session while it is, so no session can
- * begin between the claim and the password change and outlive it.
- */
-export async function passwordResetInProgress(db: QueryRunner, userId: string): Promise<boolean> {
-  const { rows } = await db.query<{ busy: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1 FROM dromex_password_reset
-        WHERE user_id = $1 AND status = 'claimed'
-          AND claimed_at > CURRENT_TIMESTAMP - make_interval(secs => $2)
-     ) AS busy`,
-    [userId, PASSWORD_RESET_CLAIM_WINDOW_SECONDS],
-  );
-  return rows[0]?.busy === true;
 }
 
 /**

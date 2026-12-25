@@ -144,7 +144,6 @@ beforeAll(async () => {
     host: '127.0.0.1',
     port: 0,
     auth: settings,
-    email: { kind: 'disabled' },
     staffDeviceSignIn: true,
   });
   await Promise.all([app.ready(), staffApp.ready()]);
@@ -283,21 +282,14 @@ describe('signing in on a device, against PostgreSQL 18.6', () => {
     }
   });
 
-  it.each([
-    [
-      'a password reset is being written',
-      `INSERT INTO dromex_password_reset (user_id, token_hash, status, expires_at, claimed_at, delivery_id, delivery_status, delivery_reason)
-       VALUES ($1, sha256(convert_to($1, 'UTF8')), 'claimed', CURRENT_TIMESTAMP + interval '30 minutes', CURRENT_TIMESTAMP, gen_random_uuid(), 'not_sent', 'email_disabled')`,
-    ],
-    [
-      'an Owner recovery is being applied',
-      `INSERT INTO dromex_lost_recovery (user_id, state, incident_reference, started_at, not_before)
-       VALUES ($1, 'applying', 'INC-20261224-01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + interval '24 hours')`,
-    ],
-  ])('refuses both steps while %s', async (_label, begun) => {
+  it('refuses both steps while an Owner recovery is being applied', async () => {
     const owner = await newOwner();
     const ticket = await begin(app, owner);
-    await pool.query(begun, [owner.id]);
+    await pool.query(
+      `INSERT INTO dromex_lost_recovery (user_id, state, incident_reference, started_at, not_before)
+       VALUES ($1, 'applying', 'INC-20261224-01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + interval '24 hours')`,
+      [owner.id],
+    );
     expect(said(await start(app, owner.email, owner.password))).toEqual([401, { error: 'invalid_credentials' }]);
     expect(said(await finish(app, ticket, await owner.totp.next()))).toEqual([401, { error: 'sign_in_expired' }]);
     expect(await count('dromex_device', owner.id)).toBe(0);

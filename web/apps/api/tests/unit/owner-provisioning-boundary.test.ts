@@ -149,16 +149,11 @@ describe('Owner provisioning isolation from the running server', () => {
       await app.ready();
       const routes = [...app.routeAccess.entries()].sort(([a], [b]) => a.localeCompare(b));
 
-      // The Owner invitation routes (checkpoint 4B1), the invitation
-      // acceptance routes (checkpoint 4B2), password reset (checkpoint 4C), and
-      // the Owner account routes (checkpoint 4E), and the Owner device routes
-      // (section 26.2) are the only additions since provisioning; none of them
-      // is a provisioning or sign-up route.
+      // The Owner's people and device routes and the devices' own routes are
+      // the only additions since provisioning; none of them is a provisioning
+      // or sign-up route.
       expect(routes).toEqual([
-        ['GET /api/owner/accounts', 'owner'],
-        ['GET /api/owner/accounts/:userId', 'owner'],
         ['GET /api/owner/devices', 'owner'],
-        ['GET /api/owner/invitations', 'owner'],
         ['GET /api/owner/people', 'owner'],
         ['GET /api/owner/people/:userId', 'owner'],
         ['GET /api/owner/permissions', 'owner'],
@@ -166,10 +161,7 @@ describe('Owner provisioning isolation from the running server', () => {
         ['GET /api/session', 'authenticated'],
         ['GET /health', 'public'],
         ['GET /ready', 'public'],
-        ['HEAD /api/owner/accounts', 'owner'],
-        ['HEAD /api/owner/accounts/:userId', 'owner'],
         ['HEAD /api/owner/devices', 'owner'],
-        ['HEAD /api/owner/invitations', 'owner'],
         ['HEAD /api/owner/people', 'owner'],
         ['HEAD /api/owner/people/:userId', 'owner'],
         ['HEAD /api/owner/permissions', 'owner'],
@@ -189,19 +181,8 @@ describe('Owner provisioning isolation from the running server', () => {
         ['POST /api/device/sign-in/code', 'device-credential'],
         ['POST /api/device/sign-in/setup', 'device-credential'],
         ['POST /api/device/sign-out', 'device-credential'],
-        ['POST /api/invitation/complete', 'invitation'],
-        ['POST /api/invitation/inspect', 'invitation'],
-        ['POST /api/invitation/password', 'invitation'],
-        ['POST /api/invitation/totp', 'invitation'],
-        ['POST /api/owner/accounts/:userId/disable', 'owner'],
-        ['POST /api/owner/accounts/:userId/enable', 'owner'],
-        ['POST /api/owner/accounts/:userId/sessions/:sessionRef/revoke', 'owner'],
-        ['POST /api/owner/accounts/:userId/sessions/revoke-all', 'owner'],
         ['POST /api/owner/confirmation', 'owner'],
         ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
-        ['POST /api/owner/invitations', 'owner'],
-        ['POST /api/owner/invitations/:id/cancel', 'owner'],
-        ['POST /api/owner/invitations/:id/resend', 'owner'],
         ['POST /api/owner/people', 'owner'],
         ['POST /api/owner/people/:userId/authenticator', 'owner'],
         ['POST /api/owner/people/:userId/deactivate', 'owner'],
@@ -210,9 +191,6 @@ describe('Owner provisioning isolation from the running server', () => {
         ['POST /api/owner/people/:userId/reactivate', 'owner'],
         ['POST /api/owner/people/:userId/sign-out', 'owner'],
         ['POST /api/owner/recovery/lost/cancel', 'owner'],
-        ['POST /api/password-reset/complete', 'password-reset'],
-        ['POST /api/password-reset/inspect', 'password-reset'],
-        ['POST /api/password-reset/request', 'password-reset'],
       ]);
     } finally {
       await settle();

@@ -4,7 +4,7 @@ import { twoFactor } from 'better-auth/plugins';
 import type { Pool } from 'pg';
 
 import { hashPassword, verifyPassword } from './hashing.ts';
-import { createPrincipalRepository, lostRecoveryApplying, passwordResetInProgress } from './principal.ts';
+import { createPrincipalRepository, lostRecoveryApplying } from './principal.ts';
 import { RATE_LIMIT_PRUNE_INTERVAL_MS, createRateLimitStorage } from './rate-limit-storage.ts';
 import { generateRecoveryCodes } from './recovery-codes.ts';
 
@@ -357,9 +357,9 @@ export function createAuthOptions(input: AuthConfigInput): BetterAuthOptions {
 
     emailAndPassword: {
       enabled: true,
-      // Better Auth's own default is false. Accounts are created only by the
-      // local Owner activation command; there is no invitation flow yet
-      // (OQ-161) and no public registration ever.
+      // Better Auth's own default is false. The Owner's account is created by
+      // the local activation command, everybody else's by the Owner (DEC-716);
+      // there is no public registration ever.
       disableSignUp: true,
       autoSignIn: false,
       minPasswordLength: PASSWORD_MIN_LENGTH,
@@ -436,9 +436,7 @@ export function createAuthOptions(input: AuthConfigInput): BetterAuthOptions {
             if (principal === null || principal.status !== 'active' || principal.isOwner !== true) {
               return false;
             }
-            // DEC-487 (3): no session begins while a password reset is being written.
-            if (await passwordResetInProgress(input.database, session.userId)) return false;
-            // DEC-714: nor while a server-started Owner recovery is being applied.
+            // DEC-714: no session begins while a server-started Owner recovery is being applied.
             if (await lostRecoveryApplying(input.database, session.userId)) return false;
           },
         },

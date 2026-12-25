@@ -440,7 +440,7 @@ async function gateIdentity(view: SessionView, deps: AuthRoutesDependencies): Pr
   if (!view.twoFactorEnabled) return null;
   if (!(principal.mfaCompletedAt instanceof Date)) return null;
   if (view.createdAt === null || view.createdAt.getTime() < principal.mfaCompletedAt.getTime()) return null;
-  // DEC-487 (3): a password reset ends every session created before it,
+  // DEC-487 (3): a new password ends every session created before it,
   // whether or not Better Auth's own session deletion completed.
   if (sessionPredatesCredentialChange(principal, view.createdAt)) return null;
   // Checkpoint 4E: the Owner disabled, re-enabled, or signed this account out
@@ -571,20 +571,6 @@ export function registerAuthenticationGuard(app: FastifyInstance, deps: AuthRout
     // the device from the credential in the body, and registration confines
     // the class to POST routes under /api/device/.
     if (access === 'device-credential') return;
-
-    // Invitation acceptance (DEC-444): a cross-origin caller is refused before
-    // the handler runs; the handler establishes and re-checks everything else.
-    if (access === 'invitation') {
-      if (!hasTrustedOrigin(request, deps)) return reply.code(403).send(FORBIDDEN);
-      return;
-    }
-
-    // Password reset (DEC-487): the same Origin rule, and no session is ever
-    // consulted. The handler establishes everything from the body alone.
-    if (access === 'password-reset') {
-      if (!hasTrustedOrigin(request, deps)) return reply.code(403).send(FORBIDDEN);
-      return;
-    }
 
     // Recovery routes carry their own gate (DEC-436). The guard runs it and
     // refuses a recovery route that has none, or whose gate does not admit.

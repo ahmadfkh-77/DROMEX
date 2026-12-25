@@ -7,7 +7,7 @@ import { securityEvent, type SecurityAudit } from '../auth/security-audit.ts';
 import type { TotpReplayGuard } from '../auth/totp-replay.ts';
 import type { DeviceIdentityPort } from '../devices/device-identity.ts';
 import type { DeviceHolder, DeviceRegistry } from '../devices/device-registry.ts';
-import { createResetIdentity, type ResetIdentityPort } from '../password-reset/reset-identity.ts';
+import { createPasswordWriter, type PasswordWriter } from './password-writer.ts';
 import { checkTypedPassword } from './person-input.ts';
 import type { PersonLock } from './person-lock.ts';
 import { endPersonAccess, recordPassword } from './person-records.ts';
@@ -52,7 +52,7 @@ export interface OwnPasswordDependencies {
   /** The device sign-in's own count, by name. */
   attempts: PasswordAttemptLimiter;
   /** Test seam: production builds it from the settings. */
-  passwords?: ResetIdentityPort;
+  passwords?: PasswordWriter;
 }
 
 const AUDITABLE_ADDRESS = /^[0-9A-Fa-f:.]{1,45}$/;
@@ -73,7 +73,7 @@ async function transaction(client: PoolClient, work: () => Promise<void>): Promi
 
 export function createOwnPassword(deps: OwnPasswordDependencies): OwnPassword {
   const { pool, audit, lock, devices, identity, replay, attempts } = deps;
-  const passwords = deps.passwords ?? createResetIdentity(deps.settings, pool);
+  const passwords = deps.passwords ?? createPasswordWriter(deps.settings, pool);
 
   function event(type: 'person_own_password_changed' | 'person_own_password_refused', holder: DeviceHolder, place: string, reason: string | null) {
     const { id, name } = holder.account;

@@ -3,21 +3,19 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import * as resetIdentityModule from '../../src/password-reset/reset-identity.ts';
+import * as passwordWriterModule from '../../src/accounts/password-writer.ts';
 import { buildServer } from '../../src/server.ts';
 import { TEST_TRUSTED_ORIGIN, UNREACHABLE_DATABASE_URL, settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
 import { createSourceTree } from '../helpers/source-tree.ts';
 
 /**
- * Checkpoint 4C (DEC-487 (2)): the server-internal Better Auth instance that
- * performs the final password write is reachable only from the password-reset
- * service, is never mounted, never creates a session, and Better Auth's own
+ * DEC-487 (2): the server-internal Better Auth instance that writes a new
+ * password is reachable only from the two places that set one, is never mounted, never creates a session, and Better Auth's own
  * reset routes stay unreachable. Architectural tests; none needs a database.
  */
 
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
-const RESET_IDENTITY = join(SRC, 'password-reset', 'reset-identity.ts');
-const RESET_SERVICE = join(SRC, 'password-reset', 'password-reset.ts');
+const PASSWORD_WRITER = join(SRC, 'accounts', 'password-writer.ts');
 
 // Every source file is read once and shared by all the scans below.
 const tree = createSourceTree(SRC);
@@ -37,22 +35,22 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
     while (servers.length > 0) await servers.pop()!.close();
   });
 
-  it('is imported by the password-reset service, the Owner’s people service, and a person’s own change, and by nothing else', async () => {
+  it('is imported by the Owner’s people service and a person’s own change, and by nothing else', async () => {
     const importers: string[] = [];
     for (const file of await tree.files()) {
-      if ((await tree.importsOf(file)).includes(RESET_IDENTITY)) importers.push(label(file));
+      if ((await tree.importsOf(file)).includes(PASSWORD_WRITER)) importers.push(label(file));
     }
     // DEC-716: the Owner sets a created person's password through the same write.
     // DEC-717: a person changes their own on a device, after password and code.
-    expect(importers.sort()).toEqual(['accounts/own-password.ts', 'accounts/people.ts', label(RESET_SERVICE)]);
+    expect(importers.sort()).toEqual(['accounts/own-password.ts', 'accounts/people.ts']);
   });
 
   it('exports only its constructor', () => {
-    expect(Object.keys(resetIdentityModule)).toEqual(['createResetIdentity']);
+    expect(Object.keys(passwordWriterModule)).toEqual(['createPasswordWriter']);
   });
 
   it('never exposes or mounts a handler, reads no environment, and never lets the instance escape', async () => {
-    const code = await tree.code(RESET_IDENTITY);
+    const code = await tree.code(PASSWORD_WRITER);
     expect(code).not.toMatch(/\.handler\b/);
     expect(code).not.toMatch(/fastify/i);
     expect(code).not.toMatch(/toNodeHandler|app\.(get|post|route|all|register)\b/);
@@ -61,7 +59,7 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
   });
 
   it('pins the reset settings: hashed identifiers, a short token, session revocation, no sign-up, and no session ever created', async () => {
-    const code = await tree.code(RESET_IDENTITY);
+    const code = await tree.code(PASSWORD_WRITER);
     expect(code).toMatch(/revokeSessionsOnPasswordReset:\s*true/);
     expect(code).toMatch(/resetPasswordTokenExpiresIn:\s*RESET_WRITE_TOKEN_SECONDS/);
     expect(code).toMatch(/'reset-password:':\s*'hashed'/);
@@ -77,11 +75,10 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
     }
     expect(constructions.sort()).toEqual(
       [
+        'accounts/password-writer.ts',
         'accounts/person-identity.ts',
         'auth/instance.ts',
         'devices/device-identity.ts',
-        'invitations/enrolment-identity.ts',
-        'password-reset/reset-identity.ts',
         'provisioning/owner-identity.ts',
         'provisioning/terminal-recovery-identity.ts',
       ].sort(),

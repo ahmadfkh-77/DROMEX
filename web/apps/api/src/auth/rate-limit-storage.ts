@@ -42,8 +42,8 @@ export interface RateLimitDecision {
  * A row whose last request is older than its rule's window is treated by
  * `consume` exactly like a missing row: the count restarts at one either way.
  * Deleting rows idle for far longer than any window therefore changes no
- * decision. The longest window any rule uses is 900 seconds; a unit test scans
- * the source and fails if a longer one appears, so this number cannot silently
+ * decision. No rule may use a window longer than 900 seconds; a unit test
+ * scans the source and fails if one appears, so this number cannot silently
  * fall behind the rules.
  */
 export const RATE_LIMIT_MAX_WINDOW_SECONDS = 900;

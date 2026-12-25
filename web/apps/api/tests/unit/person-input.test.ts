@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkTypedPassword, isPersonAddress, makePersonPassword, personAddress, readNewPerson } from '../../src/accounts/person-input.ts';
+import { checkTypedPassword, makePersonPassword, personAddress, readNewPerson } from '../../src/accounts/person-input.ts';
 import { checkNewPassword } from '../../src/auth/password-policy.ts';
 
 // DEC-716, section 27.4: what the Owner types when adding a person.
@@ -89,12 +89,5 @@ describe('passwords', () => {
 describe('the address behind a sign-in name', () => {
   it('uses an ending that can never receive mail', () => {
     expect(personAddress('person')).toBe('person@staff.dromex.invalid');
-  });
-
-  it('recognises it in any letter case, and no other address', () => {
-    for (const address of ['person@staff.dromex.invalid', ' Person@STAFF.Dromex.Invalid ']) expect(isPersonAddress(address)).toBe(true);
-    for (const address of ['person@example.test', 'staff.dromex.invalid', 'person@staff.dromex.invalid.example.test', 'person@x.staff.dromex.invalid']) {
-      expect(isPersonAddress(address), address).toBe(false);
-    }
   });
 });

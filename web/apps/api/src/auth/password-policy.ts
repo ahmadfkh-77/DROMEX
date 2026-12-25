@@ -9,8 +9,8 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './config.ts';
  * One function, {@link checkNewPassword}, answers "may this become a
  * password?". Every path that creates or changes a password calls it inside
  * the identity port that hands the password to Better Auth: terminal Owner
- * activation, Admin invitation setup, and password reset. A boundary test
- * proves each such port does.
+ * activation, a person the Owner creates, and every later change. A boundary
+ * test proves each such port does.
  *
  * It is deliberately **not** placed inside the password hash function.
  * Better Auth also hashes candidate passwords while signing in an unknown

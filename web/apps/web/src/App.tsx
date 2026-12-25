@@ -2,9 +2,6 @@ import type { ComponentType } from 'react';
 
 import { AccountsPage } from './accounts/AccountsPage.tsx';
 import { DevicesPage } from './accounts/DevicesPage.tsx';
-import { InvitationPage } from './invitation/InvitationPage.tsx';
-import { ForgotPasswordPage } from './password-reset/ForgotPasswordPage.tsx';
-import { ResetPasswordPage } from './password-reset/ResetPasswordPage.tsx';
 import { AccountPage as SessionAccountPage } from './signin/AccountPage.tsx';
 import { LostAuthenticatorPage } from './recovery/LostAuthenticatorPage.tsx';
 import { OwnerRecoveryPage } from './recovery/OwnerRecoveryPage.tsx';
@@ -51,7 +48,6 @@ const STYLES = `
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--structural-navy);
     border-radius: 0.25rem;
     padding: 1rem 1.1rem;
     min-width: 0;
@@ -108,7 +104,8 @@ const STYLES = `
   }
   h1:focus { outline: none; }
   .alert {
-    border-left: 3px solid var(--signal-orange);
+    border: 1px solid var(--signal-orange);
+    border-radius: 0.25rem;
     background: var(--surface);
     padding: 0.75rem 1rem;
     margin: 0 0 1rem;
@@ -123,13 +120,10 @@ const STYLES = `
   .facts dd { margin: 0; }
 `;
 
-/** The other paths the preview serves: invitation and password reset (DEC-442). */
+/** The other paths the preview serves. */
 const PAGES: Record<string, ComponentType> = {
   '/sign-in': SignInPage,
   '/account': SessionAccountPage,
-  '/invitation': InvitationPage,
-  '/forgot-password': ForgotPasswordPage,
-  '/reset-password': ResetPasswordPage,
   '/lost-authenticator': LostAuthenticatorPage,
   '/recover-authenticator': OwnerRecoveryPage,
   '/owner/recovery': RecoveryStatusPage,
@@ -187,9 +181,6 @@ export function App() {
               exists yet.{' '}
               <a className="link" href="/sign-in">
                 Sign in
-              </a>{' '}
-              <a className="link" href="/forgot-password">
-                Forgot password?
               </a>
             </p>
           </section>

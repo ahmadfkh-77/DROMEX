@@ -49,6 +49,8 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'terminal_recovery_completed',
   'terminal_recovery_failed',
   'terminal_recovery_abandoned',
+  // Invitations and emailed password resets, up to `password_reset_completed`,
+  // are no longer written (DEC-722). Their names stay for the events already kept.
   // Owner-managed Admin invitation issuance (DEC-440).
   'admin_invitation_created',
   'admin_invitation_resent',

@@ -13,9 +13,8 @@ import { settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
  * recovery codes and checks no session of its own. DROMEX may therefore call
  * it only from the listed wrappers, each passing its own `userId` parameter,
  * and each wrapper may be reached only with a server-derived user: the
- * verified recovery session's Owner, the invited user whose TOTP-verified
- * session matches the enrolment, or the Owner of a terminal run that passed
- * the password check. Never a value taken from a request.
+ * verified recovery session's Owner, or the Owner of a terminal run that
+ * passed the password check. Never a value taken from a request.
  *
  * The allowlists are exact on purpose: a new caller, a new wrapper caller, or
  * a changed argument fails this test and needs a deliberate, reviewed update.
@@ -30,7 +29,6 @@ const UNREACHABLE_DATABASE_URL = 'postgresql://unused:unused@127.0.0.1:1/unused'
 /** File -> the functions in it that call `viewBackupCodes`, in source order. */
 const DIRECT_CALLERS: Record<string, string[]> = {
   'server.ts': ['viewRecoveryCodes'],
-  'invitations/enrolment-identity.ts': ['viewRecoveryCodes'],
   'provisioning/terminal-recovery-identity.ts': ['storedCodeState', 'retrieveOneCode'],
 };
 
@@ -39,7 +37,6 @@ const WRAPPERS = ['viewRecoveryCodes', 'storedCodeState', 'retrieveOneCode'];
 /** Every call of a wrapper: where, inside which function, with which user. */
 const WRAPPER_CALLS = [
   { file: 'auth/recovery-http.ts', within: 'verifyReplacement', wrapper: 'viewRecoveryCodes', argument: 'context.actor.userId' },
-  { file: 'invitations/invitation-acceptance.ts', within: 'verifyEnrolmentCode', wrapper: 'viewRecoveryCodes', argument: 'actor.userId' },
   { file: 'provisioning/terminal-recovery.ts', within: 'recoverVerifiedOwner', wrapper: 'storedCodeState', argument: 'run.owner.userId' },
   { file: 'provisioning/terminal-recovery.ts', within: 'retrieveOneCode', wrapper: 'retrieveOneCode', argument: 'run.owner.userId' },
 ];
@@ -252,23 +249,6 @@ describe('recovery-code read boundary: Better Auth viewBackupCodes (SEC-1a)', ()
     expect(code).toMatch(/const actor: RecoveryActor = \{ userId: view\.user\.id, name: view\.user\.name \};/);
     expect(code).toMatch(/found\.userId !== view\.user\.id/);
     expect(code).toMatch(/principal\.isOwner !== true/);
-    expect(code).not.toMatch(/\.actor\s*=(?!=)|actor\.userId\s*=(?!=)/);
-  });
-
-  it('invitation setup reads the codes only for the invited user whose TOTP-verified session matches', async () => {
-    const file = await source(join(SRC, 'invitations', 'invitation-acceptance.ts'));
-    const { code } = file;
-    const verify = bodyOf(file, 'verifyEnrolmentCode');
-    expect(verify).toMatch(/const setup = await setupSession\(sessionCookie\);/);
-    expect(verify).toMatch(/const \{ enrolment, actor \} = setup;/);
-    expect(verify).toMatch(/verified\.userId !== actor\.userId/);
-    expect(verify).toMatch(/session\.userId !== actor\.userId/);
-    expect(verify.indexOf('verified.userId !== actor.userId')).toBeLessThan(verify.indexOf('viewRecoveryCodes'));
-
-    const setup = bodyOf(file, 'setupSession');
-    expect(setup).toMatch(/const session = await identity\.session\(pair\);/);
-    expect(setup).toMatch(/row\.user_id !== session\.userId/);
-    expect(setup).toMatch(/actor: \{ userId: session\.userId, name: session\.name \}/);
     expect(code).not.toMatch(/\.actor\s*=(?!=)|actor\.userId\s*=(?!=)/);
   });
 

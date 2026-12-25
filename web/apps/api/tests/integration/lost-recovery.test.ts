@@ -8,7 +8,7 @@ import { createLostRecoveryStore } from '../../src/auth/lost-recovery.ts';
 import { checkNewPassword } from '../../src/auth/password-policy.ts';
 import { createSecurityAudit, type SecurityAuditActor } from '../../src/auth/security-audit.ts';
 import { createSessionControl } from '../../src/accounts/session-control.ts';
-import { createResetIdentity } from '../../src/password-reset/reset-identity.ts';
+import { createPasswordWriter } from '../../src/accounts/password-writer.ts';
 import { OwnerProvisioningError } from '../../src/provisioning/errors.ts';
 import {
   APPLY_PHRASE,
@@ -122,7 +122,7 @@ async function run(
     pool,
     terminal: session.terminal,
     sessions: createSessionControl(auth),
-    passwords: createResetIdentity(settings, pool),
+    passwords: createPasswordWriter(settings, pool),
     passwordAcceptable: (password) => checkNewPassword(password).ok,
     environment: 'test',
     ...overrides,
@@ -283,7 +283,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
         pool,
         terminal: session.terminal,
         sessions: createSessionControl(fixtureAuth(pool, settings)),
-        passwords: createResetIdentity(settings, pool),
+        passwords: createPasswordWriter(settings, pool),
         passwordAcceptable: () => true,
         environment: 'test',
       }).catch((cause: unknown) => cause);
@@ -433,7 +433,7 @@ describe('server-only Owner recovery against PostgreSQL 18.6', () => {
       const gate = new Promise<void>((resolve) => (release = resolve));
       let reached!: () => void;
       const atPasswordWrite = new Promise<void>((resolve) => (reached = resolve));
-      const real = createResetIdentity(settings, pool);
+      const real = createPasswordWriter(settings, pool);
       const applying = run('apply', user, {}, {
         passwords: {
           async writePassword(input) {

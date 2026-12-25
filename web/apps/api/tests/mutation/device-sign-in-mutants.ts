@@ -119,14 +119,6 @@ const MUTANTS: Mutant[] = [
     tests: DATABASE_TESTS,
   },
   {
-    name: 'a sign-in begins while a password reset is being written',
-    kind: 'db',
-    file: IDENTITY,
-    find: 'if (await passwordResetInProgress(pool, session.userId)) return false;',
-    replace: '',
-    tests: DATABASE_TESTS,
-  },
-  {
     name: 'a sign-in begins while an Owner recovery is applied',
     kind: 'db',
     file: IDENTITY,

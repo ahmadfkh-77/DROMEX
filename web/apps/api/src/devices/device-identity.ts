@@ -5,7 +5,7 @@ import { isAPIError } from 'better-auth/api';
 import type { Pool } from 'pg';
 
 import { createAuthOptions, createTwoFactorPlugin, type AuthSettings } from '../auth/config.ts';
-import { lostRecoveryApplying, passwordResetInProgress } from '../auth/principal.ts';
+import { lostRecoveryApplying } from '../auth/principal.ts';
 import { SIGN_IN_TICKET_SECONDS } from './sign-in-ticket.ts';
 
 /**
@@ -106,7 +106,6 @@ export function createDeviceIdentity({ settings, pool, staffAllowed }: DeviceIde
           before: async (session) => {
             if ((await statusOfAllowed(session.userId)) === null) return false;
             // The website's own rules for when nobody may begin a session (DEC-487 (3), DEC-714).
-            if (await passwordResetInProgress(pool, session.userId)) return false;
             if (await lostRecoveryApplying(pool, session.userId)) return false;
           },
         },

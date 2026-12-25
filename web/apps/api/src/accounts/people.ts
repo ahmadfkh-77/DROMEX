@@ -7,10 +7,10 @@ import {
   type SecurityAuditActor,
   type SecurityAuditEventType,
 } from '../auth/security-audit.ts';
-import { createResetIdentity, type ResetIdentityPort } from '../password-reset/reset-identity.ts';
+import { createPasswordWriter, type PasswordWriter } from './password-writer.ts';
 import { comparePermissions, readPermissions, type PermissionError, type PermissionSet } from '../permissions/permissions.ts';
 import { parseStatusChangeReason } from './account-reason.ts';
-import type { SessionControlPort } from './admin-accounts.ts';
+import type { SessionControlPort } from './session-control.ts';
 import { unusedPasswordOf } from './password-use.ts';
 import type { PersonAuthenticatorPort } from './person-authenticator.ts';
 import { createPersonIdentity, type PersonIdentityPort } from './person-identity.ts';
@@ -191,7 +191,7 @@ export interface PeopleDependencies {
   onCleanupError?: (errorName: string) => void;
   /** Test seams: production builds both from the settings. */
   identity?: PersonIdentityPort;
-  passwords?: ResetIdentityPort;
+  passwords?: PasswordWriter;
 }
 
 const USER_ID = /^[A-Za-z0-9_-]{1,255}$/;
@@ -343,7 +343,7 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
   if (typeof authenticators?.remove !== 'function') throw new Error('Managing people requires the authenticator port.');
   const lock = createPersonLock(pool);
   const identity = deps.identity ?? createPersonIdentity(deps.settings, pool);
-  const passwords = deps.passwords ?? createResetIdentity(deps.settings, pool);
+  const passwords = deps.passwords ?? createPasswordWriter(deps.settings, pool);
 
   async function transaction<T>(client: PoolClient, work: () => Promise<T>): Promise<T> {
     await client.query('BEGIN');
@@ -386,7 +386,7 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
     return rows[0] ?? null;
   }
 
-  /** The person a change is about. The Owner, invited accounts, and anything unknown are refused. */
+  /** The person a change is about. The Owner, and anyone the Owner did not create, are refused. */
   async function target(client: PoolClient, actor: SecurityAuditActor, userId: string): Promise<PersonRow> {
     if (userId === actor.userId) throw new Refusal('owner_protected', userId);
     const row = await find(client, userId);

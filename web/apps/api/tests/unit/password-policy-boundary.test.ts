@@ -36,9 +36,8 @@ describe('the password policy boundary', () => {
 
   it('knows exactly which modules write a new password', () => {
     expect(writers.map((file) => file.path).sort()).toEqual([
+      'accounts/password-writer.ts',
       'accounts/person-identity.ts',
-      'invitations/enrolment-identity.ts',
-      'password-reset/reset-identity.ts',
       'provisioning/owner-identity.ts',
     ]);
   });

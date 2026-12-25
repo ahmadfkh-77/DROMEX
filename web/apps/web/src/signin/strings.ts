@@ -11,7 +11,7 @@ export const SIGNIN_STRINGS = {
   passwordLabel: 'Password',
   continue: 'Continue',
   checking: 'Checking…',
-  forgotPassword: 'Forgot password?',
+  forgotPassword: 'Forgot your password? A new one can only be made on the server itself. DROMEX never sends one by email.',
 
   codeTitle: 'Enter your code',
   codeIntro: (email: string) => `Open your authenticator app and enter the 6-digit code for ${email}.`,

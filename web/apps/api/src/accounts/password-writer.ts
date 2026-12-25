@@ -6,19 +6,19 @@ import { createAuthOptions, createTwoFactorPlugin, type AuthSettings } from '../
 import { checkNewPassword } from '../auth/password-policy.ts';
 
 /**
- * The server-internal Better Auth capability that performs the final password
- * write of a DROMEX password reset (DEC-487 (2)).
+ * The server-internal Better Auth capability that writes a new password, for a
+ * person by the Owner and by the person themselves (DEC-487 (2), DEC-716,
+ * DEC-717). DROMEX itself sends no email (DEC-573, DEC-722).
  *
  * Better Auth 1.7.4 offers exactly one supported way to set a password
  * without a session or the current password: its reset endpoints. This module
- * uses them only as a write primitive. DROMEX has already verified and
- * claimed its own public token, checked eligibility, and stamped the
- * credential change before {@link ResetIdentityPort.writePassword} runs.
+ * uses them only as a write primitive. The caller has already checked who is
+ * asking, and ended the person's access, before
+ * {@link PasswordWriter.writePassword} runs.
  *
- * **Never routable.** The instance is built inside {@link createResetIdentity}
+ * **Never routable.** The instance is built inside {@link createPasswordWriter}
  * and never leaves it: no handler is referenced and nothing is mounted. A
- * boundary test proves the password-reset service is the only importer and
- * that Better Auth's own reset routes answer 404 on the server.
+ * boundary test proves that nothing else imports it and that Better Auth's own reset routes answer 404 on the server.
  *
  * It starts from exactly the runtime options, including the pinned two-factor
  * plugin, and differs only where the write requires it:
@@ -40,11 +40,11 @@ const RESET_WRITE_TOKEN_SECONDS = 60;
 
 export type PasswordWriteOutcome = 'written' | 'rejected';
 
-export interface ResetIdentityPort {
+export interface PasswordWriter {
   /**
    * Replaces the password of exactly this identity and deletes all its
    * sessions. `rejected` when the password fails the shared policy. Throws on
-   * anything else; the caller treats a throw as a failed reset.
+   * anything else; the caller treats a throw as a failed change.
    */
   writePassword(input: { userId: string; email: string; newPassword: string }): Promise<PasswordWriteOutcome>;
 }
@@ -53,7 +53,7 @@ function statusOf(error: unknown): number | null {
   return isAPIError(error) ? error.statusCode : null;
 }
 
-export function createResetIdentity(settings: AuthSettings, pool: Pool): ResetIdentityPort {
+export function createPasswordWriter(settings: AuthSettings, pool: Pool): PasswordWriter {
   const options = createAuthOptions({ ...settings, database: pool });
 
   /** Tokens Better Auth issued during a call, by user id. Emptied on every exit. */

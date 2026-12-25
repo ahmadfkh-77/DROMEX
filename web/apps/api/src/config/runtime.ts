@@ -1,5 +1,4 @@
 import type { AuthEnvironment, AuthSecret, AuthSettings } from '../auth/config.ts';
-import { loadEmailSettings, type EmailSettings } from '../email/config.ts';
 
 /**
  * Validated process configuration, read once at process start.
@@ -21,8 +20,6 @@ export interface RuntimeConfig {
   host: string;
   port: number;
   auth: AuthSettings;
-  /** Email delivery settings (DEC-489): disabled unless explicitly and completely configured. */
-  email: EmailSettings;
   /**
    * The staff switch (DEC-717): whether anyone but the Owner may sign in on the
    * phone and Windows apps. Off unless turned on by name.
@@ -135,7 +132,6 @@ export function loadRuntimeConfig(env: Environment): RuntimeConfig {
     host: host !== undefined && host.trim() !== '' ? host : '0.0.0.0',
     port: parsePort(env),
     auth,
-    email: loadEmailSettings(env, auth),
     staffDeviceSignIn: parseBoolean(env, 'DROMEX_STAFF_DEVICE_SIGN_IN'),
   };
 }

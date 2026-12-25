@@ -110,7 +110,7 @@ export interface LostRecoveryTerminal {
   presentOutcome(lines: readonly string[]): Promise<void>;
 }
 
-/** The server-internal password write: structurally `ResetIdentityPort`, which only password reset may import. */
+/** The server-internal password write: structurally `PasswordWriter`, which only the server's own account services may import. */
 export interface PasswordWritePort {
   writePassword(input: { userId: string; email: string; newPassword: string }): Promise<'written' | 'rejected'>;
 }
