@@ -1,8 +1,10 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadAppRules, type AppDatabase, type AppRules } from '../../src/central/app-rules.ts';
@@ -22,6 +24,7 @@ interface MadeUpRecords {
 
 let folder: string;
 let rules: AppRules;
+let filesOfApp: string[];
 const open: PhoneDatabase[] = [];
 
 function database(bytes?: Uint8Array): PhoneDatabase {
@@ -33,7 +36,7 @@ function database(bytes?: Uint8Array): PhoneDatabase {
 beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), 'dromex-app-rules-'));
   const file = join(folder, 'app-rules.mjs');
-  await buildAppRules(file);
+  filesOfApp = (await buildAppRules(file)).files;
   rules = await loadAppRules(pathToFileURL(file));
 }, 60_000);
 
@@ -167,15 +170,19 @@ async function everyTotal(code: TotalsCode, db: AppDatabase) {
   };
 }
 
-/** The app's source files as they are, not the built file. */
+/**
+ * The app's source files, each on its own and unchanged, not the built file.
+ * Nothing here may need the phone app's packages: the server never has them.
+ */
 async function appSource(): Promise<TotalsCode> {
-  const from = (path: string) => import(pathToFileURL(join(APP, 'src', path)).href) as Promise<Record<string, unknown>>;
-  const parts = await Promise.all([
-    from('data/repositories/SqliteFinancialRepository.ts'),
-    from('data/repositories/SqliteFuelRepository.ts'),
-    from('data/repositories/SqliteCompanyTotalsRepository.ts'),
-    from('data/repositories/SqliteProjectTotalsRepository.ts'),
-    from('domain/companyTotals.ts'),
-  ]);
-  return Object.assign({}, ...parts) as TotalsCode;
+  const outdir = join(folder, 'source');
+  await build({ absWorkingDir: APP, entryPoints: filesOfApp, outbase: join(APP, 'src'), outdir, bundle: false, format: 'cjs', platform: 'node', target: 'node24', tsconfigRaw: {}, logLevel: 'silent' });
+  const load = createRequire(join(outdir, 'app.js'));
+  return {
+    ...load('./data/repositories/SqliteFinancialRepository.js'),
+    ...load('./data/repositories/SqliteFuelRepository.js'),
+    ...load('./data/repositories/SqliteCompanyTotalsRepository.js'),
+    ...load('./data/repositories/SqliteProjectTotalsRepository.js'),
+    ...load('./domain/companyTotals.js'),
+  } as TotalsCode;
 }
