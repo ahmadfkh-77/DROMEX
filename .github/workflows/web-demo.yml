@@ -160,9 +160,14 @@ jobs:
           db_name="dromex_e2e_$(openssl rand -hex 8)"
           echo "::add-mask::$db_password"
           echo "::add-mask::$auth_secret"
-          database_url="postgresql://postgres:${db_password}@127.0.0.1:55432/${db_name}"
+          database_url="postgresql://postgres:${db_password}@127.0.0.1:25432/${db_name}"
           echo "::add-mask::$database_url"
-          docker run -d --name dromex-e2e-db -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB="$db_name" -p 127.0.0.1:55432:5432 postgres:18.6-trixie > /dev/null
+          # Port 25432 is below the range Linux hands out by itself (32768 and up),
+          # so a leftover connection of the browser tests cannot hold it.
+          if ! docker run -d --name dromex-e2e-db -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB="$db_name" -p 127.0.0.1:25432:5432 postgres:18.6-trixie > /dev/null 2> "$RUNNER_TEMP/e2e-db-error.txt"; then
+            echo "::error title=The disposable database did not start::$(tr '\n' ' ' < "$RUNNER_TEMP/e2e-db-error.txt" | head -c 400)"
+            exit 1
+          fi
           ready=0
           for attempt in $(seq 1 60); do
             if docker exec dromex-e2e-db pg_isready -h 127.0.0.1 -U postgres -d "$db_name" > /dev/null 2>&1; then

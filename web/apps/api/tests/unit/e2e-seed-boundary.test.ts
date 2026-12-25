@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { assertDisposableCiDatabase } from '../e2e-support/guard.ts';
+import { assertDisposableCiDatabase, DISPOSABLE_PORT } from '../e2e-support/guard.ts';
 import { createSourceTree } from '../helpers/source-tree.ts';
 
 /**
@@ -15,6 +15,7 @@ import { createSourceTree } from '../helpers/source-tree.ts';
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
 const SUPPORT = new URL('../e2e-support/', import.meta.url);
 const WORKFLOW = new URL('../../../../../.github/workflows/web-tests.yml', import.meta.url);
+const DEMO_WORKFLOW = new URL('../../../../../.github/workflows/web-demo.yml', import.meta.url);
 const E2E_CONFIG = new URL('../../../web/playwright.e2e.config.ts', import.meta.url);
 
 const tree = createSourceTree(SRC);
@@ -22,7 +23,7 @@ const tree = createSourceTree(SRC);
 const GOOD_ENV = {
   GITHUB_ACTIONS: 'true',
   DROMEX_E2E: 'disposable-ci-database',
-  DATABASE_URL: 'postgresql://postgres:placeholder@127.0.0.1:55432/dromex_e2e_0123456789abcdef',
+  DATABASE_URL: 'postgresql://postgres:placeholder@127.0.0.1:25432/dromex_e2e_0123456789abcdef',
   GITHUB_ENV: '/home/runner/work/_temp/_runner_file_commands/set_env_x',
 };
 
@@ -37,18 +38,18 @@ describe('the disposable-database guard', () => {
     ['the explicit flag has another value', { DROMEX_E2E: 'true' }],
     ['no environment file to write to', { GITHUB_ENV: undefined }],
     ['no database URL', { DATABASE_URL: undefined }],
-    ['a database name without the disposable pattern', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex' }],
-    ['the development database name', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex_dev' }],
-    ['a short disposable-looking name', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex_e2e_01' }],
+    ['a database name without the disposable pattern', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex' }],
+    ['the development database name', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex_dev' }],
+    ['a short disposable-looking name', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex_e2e_01' }],
     ['the development port', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:5433/dromex_e2e_0123456789abcdef' }],
     ['any other port', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/dromex_e2e_0123456789abcdef' }],
     ['a missing port', { DATABASE_URL: 'postgresql://u:p@127.0.0.1/dromex_e2e_0123456789abcdef' }],
-    ['a host override in the query string', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex_e2e_0123456789abcdef?host=prod.example&port=5433' }],
-    ['a database override in the query string', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex_e2e_0123456789abcdef?dbname=production' }],
-    ['any query string', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex_e2e_0123456789abcdef?sslmode=disable' }],
-    ['a fragment', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/dromex_e2e_0123456789abcdef#x' }],
-    ['another scheme', { DATABASE_URL: 'mysql://u:p@127.0.0.1:55432/dromex_e2e_0123456789abcdef' }],
-    ['a remote host', { DATABASE_URL: 'postgresql://u:p@db.example.com:55432/dromex_e2e_0123456789abcdef' }],
+    ['a host override in the query string', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex_e2e_0123456789abcdef?host=prod.example&port=5433' }],
+    ['a database override in the query string', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex_e2e_0123456789abcdef?dbname=production' }],
+    ['any query string', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex_e2e_0123456789abcdef?sslmode=disable' }],
+    ['a fragment', { DATABASE_URL: 'postgresql://u:p@127.0.0.1:25432/dromex_e2e_0123456789abcdef#x' }],
+    ['another scheme', { DATABASE_URL: 'mysql://u:p@127.0.0.1:25432/dromex_e2e_0123456789abcdef' }],
+    ['a remote host', { DATABASE_URL: 'postgresql://u:p@db.example.com:25432/dromex_e2e_0123456789abcdef' }],
     ['an unparsable URL', { DATABASE_URL: 'not a url' }],
   ])('refuses %s', (_label, override) => {
     expect(() => assertDisposableCiDatabase({ ...GOOD_ENV, ...override })).toThrow();
@@ -112,6 +113,19 @@ describe('the end-to-end workflow and configuration', () => {
     expect(config).toMatch(/video:\s*'off'/);
     expect(config).toMatch(/screenshot:\s*'off'/);
     expect(config).toMatch(/reporter:\s*\[\['line'\], \['json', \{ outputFile:/);
+  });
+
+  it('starts its database on a port that nothing else is given, and says why when it cannot', async () => {
+    // Linux gives outgoing connections any port from 32768 up. The browser
+    // tests open thousands of them just before this database starts.
+    expect(Number(DISPOSABLE_PORT)).toBeGreaterThan(1024);
+    expect(Number(DISPOSABLE_PORT)).toBeLessThan(32768);
+    for (const workflow of [WORKFLOW, DEMO_WORKFLOW]) {
+      const text = await readFile(workflow, 'utf8');
+      expect(text).toContain(`@127.0.0.1:${DISPOSABLE_PORT}/`);
+      expect(text).toContain(`-p 127.0.0.1:${DISPOSABLE_PORT}:5432 `);
+      expect(text).toContain('::error title=The disposable database did not start::');
+    }
   });
 
   it('masks each generated secret before it is written to the environment file', async () => {

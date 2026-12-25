@@ -13,8 +13,11 @@ export const E2E_FLAG_VALUE = 'disposable-ci-database';
 /** A database created for one CI job: the prefix and sixteen hex characters. */
 const DISPOSABLE_DATABASE = /^dromex_e2e_[0-9a-f]{16}$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
-/** The one port the workflow publishes the disposable container on. */
-const DISPOSABLE_PORT = '55432';
+/**
+ * The one port the workflow publishes the disposable container on. It is below
+ * 32768, so Linux never gives it to an outgoing connection.
+ */
+export const DISPOSABLE_PORT = '25432';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
