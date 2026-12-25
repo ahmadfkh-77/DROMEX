@@ -21,6 +21,10 @@ const API = fileURLToPath(new URL('../', import.meta.url));
 const APP = fileURLToPath(new URL('../../../../', import.meta.url));
 const APP_RULES_ENTRY = fileURLToPath(new URL('./app-rules.entry.mjs', import.meta.url));
 
+/** The phone's storage, which the backup code reads its files from. On the server it is memory. */
+const FILES_IN_MEMORY = fileURLToPath(new URL('./files-in-memory.mjs', import.meta.url));
+const PHONE_STORAGE = ['expo-file-system', 'expo-file-system/legacy'];
+
 /** The only parts of the app the server may use. GitHub tests the server when one of them changes. */
 const APP_FOLDERS = ['src/domain', 'src/data', 'src/services/backup'];
 
@@ -48,6 +52,8 @@ function onlyAllowed(folders: readonly string[]): Plugin {
         if (isBuiltin(path)) return { path, external: true };
         // A package's own files.
         if (importer.split(sep).includes('node_modules')) return undefined;
+
+        if (PHONE_STORAGE.includes(path) || path === './files-in-memory.mjs') return { path: FILES_IN_MEMORY };
 
         const ofApp = path.startsWith('@app/');
         if (!ofApp && !path.startsWith('.')) {
@@ -83,9 +89,9 @@ export async function bundleAppCode(entry: string, outfile: string, alsoFrom: re
 
   const inputs = Object.keys(metafile.inputs);
   const packages = inputs.flatMap((input) => (input.includes('node_modules/') ? [packageOf(input.slice(input.lastIndexOf('node_modules/') + 'node_modules/'.length))] : []));
-  const own = relative(APP, entry).split(sep).join('/');
+  const own = [entry, FILES_IN_MEMORY].map((path) => relative(APP, path).split(sep).join('/'));
   return {
-    files: inputs.filter((input) => !input.includes('node_modules/') && input !== own).sort(),
+    files: inputs.filter((input) => !input.includes('node_modules/') && !own.includes(input)).sort(),
     packages: [...new Set(packages)].sort(),
   };
 }

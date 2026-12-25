@@ -39,7 +39,7 @@ jobs:
   web-tests:
     name: Web typecheck, unit and integration tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: web
@@ -186,6 +186,16 @@ jobs:
         working-directory: web/apps/api
         timeout-minutes: 20
         run: node --experimental-strip-types tests/mutation/central-tables-mutants.ts db
+
+      # Bringing the records of a phone in, taking them out and giving numbers
+      # (DEC-718): each safeguard is taken away on purpose, one at a time, and
+      # the tests must notice.
+      - name: Records mutation check (tests must catch deliberate breakage)
+        working-directory: web/apps/api
+        timeout-minutes: 20
+        run: |
+          node --experimental-strip-types tests/mutation/records-mutants.ts unit
+          node --experimental-strip-types tests/mutation/records-mutants.ts db
 
       # The recovery tests were written after its code (DEC-714). This breaks the
       # recovery code on purpose, one small change at a time, and requires the

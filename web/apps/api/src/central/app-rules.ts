@@ -23,6 +23,24 @@ export interface AppDatabase {
   getFirstAsync<Row = Record<string, unknown>>(sql: string, ...values: unknown[]): Promise<Row | null>;
   getAllAsync<Row = Record<string, unknown>>(sql: string, ...values: unknown[]): Promise<Row[]>;
   withTransactionAsync(action: () => Promise<void>): Promise<void>;
+  /** The whole database as the bytes of a file. */
+  serializeAsync(): Promise<Uint8Array>;
+}
+
+/** Where a file inside a backup belongs: a column of a record, or a place in its list. */
+export interface BackupFilePlace {
+  table: string;
+  recordId: string;
+  column: string;
+  jsonIndex: number | null;
+  archivePath: string;
+}
+
+export interface BackupContents {
+  manifest: { backupId: string; createdAt: string; databaseVersion: number; media: BackupFilePlace[] };
+  databaseBytes: Uint8Array;
+  preferences: Array<[string, string]>;
+  files: Record<string, Uint8Array>;
 }
 
 export interface MoneyTarget {
@@ -62,6 +80,24 @@ export interface AppRules {
   readonly DATABASE_VERSION: number;
   migrateDatabase(db: AppDatabase): Promise<void>;
   decryptBackupBytes(encrypted: Uint8Array, password: string): Promise<Uint8Array>;
+  encryptBackupBytes(plain: Uint8Array, password: string, options?: { iterations?: number }): Promise<Uint8Array>;
+  validateNewBackupPassword(password: string): void;
+  /** Checks the package and takes it apart. Its messages never contain a record. */
+  decodeBackupArchive(plain: Uint8Array): BackupContents;
+  createBackupArchive(db: AppDatabase, preferences: Array<[string, string]>, backupId: string, createdAt: string): Promise<{ bytes: Uint8Array }>;
+  openableImage(databaseBytes: Uint8Array): Uint8Array;
+  /** What `createBackupArchive` finds on "the phone", by the name in the record. */
+  readonly filesInMemory: Map<string, Uint8Array>;
+  /** ASP-00007 */
+  formatSeriesNumber(prefix: string, sequence: number): string;
+  /** INV-2026-007 */
+  formatDocumentNumber(prefix: string, year: number, sequence: number): string;
+  /** DSL-2026-00007 */
+  formatBatchNumber(year: number, sequence: number): string;
+  /** BIT-2026-00007 */
+  formatBitumenBatchNumber(year: number, sequence: number): string;
+  /** CEM-0007 */
+  formatStockBatchNumber(prefix: string, sequence: number): string;
   emptyCompanyTotalsFilters(): CompanyTotalsFilters;
   readonly SqliteFinancialRepository: OnDatabase<{ getOverview(): Promise<{ targets: MoneyTarget[] }> }>;
   readonly SqliteFuelRepository: OnDatabase<{ getOverview(): Promise<{ currentBalanceLitres: number; movements: FuelMovement[] }> }>;

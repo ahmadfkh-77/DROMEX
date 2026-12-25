@@ -13,6 +13,7 @@ import {
   type AuthSettings,
 } from '../../src/auth/config.ts';
 import { createAuth } from '../../src/auth/instance.ts';
+import { loadDromexMigrations } from '../../src/db/dromex-migrations.ts';
 import { buildServer } from '../../src/server.ts';
 import {
   cookiePair,
@@ -699,7 +700,7 @@ describe('authentication flow against PostgreSQL 18.6', () => {
       expect(await countRows('verification')).toBe(0);
       expect(await countRows('dromex_principal')).toBe(1);
       expect(await countRows('dromex_totp_replay')).toBe(1);
-      expect(await countRows('dromex_migration')).toBe(18);
+      expect(await countRows('dromex_migration')).toBe((await loadDromexMigrations()).length);
     });
   });
 

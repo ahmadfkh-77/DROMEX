@@ -6,6 +6,7 @@ import type { AppDatabase } from './app-rules.ts';
 declare module 'node:sqlite' {
   interface DatabaseSync {
     deserialize(bytes: Uint8Array): void;
+    serialize(): Uint8Array;
   }
 }
 
@@ -60,6 +61,9 @@ export function openPhoneDatabase(bytes?: Uint8Array): PhoneDatabase {
         db.exec('ROLLBACK');
         throw cause;
       }
+    },
+    async serializeAsync() {
+      return db.serialize();
     },
     close() {
       db.close();

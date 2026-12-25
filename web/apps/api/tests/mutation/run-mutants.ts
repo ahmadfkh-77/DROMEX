@@ -23,6 +23,8 @@ export interface Mutant {
   replace: string;
   /** The test files that must fail. */
   tests: string[];
+  /** Runs only the tests with this in their name. The unmodified code still passes all of them first. */
+  only?: string;
 }
 
 /** The part of Vitest's JSON report that is read. */
@@ -52,12 +54,12 @@ export function readRun(status: number | null, report: Report | null): Run {
   return status === 0 && passed ? { kind: 'passed' } : { kind: 'broken' };
 }
 
-function runTests(kind: 'unit' | 'db', tests: string[]): Run {
+function runTests(kind: 'unit' | 'db', tests: string[], only?: string): Run {
   const project = kind === 'unit' ? 'unit' : 'integration';
   const folder = mkdtempSync(join(tmpdir(), 'dromex-mutants-'));
   const path = join(folder, 'report.json');
   try {
-    const { status } = spawnSync('npx', ['vitest', 'run', '--project', project, '--reporter=json', `--outputFile="${path}"`, ...tests], {
+    const { status } = spawnSync('npx', ['vitest', 'run', '--project', project, '--reporter=json', `--outputFile="${path}"`, ...tests, ...(only === undefined ? [] : ['-t', `"${only}"`])], {
       cwd: ROOT,
       shell: true,
       stdio: 'ignore',
@@ -81,13 +83,14 @@ function complain(text: string): void {
   if (process.env['GITHUB_ACTIONS'] === 'true') console.log(`::error title=Mutation check::${text.replaceAll('%', '%25').replaceAll('\n', '%0A')}`);
 }
 
-function mutate(mutant: Mutant): () => void {
+function mutate(mutant: Mutant, write = true): () => void {
   const path = new URL(`../../${mutant.file}`, import.meta.url);
   const original = readFileSync(path, 'utf8');
   const crlf = original.includes('\r\n');
   const adapt = (text: string) => (crlf ? text.replaceAll('\n', '\r\n') : text);
   const find = adapt(mutant.find);
   if (original.split(find).length !== 2) throw new Error(`Mutant "${mutant.name}" does not match exactly once in ${mutant.file}.`);
+  if (!write) return () => undefined;
   writeFileSync(path, original.replace(find, () => adapt(mutant.replace)));
   return () => writeFileSync(path, original);
 }
@@ -101,6 +104,8 @@ export function runMutants(name: string, mutants: readonly Mutant[]): never {
 
   const chosen = mutants.filter((mutant) => mutant.kind === kind);
   const outcomes: Array<{ name: string; run: Run['kind'] }> = [];
+  // One that no longer fits its file is found now, not after the slow part.
+  for (const mutant of mutants) mutate(mutant, false);
 
   // The unmodified code must pass first, or a failure would prove nothing.
   const baselineTests = [...new Set(chosen.flatMap((mutant) => mutant.tests))];
@@ -114,7 +119,7 @@ export function runMutants(name: string, mutants: readonly Mutant[]): never {
   for (const mutant of chosen) {
     const restore = mutate(mutant);
     try {
-      outcomes.push({ name: mutant.name, run: runTests(kind, mutant.tests).kind });
+      outcomes.push({ name: mutant.name, run: runTests(kind, mutant.tests, mutant.only).kind });
     } finally {
       restore();
     }

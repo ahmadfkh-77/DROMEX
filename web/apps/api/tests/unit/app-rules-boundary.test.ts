@@ -47,7 +47,7 @@ describe('what goes into the app\'s rules on the server', () => {
     await expect(build("export * from '@app/src/data/repositories/SqliteBackupRepository';")).rejects.toThrow(/may not use "(expo|react-native)/);
     await expect(build("export * from '@app/src/config/server';")).rejects.toThrow('may not use "src/config/server');
     await expect(build("export * from 'better-auth';")).rejects.toThrow('may not use "better-auth"');
-  });
+  }, 60_000);
 
   it('uses the same versions of those packages as the phone app', async () => {
     const versions = async (lock: string, folders: string[]) => {

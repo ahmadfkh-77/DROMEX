@@ -6,5 +6,12 @@ export { SqliteCompanyTotalsRepository } from '@app/src/data/repositories/Sqlite
 export { SqliteFinancialRepository } from '@app/src/data/repositories/SqliteFinancialRepository';
 export { SqliteFuelRepository } from '@app/src/data/repositories/SqliteFuelRepository';
 export { SqliteProjectTotalsRepository } from '@app/src/data/repositories/SqliteProjectTotalsRepository';
+export { formatBitumenBatchNumber } from '@app/src/domain/bitumen';
+export { formatDocumentNumber } from '@app/src/domain/businessDocuments';
 export { emptyCompanyTotalsFilters } from '@app/src/domain/companyTotals';
-export { decryptBackupBytes } from '@app/src/services/backup/BackupCrypto';
+export { formatBatchNumber } from '@app/src/domain/fuelBatches';
+export { formatSeriesNumber } from '@app/src/domain/loadNumberSeries';
+export { formatStockBatchNumber } from '@app/src/domain/stock';
+export { createBackupArchive, decodeBackupArchive, openableImage } from '@app/src/services/backup/BackupArchive';
+export { decryptBackupBytes, encryptBackupBytes, validateNewBackupPassword } from '@app/src/services/backup/BackupCrypto';
+export { filesInMemory } from './files-in-memory.mjs';

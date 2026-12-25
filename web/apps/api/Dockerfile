@@ -16,6 +16,8 @@ RUN npm ci --omit=dev --workspace apps/api
 
 COPY tsconfig.base.json ./
 COPY apps/api/src ./apps/api/src
+# The app's rules are built from the phone app's source, which is not in here.
+RUN test -f apps/api/src/central/app-rules.generated.mjs || { echo 'First run: npm run build:rules --workspace @dromex/api'; exit 1; }
 
 USER node
 

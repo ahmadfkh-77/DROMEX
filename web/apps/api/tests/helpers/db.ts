@@ -24,8 +24,12 @@ export interface EphemeralDatabase {
  *
  * When a schema exists, this is where migrations will be applied before the
  * database is handed back.
+ *
+ * With `from`, it starts as a copy of that one, which nobody may be connected
+ * to: much faster than running every migration again. What each key may do
+ * with the database as a whole is not copied.
  */
-export async function createEphemeralDatabase(): Promise<EphemeralDatabase> {
+export async function createEphemeralDatabase(from?: EphemeralDatabase): Promise<EphemeralDatabase> {
   const baseUri = inject('testDatabaseUri');
   const name = `test_${randomUUID().replaceAll('-', '')}`;
 
@@ -33,7 +37,8 @@ export async function createEphemeralDatabase(): Promise<EphemeralDatabase> {
   await admin.connect();
   try {
     // Identifier is a generated UUID, never external input.
-    await admin.query(`CREATE DATABASE "${name}" OWNER dromex_master`);
+    const template = from === undefined ? '' : ` TEMPLATE "${new URL(from.uri).pathname.slice(1)}"`;
+    await admin.query(`CREATE DATABASE "${name}" OWNER dromex_master${template}`);
   } finally {
     await admin.end();
   }
