@@ -8,3 +8,6 @@ playwright-report/
 test-results/
 blob-report/
 .playwright/
+
+# The app's rules, built from ../src by apps/api/tools/build-app-rules.ts (DEC-718)
+apps/api/src/central/app-rules.generated.mjs

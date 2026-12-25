@@ -20,6 +20,11 @@ on:
       - 'verify/**'
     paths:
       - 'web/**'
+      # The server calculates with the app's own code (DEC-718), so a change in
+      # these parts of the app can break the server.
+      - 'src/domain/**'
+      - 'src/data/**'
+      - 'src/services/backup/**'
       - '.github/workflows/web-tests.yml'
   workflow_dispatch:
 
@@ -145,6 +150,12 @@ jobs:
       - name: Lockfile guard
         working-directory: ${{ github.workspace }}
         run: git diff --exit-code -- web/package-lock.json
+
+      # The app's own calculation code, built for the server from src/ (DEC-718).
+      # Only the web packages are installed here, so this also proves that the
+      # server needs nothing of the phone.
+      - name: Build the app's rules for the server
+        run: npm run build:rules --workspace @dromex/api
 
       - name: Typecheck (API and web app)
         run: npm run typecheck
