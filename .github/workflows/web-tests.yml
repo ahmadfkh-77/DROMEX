@@ -18,6 +18,8 @@ on:
       # Verification branches: a change is proven here on a stable clock
       # before the feature branch is moved to the same commit (DEC-491).
       - 'verify/**'
+      # Demonstration files only; that branch has its own workflow (web-demo.yml).
+      - '!verify/demo-run'
     paths:
       - 'web/**'
       - '.github/workflows/web-tests.yml'

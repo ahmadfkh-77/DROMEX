@@ -42,7 +42,8 @@ export default defineConfig({
       url: `${API_ORIGIN}/health`,
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { ...(process.env as Record<string, string>), API_HOST: '127.0.0.1', API_PORT: '3000' },
+      // Staff sign-in is off on a real server. It is on here so that a made-up person can sign in on a made-up phone.
+      env: { ...(process.env as Record<string, string>), API_HOST: '127.0.0.1', API_PORT: '3000', DROMEX_STAFF_DEVICE_SIGN_IN: 'true' },
     },
     {
       command: 'npx vite build && npx vite preview --host 127.0.0.1 --port 5174 --strictPort',
