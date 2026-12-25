@@ -2,6 +2,7 @@ import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 
 import type { Pool, PoolClient } from 'pg';
 
+import { BUSINESS_TABLES, rightsFor } from '../central/tables.ts';
 import { ADVISORY_LOCK_KEY } from './migrator.ts';
 
 /**
@@ -31,6 +32,9 @@ const RECORD: readonly Right[] = ['SELECT', 'INSERT', 'UPDATE'];
 /** Used for a while and then cleared away: sessions, counters, one-time codes. */
 const PASSING: readonly Right[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
+/** The server's own tables, and the business records (migration 0020). */
+const SCHEMAS = ['public', 'business'];
+
 /**
  * What the running server may do with each table. Every table must be here:
  * {@link applyDatabaseAccess} refuses one that is not, so a new table cannot
@@ -50,9 +54,14 @@ export const SERVER_ACCESS: Readonly<Record<string, readonly Right[]>> = {
   dromex_admin_enrolment_session: HISTORY,
   dromex_admin_invitation: RECORD,
   dromex_audit_event: HISTORY,
+  dromex_change: READ,
   dromex_device: RECORD,
+  dromex_import: READ,
   dromex_lost_recovery: RECORD,
+  dromex_media: READ,
   dromex_migration: NOTHING,
+  dromex_number_issue: READ,
+  dromex_number_series: READ,
   dromex_owner_bootstrap: NOTHING,
   dromex_owner_confirmation: PASSING,
   dromex_owner_recovery: RECORD,
@@ -64,13 +73,21 @@ export const SERVER_ACCESS: Readonly<Record<string, readonly Right[]>> = {
   dromex_person_password_use: HISTORY,
   dromex_person_permission_change: HISTORY,
   dromex_person_permission_set: RECORD,
+  dromex_photo_note: READ,
   dromex_principal: RECORD,
   dromex_rate_limit: PASSING,
+  dromex_record: READ,
   dromex_recovery_session: HISTORY,
   dromex_terminal_recovery: READ,
   dromex_terminal_recovery_session: READ,
   dromex_totp_replay: PASSING,
+
+  // The business records: what the app itself does with each, and no more.
+  ...Object.fromEntries(Object.keys(BUSINESS_TABLES).map((table) => [`business.${table}`, rightsFor(table)])),
 };
+
+/** "business"."loads"; a table without a schema is in `public`. */
+const quoted = (table: string) => table.split('.').map((part) => `"${part}"`).join('.');
 
 /** The one number series the server reads ahead of its insert. An ordinary insert needs no right for its number. */
 const SERVER_SEQUENCES = ['dromex_device_id_seq'];
@@ -176,20 +193,21 @@ export async function applyDatabaseAccess(master: Pool): Promise<void> {
 
     const { rows } = await client.query<{ name: string }>('SELECT quote_ident(current_database()) AS name');
     const everybody = 'PUBLIC, dromex_server, dromex_reader';
+    const schemas = SCHEMAS.join(', ');
     await client.query(`
       REVOKE ALL ON DATABASE ${rows[0]!.name} FROM ${everybody};
-      REVOKE ALL ON SCHEMA public FROM ${everybody};
-      REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${everybody};
-      REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${everybody};
-      REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${everybody};
+      REVOKE ALL ON SCHEMA ${schemas} FROM ${everybody};
+      REVOKE ALL ON ALL TABLES IN SCHEMA ${schemas} FROM ${everybody};
+      REVOKE ALL ON ALL SEQUENCES IN SCHEMA ${schemas} FROM ${everybody};
+      REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ${schemas} FROM ${everybody};
 
       GRANT CONNECT ON DATABASE ${rows[0]!.name} TO dromex_server, dromex_reader;
-      GRANT USAGE ON SCHEMA public TO dromex_server, dromex_reader;
-      GRANT SELECT ON ALL TABLES IN SCHEMA public TO dromex_reader;
-      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO dromex_reader;
+      GRANT USAGE ON SCHEMA ${schemas} TO dromex_server, dromex_reader;
+      GRANT SELECT ON ALL TABLES IN SCHEMA ${schemas} TO dromex_reader;
+      GRANT SELECT ON ALL SEQUENCES IN SCHEMA ${schemas} TO dromex_reader;
     `);
     for (const [table, rights] of Object.entries(SERVER_ACCESS)) {
-      if (rights.length > 0) await client.query(`GRANT ${rights.join(', ')} ON "${table}" TO dromex_server`);
+      if (rights.length > 0) await client.query(`GRANT ${rights.join(', ')} ON ${quoted(table)} TO dromex_server`);
     }
     for (const sequence of SERVER_SEQUENCES) {
       await client.query(`GRANT USAGE ON SEQUENCE "${sequence}" TO dromex_server`);
@@ -207,8 +225,10 @@ export async function refusePowerfulDatabaseUser(pool: Pool): Promise<void> {
     const { rows } = await pool.query<{ powerful: boolean }>(
       `SELECT pg_has_role(d.datdba, 'MEMBER')
               OR EXISTS (SELECT 1 FROM pg_class c
-                          WHERE c.relnamespace = 'public'::regnamespace AND pg_has_role(c.relowner, 'MEMBER')) AS powerful
+                          JOIN pg_namespace n ON n.oid = c.relnamespace
+                          WHERE n.nspname = ANY ($1) AND pg_has_role(c.relowner, 'MEMBER')) AS powerful
          FROM pg_database d WHERE d.datname = current_database()`,
+      [SCHEMAS],
     );
     powerful = rows[0]!.powerful;
   } catch {

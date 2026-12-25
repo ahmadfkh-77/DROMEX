@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -1369,10 +1369,16 @@ describe('DROMEX migration mechanism', () => {
       'dromex_admin_enrolment_session',
       'dromex_admin_invitation',
       'dromex_audit_event',
+      // Migration 0019 (DEC-718).
+      'dromex_change',
       // Migration 0012 (section 26.2).
       'dromex_device',
+      'dromex_import',
       'dromex_lost_recovery',
+      'dromex_media',
       'dromex_migration',
+      'dromex_number_issue',
+      'dromex_number_series',
       'dromex_owner_bootstrap',
       // Migration 0013 (DEC-710).
       'dromex_owner_confirmation',
@@ -1389,8 +1395,10 @@ describe('DROMEX migration mechanism', () => {
       // Migration 0016 (DEC-707).
       'dromex_person_permission_change',
       'dromex_person_permission_set',
+      'dromex_photo_note',
       'dromex_principal',
       'dromex_rate_limit',
+      'dromex_record',
       'dromex_recovery_session',
       'dromex_terminal_recovery',
       'dromex_terminal_recovery_session',

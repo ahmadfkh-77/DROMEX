@@ -39,7 +39,7 @@ jobs:
   web-tests:
     name: Web typecheck, unit and integration tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: web
@@ -179,6 +179,13 @@ jobs:
         run: |
           node --experimental-strip-types tests/mutation/database-users-mutants.ts unit
           node --experimental-strip-types tests/mutation/database-users-mutants.ts db
+
+      # The tables of the business records (DEC-718): each protection rule is
+      # taken away on purpose, one at a time, and the tests must notice.
+      - name: Central tables mutation check (database tests must catch deliberate breakage)
+        working-directory: web/apps/api
+        timeout-minutes: 20
+        run: node --experimental-strip-types tests/mutation/central-tables-mutants.ts db
 
       # The recovery tests were written after its code (DEC-714). This breaks the
       # recovery code on purpose, one small change at a time, and requires the

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
+import { APP_DELETES, BUSINESS_TABLES } from '../../src/central/tables.ts';
 import { SERVER_ACCESS, createDatabaseUsers } from '../../src/db/database-users.ts';
 
 /**
@@ -24,7 +25,7 @@ function filesIn(path: string, extension: string): string[] {
 /** Every table the migrations create, both sequences together. */
 function tablesOfTheMigrations(): string[] {
   const sql = filesIn('migrations', '.sql').map((file) => readFileSync(folder(file), 'utf8')).join('\n');
-  return [...sql.matchAll(/^create table (?:if not exists )?"?(\w+)"?/gim)].map((match) => match[1]!);
+  return [...sql.matchAll(/^create table (?:if not exists )?"?([\w.]+)"?/gim)].map((match) => match[1]!);
 }
 
 /** The tables the running server's own statements change this way. The typed Owner commands are not the server. */
@@ -86,6 +87,26 @@ describe("what the server's own database user may do", () => {
     // The server only looks whether such a recovery is running.
     expect(SERVER_ACCESS['dromex_terminal_recovery']).toEqual(['SELECT']);
     expect(SERVER_ACCESS['dromex_terminal_recovery_session']).toEqual(['SELECT']);
+  });
+
+  it('only reads what the server keeps about the records, until devices send them', () => {
+    for (const table of ['dromex_change', 'dromex_import', 'dromex_media', 'dromex_photo_note', 'dromex_record']) {
+      expect(SERVER_ACCESS[table], table).toEqual(['SELECT']);
+    }
+  });
+
+  it('deletes a business record only where the app does, or where it is worked out again', () => {
+    const calculated = Object.keys(BUSINESS_TABLES).filter((table) => BUSINESS_TABLES[table] === 'calculated');
+    const mayDelete = Object.keys(SERVER_ACCESS).filter((table) => table.startsWith('business.') && SERVER_ACCESS[table]!.includes('DELETE'));
+    expect(mayDelete.sort()).toEqual([...APP_DELETES, ...calculated].map((table) => `business.${table}`).sort());
+    expect(mayDelete).toHaveLength(11);
+  });
+
+  it('never changes a business record that is history', () => {
+    const fixed = Object.keys(SERVER_ACCESS).filter((table) => table.startsWith('business.') && !SERVER_ACCESS[table]!.includes('UPDATE'));
+    const history = Object.keys(BUSINESS_TABLES).filter((table) => BUSINESS_TABLES[table] === 'history');
+    expect(fixed.sort()).toEqual([...history, 'bitumen_fill_portions'].map((table) => `business.${table}`).sort());
+    for (const table of fixed) expect([...SERVER_ACCESS[table]!].sort(), table).toEqual(['INSERT', 'SELECT']);
   });
 
   it('never deletes a person, an account or a device', () => {

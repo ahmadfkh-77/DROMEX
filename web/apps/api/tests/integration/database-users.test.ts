@@ -38,15 +38,15 @@ let reader: Pool;
 /** What this user may really do, asked of PostgreSQL itself. */
 async function rightsOf(user: string): Promise<Record<string, string[]>> {
   const { rows } = await master.query<{ name: string; rights: string[] }>(
-    `SELECT c.relname AS name,
+    `SELECT CASE c.relnamespace WHEN 'public'::regnamespace THEN c.relname ELSE c.relnamespace::regnamespace || '.' || c.relname END AS name,
             ARRAY(SELECT r FROM unnest($2::text[]) r WHERE has_table_privilege($1, c.oid, r)) AS rights
-       FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'`,
+       FROM pg_class c WHERE c.relnamespace IN ('public'::regnamespace, 'business'::regnamespace) AND c.relkind = 'r'`,
     [user, [...RIGHTS]],
   );
   return Object.fromEntries(rows.map((row) => [row.name, [...row.rights].sort()]));
 }
 
-const quoted = (table: string) => `"${table}"`;
+const quoted = (table: string) => table.split('.').map((part) => `"${part}"`).join('.');
 
 beforeAll(async () => {
   database = await createEphemeralDatabase();
@@ -112,7 +112,7 @@ describe('the three users', () => {
   it('the master key ran every migration and owns every table', async () => {
     const { rows } = await master.query<{ owner: string; n: number }>(
       `SELECT pg_get_userbyid(relowner) AS owner, count(*)::int AS n FROM pg_class
-        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' GROUP BY 1`,
+        WHERE relnamespace IN ('public'::regnamespace, 'business'::regnamespace) AND relkind = 'r' GROUP BY 1`,
     );
     expect(rows).toEqual([{ owner: 'dromex_master', n: Object.keys(SERVER_ACCESS).length }]);
   });
@@ -129,6 +129,10 @@ describe('the server key', () => {
     ['make a table of its own for a moment', 'CREATE TEMP TABLE synthetic (a int)'],
     ['make a group of tables', 'CREATE SCHEMA synthetic'],
     ['add a column', 'ALTER TABLE dromex_person ADD COLUMN synthetic int'],
+    ['add a column to a business table', 'ALTER TABLE business.loads ADD COLUMN synthetic int'],
+    ['make a table among the business records', 'CREATE TABLE business.synthetic (a int)'],
+    ['switch off the protection of the money', 'ALTER TABLE business.payment_entries DISABLE TRIGGER ALL'],
+    ['delete a load', 'DELETE FROM business.loads'],
     ['remove a table', 'DROP TABLE dromex_rate_limit'],
     ['switch a protection rule off', 'ALTER TABLE dromex_audit_event DISABLE TRIGGER ALL'],
     ['replace a protection rule', `CREATE OR REPLACE FUNCTION dromex_audit_event_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$`],
@@ -154,7 +158,7 @@ describe('the server key', () => {
     const history = Object.keys(SERVER_ACCESS).filter(
       (table) => SERVER_ACCESS[table]!.includes('INSERT') && !SERVER_ACCESS[table]!.includes('UPDATE'),
     );
-    expect(history).toContain('dromex_audit_event');
+    expect(history).toEqual(expect.arrayContaining(['dromex_audit_event', 'business.load_versions', 'business.bitumen_fill_portions']));
     for (const table of history) {
       const { rows } = await master.query<{ name: string }>(
         `SELECT attname AS name FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND attidentity = '' LIMIT 1`,
@@ -171,7 +175,7 @@ describe('the server key', () => {
   it('may run none of the functions behind the protection rules itself', async () => {
     const { rows } = await master.query<{ n: number; open: number }>(
       `SELECT count(*)::int AS n, count(*) FILTER (WHERE has_function_privilege('dromex_server', oid, 'EXECUTE'))::int AS open
-         FROM pg_proc WHERE pronamespace = 'public'::regnamespace`,
+         FROM pg_proc WHERE pronamespace IN ('public'::regnamespace, 'business'::regnamespace)`,
     );
     expect(rows[0]!.n).toBeGreaterThan(10);
     expect(rows[0]!.open).toBe(0);
@@ -180,7 +184,7 @@ describe('the server key', () => {
   it('takes a new number only for a device', async () => {
     const { rows } = await master.query<{ name: string }>(
       `SELECT sequencename AS name FROM pg_sequences
-        WHERE schemaname = 'public' AND has_sequence_privilege('dromex_server', quote_ident(sequencename), 'USAGE, UPDATE')`,
+        WHERE schemaname IN ('public', 'business') AND has_sequence_privilege('dromex_server', format('%I.%I', schemaname, sequencename), 'USAGE, UPDATE')`,
     );
     expect(rows).toEqual([{ name: 'dromex_device_id_seq' }]);
   });
@@ -190,9 +194,9 @@ describe('the reader key', () => {
   it('reads every table and every number series, and may do nothing else', async () => {
     expect(await rightsOf('dromex_reader')).toEqual(Object.fromEntries(Object.keys(SERVER_ACCESS).map((table) => [table, ['SELECT']])));
     const { rows } = await reader.query<{ name: string }>(
-      `SELECT relname AS name FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'S'`,
+      `SELECT relnamespace::regnamespace || '.' || relname AS name FROM pg_class WHERE relnamespace IN ('public'::regnamespace, 'business'::regnamespace) AND relkind = 'S'`,
     );
-    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeGreaterThan(80);
     for (const { name } of rows) await reader.query(`SELECT last_value FROM ${quoted(name)}`);
   });
 
@@ -216,7 +220,7 @@ describe('the reader key', () => {
       ['exec', '-e', 'PGPASSWORD', inject('databaseContainer'), 'pg_dump', '-h', '127.0.0.1', '-U', uri.username, '-d', uri.pathname.slice(1)],
       { env: { ...process.env, PGPASSWORD: uri.password }, maxBuffer: 32 * 1024 * 1024 },
     );
-    const copied = [...stdout.matchAll(/^COPY public\."?(\w+)"? /gm)].map((match) => match[1]!);
+    const copied = [...stdout.matchAll(/^COPY (public|business)\."?(\w+)"? /gm)].map((match) => (match[1] === 'public' ? match[2]! : `${match[1]}.${match[2]}`));
     expect(copied.sort()).toEqual(Object.keys(SERVER_ACCESS).sort());
   });
 });
@@ -255,6 +259,8 @@ describe('when the tables or the rights are not as they should be', () => {
     await master.query('GRANT ALL ON dromex_audit_event TO dromex_server, PUBLIC');
     await master.query('GRANT UPDATE (sign_in_name) ON dromex_person TO dromex_reader');
     await master.query('GRANT CREATE ON SCHEMA public TO PUBLIC');
+    await master.query('GRANT CREATE ON SCHEMA business TO dromex_server');
+    await master.query('GRANT DELETE ON business.loads TO dromex_server, dromex_reader');
     await master.query('GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dromex_server');
     await applyDatabaseAccess(master);
 
@@ -262,7 +268,7 @@ describe('when the tables or the rights are not as they should be', () => {
     expect(await rightsOf('dromex_reader')).toEqual(readerBefore);
     const { rows } = await master.query(
       `SELECT has_any_column_privilege('dromex_reader', 'dromex_person', 'UPDATE') AS person,
-              has_schema_privilege('dromex_server', 'public', 'CREATE') AS make,
+              has_schema_privilege('dromex_server', 'public', 'CREATE') OR has_schema_privilege('dromex_server', 'business', 'CREATE') AS make,
               has_sequence_privilege('dromex_server', 'dromex_audit_event_id_seq', 'USAGE, UPDATE') AS number`,
     );
     expect(rows).toEqual([{ person: false, make: false, number: false }]);
