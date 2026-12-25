@@ -26,8 +26,8 @@ import { endPersonAccess, recordPassword, type PersonStatus } from './person-rec
 
 /**
  * The people whose accounts the Owner creates (DEC-716, section 27): create,
- * list, set a new password, reset a lost authenticator, deactivate, reactivate,
- * and save what they may do.
+ * list, set a new password, sign out everywhere, reset a lost authenticator,
+ * deactivate, reactivate, and save what they may do.
  *
  * **Every change** is made by the active, MFA-complete Owner, checked here as
  * well as by the route (DEC-428), and needs a fresh password-and-code
@@ -80,6 +80,7 @@ export interface PersonHistoryEntry {
     | 'first_sign_in'
     | 'authenticator_connected'
     | 'device_added'
+    | 'signed_out_everywhere'
     | 'own_password'
     | 'deactivated'
     | 'reactivated'
@@ -146,6 +147,8 @@ export interface PeopleService {
     clientAddress: string | null,
     confirm: ConfirmChange,
   ): Promise<PersonResult>;
+  /** Ends every session and device. The password and the authenticator stay, so they can sign in again. */
+  signOutEverywhere(actor: SecurityAuditActor, userId: string, clientAddress: string | null, confirm: ConfirmChange): Promise<PersonResult>;
   /** Also gives a new password. At most once in 24 hours for each person. */
   resetAuthenticator(
     actor: SecurityAuditActor,
@@ -268,6 +271,10 @@ const HISTORY = `
       UNION ALL
       SELECT 'authenticator_reset', changed_at, changed_by_user_id, reason, NULL, 3, id, NULL, NULL, NULL, NULL
         FROM dromex_person_authenticator_reset
+       WHERE user_id = $1
+      UNION ALL
+      SELECT 'signed_out_everywhere', changed_at, changed_by_user_id, NULL, NULL, 5, id, NULL, NULL, NULL, NULL
+        FROM dromex_person_sign_out
        WHERE user_id = $1
       UNION ALL
       SELECT CASE WHEN uses.nth = 1 THEN 'first_sign_in' WHEN uses.authenticator_connected THEN 'authenticator_connected' ELSE 'device_added' END,
@@ -587,6 +594,23 @@ export function createPeopleService(deps: PeopleDependencies): PeopleService {
         });
         await cleanUp(actor, userId, clientAddress);
         return done(client, userId, made);
+      });
+    },
+
+    async signOutEverywhere(actor, userId, clientAddress, confirm) {
+      return change(actor, clientAddress, async (client, began) => {
+        const person = await target(client, actor, userId);
+        if (person.status === 'disabled') throw new Refusal('person_deactivated');
+        await requireConfirmed(confirm, userId);
+
+        began(userId);
+        await transaction(client, async () => {
+          await endPersonAccess(client, userId);
+          await client.query(`INSERT INTO dromex_person_sign_out (user_id, changed_by_user_id) VALUES ($1, $2)`, [userId, actor.userId]);
+          await audit.record(event('person_signed_out_everywhere', actor, clientAddress, { targetUserId: userId }), client);
+        });
+        await cleanUp(actor, userId, clientAddress);
+        return done(client, userId, null);
       });
     },
 

@@ -53,6 +53,7 @@ const HISTORY = [
   'dromex_person_password_change',
   'dromex_person_password_use',
   'dromex_person_permission_change',
+  'dromex_person_sign_out',
   'dromex_recovery_session',
 ];
 

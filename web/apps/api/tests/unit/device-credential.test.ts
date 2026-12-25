@@ -8,12 +8,14 @@ import {
   decidePresentation,
   deriveNextCredential,
   deviceUsableFor,
+  endOf,
   stopReasonOf,
   hashDeviceCredential,
   issueFirstCredential,
   parseDeviceCredential,
   repeatCredential,
   verifyCredentialTag,
+  type AccessEnd,
   type DeviceKeys,
   type DeviceState,
 } from '../../src/devices/device-credential.ts';
@@ -234,6 +236,43 @@ describe('who may use a device', () => {
     expect(deviceUsableFor(again, { ...device, confirmedAt: changedAt })).toBe(false);
     expect(stopReasonOf(again, { ...device, confirmedAt: changedAt, revokedReason: null })).toBe('password_changed');
     expect(stopReasonOf(changed, { ...device, confirmedAt: changedAt, revokedReason: null })).toBe('sign_in_again');
+  });
+
+  describe('why it is no longer signed in, for the Owner’s list', () => {
+    const at = (secondsAgo: number) => new Date(NOW - secondsAgo * 1000);
+    const listed = { ...device, createdAt: at(100), confirmedAt: null, revokedAt: null, revokedReason: null, unusedSince: null };
+    const ended = (reason: AccessEnd['reason'], secondsAgo: number): AccessEnd => ({ reason, at: at(secondsAgo) });
+    // As the account is now, after everything below happened.
+    const now = { userId: 'user_owner', ...owner, status: 'disabled' as const, credentialsChangedAt: at(10), sessionsRevokedAt: at(5) };
+
+    it('says what ended the sign-in first, whatever happened to the person later and in whatever order it is given', () => {
+      const all = [ended('deactivated', 5), ended('password_changed', 40), ended('authenticator_replaced', 10), ended('signed_out_everywhere', 200)];
+      expect(endOf(now, listed, all)).toEqual({ reason: 'password_changed', at: at(40) });
+      expect(endOf(now, listed, [...all].reverse())).toEqual({ reason: 'password_changed', at: at(40) });
+      // One added after that is told what ended it.
+      expect(endOf(now, { ...listed, createdAt: at(30) }, all)).toEqual({ reason: 'authenticator_replaced', at: at(10) });
+      // So is the device a person changed their own password on, which stayed signed in then.
+      expect(endOf(now, { ...listed, confirmedAt: at(40) }, all)).toEqual({ reason: 'authenticator_replaced', at: at(10) });
+    });
+
+    it('keeps what happened to the device itself when that came first, and not when it came later', () => {
+      const signedOut = { ...listed, revokedAt: at(50), revokedReason: 'signed_out' };
+      expect(endOf(now, signedOut, [ended('password_changed', 40)])).toEqual({ reason: 'signed_out', at: at(50) });
+      expect(endOf(now, { ...signedOut, revokedAt: at(20) }, [ended('password_changed', 40)])).toEqual({ reason: 'password_changed', at: at(40) });
+      const unused = { ...listed, unusedSince: at(50) };
+      expect(endOf(now, unused, [ended('deactivated', 5)])).toEqual({ reason: 'unused', at: at(50) });
+      expect(endOf(now, unused, [ended('deactivated', 60)])).toEqual({ reason: 'deactivated', at: at(60) });
+    });
+
+    it('never hides a copied sign-in behind something else', () => {
+      const copied = { ...listed, revokedAt: at(20), revokedReason: 'credential_reuse' };
+      expect(endOf(now, copied, [ended('password_changed', 40)])).toEqual({ reason: 'copied', at: at(20) });
+    });
+
+    it('falls back on the account as it is when the history says nothing', () => {
+      expect(endOf(now, listed, [])).toEqual({ reason: 'deactivated', at: at(5) });
+      expect(endOf({ ...now, status: 'active' }, { ...listed, createdAt: at(1) }, [ended('password_changed', 40)])).toEqual({ reason: 'sign_in_again', at: null });
+    });
   });
 
   it('refuses a device registered before the authenticator was replaced, the password changed, or every session was ended', () => {

@@ -186,7 +186,7 @@ const MUTANTS: Mutant[] = [
     name: 'devices that stopped working still count',
     kind: 'db',
     file: REGISTRY,
-    find: ".filter((row) => viewOf(row, found!, staffAllowed).status === 'active').length",
+    find: ".filter((row) => statusOf(row, found!, staffAllowed) === 'active').length",
     replace: '.length',
     tests: DATABASE_TESTS,
   },

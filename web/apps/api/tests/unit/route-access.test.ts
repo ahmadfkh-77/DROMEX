@@ -178,6 +178,7 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/owner/people/:userId/password', 'owner'],
       ['POST /api/owner/people/:userId/permissions', 'owner'],
       ['POST /api/owner/people/:userId/reactivate', 'owner'],
+      ['POST /api/owner/people/:userId/sign-out', 'owner'],
       ['POST /api/owner/recovery/lost/cancel', 'owner'],
       ['POST /api/password-reset/complete', 'password-reset'],
       ['POST /api/password-reset/inspect', 'password-reset'],

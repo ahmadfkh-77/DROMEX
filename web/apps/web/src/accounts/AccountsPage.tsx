@@ -23,6 +23,7 @@ import {
   checkDraft,
   difference,
   historyText,
+  onePerDevice,
   statusOf,
   summarize,
   type Area,
@@ -213,6 +214,28 @@ export function AccountsPage() {
     });
   }
 
+  function signOutEverywhere(person: Person) {
+    setChange({
+      title: `Sign out ${person.name} everywhere?`,
+      button: 'Sign out everywhere',
+      danger: true,
+      what: (
+        <>
+          <p>Every phone and laptop of this person is signed out at once and cannot send anything.</p>
+          <p>
+            Their password and authenticator stay the same, so they can sign in again. If somebody else may know the password, make a new password instead.
+          </p>
+        </>
+      ),
+      send: () => postJson(`${personApi(person.userId)}/sign-out`, {}),
+      done: (data) => {
+        if (personFrom(data) === null) return false;
+        open(person.userId, `${person.name} was signed out everywhere.`);
+        return true;
+      },
+    });
+  }
+
   function newPassword(person: Person) {
     setChange({
       title: `Make a new password for ${person.name}?`,
@@ -330,6 +353,7 @@ export function AccountsPage() {
           setFlash('');
           setStep({ kind: 'ticks', editing: { person, ticks: new Set(person.permissions), all: person.allProjects } });
         }}
+        signOutEverywhere={signOutEverywhere}
         newPassword={newPassword}
         resetAuthenticator={resetAuthenticator}
         remove={(person, device) => setChange(removeDevice(device, (message) => open(person.userId, message)))}
@@ -508,7 +532,7 @@ function AddPerson({
       <Head eyebrow="Accounts" title="Add person" />
       <div className="panel stack">
         {field('name', 'Full name', 'Any language.', { dir: 'auto' })}
-        {field('signInName', 'Sign-in name', 'Short and simple, such as ahmad. The person types this in the app. It is not an email, and it cannot be changed later.', {
+        {field('signInName', 'Sign-in name', 'Short and simple, such as a first name in small English letters. The person types this in the app. It is not an email, and it cannot be changed later.', {
           autoCapitalize: 'none',
           spellCheck: false,
         })}
@@ -572,6 +596,7 @@ function PersonPage({
   userId,
   open,
   change,
+  signOutEverywhere,
   newPassword,
   resetAuthenticator,
   remove,
@@ -581,6 +606,7 @@ function PersonPage({
   userId: string;
   open: (userId: string | null) => void;
   change: (person: Person) => void;
+  signOutEverywhere: (person: Person) => void;
   newPassword: (person: Person) => void;
   resetAuthenticator: (person: Person) => void;
   remove: (person: Person, device: Device) => void;
@@ -713,8 +739,8 @@ function PersonPage({
             <p className="help">None. A device appears here when this person signs in on it. Up to 3 at a time.</p>
           ) : (
             <ul className="people">
-              {theirs.map((device) => (
-                <DeviceRow key={device.id} device={device} remove={(chosen) => remove(person, chosen)} />
+              {onePerDevice(theirs).map((row) => (
+                <DeviceRow key={row.device.id} {...row} remove={(chosen) => remove(person, chosen)} />
               ))}
             </ul>
           ))}
@@ -761,6 +787,11 @@ function PersonPage({
             </button>
           ) : (
             <>
+              {person.state === 'active' && (
+                <button type="button" className="button button-quiet" onClick={() => signOutEverywhere(person)}>
+                  Sign out everywhere
+                </button>
+              )}
               <button type="button" className={`button ${status === 'expired' ? 'button-primary' : 'button-quiet'}`} onClick={() => newPassword(person)}>
                 Make a new password
               </button>

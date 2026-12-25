@@ -60,6 +60,7 @@ function peopleService(result: PersonResult = { ok: true, person: PERSON, passwo
     deactivate: vi.fn(async (_actor, _id, _reason, _address, confirm) => act(confirm)),
     reactivate: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
     setPermissions: vi.fn(async (_actor, _id, _input, _address, confirm) => act(confirm)),
+    signOutEverywhere: vi.fn(async (_actor, _id, _address, confirm) => act(confirm)),
   } satisfies PeopleService;
 }
 
@@ -127,13 +128,15 @@ function post(app: FastifyInstance, url: string, payload: unknown, headers: Reco
 
 const get = (app: FastifyInstance, url: string) => app.inject({ method: 'GET', url, headers: { cookie: COOKIE } });
 
-const CHANGES: Array<[string, string, object, 'create' | 'setPassword' | 'resetAuthenticator' | 'deactivate' | 'reactivate' | 'setPermissions']> = [
+const METHODS = ['create', 'setPassword', 'resetAuthenticator', 'deactivate', 'reactivate', 'setPermissions', 'signOutEverywhere'] as const;
+const CHANGES: Array<[string, string, object, (typeof METHODS)[number]]> = [
   ['create', PEOPLE, { name: 'Synthetic Person', signInName: 'person' }, 'create'],
   ['new password', `${PEOPLE}/user_person/password`, {}, 'setPassword'],
   ['reset the authenticator', `${PEOPLE}/user_person/authenticator`, { reason: 'Lost the phone' }, 'resetAuthenticator'],
   ['deactivate', `${PEOPLE}/user_person/deactivate`, { reason: 'Left the company' }, 'deactivate'],
   ['reactivate', `${PEOPLE}/user_person/reactivate`, { reason: 'Came back' }, 'reactivate'],
   ['save permissions', `${PEOPLE}/user_person/permissions`, { version: 0, permissions: ['fuel.view'], allProjects: true, reason: 'Fuel only' }, 'setPermissions'],
+  ['sign out everywhere', `${PEOPLE}/user_person/sign-out`, {}, 'signOutEverywhere'],
 ];
 
 afterEach(async () => {
@@ -193,6 +196,7 @@ describe('the Owner’s people routes', () => {
     ['new password for somebody named in the body', `${PEOPLE}/user_person/password`, { userId: 'user_other' }],
     ['authenticator reset without a reason', `${PEOPLE}/user_person/authenticator`, {}],
     ['authenticator reset with a key to use', `${PEOPLE}/user_person/authenticator`, { reason: 'Why', secret: 'SYNTHETIC' }],
+    ['sign out with another key', `${PEOPLE}/user_person/sign-out`, { deviceId: '41' }],
     ['deactivate without a reason', `${PEOPLE}/user_person/deactivate`, {}],
     ['reactivate without a reason', `${PEOPLE}/user_person/reactivate`, { password: TYPED }],
     ['permissions without a version', `${PEOPLE}/user_person/permissions`, { permissions: [], allProjects: false, reason: 'Why' }],
@@ -204,7 +208,7 @@ describe('the Owner’s people routes', () => {
     const response = await post(app, url, body);
     expect([response.statusCode, response.json()]).toEqual([400, { error: 'invalid_request' }]);
     expect(confirmation.consume).not.toHaveBeenCalled();
-    for (const method of ['create', 'setPassword', 'resetAuthenticator', 'deactivate', 'reactivate', 'setPermissions'] as const) expect(people[method]).not.toHaveBeenCalled();
+    for (const method of METHODS) expect(people[method]).not.toHaveBeenCalled();
   });
 
   it('passes a typed password on, and asks the server to make one when there is none', async () => {

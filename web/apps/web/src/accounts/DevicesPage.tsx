@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { DEVICES_API, getJson, isDevice, postJson, type Device } from './api.ts';
 import type { Change } from './Confirm.tsx';
+import { onePerDevice } from './logic.ts';
 import { DeviceRow, Head, LoadFailed } from './parts.tsx';
 import { OwnerFrame, useOwnerSession } from './OwnerFrame.tsx';
 
@@ -86,8 +87,9 @@ export function DevicesPage() {
 function DeviceList({ remove }: { remove: (device: Device) => void }) {
   const devices = useDevices();
   const list = devices.value;
-  const on = Array.isArray(list) ? list.filter((device) => device.status === 'active') : [];
-  const off = Array.isArray(list) ? list.filter((device) => device.status !== 'active') : [];
+  const rows = Array.isArray(list) ? onePerDevice(list) : [];
+  const on = rows.filter((row) => row.device.status === 'active');
+  const off = rows.filter((row) => row.device.status !== 'active');
 
   return (
     <div className="stack">
@@ -107,8 +109,8 @@ function DeviceList({ remove }: { remove: (device: Device) => void }) {
             <p>No device is signed in.</p>
           ) : (
             <ul className="people" aria-label="Signed in">
-              {on.map((device) => (
-                <DeviceRow key={device.id} device={device} named remove={remove} />
+              {on.map((row) => (
+                <DeviceRow key={row.device.id} {...row} named remove={remove} />
               ))}
             </ul>
           )}
@@ -116,11 +118,14 @@ function DeviceList({ remove }: { remove: (device: Device) => void }) {
             <>
               <h2>No longer signed in</h2>
               <ul className="people" aria-label="No longer signed in">
-                {off.map((device) => (
-                  <DeviceRow key={device.id} device={device} named />
+                {off.map((row) => (
+                  <DeviceRow key={row.device.id} {...row} named />
                 ))}
               </ul>
             </>
+          )}
+          {rows.length < list.length && (
+            <p className="help">The same device is known by its name and its person. Two phones with the same name that are both signed in stay two lines.</p>
           )}
         </>
       )}

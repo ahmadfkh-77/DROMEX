@@ -122,6 +122,22 @@ const MUTANTS: Mutant[] = [
     tests: DATABASE_TESTS,
   },
   {
+    name: 'signing out everywhere is only written down',
+    kind: 'db',
+    file: PEOPLE,
+    find: "          await endPersonAccess(client, userId);\n          await client.query(`INSERT INTO dromex_person_sign_out",
+    replace: "          await client.query(`INSERT INTO dromex_person_sign_out",
+    tests: DATABASE_TESTS,
+  },
+  {
+    name: 'somebody deactivated is signed out as if they were not',
+    kind: 'db',
+    file: PEOPLE,
+    find: "        if (person.status === 'disabled') throw new Refusal('person_deactivated');\n        await requireConfirmed(confirm, userId);\n\n        began(userId);\n        await transaction(client, async () => {\n          await endPersonAccess(client, userId);\n          await client",
+    replace: "        await requireConfirmed(confirm, userId);\n\n        began(userId);\n        await transaction(client, async () => {\n          await endPersonAccess(client, userId);\n          await client",
+    tests: DATABASE_TESTS,
+  },
+  {
     name: 'a reactivated person is active before connecting an authenticator again',
     kind: 'db',
     file: PEOPLE,

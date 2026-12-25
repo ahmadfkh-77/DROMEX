@@ -27,7 +27,7 @@ test('lists every device with its person, and the ones that stopped with the rea
 
   const on = page.getByRole('list', { name: 'Signed in', exact: true });
   await expect(on.getByRole('listitem')).toHaveCount(2);
-  await expect(on.getByRole('listitem').first()).toContainText('Synthetic Ahmad · Android · added 23 Dec 2026');
+  await expect(on.getByRole('listitem').first()).toContainText('Synthetic Clerk · Android · added 23 Dec 2026');
   await expect(on.getByRole('listitem').first()).toContainText(/Last connected: 24 Dec 2026, \d\d:40/);
   await expect(on.getByRole('listitem').last()).toContainText('You (Owner) · Windows');
 
@@ -38,6 +38,40 @@ test('lists every device with its person, and the ones that stopped with the rea
   await expect(off.getByRole('listitem').first()).toContainText(ARABIC_NAME);
   await expect(off.getByRole('listitem').nth(1)).toContainText('New password on 24 Dec 2026');
   await expect(off.getByRole('button')).toHaveCount(0);
+  expect(await noSidewaysScroll(page)).toBe(true);
+});
+
+test('lists a phone once: its earlier sign-ins are folded, and one that was copied is named on the closed line', async ({ page }) => {
+  const again = (id: string, reason: string, at: string, createdAt: string) => ended(reason, at, { id, createdAt });
+  await stub(page, {
+    'GET /api/owner/devices': {
+      body: {
+        devices: [
+          device(),
+          again('6', 'signed_out_everywhere', '2026-12-23T07:00:00.000Z', '2026-12-22T09:00:00.000Z'),
+          again('5', 'copied', '2026-12-22T07:00:00.000Z', '2026-12-21T09:00:00.000Z'),
+          ended('permissions_changed', '2026-12-20T09:00:00.000Z', { id: '4', name: 'Office laptop', platform: 'windows' }),
+          ended('password_changed', '2026-12-19T09:00:00.000Z', { id: '3', name: 'Office laptop', platform: 'windows', createdAt: '2026-12-18T09:00:00.000Z' }),
+        ],
+      },
+    },
+  });
+  await page.goto('/owner/devices');
+  const on = page.getByRole('list', { name: 'Signed in', exact: true });
+  const phone = on.getByRole('listitem').filter({ hasText: 'Samsung A34' });
+  await expect(phone).toHaveCount(1);
+  await expect(phone.getByText('An old copy of its sign-in was used')).toBeHidden();
+  await phone.getByText('Earlier sign-ins (2) · 1 stopped for safety').click();
+  await expect(phone.getByText('Added 22 Dec 2026 · Signed out everywhere on 23 Dec 2026')).toBeVisible();
+  await expect(phone.getByText('Added 21 Dec 2026 · Stopped on 22 Dec 2026. An old copy of its sign-in was used, so someone may have copied it.')).toBeVisible();
+  // Only the sign-in that still works can be removed.
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(1);
+
+  const laptop = page.getByRole('list', { name: 'No longer signed in' }).getByRole('listitem').filter({ hasText: 'Office laptop' });
+  await expect(laptop).toHaveCount(1);
+  await expect(laptop).toContainText('Permissions taken away on 20 Dec 2026');
+  await expect(laptop.getByText('Earlier sign-ins (1)', { exact: true })).toBeVisible();
+  await expect(page.getByText('The same device is known by its name and its person.')).toBeVisible();
   expect(await noSidewaysScroll(page)).toBe(true);
 });
 

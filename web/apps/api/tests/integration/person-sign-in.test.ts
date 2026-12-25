@@ -636,13 +636,53 @@ describe('the Owner’s list of devices', () => {
     justNow(stopped!.ended!.at);
     expect((await signIn(person, first.totp, NEXT, { name: 'Again' })).statusCode).toBe(201);
     done(await people().resetAuthenticator(actor(), person.userId, { reason: REASON, password: null }, null, yes));
-    // What the Owner did to a device itself stays its reason; the rest carry the newest one.
-    expect(await ends(person)).toEqual(['authenticator_replaced', 'signed_out', 'authenticator_replaced']);
+    // Each keeps the first thing that ended it (DEC-722).
+    expect(await ends(person)).toEqual(['authenticator_replaced', 'signed_out', 'password_changed']);
 
     done(await people().deactivate(actor(), person.userId, REASON, null, yes));
     const all = await listed(person);
-    expect(all.map((device) => device.ended?.reason)).toEqual(['deactivated', 'signed_out', 'deactivated']);
+    expect(all.map((device) => device.ended?.reason)).toEqual(['authenticator_replaced', 'signed_out', 'password_changed']);
     for (const device of all) justNow(device.ended!.at);
+    expect(all[2]!.ended).toEqual(stopped!.ended);
+  });
+
+  it('says when something was taken away, when the Owner signed the person out, when they were deactivated, and which password it was', async () => {
+    const person = await make();
+    const { totp } = await firstSignIn(person);
+    const again = async (name: string, password = FIRST) => expect((await signIn(person, totp, password, { name })).statusCode).toBe(201);
+    const save = async (permissions: string[], allProjects: boolean) => {
+      const { version } = await seen(person);
+      done(await people().setPermissions(actor(), person.userId, { version, permissions, allProjects, reason: REASON }, null, yes));
+    };
+
+    // Giving something leaves the device signed in; taking it away, or the projects, does not.
+    await save(['fuel.view', 'walls.view'], true);
+    expect(await ends(person)).toEqual([null]);
+    await save(['fuel.view'], true);
+    await again('Second');
+    await save(['fuel.view'], false);
+    expect(await ends(person)).toEqual(['permissions_changed', 'permissions_changed']);
+
+    await again('Third');
+    done(await people().signOutEverywhere(actor(), person.userId, null, yes));
+    // The password and the authenticator still work.
+    await again('Fourth');
+    expect(await ends(person)).toEqual([null, 'signed_out_everywhere', 'permissions_changed', 'permissions_changed']);
+
+    done(await people().deactivate(actor(), person.userId, REASON, null, yes));
+    done(await people().reactivate(actor(), person.userId, { reason: REASON, password: NEXT }, null, yes));
+    expect(await ends(person)).toEqual(['deactivated', 'signed_out_everywhere', 'permissions_changed', 'permissions_changed']);
+  });
+
+  it('keeps apart the device a person changed their password on and the ones that stopped then', async () => {
+    const person = await make();
+    const { totp } = await firstSignIn(person);
+    const second = await signIn(person, totp, FIRST, { name: 'Tablet' });
+    const changed = await send(app, 'password', { credential: second.json().credential, password: FIRST, newPassword: OWN, code: await totp.next() });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect(await ends(person)).toEqual([null, 'password_changed']);
+    done(await people().signOutEverywhere(actor(), person.userId, null, yes));
+    expect(await ends(person)).toEqual(['signed_out_everywhere', 'password_changed']);
   });
 
   it('names a removed, a copied, and an unused one, and one that only the switch stopped', async () => {
@@ -659,6 +699,8 @@ describe('the Owner’s list of devices', () => {
       const other = await make();
       const device = await firstSignIn(other);
       await pool.query(`UPDATE dromex_device SET revoked_at = clock_timestamp(), revoked_reason = $2 WHERE id = $1`, [device.id, stored]);
+      expect(await ends(other)).toEqual([shown]);
+      done(await people().deactivate(actor(), other.userId, REASON, null, yes));
       expect(await ends(other)).toEqual([shown]);
     }
   });

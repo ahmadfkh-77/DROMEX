@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import type { Device, PersonSummary } from './api.ts';
-import { endedText, statusOf, type PersonStatus } from './logic.ts';
+import { endedText, statusOf, type DeviceSignIns, type PersonStatus } from './logic.ts';
 
 /** A screen's heading. It takes focus when the screen appears, so a screen reader starts there. */
 export function Head({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
@@ -54,10 +54,14 @@ export function LoadFailed({ what = 'This', retry }: { what?: string; retry: () 
 
 const PLATFORM: Record<Device['platform'], string> = { android: 'Android', windows: 'Windows' };
 
-/** One device in a list. `named`: also whose it is. */
-export function DeviceRow({ device, named = false, remove }: { device: Device; named?: boolean; remove?: (device: Device) => void }) {
+const wasCopied = (device: Device) => device.ended?.reason === 'copied';
+
+/** One device in a list, with its earlier sign-ins folded. `named`: also whose it is. */
+export function DeviceRow({ device, earlier, named = false, remove }: DeviceSignIns & { named?: boolean; remove?: (device: Device) => void }) {
   const on = device.status === 'active';
-  const copied = device.ended?.reason === 'copied';
+  const copied = wasCopied(device);
+  // Said on the closed line, so a warning is never hidden.
+  const stopped = earlier.filter(wasCopied).length;
   return (
     <li className="person">
       <span className="person-main">
@@ -91,6 +95,20 @@ export function DeviceRow({ device, named = false, remove }: { device: Device; n
         </span>
       ) : (
         <span className={`badge ${copied ? 'badge-deactivated' : 'badge-ended'}`}>{copied ? 'Stopped for safety' : device.ended?.reason === 'removed' ? 'Removed' : 'Signed out'}</span>
+      )}
+      {earlier.length > 0 && (
+        <details className="earlier">
+          <summary>
+            Earlier sign-ins ({earlier.length}){stopped > 0 && ` · ${stopped} stopped for safety`}
+          </summary>
+          <ul className="plain">
+            {earlier.map((before) => (
+              <li key={before.id}>
+                Added <When iso={before.createdAt} /> · {endedText(before)}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </li>
   );

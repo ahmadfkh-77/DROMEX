@@ -231,6 +231,13 @@ export const ACCOUNT_STYLES = `
   .person-main { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
   .person b { display: block; }
   .person b[dir='auto'] { text-align: left; }
+  .earlier { flex: 1 1 100%; min-width: 0; border-top: 1px solid var(--line); margin-top: 0.25rem; }
+  .earlier summary { min-height: 2.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-weight: 750; font-size: 0.9rem; color: var(--navy); cursor: pointer; }
+  .earlier summary::-webkit-details-marker { display: none; }
+  .earlier summary::after { content: '+'; font-size: 1.25rem; }
+  .earlier[open] summary::after { content: '\\2212'; }
+  .earlier summary:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 8px; }
+  .earlier ul { padding-bottom: 0.4rem; font-size: 0.875rem; color: var(--muted); }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   legend { font-weight: 850; padding: 0; margin-bottom: 0.25rem; }
   .choice { display: flex; gap: 0.55rem; align-items: center; min-height: 2.75rem; }

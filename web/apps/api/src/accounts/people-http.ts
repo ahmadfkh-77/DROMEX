@@ -160,6 +160,11 @@ export function registerPeopleRoutes(app: FastifyInstance, { people, confirmatio
     return send(reply, await people.setPassword(actor, request.params.userId, password, address, confirm));
   });
 
+  route('POST', `${OWNER_PEOPLE_PATH}/:userId/sign-out`, async (request, reply, { actor, address, confirm }) => {
+    if (read(request.body, []) === null) return reply.code(400).send(INVALID_REQUEST);
+    return send(reply, await people.signOutEverywhere(actor, request.params.userId, address, confirm));
+  });
+
   route('POST', `${OWNER_PEOPLE_PATH}/:userId/authenticator`, async (request, reply, { actor, address, confirm }) => {
     const body = read(request.body, ['reason'], ['password']);
     const password = body === null ? undefined : passwordOf(body);

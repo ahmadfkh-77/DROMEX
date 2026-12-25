@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -805,6 +805,38 @@ describe('DROMEX migration mechanism', () => {
     });
   });
 
+  it('applies 0021 over 0020, and a second time, changing nothing that is there', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0020'));
+    for (const id of ['kept_owner', 'kept_person']) await seedUser(pool, id);
+    await pool.query(`INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) VALUES ('kept', 'kept_person', 'kept_owner', CURRENT_TIMESTAMP)`);
+    await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('person_own_password_changed', 'success', 'kept_person')`);
+    const snapshot = async () => ({
+      people: (await pool.query(`SELECT * FROM dromex_person`)).rows,
+      audit: (await pool.query(`SELECT * FROM dromex_audit_event ORDER BY id`)).rows,
+    });
+    const before = await snapshot();
+
+    expect((await applyMigrations(pool, migrations)).applied).toEqual(['0021']);
+    await pool.query(migrations.find((migration) => migration.id === '0021')!.sql);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('records a sign-out everywhere by somebody else, and never changes or deletes it (0021, DEC-722)', async () => {
+    await applyMigrations(pool, await loadDromexMigrations());
+    for (const id of ['the_owner', 'the_person']) await seedUser(pool, id);
+    await pool.query(`INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) VALUES ('person', 'the_person', 'the_owner', CURRENT_TIMESTAMP)`);
+    const add = (person: string, by: string) => pool.query(`INSERT INTO dromex_person_sign_out (user_id, changed_by_user_id) VALUES ($1, $2)`, [person, by]);
+    await add('the_person', 'the_owner');
+    await expect(add('the_person', 'the_person')).rejects.toThrow(/dromex_person_sign_out_not_self/);
+    // Only somebody the Owner created: never the Owner.
+    await expect(add('the_owner', 'the_person')).rejects.toThrow(/foreign key/);
+    for (const sql of [`UPDATE dromex_person_sign_out SET changed_at = changed_at`, `DELETE FROM dromex_person_sign_out`, `TRUNCATE dromex_person_sign_out`]) {
+      await expect(pool.query(sql)).rejects.toThrow(/never changed or deleted/);
+    }
+    await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('person_signed_out_everywhere', 'success', 'the_person')`);
+  });
+
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {
     const migrations = await loadDromexMigrations();
     await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0011'));
@@ -1395,6 +1427,8 @@ describe('DROMEX migration mechanism', () => {
       // Migration 0016 (DEC-707).
       'dromex_person_permission_change',
       'dromex_person_permission_set',
+      // Migration 0021 (DEC-722).
+      'dromex_person_sign_out',
       'dromex_photo_note',
       'dromex_principal',
       'dromex_rate_limit',

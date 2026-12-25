@@ -152,9 +152,42 @@ export function endedText(device: Pick<Device, 'ended'>): string {
       return `Authenticator reset${on}`;
     case 'deactivated':
       return `Deactivated${on}`;
+    case 'permissions_changed':
+      return `Permissions taken away${on}`;
+    case 'signed_out_everywhere':
+      return `Signed out everywhere${on}`;
     default:
       return `Must sign in again${at === null ? '' : `, since ${DATE.format(at)}`}`;
   }
+}
+
+export interface DeviceSignIns {
+  device: Device;
+  /** Older sign-ins of the same device, newest first. */
+  earlier: Device[];
+}
+
+/**
+ * One row for each device, from a list that is newest first. Every sign-in is
+ * its own record on the server, and the same device is known only by its
+ * person, kind and name. So one that still works always keeps its own row,
+ * and only what came before it is folded under it.
+ */
+export function onePerDevice(devices: readonly Device[]): DeviceSignIns[] {
+  const rows: DeviceSignIns[] = [];
+  const latest = new Map<string, DeviceSignIns>();
+  for (const device of devices) {
+    const key = JSON.stringify([device.person.id, device.platform, device.name]);
+    const same = latest.get(key);
+    if (same !== undefined && device.status !== 'active') {
+      same.earlier.push(device);
+      continue;
+    }
+    const row = { device, earlier: [] };
+    rows.push(row);
+    if (same?.device.status !== 'active') latest.set(key, row);
+  }
+  return rows;
 }
 
 const HISTORY: Record<HistoryEntry['kind'], (device: string) => string> = {
@@ -165,6 +198,7 @@ const HISTORY: Record<HistoryEntry['kind'], (device: string) => string> = {
   authenticator_connected: (device) => `Authenticator connected again on ${device}`,
   device_added: (device) => `Signed in on a new device: ${device}`,
   own_password: () => 'Changed their own password',
+  signed_out_everywhere: () => 'Signed out everywhere',
   deactivated: () => 'Deactivated',
   reactivated: () => 'Reactivated',
   permissions_changed: () => 'Permissions changed',

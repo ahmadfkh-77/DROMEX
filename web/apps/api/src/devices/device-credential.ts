@@ -235,21 +235,43 @@ export type DeviceStopReason =
   | 'sign_in_again';
 
 /** Why a device is no longer signed in, as the Owner is told. */
-export type DeviceEndReason = DeviceStopReason | 'copied' | 'signed_out';
+export type DeviceEndReason = DeviceStopReason | 'copied' | 'signed_out' | 'permissions_changed' | 'signed_out_everywhere';
+
+/** Something in a person's history that signed every device of theirs out. */
+export interface AccessEnd {
+  reason: Extract<DeviceEndReason, 'password_changed' | 'authenticator_replaced' | 'deactivated' | 'permissions_changed' | 'signed_out_everywhere'>;
+  at: Date;
+}
 
 /**
- * Why and when a device stopped working, for the Owner's list. What was done
- * to the device itself comes first; `at` is `null` when no moment is recorded,
- * as while staff sign-in is switched off.
+ * Why and when a device stopped working, for the Owner's list: the first thing
+ * that ended its sign-in, which nothing that happens later changes. Only a
+ * copied credential is told whatever came before it, because it is a warning.
+ * `ends` is the history of its person, in any order. Without anything there the
+ * account as it is now has to do, and `at` is `null` when no moment is
+ * recorded, as while staff sign-in is switched off.
  */
 export function endOf(
   principal: Principal,
-  device: SignedInDevice & { revokedAt: Date | null; revokedReason: string | null },
+  device: SignedInDevice & { revokedAt: Date | null; revokedReason: string | null; unusedSince: Date | null },
+  ends: readonly AccessEnd[],
 ): { reason: DeviceEndReason; at: Date | null } {
+  let own: { reason: DeviceEndReason; at: Date } | null = null;
   if (device.revokedAt !== null) {
     const reasons: Record<string, DeviceEndReason> = { owner_revoked: 'removed', credential_reuse: 'copied', expired: 'unused', signed_out: 'signed_out' };
-    return { reason: reasons[device.revokedReason ?? ''] ?? 'sign_in_again', at: device.revokedAt };
+    own = { reason: reasons[device.revokedReason ?? ''] ?? 'sign_in_again', at: device.revokedAt };
+  } else if (device.unusedSince !== null) {
+    own = { reason: 'unused', at: device.unusedSince };
   }
+  if (own?.reason === 'copied') return own;
+
+  const since = signedInAt(device);
+  let first = own;
+  for (const { reason, at } of ends) {
+    if (at.getTime() > since && (first === null || at.getTime() < first.at.getTime())) first = { reason, at };
+  }
+  if (first !== null) return first;
+
   const reason = stopReasonOf(principal, device);
   const at = {
     password_changed: principal.credentialsChangedAt,

@@ -15,6 +15,7 @@ import {
   repeatCredential,
   stopReasonOf,
   verifyCredentialTag,
+  type AccessEnd,
   type DeviceEndReason,
   type DeviceKeys,
   type DeviceState,
@@ -172,6 +173,46 @@ const DEVICE_COLUMNS = `id::text AS id, user_id, platform, name, credential_gene
                         revoked_reason, clock_timestamp() AS db_now`;
 const DATABASE_ID = /^[1-9][0-9]{0,17}$/;
 
+/**
+ * Everything that ever signed all devices of somebody out, from the histories
+ * that keep it: a new password, a new authenticator, a deactivation, something
+ * taken away, and "Sign out everywhere". Of one account, or of all with `null`.
+ * A reset authenticator also sets a password: that is the same moment, not a second one.
+ */
+const ACCESS_ENDS = `
+  SELECT user_id, reason, at FROM (
+    SELECT user_id, 'password_changed' AS reason, changed_at AS at
+      FROM dromex_person_password_change WHERE kind IN ('reset', 'reactivated', 'own')
+    UNION ALL
+    SELECT user_id, 'authenticator_replaced', changed_at FROM dromex_person_authenticator_reset
+    UNION ALL
+    SELECT user_id, 'deactivated', changed_at FROM dromex_account_status_change WHERE action = 'disabled'
+    UNION ALL
+    SELECT user_id, 'permissions_changed', changed_at FROM dromex_person_permission_change
+     WHERE NOT permissions_before <@ permissions_after OR (all_projects_before AND NOT all_projects_after)
+    UNION ALL
+    SELECT user_id, 'signed_out_everywhere', changed_at FROM dromex_person_sign_out
+    UNION ALL
+    SELECT user_id, 'authenticator_replaced', ended_at FROM dromex_owner_recovery WHERE step = 'completed'
+    UNION ALL
+    SELECT user_id, 'authenticator_replaced', ended_at FROM dromex_terminal_recovery
+     WHERE state = 'completed' AND path IN ('replacement', 'reset')
+    UNION ALL
+    SELECT user_id, 'password_changed', applied_at FROM dromex_lost_recovery WHERE state = 'applied'
+  ) ends
+   WHERE $1::text IS NULL OR user_id = $1`;
+
+interface AccessEndRow extends AccessEnd {
+  user_id: string;
+}
+
+async function accessEndsOf(db: Pool | PoolClient, userId: string | null): Promise<Map<string, AccessEnd[]>> {
+  const { rows } = await db.query<AccessEndRow>(ACCESS_ENDS, [userId]);
+  const people = new Map<string, AccessEnd[]>();
+  for (const { user_id, reason, at } of rows) people.set(user_id, [...(people.get(user_id) ?? []), { reason, at }]);
+  return people;
+}
+
 function principalOf(row: PrincipalRow | undefined) {
   if (row === undefined) return null;
   return {
@@ -214,15 +255,21 @@ function stateOf(row: DeviceRow): DeviceState {
   };
 }
 
-function viewOf(row: DeviceRow, principal: DevicePrincipal, staffAllowed: boolean): DeviceView {
-  const expiresAt = new Date(row.last_used_at.getTime() + DEVICE_IDLE_EXPIRY_MS);
-  let status: DeviceStatus = 'active';
-  if (row.revoked_at !== null) status = 'revoked';
-  else if (row.db_now.getTime() > expiresAt.getTime()) status = 'expired';
-  else if (!deviceUsableFor(principal, stateOf(row), staffAllowed)) status = 'invalidated';
-  let ended: ReturnType<typeof endOf> | null = null;
-  if (status === 'expired') ended = { reason: 'unused', at: expiresAt };
-  else if (status !== 'active') ended = endOf(principal, { ...stateOf(row), revokedReason: row.revoked_reason });
+const expiryOf = (row: DeviceRow) => new Date(row.last_used_at.getTime() + DEVICE_IDLE_EXPIRY_MS);
+
+function statusOf(row: DeviceRow, principal: DevicePrincipal, staffAllowed: boolean): DeviceStatus {
+  if (row.revoked_at !== null) return 'revoked';
+  if (row.db_now.getTime() > expiryOf(row).getTime()) return 'expired';
+  return deviceUsableFor(principal, stateOf(row), staffAllowed) ? 'active' : 'invalidated';
+}
+
+function viewOf(row: DeviceRow, principal: DevicePrincipal, staffAllowed: boolean, ends: readonly AccessEnd[]): DeviceView {
+  const expiresAt = expiryOf(row);
+  const status = statusOf(row, principal, staffAllowed);
+  const ended =
+    status === 'active'
+      ? null
+      : endOf(principal, { ...stateOf(row), revokedReason: row.revoked_reason, unusedSince: status === 'expired' ? expiresAt : null }, ends);
   return {
     id: row.id,
     platform: row.platform,
@@ -351,7 +398,7 @@ export function createDeviceRegistry({ pool, audit, keys, staffAllowed }: Device
           userId,
         ]);
         // Judged as the person was before: until now, somebody waiting had none that worked.
-        const working = held.filter((row) => viewOf(row, found!, staffAllowed).status === 'active').length;
+        const working = held.filter((row) => statusOf(row, found!, staffAllowed) === 'active').length;
         if (working >= (principal.isOwner ? MAX_ACTIVE_DEVICES.owner : MAX_ACTIVE_DEVICES.staff)) return refuse('device_limit');
 
         if (waiting) {
@@ -385,12 +432,13 @@ export function createDeviceRegistry({ pool, audit, keys, staffAllowed }: Device
       const { rows: principals } = await pool.query<PrincipalRow>(PRINCIPAL, []);
       const people = new Map(principals.map((row) => [row.user_id, principalOf(row)!]));
       const { rows } = await pool.query<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM dromex_device ORDER BY created_at DESC, id DESC`, []);
+      const ends = await accessEndsOf(pool, null);
       return {
         ok: true,
         devices: rows.flatMap((row) => {
           // A person added between the two reads: their device shows the next time.
           const person = people.get(row.user_id);
-          return person === undefined ? [] : [viewOf(row, person, staffAllowed)];
+          return person === undefined ? [] : [viewOf(row, person, staffAllowed, ends.get(row.user_id) ?? [])];
         }),
       };
     },
@@ -407,7 +455,8 @@ export function createDeviceRegistry({ pool, audit, keys, staffAllowed }: Device
         if (row === undefined || person === null) throw new Outcome({ ok: false as const, error: 'not_found' as const });
         if (row.revoked_at !== null) throw new Outcome({ ok: false as const, error: 'not_active' as const });
         const updated = await revokeWithin(client, actor, row, 'owner_revoked', clientAddress);
-        return { ok: true as const, device: viewOf(updated, person, staffAllowed) };
+        const ends = await accessEndsOf(client, person.userId);
+        return { ok: true as const, device: viewOf(updated, person, staffAllowed, ends.get(person.userId) ?? []) };
       });
     },
 

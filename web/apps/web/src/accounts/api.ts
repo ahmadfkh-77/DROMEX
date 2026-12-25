@@ -67,6 +67,7 @@ export interface HistoryEntry {
     | 'authenticator_connected'
     | 'device_added'
     | 'own_password'
+    | 'signed_out_everywhere'
     | 'deactivated'
     | 'reactivated'
     | 'permissions_changed';

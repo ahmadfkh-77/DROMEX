@@ -307,6 +307,41 @@ describe('a new password', () => {
   });
 });
 
+describe('signing one person out everywhere', () => {
+  it('ends every session at once, keeps the password, the authenticator, and the ticks, and is in the history', async () => {
+    const { person } = await make();
+    const enrolled = await firstSignIn(person);
+    await storedSessionFor(pool, settings, enrolled);
+    const before = await principal(person.userId);
+
+    const { person: after, password } = done(await service().signOutEverywhere(actor(), person.userId, ADDRESS, yes));
+    expect(password).toBeNull();
+    expect(after.state).toBe('active');
+    expect(after.history[0]).toEqual({ kind: 'signed_out_everywhere', at: expect.any(String), byName: owner.name, reason: null, change: null, device: null });
+    expect(await count('"session"', '"userId" = $1', [person.userId])).toBe(0);
+    expect(await count('"twoFactor"', '"userId" = $1', [person.userId])).toBe(1);
+    expect(await passwordIs(person.userId, TYPED)).toBe(true);
+    const now = await principal(person.userId);
+    expect(now.sessions_revoked_at!.getTime()).toBeGreaterThan(before.sessions_revoked_at?.getTime() ?? 0);
+    expect([now.status, now.mfa_completed_at, now.credentials_changed_at]).toEqual(['active', before.mfa_completed_at, before.credentials_changed_at]);
+    expect((await newEvents()).at(-1)).toMatchObject({ event_type: 'person_signed_out_everywhere', outcome: 'success', target_user_id: person.userId });
+  });
+
+  it('refuses the Owner, somebody unknown, somebody deactivated, and a missing confirmation, changing nothing', async () => {
+    const { person } = await make();
+    const out = (userId: string, confirm = yes) => service().signOutEverywhere(actor(), userId, ADDRESS, confirm);
+    const ownerBefore = await principal(owner.id);
+    expect(await out(owner.id)).toEqual({ ok: false, error: 'owner_protected' });
+    expect(await principal(owner.id)).toEqual(ownerBefore);
+    expect(await out('user_unknown')).toEqual({ ok: false, error: 'not_found' });
+    expect(await out(person.userId, async () => false)).toEqual({ ok: false, error: 'confirmation_required' });
+    expect((await principal(person.userId)).sessions_revoked_at).toBeNull();
+    done(await service().deactivate(actor(), person.userId, REASON, ADDRESS, yes));
+    expect(await out(person.userId)).toEqual({ ok: false, error: 'person_deactivated' });
+    expect(await count('dromex_person_sign_out', 'user_id = $1', [person.userId])).toBe(0);
+  });
+});
+
 describe('deactivating and reactivating', () => {
   it('ends a working person’s access at once, keeps everything, and brings them back with a new password and no authenticator (DEC-584)', async () => {
     const { person } = await make();
@@ -479,6 +514,7 @@ describe('who may do this, and to whom', () => {
       expect(await people.detail(other, person.userId)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.create(other, { name: 'Somebody', signInName: freshName(), password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.setPassword(other, person.userId, null, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
+      expect(await people.signOutEverywhere(other, person.userId, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.resetAuthenticator(other, person.userId, { reason: REASON, password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.deactivate(other, person.userId, REASON, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
       expect(await people.reactivate(other, person.userId, { reason: REASON, password: null }, ADDRESS, confirm)).toEqual({ ok: false, error: 'forbidden' });
@@ -489,7 +525,7 @@ describe('who may do this, and to whom', () => {
     }
     expect(confirm).not.toHaveBeenCalled();
     const refused = (await events()).slice(started);
-    expect(refused).toHaveLength(16);
+    expect(refused).toHaveLength(18);
     for (const event of refused) expect(event).toMatchObject({ event_type: 'person_change_refused', outcome: 'failure', reason: 'forbidden' });
     expect(await passwordIs(person.userId, TYPED)).toBe(true);
   });

@@ -63,7 +63,7 @@ export function device(overrides: Record<string, unknown> = {}) {
     status: 'active',
     revokedReason: null,
     ended: null,
-    person: { id: 'p_ahmad', name: 'Synthetic Ahmad', isOwner: false },
+    person: { id: 'p_clerk', name: 'Synthetic Clerk', isOwner: false },
     ...overrides,
   };
 }

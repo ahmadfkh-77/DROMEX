@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Device, PersonSummary } from './api.ts';
-import { checkDraft, checkReason, difference, endedText, historyText, refusalMessage, statusOf, summarize, toggleTick, type Area } from './logic.ts';
+import { checkDraft, checkReason, difference, endedText, historyText, onePerDevice, refusalMessage, statusOf, summarize, toggleTick, type Area } from './logic.ts';
 
 const AREAS: Area[] = [
   {
@@ -43,8 +43,8 @@ test('the summary says when prices are hidden', () => {
 });
 
 test('a draft is cleaned and every wrong field is named', () => {
-  const good = checkDraft({ name: '  أحمد خليل ', signInName: ' Ahmad.K ', typeOwn: false, password: '' });
-  assert.deepEqual([good.draft.name, good.draft.signInName, good.errors], ['أحمد خليل', 'ahmad.k', {}]);
+  const good = checkDraft({ name: '  أحمد خليل ', signInName: ' Clerk.K ', typeOwn: false, password: '' });
+  assert.deepEqual([good.draft.name, good.draft.signInName, good.errors], ['أحمد خليل', 'clerk.k', {}]);
   const bad = checkDraft({ name: 'a', signInName: 'a..b', typeOwn: true, password: 'short' });
   assert.deepEqual(Object.keys(bad.errors), ['name', 'signInName', 'password']);
 });
@@ -81,14 +81,41 @@ test('a device that ended says why, and when if it is known', () => {
   assert.equal(text('password_changed'), 'New password on 24 Dec 2026');
   assert.equal(text('authenticator_replaced'), 'Authenticator reset on 24 Dec 2026');
   assert.equal(text('deactivated'), 'Deactivated on 24 Dec 2026');
+  assert.equal(text('signed_out_everywhere'), 'Signed out everywhere on 24 Dec 2026');
+  assert.equal(text('permissions_changed'), 'Permissions taken away on 24 Dec 2026');
   assert.equal(text('sign_in_again', null), 'Must sign in again');
   // A reason this page does not know yet is not guessed.
   assert.equal(text('something_new', null), 'Must sign in again');
 });
 
+test('each device is listed once, with its earlier sign-ins folded under the newest one', () => {
+  const device = (id: string, status: string, more: Partial<Device> = {}) =>
+    ({ id, status, platform: 'android', name: 'Site phone', person: { id: 'p1', name: 'Sample Clerk', isOwner: false }, ...more }) as Device;
+  const rows = (...devices: Device[]) => onePerDevice(devices).map((row) => [row.device.id, ...row.earlier.map((earlier) => earlier.id)].join(' < '));
+
+  // Newest first, as the server lists them.
+  assert.deepEqual(rows(device('3', 'active'), device('2', 'invalidated'), device('1', 'revoked')), ['3 < 2 < 1']);
+  assert.deepEqual(rows(device('2', 'invalidated'), device('1', 'revoked')), ['2 < 1']);
+  // Another person, another kind of device, or another name is another device.
+  assert.deepEqual(
+    rows(
+      device('4', 'active'),
+      device('3', 'revoked', { person: { id: 'p2', name: 'Sample Clerk', isOwner: false } }),
+      device('2', 'revoked', { platform: 'windows' }),
+      device('1', 'revoked', { name: 'Site phone 2' }),
+    ),
+    ['4', '3', '2', '1'],
+  );
+  // Two that are both signed in are never folded together, nor one that stopped after the signed-in one was added.
+  assert.deepEqual(rows(device('3', 'active'), device('2', 'active'), device('1', 'revoked')), ['3 < 1', '2']);
+  assert.deepEqual(rows(device('3', 'revoked'), device('2', 'active'), device('1', 'revoked')), ['3', '2 < 1']);
+  assert.deepEqual(rows(), []);
+});
+
 test('a history line names the device, and an unknown kind is not guessed', () => {
-  assert.equal(historyText({ kind: 'first_sign_in', device: 'Ahmad phone' }), 'First sign-in finished on Ahmad phone');
+  assert.equal(historyText({ kind: 'first_sign_in', device: 'Clerk phone' }), 'First sign-in finished on Clerk phone');
   assert.equal(historyText({ kind: 'created', device: null }), 'Account created');
+  assert.equal(historyText({ kind: 'signed_out_everywhere', device: null }), 'Signed out everywhere');
   assert.equal(historyText({ kind: 'something_new' as 'created', device: null }), 'Changed');
 });
 
