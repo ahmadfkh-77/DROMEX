@@ -105,7 +105,7 @@ test.describe('window A: sessions', () => {
     await expect(page.getByText('Admin', { exact: true })).toBeVisible();
     await expect(page.getByText('Owner', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Manage people' })).toHaveCount(0);
-    // Positive control for the probe used after the account is disabled.
+    // Positive control for the probe used after the person is signed out.
     expect(await statusFromPage(page, '/api/session')).toBe(200);
   });
 
@@ -127,14 +127,17 @@ test.describe('window A: sessions', () => {
     await context.close();
   });
 
-  test('an Admin disabled by the Owner loses the session that was already open', async () => {
-    // The Owner disables through the real route, from the real page (same
-    // origin, Chrome's own cookie jar and Origin header), with no further sign-in.
-    const disabled = await statusFromPage(ownerSession.page, `/api/owner/accounts/${adminA.id}/disable`, {
-      method: 'POST',
-      json: { reason: 'synthetic end-to-end check' },
-    });
-    expect(disabled).toBe(200);
+  test('a person the Owner signs out everywhere loses the session that was already open (DEC-722)', async () => {
+    // On the real page, with the Owner's password and a new code. This costs
+    // no sign-in or verify request.
+    const { page } = ownerSession;
+    await page.goto(`/owner/accounts/${adminA.id}`);
+    await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+    await page.getByLabel('Your password').fill(owner.password);
+    await page.getByLabel('Code from your authenticator').fill(await owner.totp!.next());
+    await page.getByRole('button', { name: 'Sign out everywhere', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'was signed out everywhere.' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'History' })).toContainText('Signed out everywhere');
 
     expect(await statusFromPage(adminASession.page, '/api/session')).toBe(401);
 

@@ -275,7 +275,7 @@ describe('device sign-in against PostgreSQL 18.6', () => {
     for (const headers of [{ authorization: `Bearer ${credential}` }, { cookie: `${TEST_COOKIE_NAMES.sessionToken}=${credential}` }]) {
       expect((await app.inject({ method: 'GET', url: '/api/session', headers })).statusCode).toBe(401);
       expect((await app.inject({ method: 'GET', url: '/api/owner/devices', headers })).statusCode).toBe(401);
-      expect((await app.inject({ method: 'GET', url: '/api/owner/accounts', headers })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'GET', url: '/api/owner/people', headers })).statusCode).toBe(401);
     }
     // And a session token is never a device credential.
     const session = await signIn(user);

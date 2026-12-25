@@ -66,9 +66,11 @@ async function main(): Promise<void> {
 
     // From here on, this job's server has the limited key only.
     const lines: string[] = [`DATABASE_URL=${keys.serverUrl}`];
+    let ownerId = '';
     for (const account of ACCOUNTS) {
       const user = await provisionSyntheticUser(pool, config.auth, account.label);
       await setPrincipal(pool, user.id, account.status, account.isOwner);
+      if (account.isOwner) ownerId = user.id;
       lines.push(`DROMEX_E2E_${account.prefix}_ID=${user.id}`, `DROMEX_E2E_${account.prefix}_EMAIL=${user.email}`);
       mask(user.password);
       // Also the bare random part, so an encoded copy of the password is hidden too.
@@ -88,6 +90,13 @@ async function main(): Promise<void> {
           mask(decodeURIComponent(value).split('.')[0]!);
           lines.push(`DROMEX_E2E_${account.prefix}_SESSION_COOKIE=${cookie}`);
         }
+      }
+      // Everybody but the Owner is somebody the Owner created (DEC-716).
+      if (!account.isOwner) {
+        await pool.query(
+          `INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) VALUES ($1, $2, $3, clock_timestamp())`,
+          [account.label, user.id, ownerId],
+        );
       }
     }
 
