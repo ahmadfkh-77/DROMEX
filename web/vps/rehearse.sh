@@ -369,7 +369,7 @@ sleep 61
 (cd app-site && DROMEX_SITE_ADDRESS="$APP" DROMEX_SITE_OWNER="$NAME" DROMEX_SITE_PASSWORD="$FIRST" DROMEX_SITE_AUTHENTICATOR="$OUT/app.json" DROMEX_PLAYWRIGHT_CHANNEL=chrome npx playwright test) > "$OUT/site.log" 2>&1 \
   || fail "a day of work does not go well: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/site.log" | grep -vE '^ *(ok|✓) ' | head -n 60)"
 days="$(sed -nE 's/^ *([0-9]+) passed.*/\1/p' "$OUT/site.log")"
-[ "${days:-0}" -ge 12 ] || fail "only ${days:-0} tests of the daily work passed"
+[ "${days:-0}" -ge 16 ] || fail "only ${days:-0} tests of the daily work passed"
 got="$(sql "SELECT (SELECT count(*) FROM business.loads) || ' ' || (SELECT count(*) FROM business.customers WHERE name LIKE 'Made-up Roads%') || ' ' || (SELECT count(*) FROM business.quarry_purchases)")"
 [ "$got" = "1 1 2" ] || fail "the work of the day is not on the server: $got"
 [ "$(sudo ls /var/lib/dromex/logos | wc -l)" = 1 ] || fail "the logo is not on the server"

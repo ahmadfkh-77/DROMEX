@@ -5,6 +5,7 @@
  */
 import * as phone from '../../../../src/services/media';
 import { answerOf } from '../server';
+import { hold } from '../waiting';
 import { readBytes, toBase64 } from './files';
 import { manipulateAsync, SaveFormat } from './image-manipulator';
 import { launchImageLibraryAsync } from './image-picker';
@@ -25,7 +26,7 @@ export async function pickPersistentImage(folder: string): Promise<string | null
   // PNG keeps a transparent background. A photograph becomes too large that way.
   let bytes = await readBytes((await manipulateAsync(uri, smaller, { format: SaveFormat.PNG })).uri);
   if (bytes.length > LARGEST_BYTES) bytes = await readBytes((await manipulateAsync(uri, smaller, { format: SaveFormat.JPEG, compress: 0.85 })).uri);
-  const { address } = await answerOf('POST', '/api/app/logos', { picture: toBase64(bytes) });
+  const { address } = await hold(answerOf('POST', '/api/app/logos', { picture: toBase64(bytes) }));
   return address as string;
 }
 

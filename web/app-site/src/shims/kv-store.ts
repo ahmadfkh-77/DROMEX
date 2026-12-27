@@ -53,6 +53,13 @@ function later(ms = SOON_MS): void {
 
 export const settingsAreWaiting = () => waiting.size > 0 || sending !== null;
 
+/** Somebody else is signed in now: what is still waiting must not be saved under their name. */
+export function forgetSettings(): void {
+  clearTimeout(timer);
+  timer = undefined;
+  waiting.clear();
+}
+
 /** The page is closing or hidden: the last words, without waiting for an answer. */
 export function sendLastSettings(): void {
   if (waiting.size > 0) void request('POST', '/api/app/settings', { changes: take() }, true);

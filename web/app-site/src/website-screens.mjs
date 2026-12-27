@@ -39,7 +39,14 @@ export const screens = {
     ['CONFIRMED OFFLINE', 'CONFIRMED'],
   ],
   [quickText]: [['`Bluetooth Print · ${selected.paperWidth} mm`', '`Print · ${selected.paperWidth} mm`']],
-  'src/ui/screens/ReportsScreen.tsx': [['XLSX · Offline · Shareable', 'XLSX · Excel file']],
+  'src/ui/screens/ReportsScreen.tsx': [
+    ['XLSX · Offline · Shareable', 'XLSX · Excel file'],
+    ['draft autosaves locally', 'draft autosaves'],
+  ],
+  'src/ui/screens/AttentionScreen.tsx': [
+    ['Unfinished outgoing-load entries saved locally.', 'Unfinished outgoing-load entries.'],
+  ],
+  'src/ui/screens/DraftCenterScreen.tsx': [['movement saved locally', 'movement saved']],
   'src/ui/screens/FinancialsScreen.tsx': [['The records on this device could not be read.', 'The records could not be read.']],
   'src/ui/screens/ProjectsScreen.tsx': [['The project list could not be read from this device.', 'The project list could not be read.']],
   'src/ui/screens/SupervisorsScreen.tsx': [['It stays on this device and in your encrypted backups.', 'It stays on the server and in its encrypted backups.']],

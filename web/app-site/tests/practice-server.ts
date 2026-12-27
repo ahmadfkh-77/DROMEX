@@ -35,7 +35,7 @@ if (process.argv.includes('--made-up')) {
 } else phone = openPhoneDatabase();
 await rules.migrateDatabase(phone);
 
-const settings = new Map<string, string>([['dromex.receiptQrKey', 'a'.repeat(64)]]);
+const settings = new Map<string, string>([['dromex.receipt-qr-key.v1', 'a'.repeat(64)]]);
 const logos = new Map<string, Buffer>();
 const answers = new Map<string, unknown>();
 /** Who is signed in, by the cookie of the browser. */
@@ -83,6 +83,8 @@ async function answer(request: IncomingMessage, path: string, response: ServerRe
     return [200, { address: `/api/app/logos/${name}` }];
   }
   if (post && path === '/api/app/call') {
+    // As over the internet, where no answer is there at once.
+    await new Promise((done) => setTimeout(done, 40 + Math.random() * 80));
     // As on the real server: the app's own list for a cloud is thrown away.
     await phone.execAsync('DELETE FROM sync_outbox');
     const asked = (await bodyOf(request)) as { id: string; recordClass: string; method: string; args: unknown[] };

@@ -8,8 +8,11 @@ import { DromexApp } from '../../../src/ui/DromexApp';
 import { colors } from '../../../src/ui/theme';
 import { person } from './person';
 import { isAsking, onSignedOut, request } from './server';
-import { loadSettings, sendLastSettings, settingsAreWaiting } from './shims/kv-store';
+import { forgetSettings, loadSettings, sendLastSettings, settingsAreWaiting } from './shims/kv-store';
 import { SignIn, Words } from './SignIn';
+
+/** The page goes away on purpose, so the browser does not have to ask. */
+let leaving = false;
 
 type State = { at: 'looking' } | { at: 'signIn' } | { at: 'app' } | { at: 'notOwner'; name: string } | { at: 'failed' };
 
@@ -50,7 +53,11 @@ function Website() {
   const back = useCallback(async () => {
     const outcome = sessionOutcome(await request('GET', '/api/session'));
     // Somebody else on the same computer: their own settings and their own unfinished work.
-    if (outcome.kind !== 'active' || !outcome.isOwner || outcome.email !== person.email) return window.location.reload();
+    if (outcome.kind !== 'active' || !outcome.isOwner || outcome.email !== person.email) {
+      forgetSettings();
+      leaving = true;
+      return window.location.reload();
+    }
     setAgain(false);
     for (const done of waiting.current.splice(0)) done();
   }, []);
@@ -88,7 +95,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', sendLastSettings);
 window.addEventListener('beforeunload', (event) => {
-  if (isAsking() || settingsAreWaiting()) event.preventDefault();
+  if (!leaving && (isAsking() || settingsAreWaiting())) event.preventDefault();
 });
 
 createRoot(document.getElementById('root')!).render(

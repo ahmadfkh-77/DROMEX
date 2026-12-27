@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 
 /** The made-up Owner: of the practice server, or of the rehearsal. Never printed. */
 export const REAL = process.env['DROMEX_SITE_ADDRESS'] !== undefined;
@@ -58,6 +58,12 @@ export async function choose(page: Page, opener: string | RegExp, name: string):
   await page.getByText(name, { exact: true }).last().click();
 }
 
+/** As a person does it: click on the field, then type. The click waits until the page is ready. */
+export async function write(field: Locator, text: string): Promise<void> {
+  await field.click();
+  await field.fill(text);
+}
+
 /** Waits until nothing is on its way to the server. */
 export const quiet = (page: Page) => page.waitForLoadState('networkidle');
 
@@ -80,5 +86,6 @@ export const signedOutElsewhere = (page: Page) => page.context().clearCookies();
 
 /** What stands on the pages that went to the print window, the newest last. */
 export async function printed(page: Page): Promise<string[]> {
-  return page.locator('iframe[title=Print]').evaluateAll((frames) => (frames as HTMLIFrameElement[]).map((frame) => frame.contentDocument!.body.innerText));
+  // One that is still being opened has no words yet.
+  return page.locator('iframe[title=Print]').evaluateAll((frames) => (frames as HTMLIFrameElement[]).map((frame) => frame.contentDocument?.body?.innerText.trim() ?? '').filter((words) => words !== ''));
 }

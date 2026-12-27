@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { answersOnce, button, choose, goHome, nextCode, openFrom, printed, quiet, REAL, sameSignIn, signedOutElsewhere, typeCode, typePassword, watchFaults } from './support.ts';
+import { answersOnce, button, choose, goHome, nextCode, openFrom, printed, quiet, REAL, sameSignIn, signedOutElsewhere, typeCode, typePassword, watchFaults, write } from './support.ts';
 
 /**
  * A day of work on the website, in the words of the person who does it. Every
@@ -45,23 +45,23 @@ test('a customer, a project and a material can be added', async () => {
   await openFrom(page, 'Records', 'Business Directory', /^02 Customers/);
   await button(page, 'Create Customer').click();
   await page.getByRole('radio', { name: 'Company' }).click();
-  await page.getByLabel('Company name *').fill('Made-up Roads مشروع');
+  await write(page.getByLabel('Company name *'), 'Made-up Roads مشروع');
   await button(page, 'Save customer').click();
   await expect(button(page, 'Deactivate Made-up Roads مشروع')).toBeVisible();
 
   await button(page, 'Projects').click();
   await button(page, 'Create Project').click();
   await choose(page, /^Select/, 'Made-up Roads مشروع');
-  await page.getByLabel('Project name *').fill('Coast Road');
-  await page.getByLabel('Location / destination *').fill('Jounieh');
+  await write(page.getByLabel('Project name *'), 'Coast Road');
+  await write(page.getByLabel('Location / destination *'), 'Jounieh');
   await button(page, 'Save Project').click();
   await expect(button(page, 'Open Coast Road')).toBeVisible();
 
   await openFrom(page, 'Records', 'Business Directory', /^04 Item Catalog/);
-  await page.getByLabel('New category name').fill('Quarry materials');
+  await write(page.getByLabel('New category name'), 'Quarry materials');
   await button(page, 'Create category').click();
   await expect(button(page, /^Quarry materials ⌄/)).toBeVisible();
-  await page.getByLabel('Item name').fill('Gravel 20');
+  await write(page.getByLabel('Item name'), 'Gravel 20');
   await choose(page, /^No default unit/, 'Metric ton (t)');
   await page.getByRole('checkbox', { name: 'Supplier', exact: true }).click();
   await button(page, 'Create item').click();
@@ -72,7 +72,7 @@ test('a load of a supplier gets the number SUP-00001', async () => {
   await goHome(page);
   await button(page, /^Add Supplier Load/).click();
   await button(page, '+ New supplier').click();
-  await page.getByRole('dialog').getByRole('textbox').first().fill('Made-up Quarry');
+  await write(page.getByRole('dialog').getByRole('textbox').first(), 'Made-up Quarry');
   await button(page, 'Save supplier').click();
   await expect(button(page, /^Made-up Quarry/)).toBeVisible();
   await page.getByRole('radio', { name: 'Project', exact: true }).click();
@@ -82,9 +82,9 @@ test('a load of a supplier gets the number SUP-00001', async () => {
   await page.getByRole('dialog').getByText('Quarry materials').click();
   await page.getByRole('dialog').getByText('Gravel 20').click();
   await page.getByRole('radio', { name: 'Supplier Delivering' }).click();
-  await page.getByRole('textbox').first().fill('24.5');
+  await write(page.getByRole('textbox').first(), '24.5');
   await button(page, 'Next').click();
-  await page.getByRole('textbox').first().fill('10');
+  await write(page.getByRole('textbox').first(), '10');
   await button(page, 'Next').click();
   await expect(button(page, 'Total: $245.00. Change')).toBeVisible();
   // Photos stay on the phone, and the page says so.
@@ -107,7 +107,7 @@ test('one tap is one load, also when the answer gets lost on the way', async () 
 test('the company gets a name and a logo, and both are on every page', async () => {
   await openFrom(page, 'More', 'Setup', /^04 Company & VAT/);
   await button(page, /^PLANT COMPANY/).click();
-  await page.getByRole('textbox').first().fill('Made-up Company');
+  await write(page.getByRole('textbox').first(), 'Made-up Company');
   const chooser = page.waitForEvent('filechooser');
   await button(page, 'Choose Logo').click();
   await (await chooser).setFiles(fileURLToPath(new URL('../../../assets/dromex-icon.png', import.meta.url)));
@@ -130,7 +130,7 @@ test('an unfinished receipt is there again on another computer', async ({ browse
   await page.getByRole('radio', { name: 'Type a plate' }).click();
   await page.getByRole('radio', { name: 'Type a name' }).click();
   const fields = page.getByRole('textbox');
-  for (const [i, typed] of [[0, '14000'], [1, '38500'], [3, 'B 12345'], [4, 'Made-up Driver']] as const) await fields.nth(i).fill(typed);
+  for (const [i, typed] of [[0, '14000'], [1, '38500'], [3, 'B 12345'], [4, 'Made-up Driver']] as const) await write(fields.nth(i), typed);
   await expect(button(page, 'Step 2 of 4. Draft saved')).toBeVisible();
   await quiet(page);
 
@@ -152,7 +152,7 @@ test('somebody who was signed out goes on where they were', async () => {
   await page.getByRole('dialog').getByText('Kilograms to metric tons').click();
   await quiet(page);
   await signedOutElsewhere(page);
-  await page.getByRole('textbox').first().fill('12.5');
+  await write(page.getByRole('textbox').first(), '12.5');
   const again = page.getByRole('dialog').filter({ hasText: 'You were signed out.' });
   await expect(again).toBeVisible();
   await typePassword(page);
@@ -196,6 +196,26 @@ test('a load is confirmed with a signature, and its papers can be printed', asyn
   expect(await frame.getAttribute('srcdoc')).toContain('@page{size:58mm');
 });
 
+test('a slow answer never writes over what somebody types', async () => {
+  await page.route('**/api/app/call', async (route) => {
+    if (route.request().postDataJSON().method === 'getCompanySettings') await new Promise((done) => setTimeout(done, 2_500));
+    await route.fallback();
+  });
+  await openFrom(page, 'More', 'Setup', /^04 Company & VAT/);
+  await button(page, /^PLANT COMPANY/).click();
+  const name = page.getByRole('textbox').first();
+  await expect(page.getByText('Waiting for the server…')).toBeVisible();
+  await name.focus();
+  await page.keyboard.type('Too early');
+  expect(await name.inputValue()).toBe('');
+  await expect(name).toHaveValue('Made-up Company');
+  await write(name, 'Made-up Company 2');
+  await quiet(page);
+  await expect(name).toHaveValue('Made-up Company 2');
+  await expect(page.getByText('Waiting for the server…')).toBeHidden();
+  await page.unroute('**/api/app/call');
+});
+
 test('the list of loads is saved as an Excel file', async () => {
   await openFrom(page, 'More', 'Reports and Exports', /Reports Center/);
   await button(page, /^Report Generation/).click();
@@ -225,6 +245,58 @@ test('a narrow window shows the app as on the phone', async () => {
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('a payment of the customer lowers what they owe', async () => {
+  await openFrom(page, 'Records', 'Finance and Corrections', /^01 Payments/);
+  await button(page, /^Made-up Roads مشروع, customer\. Owes \$306\.25/).click();
+  await button(page, /^Add Payment/).click();
+  await write(page.getByRole('textbox', { name: 'Amount (USD)' }), '100');
+  await page.getByRole('radio', { name: 'Cash' }).click();
+  await page.getByRole('radio', { name: /^Oldest unpaid records/ }).click();
+  await button(page, 'Save payment of $100.00').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save payment' }).click();
+  await expect(page.getByRole('region', { name: /^Balance owed \$206\.25\. Billed \$306\.25\. Paid \$100\.00/ })).toBeVisible();
+});
+
+test('fuel that is bought and used stands in the ledger and under the project', async () => {
+  await openFrom(page, 'Records', 'Business Directory', /^03 People/);
+  await page.getByRole('tab', { name: 'Trucks' }).click();
+  await write(page.getByRole('textbox', { name: 'Number plate' }), 'B 777');
+  await button(page, 'Save truck').click();
+  await expect(page.getByText('B 777').first()).toBeVisible();
+
+  await openFrom(page, 'Records', 'Operational Records', /^07 Fuel Ledger/);
+  await page.getByRole('tab', { name: 'Purchase' }).click();
+  await write(page.getByRole('textbox').first(), '1000');
+  await button(page, 'Save Fuel Purchase').click();
+  await quiet(page);
+  await page.getByRole('tab', { name: 'Equipment Fill' }).click();
+  await page.getByRole('radio', { name: 'Truck' }).click();
+  await choose(page, /^Select truck/, 'B 777');
+  await write(page.getByRole('region', { name: /^Step 5/ }).getByRole('textbox').first(), '60');
+  await button(page, 'Save Fill').click();
+  await quiet(page);
+  await page.getByRole('tab', { name: 'Dashboard' }).click();
+  for (const litres of ['1000.00 L', '60.00 L']) await expect(page.getByText(litres).first()).toBeVisible();
+});
+
+test('the daily report has the loads and the fuel of the day, and becomes a PDF without prices', async () => {
+  await button(page, 'Create').click();
+  await button(page, /^Daily Report/).click();
+  await expect(button(page, /^Loads Delivered 3 loads/)).toBeVisible();
+  await expect(button(page, /^Fuel Used 1 fill/)).toBeVisible();
+  await button(page, /^Work Information/).click();
+  await write(page.getByRole('textbox', { name: 'What happened on the project today?' }), 'Made-up work: base course');
+  await button(page, 'Save Daily Report').click();
+  await expect(page.getByText('Daily project report saved.')).toBeVisible();
+  const before = (await printed(page)).length;
+  await button(page, 'Generate PDF').click();
+  await button(page, 'Generate No Prices PDF').click();
+  await expect.poll(async () => (await printed(page)).length).toBe(before + 1);
+  const report = (await printed(page)).at(-1)!;
+  for (const words of ['DAILY PROJECT REPORT', 'Made-up Company', 'Made-up work: base course', 'LOAD-00001', '49 t', '60 L']) expect(report).toContain(words);
+  expect(report).not.toContain('$');
 });
 
 test('what one person sees is gone for the next one after signing out', async () => {
