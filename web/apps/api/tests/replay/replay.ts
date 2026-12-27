@@ -32,7 +32,8 @@ interface Watched {
   central: Central | null;
   /** Why this database is not replayed any more. */
   over: string | null;
-  busy: boolean;
+  /** The call that is being done. Like the website, one after the other. */
+  last: Promise<unknown>;
 }
 
 interface Central {
@@ -85,23 +86,23 @@ export function watched<Class extends RecordsClass>(name: string, Original: Clas
 
 async function watch(raw: DatabaseSync, call: string, action: () => Promise<unknown>): Promise<unknown> {
   let db = databases.get(raw);
-  if (db === undefined) databases.set(raw, (db = { raw, session: raw.createSession(), before: null, central: null, over: null, busy: false }));
-  // Part of another call, or two at once.
-  if (db.busy || db.over !== null) return action();
-  db.busy = true;
-  try {
-    if (db.central === null) {
-      db.session.close();
-      db.before = raw.serialize();
-    } else await copyAsItIs(db);
-    if (db.over !== null) return await action();
-    if (db.central === null) db.session = raw.createSession();
-    const result = await action();
-    if (!raw.isTransaction) await save(db, call);
-    return result;
-  } finally {
-    db.busy = false;
-  }
+  if (db === undefined) databases.set(raw, (db = { raw, session: raw.createSession(), before: null, central: null, over: null, last: Promise.resolve() }));
+  const turn = db.last.then(() => watchAlone(db, call, action));
+  db.last = turn.catch(() => undefined);
+  return turn;
+}
+
+async function watchAlone(db: Watched, call: string, action: () => Promise<unknown>): Promise<unknown> {
+  if (db.over !== null) return action();
+  if (db.central === null) {
+    db.session.close();
+    db.before = db.raw.serialize();
+  } else await copyAsItIs(db);
+  if (db.over !== null) return action();
+  if (db.central === null) db.session = db.raw.createSession();
+  const result = await action();
+  if (!db.raw.isTransaction) await save(db, call);
+  return result;
 }
 
 const phoneOf = (raw: DatabaseSync): PhoneDatabase =>
@@ -139,7 +140,12 @@ function giveUp(db: Watched, why: string): void {
 
 /** Copies what a test put there by hand. It may be something the app itself would never make. */
 async function copyAsItIs(db: Watched): Promise<void> {
-  const touched = takeChanges(db);
+  let touched;
+  try {
+    touched = takeChanges(db);
+  } catch {
+    return giveUp(db, 'tables changed by the test');
+  }
   if (touched.length === 0) return;
   await byHand(db, db.raw, db.central!, false, touched);
 }
