@@ -99,9 +99,15 @@ describe('the package for the server', () => {
 
   it('keeps the two addresses apart, and lets no page use anything foreign', () => {
     const [owner, app] = [caddy.slice(caddy.indexOf('{$DROMEX_OWNER_ADDRESS} {'), caddy.indexOf('{$DROMEX_APP_ADDRESS} {')), caddy.slice(caddy.indexOf('{$DROMEX_APP_ADDRESS} {'))];
-    expect(owner).toContain('@apps path /api/device /api/device/*');
+    expect(owner).toContain('@apps path /api/device /api/device/* /api/app /api/app/*\n');
     expect(owner.indexOf('handle @apps')).toBeLessThan(owner.indexOf('handle /api/*'));
-    expect(app.match(/handle [^{]*\{/g)).toEqual(['handle /api/device/* {', 'handle {']);
+    // Nothing of the dashboard, no recovery, and no page of the Owner can be reached at the address of the daily work.
+    expect(app.match(/handle [^{]*\{/g)).toEqual(['handle @needed {', 'handle /api/* {', 'handle {']);
+    expect(app).toContain('@needed path /api/device/* /api/app/* /api/session /api/auth/sign-in/email /api/auth/two-factor/verify-totp /api/auth/sign-out\n');
+    expect(app.match(/import server/g)).toHaveLength(1);
+    expect(app.slice(app.indexOf('handle /api/* {'), app.indexOf('handle {'))).toContain('respond 404');
+    expect([owner, app].map((site) => /root \* (\S+)/.exec(site)?.[1])).toEqual(['/srv', '/srv-app']);
+    expect(websiteImage).toMatch(/dist \/srv\nCOPY app-site\/built \/srv-app\n/);
     for (const site of [owner, app]) {
       expect(site).toContain('import protection');
       expect(site).toContain("default-src 'none'");

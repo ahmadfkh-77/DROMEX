@@ -203,12 +203,21 @@ expect 200 "https://$OWNER/ready"
 expect 401 "https://$OWNER/api/session"
 expect 404 "https://$OWNER/api/device/sign-in"
 expect 404 "https://$OWNER/assets/not-there.js"
-expect 404 "https://$APP/"
-expect 404 "https://$APP/api/session"
+expect 404 "https://$OWNER/api/app/settings"
+expect 200 "https://$APP/"
+expect 401 "https://$APP/api/session"
+expect 401 "https://$APP/api/app/settings"
+expect 404 "https://$APP/api/owner/people"
+expect 404 "https://$APP/api/auth/recovery/verify-code"
+expect 404 "https://$APP/owner/devices"
+expect 404 "https://$APP/assets/not-there.js"
 expect 404 "https://$APP/ready"
 [ "$(visit --output /dev/null --write-out '%{http_code}' --request POST --header 'content-type: application/json' --data '{}' "https://$APP/api/device/sign-in")" = 400 ] || fail "the apps do not reach their sign-in"
 [ "$(curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' --resolve "$OWNER:80:127.0.0.1" "http://$OWNER/")" = "308 https://$OWNER/" ] || fail "http is not sent on to https"
 visit "https://$OWNER/" | grep '<title>DROMEX</title>' > /dev/null || fail "that is not the dashboard"
+program="$(visit "https://$APP/" | grep -oE '/assets/app-[0-9a-f]{16}\.js')" || fail "that is not the daily work"
+expect 200 "https://$APP$program"
+expect 404 "https://$OWNER$program"
 
 begin "Every answer carries the protections (gate B16)"
 for address in "https://$OWNER/" "https://$OWNER/api/session" "https://$APP/api/device/sign-in" "https://$APP/"; do
@@ -218,7 +227,9 @@ for address in "https://$OWNER/" "https://$OWNER/api/session" "https://$APP/api/
   done
   if grep -qiE '^(server|via|x-powered-by):' "$OUT/headers.txt"; then fail "$address says what it is made of"; fi
 done
-visit --output /dev/null --dump-header - "https://$OWNER/api/session" | grep -i '^cache-control: .*no-store' > /dev/null || fail "an answer with a person's details may be kept"
+for address in "https://$OWNER/api/session" "https://$APP/api/session" "https://$APP/api/app/settings"; do
+  visit --output /dev/null --dump-header - "$address" | grep -i '^cache-control: .*no-store' > /dev/null || fail "an answer with a person's details may be kept: $address"
+done
 
 begin "The pages work under these protections, in a real browser"
 (cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || later "a page does not work: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/pages.log" | tail -n 40)"
@@ -348,6 +359,25 @@ got="$(sign_in "$FIRST")"
 [ "$got $(still_in)" = "200 200" ] || fail "the Owner cannot sign in: $got"
 if owner_types create; then fail "a second Owner was made"; fi
 said "There is already an Owner account. Nothing was changed."
+
+begin "The daily work in a real browser, on the real server"
+echo "127.0.0.1 $OWNER $APP" | sudo tee -a /etc/hosts > /dev/null
+works backup
+empty="$BACKUPS/$(newest)"
+# The tries of the sign-in above are over after a minute.
+sleep 61
+(cd app-site && DROMEX_SITE_ADDRESS="$APP" DROMEX_SITE_OWNER="$NAME" DROMEX_SITE_PASSWORD="$FIRST" DROMEX_SITE_AUTHENTICATOR="$OUT/app.json" DROMEX_PLAYWRIGHT_CHANNEL=chrome npx playwright test) > "$OUT/site.log" 2>&1 \
+  || fail "a day of work does not go well: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/site.log" | grep -vE '^ *(ok|✓) ' | head -n 60)"
+days="$(sed -nE 's/^ *([0-9]+) passed.*/\1/p' "$OUT/site.log")"
+[ "${days:-0}" -ge 12 ] || fail "only ${days:-0} tests of the daily work passed"
+got="$(sql "SELECT (SELECT count(*) FROM business.loads) || ' ' || (SELECT count(*) FROM business.customers WHERE name LIKE 'Made-up Roads%') || ' ' || (SELECT count(*) FROM business.quarry_purchases)")"
+[ "$got" = "1 1 2" ] || fail "the work of the day is not on the server: $got"
+[ "$(sudo ls /var/lib/dromex/logos | wc -l)" = 1 ] || fail "the logo is not on the server"
+echo "::notice title=Server life::$days tests of the daily work passed on the real server"
+# And all of it can be taken back, for the records that come next.
+echo yes | sudo dromex restore "$empty" > "$OUT/said.log" 2>&1 || fail "$(last_words)"
+[ "$(sql 'SELECT count(*) FROM business.loads')" = 0 ] || fail "the work of the day is still there"
+[ "$(sign_in "$FIRST")" = 200 ] || fail "the Owner cannot sign in after it"
 
 begin "Made-up records from a backup of the phone"
 phone_password="$(node apps/api/tests/e2e-support/made-up-backup.ts "$OUT/made-up.dromexbackup")"

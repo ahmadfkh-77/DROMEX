@@ -526,12 +526,22 @@ jobs:
       - name: Build the app's rules for the server
         run: npm run build:rules --workspace @dromex/api
 
+      # The website for the daily work is made from the source of the app, with
+      # the packages of the app and of the Windows program. Nothing of theirs runs.
+      - name: Build the website for the daily work
+        working-directory: ${{ github.workspace }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund --prefix desktop
+          node web/app-site/build.mjs
+
       - name: Install, back up, update, fail, go back, delete, restore
         run: bash vps/rehearse.sh
 
-  # The website for the daily work (DEC-730). The app's own tests of its
-  # records run once more here, with a real central database next to them: what
-  # they save has to arrive there the way the website saves it, and be the same.
+  # The website for the daily work (DEC-730), first in a real browser with a
+  # server for practice. Then the app's own tests of its records run once more,
+  # with a real central database next to them: what they save has to arrive there
+  # the way the website saves it, and be the same.
   # Nothing in it depends on the exact time, so it needs no clock gate.
   app-site:
     name: Website for the daily work
@@ -550,15 +560,32 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
+            desktop/package-lock.json
             web/package-lock.json
 
-      - name: Install the packages of the app and of the server (npm ci)
+      - name: Install the packages of the app, the Windows program and the server (npm ci)
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund --prefix desktop
           npm ci --no-audit --no-fund --prefix web
 
       - name: Build the app's rules for the server
         run: npm run build:rules --prefix web --workspace @dromex/api
+
+      - name: Typecheck and build the website
+        run: |
+          npx tsc -p web/app-site
+          node web/app-site/build.mjs
+
+      - name: A day of work in a real browser
+        working-directory: web/app-site
+        env:
+          DROMEX_PLAYWRIGHT_CHANNEL: chrome
+        run: |
+          set -o pipefail
+          npx playwright test 2>&1 | tee "$RUNNER_TEMP/days.log" && exit 0
+          echo "::error title=A day of work::$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/days.log" | grep -vE '^ *(ok|✓) ' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-3900)"
+          exit 1
 
       # A throwaway database with made-up records only, on this machine alone.
       - name: Start a database
@@ -569,6 +596,7 @@ jobs:
           echo '::error::The database did not start.'; exit 1
 
       - name: Every call of the app, saved on the server
+        if: ${{ !cancelled() }}
         env:
           DROMEX_REPLAY_DATABASE: postgresql://postgres:made-up-for-this-run-only@127.0.0.1:55432/postgres
         run: |
@@ -587,6 +615,16 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: web/apps/api
         run: npx vitest run --project integration tests/integration/app-site.test.ts tests/integration/database-users.test.ts tests/integration/dromex-migrations.test.ts
+
+      # Each protection is taken away on purpose, one at a time, and the tests
+      # must notice.
+      - name: Website mutation check (tests must catch deliberate breakage)
+        if: ${{ !cancelled() }}
+        working-directory: web/apps/api
+        timeout-minutes: 15
+        run: |
+          node --experimental-strip-types tests/mutation/app-site-mutants.ts unit
+          node --experimental-strip-types tests/mutation/app-site-mutants.ts db
 
   # The laptop's part: the daily copy, a damaged or missing copy, the alarm.
   laptop:

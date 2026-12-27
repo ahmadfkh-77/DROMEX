@@ -165,6 +165,29 @@ describe('a change', () => {
     expect(await count(master, 'business.customers')).toBe(2);
   });
 
+  it('is saved once more, when another server was faster', async () => {
+    const { site, master, another } = await newSite();
+    const draft = await forDeliveries(site);
+    const other = another();
+    cleanUp.push(async () => other.close());
+    const numbers: unknown[] = [];
+    for (let round = 0; round < 6; round += 1) {
+      const both = await Promise.all([site, other].map((each) => ask(each, 'QuarryRepository.confirmPurchase', [draft])));
+      numbers.push(...both.map((each) => each['purchaseNumber']));
+    }
+    expect(numbers.sort()).toEqual(Array.from({ length: 12 }, (_each, i) => `SUP-${String(i + 1).padStart(5, '0')}`));
+    expect(await count(master, 'business.quarry_purchases')).toBe(12);
+  });
+
+  it('is refused when it holds a photo, which stays on the device (DEC-719)', async () => {
+    const { site, master } = await newSite();
+    const draft = await forDeliveries(site);
+    const refused = ask(site, 'QuarryRepository.confirmPurchase', [{ ...draft, photos: ['blob:made-up'] }]);
+    await expect(refused).rejects.toBeInstanceOf(NotSaved);
+    await expect(refused).rejects.toThrow(/Photos stay/);
+    expect(await count(master, 'business.quarry_purchases')).toBe(0);
+  });
+
   it('is refused when far too many are waiting', async () => {
     const { site } = await newSite();
     const answers = await Promise.allSettled(Array.from({ length: 520 }, () => ask(site, 'ProfileRepository.listCustomers')));

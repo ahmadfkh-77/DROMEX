@@ -33,9 +33,6 @@
 		-Server
 		-Via
 	}
-	request_body {
-		max_size 1MB
-	}
 }
 
 # The server believes only this door about who a visitor is. What a visitor
@@ -54,13 +51,16 @@
 # The dashboard of the Owner.
 {$DROMEX_OWNER_ADDRESS} {
 	import protection
+	request_body {
+		max_size 1MB
+	}
 
 	# Without quotes in the page itself: only scripts of our own. The pages
 	# bring their own style along, which is why style may be inside them.
 	header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
-	# The apps have an address of their own.
-	@apps path /api/device /api/device/*
+	# The apps, and the daily work in a browser, have an address of their own.
+	@apps path /api/device /api/device/* /api/app /api/app/*
 	handle @apps {
 		header Cache-Control "no-store"
 		respond 404
@@ -94,16 +94,43 @@
 	}
 }
 
-# The phone and Windows apps.
+# The daily work: the same app for the phone, for Windows and in a browser.
 {$DROMEX_APP_ADDRESS} {
 	import protection
-	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
-	header ?Cache-Control "no-store"
 
-	handle /api/device/* {
+	# As for the dashboard. The app also makes pictures and files by itself
+	# (data: and blob:), and never asks another website for one.
+	header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+	# A logo is the largest thing that anybody sends.
+	@work path /api/app/*
+	@other not path /api/app/*
+	request_body @work {
+		max_size 4MB
+	}
+	request_body @other {
+		max_size 1MB
+	}
+	# Long lists are sent in a tenth of their size.
+	encode zstd gzip
+
+	# What a phone, a Windows program and a browser need, and nothing of the dashboard.
+	@needed path /api/device/* /api/app/* /api/session /api/auth/sign-in/email /api/auth/two-factor/verify-totp /api/auth/sign-out
+	handle @needed {
+		header ?Cache-Control "no-store"
 		import server
 	}
-	handle {
+	handle /api/* {
+		header Cache-Control "no-store"
 		respond 404
+	}
+
+	handle {
+		root * /srv-app
+		@build path /assets/*
+		header @build Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		file_server
 	}
 }

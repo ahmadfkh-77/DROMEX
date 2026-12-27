@@ -4,7 +4,9 @@
 #
 # "--target dashboard" is the finished website: plain files and nothing that
 # runs. "--target front-door" is Caddy with those files in it, for the VPS
-# (docs/web/docker-vps-strategy.md).
+# (docs/web/docker-vps-strategy.md), and with the website for the daily work.
+# That one is made from the source of the app, which is outside of "web", so it
+# has to be there already: node app-site/build.mjs.
 # Without a target it is the development preview for docker-compose.dev.yml.
 FROM node:24.20.0-trixie-slim AS packages
 WORKDIR /app
@@ -26,6 +28,7 @@ COPY --from=build /app/apps/web/dist /
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS front-door
 COPY --from=build /app/apps/web/dist /srv
+COPY app-site/built /srv-app
 COPY vps/Caddyfile /etc/caddy/Caddyfile
 # Docker lets every user open ports 80 and 443 inside a container, so Caddy
 # needs no special right. The one on its file would only stop it from starting.

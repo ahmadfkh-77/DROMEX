@@ -101,6 +101,15 @@ jobs:
         working-directory: web
         run: npm run build:rules --workspace @dromex/api
 
+      # The website for the daily work is made from the source of the app, with
+      # the packages of the app and of the Windows program. Nothing of theirs runs.
+      - name: Build the website for the daily work
+        working-directory: ${{ github.workspace }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund --prefix desktop
+          node web/app-site/build.mjs
+
       # Only now, so that no foreign package runs beside this key.
       - name: Sign in to the place of the parts
         env:

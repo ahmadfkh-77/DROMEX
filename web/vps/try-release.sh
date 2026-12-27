@@ -16,6 +16,7 @@ fingerprint="$2"
 source="$3"
 SITE=dromex.example.test
 OWNER=owner.$SITE
+APP=app.$SITE
 file="dromex-$version.tar.gz"
 fail() { trap - ERR; echo "::error title=Version $version::$1"; exit 1; }
 trap 'fail "stopped at line $LINENO"' ERR
@@ -41,16 +42,18 @@ if [ -n "$(on_ports)" ]; then
 fi
 # Only here: certificates made by Caddy itself, because the address is made up.
 sudo install -d /etc/dromex
-printf 'DROMEX_OWNER_ADDRESS=%s\nDROMEX_APP_ADDRESS=app.%s\nDROMEX_CERTIFICATES=local_certs\n' "$OWNER" "$SITE" | sudo tee /etc/dromex/settings > /dev/null
+printf 'DROMEX_OWNER_ADDRESS=%s\nDROMEX_APP_ADDRESS=%s\nDROMEX_CERTIFICATES=local_certs\n' "$OWNER" "$APP" | sudo tee /etc/dromex/settings > /dev/null
 said="$(sudo "./dromex-$version/dromex" setup "$SITE" 2>&1)" || fail "it could not be installed: $(tail -n 5 <<< "$said" | tr '\n' ' ')"
 grep -q "DROMEX runs: https://$OWNER" <<< "$said" || fail "it did not say that it runs"
 
 echo "== Look whether it works"
 running="$(sudo docker ps --format '{{.Names}}' | grep '^dromex-' | xargs sudo docker inspect --format '{{.Config.Image}}' | sort)"
 [ "$running" = "$names" ] || fail "other parts are running than the version names"
-visit() { curl --silent --insecure --max-time 20 --resolve "$OWNER:443:127.0.0.1" --output /dev/null --write-out '%{http_code}' "https://$OWNER$1"; }
+visit() { curl --silent --insecure --max-time 20 --resolve "$OWNER:443:127.0.0.1" --resolve "$APP:443:127.0.0.1" --output /dev/null --write-out '%{http_code}' "https://${2:-$OWNER}$1"; }
 [ "$(visit /)" = 200 ] || fail "the dashboard does not open"
+[ "$(visit / "$APP")" = 200 ] || fail "the daily work does not open"
 [ "$(visit /ready)" = 200 ] || fail "it is not ready"
+[ "$(visit /api/app/settings "$APP")" = 401 ] || fail "somebody who is not signed in sees the daily work"
 [ "$(visit /api/session)" = 401 ] || fail "somebody who is not signed in is not refused"
 status="$(sudo dromex status 2>&1 || true)"
 grep -qE "^Version +$version$" <<< "$status" || fail "the status shows another version"
