@@ -44,7 +44,9 @@ test('a page with something foreign in it is refused, and this test would see it
 
 test('nobody can put the page into theirs', async ({ page, baseURL }) => {
   await page.route('https://foreign.example.test/', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${baseURL}/sign-in"></iframe>` }));
-  const refused = page.waitForEvent('console', (message) => /frame-ancestors|X-Frame-Options/i.test(message.text()));
+  const refused = page.waitForEvent('requestfailed', (request) => request.url() === `${baseURL}/sign-in`);
   await page.goto('https://foreign.example.test/');
-  await refused;
+  // Refused because of what the front door says about it, and not for another reason.
+  expect((await refused).failure()?.errorText).toBe('net::ERR_BLOCKED_BY_RESPONSE');
+  expect(page.frames().map((frame) => frame.url())).toEqual(['https://foreign.example.test/', 'chrome-error://chromewebdata/']);
 });

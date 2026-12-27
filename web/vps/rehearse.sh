@@ -40,6 +40,9 @@ fail() {
   exit 1
 }
 trap 'fail "stopped at line $LINENO"' ERR
+# For a check that the rest does not need: it goes on, and fails at the end.
+mistakes=""
+later() { tell error "$step: $1"; mistakes="yes"; }
 
 # Runs dromex, keeps what it says, and gives back whether it worked.
 attempt() { sudo dromex "$@" > "$OUT/said.log" 2>&1; }
@@ -74,8 +77,8 @@ newest() { sudo sed -n 's/^newest=//p' $BACKUPS/status.txt; }
 
 begin "The scripts have no known mistake"
 # SC2024: the files that sudo's words go into are ours, on purpose.
-mistakes="$(shellcheck --format=gcc --severity=warning --exclude=SC2024 vps/dromex vps/make-release.sh vps/rehearse.sh docker/rehearse-server-package.sh 2>&1 || true)"
-if [ -n "$mistakes" ]; then tell error "$mistakes"; fi
+found="$(shellcheck --format=gcc --severity=warning --exclude=SC2024 vps/dromex vps/make-release.sh vps/rehearse.sh docker/rehearse-server-package.sh 2>&1 || true)"
+if [ -n "$found" ]; then later "$found"; fi
 
 begin "Build three versions"
 docker build --quiet --file apps/api/Dockerfile --tag dromex-server:1.0.0 . > /dev/null
@@ -166,9 +169,9 @@ done
 visit --output /dev/null --dump-header - "https://$OWNER/api/session" | grep -i '^cache-control: .*no-store' > /dev/null || fail "an answer with a person's details may be kept"
 
 begin "The pages work under these protections, in a real browser"
-(cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || fail "a page does not work: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/pages.log" | tail -n 40)"
+(cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || later "a page does not work: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/pages.log" | tail -n 40)"
 pages="$(sed -nE 's/^ *([0-9]+) passed.*/\1/p' "$OUT/pages.log")"
-[ "${pages:-0}" -gt 100 ] || fail "only ${pages:-0} page tests ran"
+[ "${pages:-0}" -gt 100 ] || later "only ${pages:-0} page tests passed"
 echo "::notice title=Server life::$pages page tests passed behind the front door"
 
 begin "A stranger is stopped, their neighbour is not"
@@ -357,5 +360,5 @@ for file in "$OUT"/dromex.log "$OUT"/front-door*.log "$OUT"/server*.log "$OUT"/d
   if grep -qFf "$OUT/look-for.txt" "$file"; then fail "a secret can be read in $(basename "$file")"; fi
 done
 sudo rm -f "$OUT"/look-for.txt "$OUT"/paper.txt "$OUT"/screen.log "$OUT"/said.log
-[ -z "$mistakes" ] || fail "the first check found mistakes in the scripts"
+[ -z "$mistakes" ] || fail "everything ran, but some checks before this one failed"
 echo "::notice title=Server life::All steps of the rehearsal worked."

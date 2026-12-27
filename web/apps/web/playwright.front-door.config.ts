@@ -17,7 +17,8 @@ const use = {
   baseURL: `https://${address}`,
   // The rehearsal makes its own certificates and has no name on the internet.
   ignoreHTTPSErrors: true,
-  launchOptions: { args: [`--host-resolver-rules=MAP ${address} 127.0.0.1`] },
+  // The second: here the front door is on the same computer, which the browser would refuse to a foreign page by itself.
+  launchOptions: { args: [`--host-resolver-rules=MAP ${address} 127.0.0.1`, '--disable-features=LocalNetworkAccessChecks'] },
   trace: 'off' as const,
 };
 
