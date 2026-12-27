@@ -14,8 +14,10 @@
     "src/**/*.tsx",
     "e2e/**/*.ts",
     "e2e-real/**/*.ts",
+    "e2e-front-door/**/*.ts",
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.e2e.config.ts"
+    "playwright.e2e.config.ts",
+    "playwright.front-door.config.ts"
   ]
 }

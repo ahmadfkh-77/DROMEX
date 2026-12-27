@@ -3,7 +3,8 @@
 # The DROMEX website. Build context is the "web" workspace root.
 #
 # "--target dashboard" is the finished website: plain files and nothing that
-# runs. The front door hands them out (docs/web/docker-vps-strategy.md).
+# runs. "--target front-door" is Caddy with those files in it, for the VPS
+# (docs/web/docker-vps-strategy.md).
 # Without a target it is the development preview for docker-compose.dev.yml.
 FROM node:24.20.0-trixie-slim AS packages
 WORKDIR /app
@@ -22,6 +23,15 @@ RUN npm run build --workspace apps/web
 
 FROM scratch AS dashboard
 COPY --from=build /app/apps/web/dist /
+
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS front-door
+COPY --from=build /app/apps/web/dist /srv
+COPY vps/Caddyfile /etc/caddy/Caddyfile
+# Docker lets every user open ports 80 and 443 inside a container, so Caddy
+# needs no special right. The one on its file would only stop it from starting.
+RUN setcap -r /usr/bin/caddy && mkdir -p /data /config && chown 10002:10002 /data /config
+ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config
+USER 10002:10002
 
 FROM packages AS preview
 ENV NODE_ENV=development

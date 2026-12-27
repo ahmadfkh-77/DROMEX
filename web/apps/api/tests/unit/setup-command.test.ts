@@ -48,16 +48,16 @@ const secretsIn = (where: string) => Object.fromEntries(readdirSync(where).map((
 const make = (machine?: SetupMachine) => run(['make-secrets', '--secrets-folder', at('secrets')], machine);
 
 describe('making the secrets', () => {
-  it('makes all five, each different, and shows none', async () => {
+  it('makes all six, each different, and shows none', async () => {
     const result = await make();
 
     expect(result).toMatchObject({ code: 0, stderr: '' });
     const secrets = secretsIn(at('secrets'));
     expect(Object.keys(secrets).sort()).toEqual(Object.values(SECRET_FILES).sort());
-    expect(new Set(Object.values(secrets)).size).toBe(5);
-    for (const secret of Object.values(secrets)) {
-      // 52 signs out of 32 are 260 bits. Never 0 next to O, or 1 next to l: one of them is copied on paper.
-      expect(secret).toMatch(/^(1:)?[0-9a-hjkmnp-tv-z]{52}$/);
+    expect(new Set(Object.values(secrets)).size).toBe(6);
+    for (const [file, secret] of Object.entries(secrets)) {
+      // 52 signs out of 32 are 260 bits. Never 0 next to O, or 1 next to l: two of them are copied on paper.
+      expect(secret).toMatch(file === SECRET_FILES.backup ? /^[0-9a-hjkmnp-tv-z]{28}$/ : /^(1:)?[0-9a-hjkmnp-tv-z]{52}$/);
       expect(result.all).not.toContain(secret.replace('1:', ''));
     }
     expect(readdirSync(folder)).toEqual(['secrets']);
@@ -169,6 +169,8 @@ describe('how the set-up command is typed', () => {
     [['make-secrets', '--secrets-folder', '/a', '--database-url', DATABASE], 'does not use --database-url'],
     [['prepare-database', '--secrets-folder', '/a'], '--database-url is required'],
     [['make-secrets', '--secrets-folder', 'secrets'], 'full path'],
+    [['make-secrets', '--secrets-folder', '/a', '--from-paper', 'synthetic'], 'can only be yes'],
+    [['show-paper', '--secrets-folder', '/a', '--from-paper', 'yes'], 'does not use --from-paper'],
   ])('rejects bad usage %j with exit code 2, and does nothing', async (argv, message) => {
     const result = await run(argv);
     expect(result.code).toBe(2);

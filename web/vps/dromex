@@ -1,0 +1,546 @@
+#!/usr/bin/env bash
+# The one command of the DROMEX server (docs/web/docker-vps-strategy.md).
+#
+# It never shows a password. The only exception is "dromex paper", for the
+# person at the screen. What went wrong in detail is in /var/log/dromex.log:
+# that file can hold names out of the records, so it is never shown by itself.
+#
+# Inside "if" and "||" bash does not stop at a mistake by itself. So every step
+# of the functions that are used there ends with "|| return 1".
+set -Eeuo pipefail
+umask 022
+
+PROGRAM=/opt/dromex
+RELEASES=$PROGRAM/releases
+CURRENT=$PROGRAM/current
+SETTINGS=/etc/dromex/settings
+SECRETS=/etc/dromex/secrets
+LAPTOP_KEY=/etc/dromex/laptop-key.pub
+STATE=/var/lib/dromex
+LOGOS=$STATE/logos
+COPIES=$STATE/copies
+BACKUPS=$COPIES/backups
+LOG=/var/log/dromex.log
+RELEASE_FILES="DROMEX-Backups.ps1 compose.yaml dromex dromex-backup.service dromex-backup.timer dromex-copies.conf dromex-nightly.service dromex-nightly.timer release.env"
+RELEASE_SOURCE=https://github.com/ahmadfkh-77/DROMEX/releases/download
+VERSION='^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'
+
+help() {
+  cat <<'TEXT'
+DROMEX on this server. Every command begins with: sudo dromex
+
+  status                    Shows whether everything is well.
+  backup                    Makes a backup now. By itself: every 30 minutes.
+  test-backup               Opens the newest backup in an empty database. By itself: every night.
+  update <version>          Goes to another version. Puts the old one back if it does not work.
+  go-back                   Goes back to the version before the last update.
+  restore <file>            Puts a backup of the server back.
+  records check <file>      Tries a backup of the phone, and saves nothing.
+  records bring-in <file>   Brings the records of a backup of the phone into the empty database.
+  records take-out <file>   Makes a backup for the phone or the Windows program.
+  laptop                    Lets the laptop fetch the backups. "laptop off" stops it.
+  paper                     Shows the two secrets for the paper. "paper check" checks the paper.
+  setup <address>           Installs DROMEX, for example: setup example.com
+                            On a new server, with the paper of the old one: setup <address> from-paper
+TEXT
+}
+
+say() { printf '%s\n' "$*"; }
+stop() { printf '%s\n' "$*" >&2; exit 1; }
+trap 'echo "The dromex command stopped by surprise at line $LINENO. Please report this line." >&2' ERR
+details() { say "Details for the administrator: $LOG (it can hold names out of the records: do not send it to anybody)." >&2; }
+quietly() { "$@" >> "$LOG" 2>&1; }
+setting() { if [ -e "$2" ]; then sed -n "s/^$1=//p" "$2" | tail -n 1; fi; }
+ask_yes() {
+  local answer=""
+  printf '%s\nType yes to go on: ' "$1"
+  read -r answer || true
+  [ "$answer" = yes ]
+}
+
+WORK=""
+# One at a time, and a place in memory for what is not locked yet.
+begin() {
+  mkdir -p /run/dromex && chmod 700 /run/dromex
+  exec 9> /run/dromex/lock
+  flock --wait 1200 9 || stop "DROMEX is busy with something else. Please try again later."
+  WORK="$(mktemp -d /run/dromex/work.XXXXXX)"
+  trap 'rm -rf "$WORK"' EXIT
+  touch "$LOG" && chmod 600 "$LOG"
+  # A few megabytes are enough to look back.
+  if [ "$(stat -c %s "$LOG")" -gt 5000000 ]; then tail -c 1000000 "$LOG" > "$WORK/log" && cat "$WORK/log" > "$LOG"; fi
+  say "== $(date -u +%FT%TZ) $COMMAND" >> "$LOG"
+}
+installed() { [ -e "$CURRENT/release.env" ] && [ -e "$SETTINGS" ] && [ -d "$SECRETS" ] || stop "DROMEX is not installed here yet. The command for that is: sudo dromex setup <address>"; }
+
+version_now() { setting DROMEX_VERSION "$CURRENT/release.env"; }
+image() { setting "DROMEX_$1_IMAGE" "${2:-$CURRENT}/release.env"; }
+
+# Only our own two files say how it runs, and nothing from the screen of the administrator.
+compose() {
+  env -i PATH="$PATH" HOME=/root docker compose --project-directory "$CURRENT" --file "$CURRENT/compose.yaml" \
+    --env-file "$CURRENT/release.env" --env-file "$SETTINGS" "$@"
+}
+in_database() {
+  local script="$1"; shift
+  compose exec -T --user postgres database bash -euo pipefail -c "$script" -- "$@"
+}
+# A part of DROMEX that runs once, without a network and without a log.
+SCREEN=()
+if [ -t 0 ] && [ -t 1 ]; then SCREEN=(--tty); fi
+tool() { docker run --rm --pull never --log-driver none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 2g "$@"; }
+
+# ---------------------------------------------------------------- the database
+
+COUNTS="SELECT format('%s.%s', n.nspname, c.relname) || '|' || (xpath('//c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname IN ('public', 'business') ORDER BY 1;"
+
+# The copy and the counts are of exactly the same moment. The key can only read.
+COPY_OUT='
+cd /tmp && rm -rf out && mkdir out && cd out
+psql -XqAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U dromex_reader -d dromex > counts.txt <<"SQL"
+BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY;
+SELECT pg_export_snapshot() AS snapshot \gset
+\setenv SNAPSHOT :snapshot
+\! pg_dump -h 127.0.0.1 -U dromex_reader -d dromex --format=custom --compress=zstd --snapshot="$SNAPSHOT" --file=database.dump && touch complete
+SELECT $$made|$$ || to_char(now() AT TIME ZONE $$UTC$$, $$YYYY-MM-DD"T"HH24:MI:SS"Z"$$);
+'"$COUNTS"'
+COMMIT;
+SQL
+[ -e complete ]
+tar -c database.dump counts.txt
+cd /tmp && rm -rf out'
+
+# Into a database of its own, and every table must have as many rows as before.
+COPY_IN='
+cd /tmp && rm -rf in && mkdir in && cd in && tar -x
+psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "DROP DATABASE IF EXISTS $1 WITH (FORCE)" -c "CREATE DATABASE $1 TEMPLATE template0"
+pg_restore --exit-on-error --single-transaction --dbname="$1" database.dump
+psql -XqAt -v ON_ERROR_STOP=1 -d "$1" > now.txt <<"SQL"
+'"$COUNTS"'
+SQL
+grep -v "^made|" counts.txt | cmp - now.txt
+cd /tmp && rm -rf in'
+
+DROP='psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "DROP DATABASE IF EXISTS $1 WITH (FORCE)"'
+SWAP='psql -Xq -v ON_ERROR_STOP=1 --single-transaction -d postgres -c "ALTER DATABASE dromex RENAME TO dromex_before" -c "ALTER DATABASE dromex_incoming RENAME TO dromex"'
+
+prepare() {
+  quietly tool --network dromex_data --user 0:0 --volume "$SECRETS:/run/dromex-secrets:ro" "$(image SERVER)" \
+    node apps/api/src/setup/setup-command.ts prepare-database --secrets-folder /run/dromex-secrets --database-url "postgresql://postgres@database:5432/$1"
+}
+
+# --------------------------------------------------------------------- backups
+
+backup_tool() {
+  tool --network none --user 0:0 --volume "$WORK:/work" --volume "$LOGOS:/logos:ro" --volume "$BACKUPS:/backups" \
+    --volume "$SECRETS/backup-password:/run/backup-password:ro" "$(image SERVER)" node apps/api/src/backup/backup-command.ts "$@"
+}
+
+NAME=""
+make_backup() {
+  rm -rf "$WORK/out" && mkdir "$WORK/out" || return 1
+  in_database "$COPY_OUT" 2>> "$LOG" | tar -x -C "$WORK/out" 2>> "$LOG" || return 1
+  NAME="$(backup_tool make --work-folder /work/out --logo-folder /logos --backup-folder /backups --password-file /run/backup-password --release "$(version_now)" 2>> "$LOG")" || return 1
+  rm -rf "$WORK/out"
+}
+
+# Opens a backup into $WORK/in. Says in plain words why it cannot.
+open_backup() {
+  rm -rf "$WORK/in" "$WORK/opened" && mkdir "$WORK/in" || return 1
+  cp "$1" "$WORK/opened" || return 1
+  backup_tool open --backup /work/opened --work-folder /work/in --password-file /run/backup-password > "$WORK/about" || return 1
+  rm -f "$WORK/opened"
+}
+
+copy_into() { tar -c -C "$WORK/in" database.dump counts.txt | quietly in_database "$COPY_IN" "$1"; }
+
+# Beside the database that is there. That one is only replaced when all is well.
+put_back() {
+  open_backup "$1" || return 1
+  if ! { copy_into dromex_incoming && prepare dromex_incoming; }; then
+    quietly in_database "$DROP" dromex_incoming || true
+    return 1
+  fi
+  # A logo is named by its fingerprint, so adding one changes nothing.
+  local logo
+  for logo in "$WORK"/in/logos/*; do
+    if [ -e "$logo" ]; then install -o 10001 -g 10001 -m 0644 "$logo" "$LOGOS/" || return 1; fi
+  done
+  quietly in_database "$DROP" dromex_before && quietly in_database "$SWAP" || return 1
+  quietly in_database "$DROP" dromex_before || true
+  rm -rf "$WORK/in"
+}
+
+moment() { date -d "$1" '+%-d %B %Y, %H:%M %Z'; }
+
+backup() {
+  installed; begin
+  make_backup || { details; stop "The backup was NOT made. The older ones are still there."; }
+  say "The backup is made: $NAME"
+}
+
+test_newest() {
+  local result=failed newest
+  newest="$(setting newest "$BACKUPS/status.txt")"
+  [ -n "$newest" ] || stop "There is no backup yet."
+  if open_backup "$BACKUPS/$newest" 2>> "$LOG" && copy_into dromex_test; then result=good; fi
+  quietly in_database "$DROP" dromex_test || true
+  backup_tool report --backup-folder /backups --tested "$result" --tested-backup "$newest" --tested-at "$(date -u +%FT%TZ)" || stop "The result could not be written down."
+  [ "$result" = good ] || { details; stop "The newest backup does NOT work: $newest"; }
+  say "The newest backup works: $newest"
+}
+
+restore() {
+  local file="${1:-}"
+  installed
+  [ -f "$file" ] || stop "Which backup? For example: sudo dromex restore $BACKUPS/<name>"
+  begin
+  open_backup "$file" || stop "Nothing was changed."
+  ask_yes "This backup shows DROMEX as it was on $(moment "$(setting made "$WORK/about")").
+Everything that was entered or changed after that is taken away. A backup of now is made first." || stop "Nothing was changed."
+  quietly compose up -d --wait --wait-timeout 180 database || { details; stop "The database does not start. Nothing was changed."; }
+  close_doors
+  if make_backup; then
+    say "The backup of now: $NAME"
+  else
+    ask_yes "A backup of now could NOT be made." || { open_doors || true; stop "Nothing was changed."; }
+  fi
+  if ! put_back "$file"; then
+    details
+    open_doors || true
+    stop "The backup could not be put back. Nothing was changed."
+  fi
+  open_doors || { details; stop "The records are back, but DROMEX does not answer."; }
+  say "Done. DROMEX is again as it was on $(moment "$(setting made "$WORK/about")")."
+  say "Please look at the devices and the people now: whoever was removed after that is back too."
+}
+
+# ------------------------------------------------------- versions and starting
+
+owner_address() { setting DROMEX_OWNER_ADDRESS "$SETTINGS"; }
+
+# Asked from here, but with the real name and the real certificate.
+answers() {
+  local own=()
+  if [ -n "$(setting DROMEX_CERTIFICATES "$SETTINGS")" ]; then own=(--insecure); fi
+  quietly curl --silent --show-error --fail --max-time 15 --noproxy '*' --output /dev/null "${own[@]}" --resolve "$(owner_address):443:127.0.0.1" "https://$(owner_address)/ready"
+}
+close_doors() { quietly compose stop front-door server || true; }
+open_doors() {
+  quietly compose up -d --wait --wait-timeout 180 --remove-orphans || return 1
+  # The first certificate takes a moment.
+  for _ in $(seq 1 24); do
+    if answers; then return 0; fi
+    sleep 5
+  done
+  return 1
+}
+
+install_units() {
+  install -m 0644 "$CURRENT"/dromex-*.service "$CURRENT"/dromex-*.timer /etc/systemd/system/ || return 1
+  quietly systemctl daemon-reload || return 1
+  quietly systemctl enable --now dromex-backup.timer dromex-nightly.timer || return 1
+}
+
+# The tables a version knows. Two versions with the same ones can share the records.
+tables_of() {
+  tool --network none --user 10001:10001 "$(image SERVER "$RELEASES/$1")" sh -c 'cd apps/api/migrations && find . -type f | sort | xargs sha256sum' | sha256sum
+}
+same_tables() { [ "$(tables_of "$1")" = "$(tables_of "$2")" ]; }
+
+# switch_to <version> [<backup that belongs to it>]. The doors are closed before.
+switch_to() {
+  ln -sfn "releases/$1" "$PROGRAM/new" && mv -Tf "$PROGRAM/new" "$CURRENT" || return 1
+  install_units || return 1
+  quietly compose up -d --wait --wait-timeout 180 database || return 1
+  if [ -n "${2:-}" ]; then put_back "$2" || return 1; else prepare dromex || return 1; fi
+  open_doors
+}
+
+# From a folder that was checked, to its own place, in one move.
+place_release() {
+  local version; version="$(setting DROMEX_VERSION "$1/release.env")"
+  [[ "$version" =~ $VERSION ]] || return 1
+  mkdir -p "$RELEASES" || return 1
+  if [ -d "$RELEASES/$version" ]; then return 0; fi
+  rm -rf "$RELEASES/new" && mkdir "$RELEASES/new" || return 1
+  local file
+  for file in $RELEASE_FILES; do install -m 0644 "$1/$file" "$RELEASES/new/" || return 1; done
+  chmod 755 "$RELEASES/new/dromex" && mv -T "$RELEASES/new" "$RELEASES/$version"
+}
+
+fetch_release() {
+  local version="$1" source file="dromex-$1.tar.gz"
+  source="$(setting DROMEX_RELEASE_SOURCE "$SETTINGS")"
+  quietly curl --silent --show-error --fail --location --max-time 300 --remote-name-all --output-dir "$WORK" \
+    "${source:-$RELEASE_SOURCE}/v$version/$file" "${source:-$RELEASE_SOURCE}/v$version/$file.sha256" || { say "Version $version could not be fetched. Does it exist?" >&2; return 1; }
+  (cd "$WORK" && sha256sum --check --status "$file.sha256") || { say "The file of version $version arrived damaged." >&2; return 1; }
+  # Exactly these files, and none that would land somewhere else.
+  [ "$(tar -tzf "$WORK/$file" | sort)" = "$(for name in $RELEASE_FILES; do say "dromex-$version/$name"; done | sort)" ] || { say "The file of version $version is not a DROMEX version." >&2; return 1; }
+  tar -xzf "$WORK/$file" -C "$WORK" --no-same-owner || return 1
+  [ "$(setting DROMEX_VERSION "$WORK/dromex-$version/release.env")" = "$version" ] || return 1
+  place_release "$WORK/dromex-$version"
+}
+
+fetch_images() {
+  local part name
+  for part in SERVER FRONT_DOOR DATABASE; do
+    name="$(image "$part" "$1")"
+    [ -n "$name" ] || return 1
+    docker image inspect "$name" > /dev/null 2>&1 || quietly docker pull --quiet "$name" || return 1
+  done
+}
+
+# Keeps this version and the one before it.
+tidy_releases() {
+  local folder version part
+  for folder in "$RELEASES"/*/; do
+    version="$(basename "$folder")"
+    if [ "$version" = "$1" ] || [ "$version" = "$2" ]; then continue; fi
+    for part in SERVER FRONT_DOOR DATABASE; do quietly docker image rm "$(image "$part" "$folder")" || true; done
+    rm -rf "$folder"
+  done
+}
+
+update() {
+  local version="${1:-}" before
+  installed
+  [[ "$version" =~ $VERSION ]] || stop "Which version? For example: sudo dromex update 1.0.1"
+  before="$(version_now)"
+  if [ "$version" = "$before" ]; then say "Version $version is already here."; return 0; fi
+  begin
+  say "1. Fetching version $version. DROMEX goes on working meanwhile."
+  if [ ! -d "$RELEASES/$version" ]; then fetch_release "$version" || stop "Nothing was changed."; fi
+  fetch_images "$RELEASES/$version" || { details; stop "Its parts could not be fetched. Nothing was changed."; }
+  say "2. Closing DROMEX for a moment, and making a backup."
+  close_doors
+  make_backup || { details; open_doors || true; stop "The backup could not be made, so there is no update. Version $before runs as before."; }
+  say "3. Changing to version $version."
+  if switch_to "$version"; then
+    printf 'version=%s\nbackup=%s\n' "$before" "$NAME" > "$STATE/before-update"
+    tidy_releases "$version" "$before"
+    say "Done. DROMEX runs with version $version."
+    return 0
+  fi
+  quietly compose logs --no-color --tail 100 || true
+  say "Version $version does not work here. Putting back version $before."
+  close_doors
+  local with=""
+  if ! same_tables "$before" "$version"; then with="$BACKUPS/$NAME"; fi
+  if switch_to "$before" $with; then
+    details
+    stop "Version $before runs again, with everything that was entered. The update was NOT done."
+  fi
+  details
+  stop "DROMEX does not run at the moment. Your records are safe in this backup: $BACKUPS/$NAME"
+}
+
+go_back() {
+  installed
+  local version backup now with="" question
+  version="$(setting version "$STATE/before-update")"
+  backup="$(setting backup "$STATE/before-update")"
+  now="$(version_now)"
+  [ -n "$version" ] && [ -d "$RELEASES/$version" ] || stop "There is no version to go back to."
+  begin
+  question="DROMEX goes back from version $now to version $version. Nothing that was entered is lost."
+  if ! same_tables "$version" "$now"; then
+    with="$BACKUPS/$backup"
+    [ -f "$with" ] || stop "The backup that belongs to version $version is not there any more."
+    question="DROMEX goes back from version $now to version $version. That version cannot read the newer tables,
+so everything that was entered since the update is taken away. A backup of now is made first."
+  fi
+  ask_yes "$question" || stop "Nothing was changed."
+  close_doors
+  make_backup || { details; open_doors || true; stop "The backup could not be made. Nothing was changed."; }
+  if switch_to "$version" $with; then
+    rm -f "$STATE/before-update"
+    say "Done. DROMEX runs with version $version. The backup of before: $NAME"
+    return 0
+  fi
+  close_doors
+  switch_to "$now" "$BACKUPS/$NAME" || { details; stop "DROMEX does not run at the moment. Your records are safe in this backup: $BACKUPS/$NAME"; }
+  details
+  stop "That did not work. Version $now runs again, with everything that was entered."
+}
+
+# -------------------------------------------------------------- the first time
+
+setup() {
+  local address="${1:-}" paper="${2:-}" here
+  here="$(dirname "$(readlink -f "$0")")"
+  [[ "$address" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || stop "Which address? For example: sudo dromex setup example.com"
+  [ -z "$paper" ] || [ "$paper" = from-paper ] || stop "After the address only from-paper is possible."
+  docker compose version > /dev/null 2>&1 || stop "Docker is not installed yet."
+  if [ -e "$SETTINGS" ] && [ "$(owner_address)" != "owner.$address" ]; then stop "DROMEX is already installed here with another address."; fi
+  if [ -e "$CURRENT" ] && [ "$(readlink -f "$CURRENT")" != "$here" ]; then stop "DROMEX is already installed here. For another version there is: sudo dromex update <version>"; fi
+  if [ ! -e "$CURRENT" ] && [ -n "$(ss -Hltn '( sport = :80 or sport = :443 )')" ]; then stop "Another program on this server already uses port 80 or 443. Nothing was changed."; fi
+  begin
+
+  say "1. Putting DROMEX in its place."
+  place_release "$here" || stop "This folder is not a complete DROMEX version. Nothing was changed."
+  fetch_images "$RELEASES/$(setting DROMEX_VERSION "$here/release.env")" || { details; stop "Its parts could not be fetched. Run the same command again."; }
+  getent group dromex-copies > /dev/null || groupadd --system dromex-copies
+  getent passwd dromex-copies > /dev/null || useradd --system --gid dromex-copies --no-create-home --home-dir / --shell /usr/sbin/nologin dromex-copies
+  install -d -m 0755 /etc/dromex "$STATE" "$COPIES"
+  install -d -m 0755 -o 10001 -g 10001 "$LOGOS"
+  install -d -m 2750 -o root -g dromex-copies "$BACKUPS"
+  [ -e "$SETTINGS" ] || printf 'DROMEX_OWNER_ADDRESS=owner.%s\nDROMEX_APP_ADDRESS=app.%s\n' "$address" "$address" > "$SETTINGS"
+  ln -sfn "releases/$(setting DROMEX_VERSION "$here/release.env")" "$CURRENT"
+  ln -sfn "$CURRENT/dromex" /usr/local/bin/dromex
+
+  if [ -d "$SECRETS" ]; then
+    [ -z "$paper" ] || stop "There are already secrets on this server, so the paper is not needed."
+    say "2. The secrets are already there."
+  else
+    say "2. Making the secrets."
+    local with=()
+    if [ -n "$paper" ]; then with=(--from-paper yes); fi
+    tool --interactive --network none --user 0:0 --cap-add CHOWN "${SCREEN[@]}" --volume /etc/dromex:/etc/dromex "$(image SERVER)" \
+      node apps/api/src/setup/setup-command.ts make-secrets --secrets-folder "$SECRETS" "${with[@]}" || stop "Run the same command again."
+  fi
+
+  say "3. Making the database and starting DROMEX. This takes some minutes the first time."
+  switch_to "$(version_now)" || { details; stop "DROMEX does not answer yet. When the reason is solved, run the same command again."; }
+
+  say "4. Making the first backup and testing it."
+  make_backup || { details; stop "The backup could not be made."; }
+  test_newest
+
+  say ""
+  say "DROMEX runs: https://$(owner_address)"
+  say "Now two things only you can do: sudo dromex paper    and then: sudo dromex laptop"
+}
+
+paper() {
+  installed; begin
+  local action=show-paper
+  if [ "${1:-}" = check ]; then action=check-paper; elif [ -n "${1:-}" ]; then stop "Possible are: paper, and paper check."; fi
+  tool --interactive "${SCREEN[@]}" --network none --user 0:0 --volume "$SECRETS:/run/dromex-secrets:ro" "$(image SERVER)" \
+    node apps/api/src/setup/setup-command.ts "$action" --secrets-folder /run/dromex-secrets || exit 1
+  if [ "$action" = check-paper ]; then touch "$STATE/paper-checked"; fi
+}
+
+# ------------------------------------------------------ records and the laptop
+
+records() {
+  local action="${1:-}" file="${2:-}" user=dromex_master folder
+  installed
+  case "$action" in
+    check | bring-in) [ -f "$file" ] || stop "Which file? For example: sudo dromex records $action /home/dromex/my-backup.dromexbackup" ;;
+    take-out)
+      [ -n "$file" ] && [ -d "$(dirname "$file")" ] || stop "Which new file? For example: sudo dromex records take-out /home/dromex/records.dromexbackup"
+      [ ! -e "$file" ] || stop "There is already a file with that name. Nothing was changed."
+      user=dromex_reader ;;
+    *) stop "Possible are: records check, records bring-in and records take-out." ;;
+  esac
+  begin
+  folder="$WORK/records"
+  install -d -m 0700 -o 10001 -g 10001 "$folder"
+  if [ "$action" != take-out ]; then install -m 0400 -o 10001 -g 10001 "$file" "$folder/records.dromexbackup"; fi
+  printf 'postgresql://%s@127.0.0.1:5432/dromex\n' "$user" > "$folder/address"
+  if [ "$action" = bring-in ]; then
+    make_backup || { details; stop "The backup before it could not be made. Nothing was changed."; }
+    say "A backup of now was made first: $NAME"
+  fi
+  # Beside the database, in its own closed network: from anywhere else it refuses.
+  tool --interactive "${SCREEN[@]}" --network "container:$(compose ps --quiet database)" --user 10001:10001 --volume "$folder:/work" --volume "$LOGOS:/logos" "$(image SERVER)" \
+    node apps/api/src/central/records-command.ts "$action" --backup /work/records.dromexbackup --database-url-file /work/address --logo-folder /logos || exit 1
+  if [ "$action" = take-out ]; then
+    (set -C; umask 077; cat "$folder/records.dromexbackup" > "$file") || stop "The file could not be written there."
+    chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$file"
+    say "The file is here: $file"
+  fi
+}
+
+laptop() {
+  installed; begin
+  local rules=/etc/ssh/sshd_config.d/60-dromex-copies.conf key=""
+  if [ "${1:-}" = off ]; then
+    rm -f "$LAPTOP_KEY"
+    say "The laptop can no longer fetch backups."
+    return 0
+  fi
+  [ -z "${1:-}" ] || stop "Possible are: laptop, and laptop off."
+  say "Paste the line that the laptop shows (it begins with ssh-ed25519), and press Enter:"
+  read -r key || true
+  [[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/]{68}(\ [A-Za-z0-9@._-]{1,64})?$ ]] || stop "That is not the line of the laptop. Nothing was changed."
+  cp -p "$rules" "$WORK/rules" 2> /dev/null || true
+  install -m 0644 "$CURRENT/dromex-copies.conf" "$rules"
+  if ! quietly sshd -t; then
+    if [ -e "$WORK/rules" ]; then cp -p "$WORK/rules" "$rules"; else rm -f "$rules"; fi
+    details
+    stop "The rule for signing in was refused, so it was taken away again. Nothing was changed."
+  fi
+  printf 'restrict %s\n' "$key" > "$WORK/key"
+  install -m 0644 "$WORK/key" "$LAPTOP_KEY"
+  quietly systemctl reload-or-restart ssh || { details; stop "The rule is there, but the program for signing in did not take it over."; }
+  # Another rule could keep everybody out who is not on a list.
+  if sshd -T -C user=dromex-copies,host=laptop,addr=203.0.113.1 2> /dev/null | grep -i '^allow\(users\|groups\)' | grep -qv dromex-copies; then
+    stop "Another rule on this server lets only some users sign in, and dromex-copies is not one of them."
+  fi
+  say "Done. The laptop can now fetch the backups, and nothing else."
+}
+
+# ---------------------------------------------------------------------- status
+
+status() {
+  installed
+  local bad=0 part state made tested result free fetched
+  line() { printf '%-16s%s\n' "$1" "$2"; }
+  wrong() { line "$1" "NOT WELL: $2"; bad=1; }
+  hours_since() { echo $((($(date +%s) - $(date -d "$1" +%s)) / 3600)); }
+
+  line "Version" "$(version_now)"
+  if answers; then line "Address" "https://$(owner_address) answers"; else wrong "Address" "https://$(owner_address) does not answer"; fi
+  for part in front-door server database; do
+    state="$(docker inspect --format '{{.State.Health.Status}}' "$(compose ps --quiet --all "$part" 2> /dev/null)" 2> /dev/null || echo missing)"
+    if [ "$state" = healthy ]; then line "$part" "good"; else wrong "$part" "$state"; fi
+  done
+
+  made="$(setting made "$BACKUPS/status.txt")"
+  if [ -z "$made" ]; then wrong "Newest backup" "there is none"
+  elif [ "$(hours_since "$made")" -ge 2 ]; then wrong "Newest backup" "it is from $(moment "$made")"
+  else line "Newest backup" "$(moment "$made")"; fi
+  tested="$(setting tested "$BACKUPS/status.txt")"
+  result="$(setting testResult "$BACKUPS/status.txt")"
+  if [ "$result" != good ]; then wrong "Backup test" "${result:-none}"
+  elif [ "$(hours_since "$tested")" -ge 36 ]; then wrong "Backup test" "the last one was on $(moment "$tested")"
+  else line "Backup test" "good, $(moment "$tested")"; fi
+
+  if [ ! -e "$LAPTOP_KEY" ]; then wrong "Laptop" "it is not connected yet: sudo dromex laptop"
+  else
+    fetched="$(journalctl --unit ssh --grep 'Accepted publickey for dromex-copies' --lines 1 --output short-iso --quiet 2> /dev/null | cut -d ' ' -f 1 || true)"
+    if [ -z "$fetched" ]; then wrong "Laptop" "it has not fetched a backup yet"
+    elif [ "$(hours_since "$fetched")" -ge 72 ]; then wrong "Laptop" "it last came on $(moment "$fetched")"
+    else line "Laptop" "it last came on $(moment "$fetched")"; fi
+  fi
+  if [ ! -e "$STATE/paper-checked" ]; then wrong "Paper" "it was never checked: sudo dromex paper, then sudo dromex paper check"
+  elif [ "$(hours_since "@$(stat -c %Y "$STATE/paper-checked")")" -ge 4392 ]; then wrong "Paper" "please check it again: sudo dromex paper check"
+  else line "Paper" "checked on $(moment "@$(stat -c %Y "$STATE/paper-checked")")"; fi
+
+  free=$((100 - $(df --output=pcent / | tail -n 1 | tr -dc 0-9)))
+  if [ "$free" -lt 15 ]; then wrong "Disk" "only $free% is free"; else line "Disk" "$free% is free"; fi
+  if [ -e /var/run/reboot-required ]; then line "Ubuntu" "wants a restart when it suits you: sudo reboot"; fi
+
+  if [ "$bad" = 0 ]; then say "Everything is well."; else say "Something needs attention."; return 1; fi
+}
+
+COMMAND="${1:-help}"
+if [ $# -gt 0 ]; then shift; fi
+case "$COMMAND" in help | --help | -h) help; exit 0 ;; esac
+[ "$(id -u)" = 0 ] || stop "Please write sudo before it: sudo dromex $COMMAND"
+case "$COMMAND" in
+  status) status ;;
+  backup) backup ;;
+  test-backup) installed; begin; test_newest ;;
+  update) update "$@" ;;
+  go-back) go_back ;;
+  restore) restore "$@" ;;
+  records) records "$@" ;;
+  laptop) laptop "$@" ;;
+  paper) paper "$@" ;;
+  setup) setup "$@" ;;
+  *) help >&2; exit 2 ;;
+esac

@@ -28,6 +28,7 @@ describe('runtime compatibility of the production import path', { timeout: 60_00
     'src/server.ts',
     'src/auth/owner-recovery.ts',
     'src/setup/setup-command.ts',
+    'src/backup/backup-command.ts',
     'src/central/records-command.ts',
     // The Owner's typed commands do not load these yet. They have to work the day they do.
     'src/provisioning/owner-provisioning.ts',

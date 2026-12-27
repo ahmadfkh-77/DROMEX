@@ -62,6 +62,7 @@ sudo sh -c "stat -c '%a %u:%g %n' '$SECRETS' '$SECRETS'/*" | sed "s#$SETTINGS/##
 diff - "$OUT/rights.txt" <<'RIGHTS' || fail "the files have other rights"
 700 0:0 secrets
 440 0:10001 secrets/auth-secrets
+400 0:0 secrets/backup-password
 400 0:0 secrets/database-admin-password
 400 0:0 secrets/database-master-password
 400 0:0 secrets/database-reader-password
@@ -73,7 +74,7 @@ if make_secrets >> "$OUT/make-secrets.log" 2>&1; then fail "it made the secrets 
 
 # For the search at the end: the bare secrets, each on its own line.
 sudo sh -c "for file in '$SECRETS'/*; do sed 's/^1://' \"\$file\"; echo; done" | grep . > "$OUT/look-for.txt"
-[ "$(wc -l < "$OUT/look-for.txt")" = 5 ] || fail "there are not five secrets"
+[ "$(wc -l < "$OUT/look-for.txt")" = 6 ] || fail "there are not six secrets"
 holds_a_secret() { grep -qFf "$OUT/look-for.txt" "$1"; }
 head -n 1 "$OUT/look-for.txt" > "$OUT/self-test.txt"
 holds_a_secret "$OUT/self-test.txt" || fail "the search for secrets does not work"

@@ -1,0 +1,109 @@
+# The front door of DROMEX (gate B16). It gets and renews the certificate by
+# itself, hands out the dashboard, and passes on only what each address needs.
+#
+# The two addresses come from /etc/dromex/settings, and so does the word for
+# self-made certificates, which only the rehearsal uses.
+{
+	admin off
+	{$DROMEX_CERTIFICATES}
+	log default {
+		level WARN
+	}
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
+}
+
+# On every answer, also on refusals. A page of ours needs no camera, no other
+# website and no frame, and nobody may put it into theirs.
+(protection) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+		-Via
+	}
+	request_body {
+		max_size 1MB
+	}
+}
+
+# The server believes only this door about who a visitor is. What a visitor
+# claims about themselves is thrown away here (Caddy trusts nobody before it).
+(server) {
+	reverse_proxy server:3000 {
+		header_down -Server
+		header_down -Via
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 60s
+		}
+	}
+}
+
+# The dashboard of the Owner.
+{$DROMEX_OWNER_ADDRESS} {
+	import protection
+
+	# Without quotes in the page itself: only scripts of our own. The pages
+	# bring their own style along, which is why style may be inside them.
+	header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+	# The apps have an address of their own.
+	@apps path /api/device /api/device/*
+	handle @apps {
+		header Cache-Control "no-store"
+		respond 404
+	}
+
+	handle /api/* {
+		header ?Cache-Control "no-store"
+		import server
+	}
+
+	# "Is DROMEX alive": yes or no, without a detail. The laptop asks this.
+	@alive {
+		method GET HEAD
+		path /ready
+	}
+	handle @alive {
+		header Cache-Control "no-store"
+		import server
+	}
+
+	handle {
+		root * /srv
+		@build path /assets/*
+		header @build Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		# A part that is missing is missing. Every other address is a page.
+		@pages not path /assets/*
+		rewrite @pages /index.html
+		file_server
+	}
+}
+
+# The phone and Windows apps.
+{$DROMEX_APP_ADDRESS} {
+	import protection
+	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	header ?Cache-Control "no-store"
+
+	handle /api/device/* {
+		import server
+	}
+	handle {
+		respond 404
+	}
+}

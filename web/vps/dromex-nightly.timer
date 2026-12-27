@@ -1,0 +1,9 @@
+[Unit]
+Description=DROMEX: tests the newest backup every night
+
+[Timer]
+OnCalendar=*-*-* 01:45:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,31 +1,41 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { holdsPassword, withUserAndPassword } from '../config/database-address.ts';
-import { SecretFileError } from '../config/secret-file.ts';
+import { readSecretFile, SecretFileError } from '../config/secret-file.ts';
+import { OwnerProvisioningError } from '../provisioning/errors.ts';
 import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/owner-command.ts';
+import { readTerminalLine } from '../provisioning/terminal-prompt.ts';
 import { PreparationStopped, prepareDatabase } from './database.ts';
-import { SECRET_FILES, SecretsRefused, giveToGroup, makeSecrets, type GiveToGroup } from './secrets.ts';
+import { fromPaper, toPaper } from './paper.ts';
+import { AUTH_SECRET, BACKUP_PASSWORD_LENGTH, SECRET_FILES, SECRET_LENGTH, SecretsRefused, giveToGroup, makeSecrets, type GiveToGroup, type PaperSecrets } from './secrets.ts';
 
 /**
  * Prepares a machine for DROMEX: makes its secrets, then its database.
  *
- * It never shows a secret and never takes one: not typed, not in the address,
- * not from the environment. It makes no account; the command for the Owner's
+ * It never shows a secret and never takes one, not in the address and not from
+ * the environment. The one exception is the paper: two secrets are shown to the
+ * person at the screen, or typed by them, and the screen is then cleared. It makes no account; the command for the Owner's
  * account is another one, and stays switched off until it is approved.
  */
 
 const HELP = `DROMEX: prepare the server
 
 Usage:
-  setup-command.ts make-secrets     --secrets-folder <folder>
+  setup-command.ts make-secrets     --secrets-folder <folder> [--from-paper yes]
   setup-command.ts prepare-database --secrets-folder <folder> --database-url <address>
+  setup-command.ts show-paper       --secrets-folder <folder>
+  setup-command.ts check-paper      --secrets-folder <folder>
 
 Actions:
   make-secrets      Makes the passwords and the server secret, once, in a new folder.
                     Never replaces any, and never shows one. For the administrator only.
+                    With --from-paper yes it asks for the two that are on paper: for a
+                    new server that takes over the backups of an old one.
   prepare-database  Makes the database users, the tables and their rights, or brings them
                     up to date. Can run again at any time. Makes no account and no record.
+  show-paper        Shows the two secrets that the Owner keeps on paper, then clears the screen.
+  check-paper       Asks for what is on the paper and says whether it is right.
 
 Options:
   --secrets-folder <folder>  The full path of the folder with the secrets.
@@ -34,16 +44,18 @@ Options:
   --help, -h                 Show this help.
 `;
 
-const FLAGS = ['--secrets-folder', '--database-url'] as const;
+const FLAGS = ['--secrets-folder', '--database-url', '--from-paper'] as const;
 const NEEDS = {
   'make-secrets': ['--secrets-folder'],
-  'prepare-database': FLAGS,
+  'prepare-database': ['--secrets-folder', '--database-url'],
+  'show-paper': ['--secrets-folder'],
+  'check-paper': ['--secrets-folder'],
 } as const satisfies Record<string, readonly (typeof FLAGS)[number][]>;
 type Action = keyof typeof NEEDS;
 
 class Usage extends Error {}
 
-function readArguments(argv: readonly string[]): { action: Action; folder: string; address: string } {
+function readArguments(argv: readonly string[]): { action: Action; folder: string; address: string; fromPaper: boolean } {
   let action: Action | undefined;
   const given = new Map<string, string>();
   for (let index = 0; index < argv.length; index += 1) {
@@ -63,7 +75,7 @@ function readArguments(argv: readonly string[]): { action: Action; folder: strin
   if (action === undefined) throw new Usage(`An action is required: ${Object.keys(NEEDS).join(', ')}.`);
   const needed: readonly string[] = NEEDS[action];
   for (const flag of needed) if (!given.has(flag)) throw new Usage(`${flag} is required.`);
-  for (const flag of given.keys()) if (!needed.includes(flag)) throw new Usage(`${action} does not use ${flag}.`);
+  for (const flag of given.keys()) if (!needed.includes(flag) && !(action === 'make-secrets' && flag === '--from-paper')) throw new Usage(`${action} does not use ${flag}.`);
 
   const folder = given.get('--secrets-folder')!;
   if (!isAbsolute(folder)) throw new Usage('--secrets-folder must be a full path.');
@@ -72,15 +84,80 @@ function readArguments(argv: readonly string[]): { action: Action; folder: strin
     if (holdsPassword(address)) throw new Usage('--database-url must not hold a password: it is read from its file. The address is not shown.');
     if (withUserAndPassword(address, '') === null) throw new Usage('--database-url must look like postgresql://postgres@computer:5432/database.');
   }
-  return { action, folder, address };
+  const paper = given.get('--from-paper');
+  if (paper !== undefined && paper !== 'yes') throw new Usage('--from-paper can only be yes.');
+  return { action, folder, address, fromPaper: paper === 'yes' };
 }
 
 /** What depends on the machine, so that tests can stand in for it. */
 export interface SetupMachine {
   isAdministrator(): boolean;
   giveToGroup: GiveToGroup;
+  readSecret?(name: string, path: string): string;
+  /** Asks the person at the screen, and clears the screen when they have answered. */
+  ask?(label: string): Promise<string>;
 }
-const thisMachine: SetupMachine = { isAdministrator: () => process.getuid?.() === 0, giveToGroup };
+const CLEAR_SCREEN = '\u001b[2J\u001b[3J\u001b[H';
+const thisMachine = {
+  isAdministrator: () => process.getuid?.() === 0,
+  giveToGroup,
+  readSecret: readSecretFile,
+  ask: async (label: string) => {
+    try {
+      return await readTerminalLine({ input: process.stdin, output: process.stdout }, label, { hidden: false });
+    } finally {
+      if (process.stdout.isTTY) process.stdout.write(CLEAR_SCREEN);
+    }
+  },
+} satisfies SetupMachine;
+
+const ON_PAPER = [
+  { what: 'Password of the backups', length: BACKUP_PASSWORD_LENGTH, of: (paper: PaperSecrets) => paper.backup },
+  { what: 'Secret of the server', length: SECRET_LENGTH, of: (paper: PaperSecrets) => paper.auth },
+] as const;
+
+/** The two secrets as they are in their files. */
+function readPaperSecrets(folder: string, read: typeof readSecretFile): PaperSecrets {
+  const backup = read(SECRET_FILES.backup, join(folder, SECRET_FILES.backup));
+  const auth = AUTH_SECRET.exec(read(SECRET_FILES.auth, join(folder, SECRET_FILES.auth)))?.[1];
+  if (auth === undefined) throw new SecretsRefused('The secret of the server has another form than this command knows. Nothing is shown.');
+  return { backup, auth };
+}
+
+/** Three tries for each, because a mistake is found at once. */
+async function askForPaper(ask: NonNullable<SetupMachine['ask']>): Promise<PaperSecrets> {
+  const typed: string[] = [];
+  for (const { what, length } of ON_PAPER) {
+    let secret: string | null = null;
+    for (let left = 3; secret === null; left -= 1) {
+      if (left === 0) throw new SecretsRefused('That is not what is on the paper. Nothing was changed.');
+      secret = fromPaper(await ask(`${left < 3 ? 'There is a mistake in it. Please look at every sign and type it again.\n\n' : ''}${what}, from the paper (capital letters and spaces do not matter):\n`), length);
+    }
+    typed.push(secret);
+  }
+  return { backup: typed[0]!, auth: typed[1]! };
+}
+
+async function showPaper(folder: string, read: typeof readSecretFile, ask: NonNullable<SetupMachine['ask']>): Promise<void> {
+  const paper = readPaperSecrets(folder, read);
+  const lines = ON_PAPER.map(({ what, of }, index) => `${index + 1}. ${what}\n\n     ${toPaper(of(paper))}\n\n`);
+  await ask(`Write these two on paper, and keep the paper away from the server and the laptop.
+Never take a photo of them, and never send them in a chat or an email.
+
+${lines.join('')}Without the first, no backup can be opened.
+Without the second, nobody can sign in after a disaster.
+
+Press Enter when you have written them down. The screen is then cleared. `);
+}
+
+async function checkPaper(folder: string, read: typeof readSecretFile, ask: NonNullable<SetupMachine['ask']>): Promise<void> {
+  const real = readPaperSecrets(folder, read);
+  for (const { what, length, of } of ON_PAPER) {
+    if (fromPaper(await ask(`${what}, from the paper (capital letters and spaces do not matter):\n`), length) !== of(real)) {
+      throw new SecretsRefused(`${what}: what you typed is not the same as on the server. Look at the paper again, or write a new one with show-paper.`);
+    }
+  }
+}
 
 export async function runSetupCommand(argv: readonly string[], io: CommandIO, machine: SetupMachine = thisMachine): Promise<number> {
   if (argv.length === 1 && (argv[0] === '--help' || argv[0] === '-h')) {
@@ -88,11 +165,17 @@ export async function runSetupCommand(argv: readonly string[], io: CommandIO, ma
     return 0;
   }
   try {
-    const { action, folder, address } = readArguments(argv);
+    const { action, folder, address, fromPaper: withPaper } = readArguments(argv);
+    const { readSecret: read = readSecretFile, ask = thisMachine.ask } = machine;
     if (action === 'make-secrets') {
       if (!machine.isAdministrator()) throw new SecretsRefused('Only the administrator (root) of a Linux machine can make the secrets. Nothing was changed.');
-      await makeSecrets(folder, machine.giveToGroup);
+      await makeSecrets(folder, machine.giveToGroup, withPaper ? () => askForPaper(ask) : undefined);
       io.stdout.write(`The ${Object.keys(SECRET_FILES).length} secrets are made. None is shown here.\n`);
+      return 0;
+    }
+    if (action === 'show-paper' || action === 'check-paper') {
+      await (action === 'show-paper' ? showPaper : checkPaper)(folder, read, ask);
+      io.stdout.write(action === 'show-paper' ? 'Now check the paper: sudo dromex paper check\n' : 'The paper is right.\n');
       return 0;
     }
     const { signInTables, changes, changesBefore } = await prepareDatabase(address, folder);
@@ -121,6 +204,8 @@ function inPlainWords(cause: unknown): string {
     return `Stopped at this step: ${cause.step} (code ${cause.code ?? 'none'}). The steps before it stay done. After the reason is solved, run the same command again.`;
   }
   if (cause instanceof SecretsRefused || cause instanceof SecretFileError) return cause.message;
+  if (cause instanceof OwnerProvisioningError && cause.code === 'not_interactive') return 'This works only at a terminal, with a person in front of it. Nothing was changed.';
+  if (cause instanceof OwnerProvisioningError && cause.code === 'cancelled') return 'Cancelled. Nothing was changed.';
   return 'Something unexpected went wrong. No details are shown.';
 }
 

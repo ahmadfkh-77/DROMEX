@@ -1,0 +1,9 @@
+[Unit]
+Description=DROMEX: opens the newest backup in an empty database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dromex test-backup
+TimeoutStartSec=30min

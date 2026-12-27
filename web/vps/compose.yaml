@@ -1,0 +1,115 @@
+# The parts of DROMEX on the VPS. Used only by the "dromex" command, which
+# fills in the names of the parts (release.env) and the addresses
+# (/etc/dromex/settings).
+#
+#   internet -> front-door -> server -> database
+#
+# Only the front door can be reached. The other two are in networks without a
+# way in or out, and the front door cannot see the database. No part gets a
+# right it does not need, and no secret is a setting: each is a file.
+name: dromex
+
+x-every-part: &every-part
+  restart: unless-stopped
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  front-door:
+    <<: *every-part
+    image: ${DROMEX_FRONT_DOOR_IMAGE:?}
+    user: "10002:10002"
+    # Not on IPv6: Docker would show all its visitors as one and the same, and a
+    # stranger who guesses passwords would lock out everybody.
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    environment:
+      DROMEX_OWNER_ADDRESS: ${DROMEX_OWNER_ADDRESS:?}
+      DROMEX_APP_ADDRESS: ${DROMEX_APP_ADDRESS:?}
+      DROMEX_CERTIFICATES: ${DROMEX_CERTIFICATES-}
+    volumes:
+      - certificates:/data
+    tmpfs:
+      - /config:uid=10002,gid=10002,mode=0700
+    networks:
+      outside:
+      door:
+        ipv4_address: 172.30.97.2
+    depends_on:
+      server: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    mem_limit: 256m
+    pids_limit: 200
+
+  server:
+    <<: *every-part
+    image: ${DROMEX_SERVER_IMAGE:?}
+    environment:
+      DROMEX_ENVIRONMENT: production
+      DROMEX_AUTH_BASE_URL: https://${DROMEX_OWNER_ADDRESS:?}
+      DROMEX_AUTH_TRUSTED_ORIGINS: https://${DROMEX_OWNER_ADDRESS:?}
+      DROMEX_FRONT_DOOR: 172.30.97.2
+      DROMEX_AUTH_SECRETS_FILE: /run/secrets/auth-secrets
+      DATABASE_URL: postgresql://dromex_server@database:5432/dromex
+      DATABASE_PASSWORD_FILE: /run/secrets/database-server-password
+    volumes:
+      - /etc/dromex/secrets/auth-secrets:/run/secrets/auth-secrets:ro
+      - /etc/dromex/secrets/database-server-password:/run/secrets/database-server-password:ro
+      - /var/lib/dromex/logos:/logos:ro
+    networks: [door, data]
+    depends_on:
+      database: { condition: service_healthy }
+    stop_grace_period: 20s
+    mem_limit: 1g
+    pids_limit: 200
+
+  database:
+    <<: *every-part
+    image: ${DROMEX_DATABASE_IMAGE:?}
+    # What it needs to hand its folder to its own user before it starts.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: dromex
+      POSTGRES_PASSWORD_FILE: /run/secrets/database-admin-password
+    volumes:
+      - database:/var/lib/postgresql
+      - /etc/dromex/secrets/database-admin-password:/run/secrets/database-admin-password:ro
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    # It finishes its writing before it stops.
+    stop_grace_period: 2m
+    shm_size: 256m
+    mem_limit: 3g
+    pids_limit: 300
+
+networks:
+  outside:
+  door:
+    internal: true
+    ipam:
+      config: [{ subnet: 172.30.97.0/28 }]
+  data:
+    internal: true
+
+volumes:
+  database:
+  certificates:

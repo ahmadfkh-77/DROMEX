@@ -1,0 +1,103 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { SECRET_FILES, SERVER_GROUP } from '../../src/setup/secrets.ts';
+
+/**
+ * The files of the server name the same users, addresses and secrets in several
+ * places, and nothing but these tests would notice before the real server does.
+ * Whether it all works is shown by the rehearsal (vps/rehearse.sh).
+ */
+
+const web = (path: string) => fileURLToPath(new URL(`../../../../${path}`, import.meta.url));
+const read = (path: string) => readFileSync(web(path), 'utf8').replace(/\r\n/g, '\n');
+const command = read('vps/dromex');
+const compose = read('vps/compose.yaml');
+const caddy = read('vps/Caddyfile');
+const serverImage = read('apps/api/Dockerfile');
+const websiteImage = read('apps/web/Dockerfile');
+
+/** One part of the compose file, without its comments. */
+function part(name: string): string {
+  const services = compose.slice(compose.indexOf('\nservices:\n'), compose.indexOf('\nnetworks:\n'));
+  const found = new RegExp(`\\n  ${name}:\\n((?:    .*\\n|\\n)+)`).exec(services)?.[1];
+  if (found === undefined) throw new Error(`no part ${name}`);
+  return found.replace(/^ *#.*\n/gm, '');
+}
+const constant = (name: string): string | undefined => new RegExp(`^${name}="?([^"\\n]+)"?$`, 'm').exec(command)?.[1]?.replace(/\$([A-Z_]+)/g, (_, other: string) => constant(other)!);
+
+describe('the package for the server', () => {
+  it('holds exactly the files that the command accepts', () => {
+    const expected = constant('RELEASE_FILES')!.split(' ');
+    const packed = /^install -m 0644 (.+) "\$folder\/"$/m.exec(read('vps/make-release.sh'))![1]!.split(' ');
+    for (const file of packed) expect(existsSync(web(`vps/${file}`)), file).toBe(true);
+    expect(['dromex', 'release.env', ...packed.map((file) => file.split('/').pop()!)].sort()).toEqual([...expected].sort());
+  });
+
+  it('opens only the front door, and shows the server its real address', () => {
+    expect(compose.match(/^ +ports:/gm)).toHaveLength(1);
+    expect(part('front-door')).toContain('- "0.0.0.0:80:80"\n      - "0.0.0.0:443:443"\n    environment:');
+    const door = /ipv4_address: (\S+)/.exec(part('front-door'))![1];
+    expect(part('server')).toContain(`DROMEX_FRONT_DOOR: ${door}\n`);
+    expect(part('front-door')).toMatch(/\n {4}networks:\n {6}outside:\n {6}door:\n {8}ipv4_address: \S+\n {4}\S/);
+    expect(part('database')).toContain('networks: [data]');
+    expect(compose).toContain('  door:\n    internal: true\n');
+    expect(compose).toContain('  data:\n    internal: true\n');
+  });
+
+  it('gives every part the same limits, and its own user', () => {
+    for (const name of ['front-door', 'server', 'database']) {
+      expect(part(name)).toContain('<<: *every-part');
+      expect(part(name)).toMatch(/mem_limit: \d/);
+      expect(part(name)).toMatch(/pids_limit: \d/);
+    }
+    expect(part('server')).not.toMatch(/user:|cap_add/);
+    expect(serverImage).toMatch(new RegExp(`^USER ${SERVER_GROUP}:${SERVER_GROUP}$`, 'm'));
+    const doorUser = /user: "(\d+:\d+)"/.exec(part('front-door'))![1];
+    expect(websiteImage).toContain(`chown ${doorUser} /data /config`);
+    expect(websiteImage).toContain(`USER ${doorUser}`);
+  });
+
+  it('gives each part only its own secrets, and none as a setting', () => {
+    const secretsOf = (name: string) => [...part(name).matchAll(/- \/etc\/dromex\/secrets\/([a-z-]+):\/run\/secrets\/\1:ro/g)].map((found) => found[1]).sort();
+    expect(secretsOf('server')).toEqual([SECRET_FILES.auth, SECRET_FILES.server].sort());
+    expect(secretsOf('database')).toEqual([SECRET_FILES.admin]);
+    expect(secretsOf('front-door')).toEqual([]);
+    expect(compose.match(/\/etc\/dromex/g)).toHaveLength(4);
+    expect(command).toContain(`"$SECRETS/${SECRET_FILES.backup}:/run/backup-password:ro"`);
+  });
+
+  it('never fetches a part by itself, and builds the front door from one exact program', () => {
+    expect(compose).toContain('pull_policy: never');
+    for (const name of ['FRONT_DOOR', 'SERVER', 'DATABASE']) expect(compose).toContain(`image: \${DROMEX_${name}_IMAGE:?}`);
+    expect(websiteImage).toMatch(/^FROM caddy:2\.11\.9-alpine@sha256:[0-9a-f]{64} AS front-door$/m);
+  });
+
+  it('lets the laptop into the folder of the backups, with its own key, only to read', () => {
+    const rules = read('vps/dromex-copies.conf');
+    expect(rules).toContain(`AuthorizedKeysFile ${constant('LAPTOP_KEY')}\n`);
+    expect(rules).toContain(`ChrootDirectory ${constant('COPIES')}\n`);
+    expect(`${constant('COPIES')}/backups`).toBe(constant('BACKUPS'));
+    expect(rules).toContain('ForceCommand internal-sftp -R -d /backups\n');
+    expect(rules).toContain('DisableForwarding yes\n');
+  });
+
+  it('keeps the two addresses apart, and lets no page use anything foreign', () => {
+    const [owner, app] = [caddy.slice(caddy.indexOf('{$DROMEX_OWNER_ADDRESS} {'), caddy.indexOf('{$DROMEX_APP_ADDRESS} {')), caddy.slice(caddy.indexOf('{$DROMEX_APP_ADDRESS} {'))];
+    expect(owner).toContain('@apps path /api/device /api/device/*');
+    expect(owner.indexOf('handle @apps')).toBeLessThan(owner.indexOf('handle /api/*'));
+    expect(app.match(/handle [^{]*\{/g)).toEqual(['handle /api/device/* {', 'handle {']);
+    for (const site of [owner, app]) {
+      expect(site).toContain('import protection');
+      expect(site).toContain("default-src 'none'");
+      expect(site).not.toMatch(/script-src[^;]*unsafe|https?:\/\/(?!server)/);
+    }
+  });
+
+  it('is plain text that Windows and Linux read in the same way', () => {
+    for (const file of ['DROMEX-Backups.ps1', 'test-laptop.ps1']) expect(read(`vps/laptop/${file}`), file).toMatch(/^[\n\x20-\x7e]*$/);
+    for (const file of ['dromex', 'make-release.sh', 'rehearse.sh']) expect(readFileSync(web(`vps/${file}`), 'utf8'), file).not.toContain('\r');
+  });
+});

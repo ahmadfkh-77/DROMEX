@@ -188,6 +188,7 @@ jobs:
         timeout-minutes: 15
         run: |
           node --experimental-strip-types tests/mutation/server-package-mutants.ts unit
+          node --experimental-strip-types tests/mutation/backup-mutants.ts unit
           node --experimental-strip-types tests/mutation/server-package-mutants.ts db
 
       # The tables of the business records (DEC-718): each protection rule is
@@ -487,3 +488,59 @@ jobs:
 
       - name: Build the package, make secrets, prepare a database, start the server
         run: bash docker/rehearse-server-package.sh
+
+  # The whole life of the real server (plan for the VPS, step 3) on a fresh
+  # Ubuntu 24.04, the same as on the VPS: install, backups, update, failed
+  # update, way back, made-up records, everything deleted and restored.
+  server-life:
+    name: Server life, from the installation to the restored backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.20.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies (npm ci)
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the app's rules for the server
+        run: npm run build:rules --workspace @dromex/api
+
+      - name: Install, back up, update, fail, go back, delete, restore
+        run: bash vps/rehearse.sh
+
+  # The laptop's part: the daily copy, a damaged or missing copy, the alarm.
+  laptop:
+    name: Laptop, daily copy and alarm on Windows
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+        # The PowerShell that is part of Windows, as on the laptop.
+        shell: powershell
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.20.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.20.0'
+
+      - name: Fetch, check, tidy and warn, with a made-up server
+        run: .\vps\laptop\test-laptop.ps1 -WithTask

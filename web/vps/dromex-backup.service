@@ -1,0 +1,9 @@
+[Unit]
+Description=DROMEX: a backup of the database and the logos
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dromex backup
+TimeoutStartSec=30min
