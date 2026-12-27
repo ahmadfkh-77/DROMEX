@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,6 +53,11 @@ function rawOf(db: unknown): DatabaseSync | null {
   return (Object.values(db).find((value) => value instanceof DatabaseSync) as DatabaseSync | undefined) ?? null;
 }
 
+const asText = (value: unknown): unknown => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+
+/** A call that a call makes stays inside the server. */
+const inside = new AsyncLocalStorage<true>();
+
 type RecordsClass = new (db: object, ...rest: unknown[]) => object;
 
 export function watched<Class extends RecordsClass>(name: string, Original: Class): Class {
@@ -66,7 +72,11 @@ export function watched<Class extends RecordsClass>(name: string, Original: Clas
         Object.defineProperty(this, method, {
           configurable: true,
           writable: true,
-          value: (...args: unknown[]) => watch(raw, `${name}.${method}`, () => original.apply(this, args)),
+          // As between the browser and the server: everything goes as text.
+          value: (...args: unknown[]) =>
+            inside.getStore()
+              ? original.apply(this, args)
+              : inside.run(true, async () => asText(await watch(raw, `${name}.${method}`, () => original.apply(this, args.map(asText))))),
         });
       }
     }
@@ -161,7 +171,7 @@ async function startCentral(db: Watched): Promise<void> {
   const name = `replay_${randomUUID().replaceAll('-', '')}`;
   const maker = new Client({ connectionString: address });
   await maker.connect();
-  await maker.query(`CREATE DATABASE ${name} TEMPLATE dromex_replay_ready`);
+  await maker.query(`CREATE DATABASE ${name} OWNER dromex_master TEMPLATE dromex_replay_ready`);
   await maker.end();
   const at = new URL(address);
   at.pathname = `/${name}`;

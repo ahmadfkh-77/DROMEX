@@ -22,6 +22,11 @@ import { fillWorkingCopy, logoAddress, readRevision, type WorkingCopy } from './
  */
 
 export interface AppCall {
+  /**
+   * Made by the browser for each thing it asks. When the answer was lost on the
+   * way, it asks again with the same one, and nothing is done a second time.
+   */
+  id: string;
   recordClass: string;
   method: string;
   args: unknown[];
@@ -58,6 +63,8 @@ export interface AppSiteOptions {
 class OutOfStep extends Error {}
 
 const MOST_WAITING = 500;
+/** How many answers are remembered, for a browser that has to ask again. More than can wait. */
+const MOST_REMEMBERED = 600;
 
 type Records = Record<string, (...args: unknown[]) => Promise<unknown>>;
 type RecordsOn = new (db: AppDatabase, preferences: Preferences) => Records;
@@ -79,6 +86,7 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
   let rules: Promise<AppRules> | undefined;
   let waiting = 0;
   let last: Promise<unknown> = Promise.resolve();
+  const remembered = new Map<string, Promise<unknown>>();
 
   function inTurn<Result>(action: () => Promise<Result>): Promise<Result> {
     if (waiting >= MOST_WAITING) return Promise.reject(new TooBusy());
@@ -136,7 +144,7 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
     copied.draftOf = userId;
   }
 
-  async function once(person: Person, { recordClass, method, args, timeZone }: AppCall): Promise<unknown> {
+  async function once(person: Person, { recordClass, method, args, timeZone }: AppCall, onSaved: () => void): Promise<unknown> {
     const copied = await current();
     await draftFor(copied, person.userId);
     const appRules = await rules!;
@@ -191,11 +199,17 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
           sending = false;
         },
       );
-      if (saved !== undefined) Object.assign(copied, saved, { empty: false });
+      if (saved !== undefined) {
+        Object.assign(copied, saved, { empty: false });
+        onSaved();
+      }
       return result;
     } catch (cause) {
       // Whether the last word arrived is not known, so the copy may be wrong.
-      if (sending) forget();
+      if (sending) {
+        forget();
+        onSaved();
+      }
       throw cause;
     }
   }
@@ -203,15 +217,28 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
   return {
     call(person, call) {
       if (!isAppCall(call.recordClass, call.method)) return Promise.reject(new NoSuchCall());
-      return inTurn(async () => {
+      const name = `${person.userId} ${call.id}`;
+      const before = remembered.get(name);
+      if (before !== undefined) return before;
+      let mayHaveSaved = false;
+      const onSaved = () => {
+        mayHaveSaved = true;
+      };
+      const answer = inTurn(async () => {
         try {
-          return shortened(await once(person, call));
+          return shortened(await once(person, call, onSaved));
         } catch (cause) {
           if (!(cause instanceof OutOfStep)) throw cause;
           forget();
-          return shortened(await once(person, call));
+          return shortened(await once(person, call, onSaved));
         }
       });
+      remembered.set(name, answer);
+      if (remembered.size > MOST_REMEMBERED) remembered.delete(remembered.keys().next().value!);
+      // Looking something up twice does no harm, and the lists are long.
+      const done = () => void (mayHaveSaved || remembered.delete(name));
+      answer.then(done, done);
+      return answer;
     },
 
     async settings({ userId }) {

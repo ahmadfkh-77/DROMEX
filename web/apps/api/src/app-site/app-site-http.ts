@@ -22,6 +22,7 @@ const CALL_LIMIT = 4_000_000;
 const LOGO_LIMIT = 3_000_000;
 const MOST_SETTINGS = 50;
 const ZONE = /^[A-Za-z][A-Za-z0-9_+\-/]{1,63}$/;
+const CALL_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const LOGO = /^([0-9a-f]{64})\.([a-z0-9]{1,8})$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
@@ -52,11 +53,11 @@ const LEFT_OUT = 'dromexLeftOut';
 const isLeftOut = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 1 && (value as Record<string, unknown>)[LEFT_OUT] === true;
 
 function readCall(body: unknown): AppCall | null {
-  const given = read(body, ['recordClass', 'method', 'args', 'timeZone']);
+  const given = read(body, ['id', 'recordClass', 'method', 'args', 'timeZone']);
   if (given === null) return null;
-  const { recordClass, method, args, timeZone } = given;
-  if (typeof recordClass !== 'string' || typeof method !== 'string' || !Array.isArray(args) || args.length > 10 || !isZone(timeZone)) return null;
-  return { recordClass, method, args: args.map((arg) => (isLeftOut(arg) ? undefined : (arg as unknown))), timeZone };
+  const { id, recordClass, method, args, timeZone } = given;
+  if (typeof id !== 'string' || !CALL_ID.test(id) || typeof recordClass !== 'string' || typeof method !== 'string' || !Array.isArray(args) || args.length > 10 || !isZone(timeZone)) return null;
+  return { id, recordClass, method, args: args.map((arg) => (isLeftOut(arg) ? undefined : (arg as unknown))), timeZone };
 }
 
 export function registerAppSiteRoutes(app: FastifyInstance, site: AppSite): void {

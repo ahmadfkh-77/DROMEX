@@ -80,7 +80,7 @@ async function build({ principal = OWNER, appOrigin = APP_ORIGIN as string | nul
   return { app, site, logs, other };
 }
 
-const CALL = { recordClass: 'LoadRepository', method: 'listLoads', args: [], timeZone: 'Asia/Beirut' };
+const CALL = { id: '00000000-0000-4000-8000-000000000001', recordClass: 'LoadRepository', method: 'listLoads', args: [], timeZone: 'Asia/Beirut' };
 const post = (app: FastifyInstance, url: string, payload: unknown, headers: Record<string, string> = {}) =>
   app.inject({ method: 'POST', url, headers: { origin: APP_ORIGIN, 'content-type': 'application/json', cookie: COOKIE, ...headers }, payload: payload as object });
 const get = (app: FastifyInstance, url: string, headers: Record<string, string> = { cookie: COOKIE }) => app.inject({ method: 'GET', url, headers });
@@ -97,7 +97,8 @@ describe('a call of the website', () => {
     ['nothing', null],
     ['a list', []],
     ['something more', { ...CALL, sql: 'SELECT 1' }],
-    ['something missing', { recordClass: 'LoadRepository', method: 'listLoads', args: [] }],
+    ['something missing', { id: CALL.id, recordClass: 'LoadRepository', method: 'listLoads', args: [] }],
+    ['no name of its own', { ...CALL, id: 'x' }],
     ['arguments that are no list', { ...CALL, args: { 0: 'x' } }],
     ['too many arguments', { ...CALL, args: Array.from({ length: 11 }, () => 1) }],
     ['a method that is no word', { ...CALL, method: 3 }],

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,7 +59,7 @@ async function newSite() {
 
 const ask = <Result = Record<string, unknown>>(site: AppSite, call: string, args: unknown[] = [], person = OWNER, timeZone = 'Asia/Beirut') => {
   const [recordClass, method] = call.split('.') as [string, string];
-  return site.call(person, { recordClass, method, args, timeZone }) as Promise<Result>;
+  return site.call(person, { id: randomUUID(), recordClass, method, args, timeZone }) as Promise<Result>;
 };
 const count = async (pool: Pool, table: string) => (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0]!.n;
 const revision = async (pool: Pool) => (await pool.query<{ revision: string }>('SELECT revision FROM dromex_app_state')).rows[0]!.revision;
@@ -82,11 +83,11 @@ describe('an empty server', () => {
     const { site, master } = await newSite();
     const setup = await ask<{ units: unknown[] }>(site, 'LoadRepository.getSetupOptions');
     expect(setup.units.length).toBeGreaterThan(3);
-    expect(await count(master, 'business.units')).toBe(0);
+    expect(await count(master, 'business.measurement_units')).toBe(0);
     expect(await revision(master)).toBe('1');
 
     const customer = await ask(site, 'ProfileRepository.createCustomer', [{ type: 'individual', name: 'مشروع "x"' }]);
-    expect(await count(master, 'business.units')).toBe(setup.units.length);
+    expect(await count(master, 'business.measurement_units')).toBe(setup.units.length);
     expect((await master.query('SELECT id, name FROM business.customers')).rows).toEqual([{ id: customer['id'], name: 'مشروع "x"' }]);
     expect(await revision(master)).toBe('2');
     expect((await master.query(`SELECT kind, changed_by_user_id AS by, before_json, after_json::json->>'name' AS name FROM dromex_change WHERE table_name = 'customers'`)).rows).toEqual([
@@ -152,6 +153,18 @@ describe('a change', () => {
     expect(await count(master, 'business.quarry_purchases')).toBe(12);
   });
 
+  it('is done once, when the browser has to ask again because the answer was lost', async () => {
+    const { site, master } = await newSite();
+    const call = { id: randomUUID(), recordClass: 'ProfileRepository', method: 'createCustomer', args: [{ type: 'company', name: 'Made-up' }], timeZone: 'UTC' };
+    const [first, again] = await Promise.all([site.call(OWNER, call), site.call(OWNER, call)]);
+    expect(again).toEqual(first);
+    expect(await site.call(OWNER, call)).toEqual(first);
+    expect(await count(master, 'business.customers')).toBe(1);
+    // The same name from somebody else is another call.
+    await site.call(OTHER, call);
+    expect(await count(master, 'business.customers')).toBe(2);
+  });
+
   it('is refused when far too many are waiting', async () => {
     const { site } = await newSite();
     const answers = await Promise.allSettled(Array.from({ length: 520 }, () => ask(site, 'ProfileRepository.listCustomers')));
@@ -185,7 +198,8 @@ describe('a change', () => {
         opened.phone.close();
       }
       const customers = await ask<Array<{ id: string }>>(site, 'ProfileRepository.listCustomers');
-      expect(customers).toHaveLength(2);
+      // The other one was merged into this one.
+      expect(customers).toHaveLength(1);
       const company = await ask<{ logoUri: string }>(site, 'ProfileRepository.getCompanySettings');
       const [, fingerprint, extension] = /^\/api\/app\/logos\/([0-9a-f]{64})\.(\w+)$/.exec(company.logoUri)!;
       expect(await site.logo(fingerprint!, extension!)).toEqual(new Uint8Array(LOGO.bytes));
@@ -279,15 +293,16 @@ describe('the website, from the first page to the last', () => {
       if (set.length > 0) cookie = set.map((each) => each.split(';')[0]).join('; ');
       return answer;
     };
-    const call = { recordClass: 'ProfileRepository', method: 'listCustomers', args: [], timeZone: 'Asia/Beirut' };
+    const plain = { recordClass: 'ProfileRepository', method: 'listCustomers', args: [], timeZone: 'Asia/Beirut' };
+    const call = { ...plain, id: randomUUID() };
     expect((await post('/api/app/call', call)).statusCode).toBe(401);
     expect((await post('/api/auth/sign-in/email', { email: owner.email, password: owner.password })).statusCode).toBe(200);
     // Not before the code of the authenticator.
     expect((await post('/api/app/call', call)).statusCode).toBe(401);
     expect((await post('/api/auth/two-factor/verify-totp', { code: await owner.totp.next() })).statusCode).toBe(200);
     expect((await post('/api/app/call', call)).json()).toEqual({ result: [] });
-    expect((await post('/api/app/call', { ...call, method: 'createCustomer', args: [{ type: 'company', name: 'Made-up' }] })).statusCode).toBe(200);
-    expect((await post('/api/app/call', { ...call, method: 'createCustomer', args: [{ type: 'company', name: '' }] })).json()).toMatchObject({ error: 'refused', message: expect.stringMatching(/name/i) as string });
+    expect((await post('/api/app/call', { ...call, id: randomUUID(), method: 'createCustomer', args: [{ type: 'company', name: 'Made-up' }] })).statusCode).toBe(200);
+    expect((await post('/api/app/call', { ...call, id: randomUUID(), method: 'createCustomer', args: [{ type: 'company', name: '' }] })).json()).toMatchObject({ error: 'refused', message: expect.stringMatching(/name/i) as string });
     expect((await server.inject({ method: 'GET', url: '/api/app/settings', headers: { cookie } })).json().settings).toHaveProperty(['dromex.receipt-qr-key.v1']);
     // The other website cannot change records with the same sign-in, and this one cannot change accounts.
     expect((await post('/api/app/call', call, auth.trustedOrigins[0])).statusCode).toBe(403);
