@@ -7,16 +7,19 @@ import { parse } from 'yaml';
 /**
  * A version is what runs on the real server. These tests hold the rules by which
  * GitHub makes one (DEC-728): only from the main version, only after green
- * tests, tried on a fresh machine first, and never changed afterwards.
+ * tests, tried on a fresh machine first, and never changed afterwards. On the
+ * branch release-trial the same steps are practised, and nothing is published.
  */
 
 interface Step {
+  if?: string;
   uses?: string;
   run?: string;
   with?: Record<string, unknown>;
   env?: Record<string, string>;
 }
 interface Job {
+  if?: string;
   needs?: string | string[];
   permissions?: Record<string, string>;
   steps: Step[];
@@ -38,8 +41,36 @@ const job = (name: string): Job => {
 const words = (name: string) => job(name).steps.map((step) => step.run ?? '').join('\n');
 
 describe('how a version for the server is made', () => {
-  it('starts only with a version number that somebody sets on purpose', () => {
-    expect(workflow.on).toEqual({ push: { tags: ['v[0-9]+.[0-9]+.[0-9]+'] } });
+  it('starts only with a version number that somebody sets on purpose, or as a trial', () => {
+    expect(workflow.on).toEqual({ push: { tags: ['v[0-9]+.[0-9]+.[0-9]+'], branches: ['release-trial'] } });
+  });
+
+  it('never publishes a trial, and leaves out no check for a real version', () => {
+    const REAL = "github.ref_type == 'tag'";
+    expect(job('publish').if).toBe(REAL);
+    // Only what makes no sense for a trial: these three checks, and publishing. "fetch" waits for "publish".
+    const conditions = Object.entries(workflow.jobs).flatMap(([name, { if: whole, steps }]) => [...(whole === undefined ? [] : [[name, whole]]), ...steps.filter((step) => step.if !== undefined).map((step) => [name, step.if])]);
+    expect(conditions).toEqual([['look', REAL], ['look', REAL], ['look', REAL], ['publish', REAL]]);
+    // A trial has a number of its own that no server ever asks for.
+    expect(words('build')).toContain('if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="0.0.$GITHUB_RUN_NUMBER"; fi');
+  });
+
+  it('prepares the rules of the app before the server is built, like the tests do', () => {
+    // Version 1.0.0 was never made, because this was missing (run 1).
+    const tests = parse(read('.github/workflows/web-tests.yml')) as Workflow;
+    const builders = [...Object.entries(workflow.jobs), ...Object.entries(tests.jobs)].filter(([, { steps }]) => steps.some(({ run }) => /apps\/api\/Dockerfile|rehearse(-server-package)?\.sh/.test(run ?? '')));
+    expect(builders.map(([name]) => name)).toEqual(['build', 'server-package', 'server-life']);
+    for (const [name, { steps }] of builders) {
+      const at = (part: string | RegExp) => steps.findIndex(({ run, uses }) => (run ?? uses ?? '').search(part) >= 0);
+      const order = [at(/^actions\/setup-node@/), at(/^npm ci\b/), at('npm run build:rules --workspace @dromex/api'), at(/apps\/api\/Dockerfile|rehearse(-server-package)?\.sh/)];
+      expect(order[0], name).toBeGreaterThan(0);
+      expect(order, name).toEqual([...order].sort((a, b) => a - b));
+      expect(steps[order[0]!]!.with?.['node-version'], name).toBe(/^FROM node:([\d.]+)-/m.exec(read('web/apps/api/Dockerfile'))![1]);
+    }
+    // Foreign packages run before the key to the place of the parts is there, and come from no cache.
+    const steps = job('build').steps.map(({ run }) => run ?? '');
+    expect(steps.findIndex((run) => run.includes('npm run build:rules'))).toBeLessThan(steps.findIndex((run) => run.includes('docker login')));
+    expect(text).not.toMatch(/cache:/);
   });
 
   it('goes one step after the other: look, build, try, publish, fetch', () => {
@@ -78,8 +109,8 @@ describe('how a version for the server is made', () => {
     for (const { steps } of Object.values(workflow.jobs)) {
       for (const { uses, with: options } of steps) {
         if (uses === undefined) continue;
-        expect(uses).toMatch(/^actions\/checkout@[0-9a-f]{40}$/);
-        expect(options?.['persist-credentials']).toBe(false);
+        expect(uses).toMatch(/^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
+        if (uses.startsWith('actions/checkout@')) expect(options?.['persist-credentials']).toBe(false);
       }
     }
     expect(words('build')).toContain('.RepoDigests');
