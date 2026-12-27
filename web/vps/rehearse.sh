@@ -50,7 +50,7 @@ attempt() { sudo dromex "$@" > "$OUT/said.log" 2>&1; }
 works() { attempt "$@" || fail "dromex $1 did not work: $(last_words)"; }
 said() { grep -q -- "$1" "$OUT/said.log" || fail "it did not say: $1. It said: $(last_words)"; }
 # What it said last, without the secrets of the paper, the keys and the codes.
-last_words() { tr -d '\r' < "$OUT/said.log" | grep -avE '([0-9A-Za-z]{4}[ -]){3}' | tail -n 8; }
+last_words() { tr -d '\r' < "$OUT/said.log" | grep -avE '(^|[^0-9A-Za-z])([0-9A-Za-z]{4}[ -]){3}' | tail -n 8 || echo '(a sentence that is not shown here, because it looks like a secret)'; }
 # With a person at the screen: at_screen <command> [<question> <answer>]...
 # Every answer is typed only when its question is on the screen. The answer CODE
 # is what the authenticator app shows, with the key that was last on the screen.
@@ -156,7 +156,14 @@ sed 's/1\.0\.1/1.0.9/' "$OUT/releases/v1.0.1/dromex-1.0.1.tar.gz.sha256" > "$OUT
 
 begin "Install"
 tar -xzf "$OUT/releases/v1.0.0/dromex-1.0.0.tar.gz" -C "$OUT"
+# A program of GitHub's machine may already use the two ports. Its name is told, and it is ended.
+on_ports() { sudo ss -Hltnp '( sport = :80 or sport = :443 )'; }
 sudo systemctl stop apache2 nginx 2> /dev/null || true
+if [ -n "$(on_ports)" ]; then
+  tell notice "Already on the ports of this machine: $(on_ports)"
+  on_ports | grep -oE 'pid=[0-9]+' | cut -d = -f 2 | sort -u | xargs --no-run-if-empty sudo kill || true
+  sleep 3
+fi
 sudo systemctl start ssh
 if "$OUT/dromex-1.0.0/dromex" setup $SITE > "$OUT/said.log" 2>&1; then fail "it worked without sudo"; fi
 said "sudo dromex setup"

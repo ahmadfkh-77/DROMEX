@@ -31,7 +31,14 @@ names="$(cut -d = -f 2 "dromex-$version/release.env" | tail -n 3 | sort)"
 
 echo "== Install it"
 if sudo test -e /root/.docker/config.json; then sudo rm /root/.docker/config.json; fi
+# A program of GitHub's machine may already use the two ports. The real server is empty.
+on_ports() { sudo ss -Hltnp '( sport = :80 or sport = :443 )'; }
 sudo systemctl stop apache2 nginx 2> /dev/null || true
+if [ -n "$(on_ports)" ]; then
+  echo "Already on the ports of this machine: $(on_ports)"
+  on_ports | grep -oE 'pid=[0-9]+' | cut -d = -f 2 | sort -u | xargs --no-run-if-empty sudo kill || true
+  sleep 3
+fi
 # Only here: certificates made by Caddy itself, because the address is made up.
 sudo install -d /etc/dromex
 printf 'DROMEX_OWNER_ADDRESS=%s\nDROMEX_APP_ADDRESS=app.%s\nDROMEX_CERTIFICATES=local_certs\n' "$OWNER" "$SITE" | sudo tee /etc/dromex/settings > /dev/null
