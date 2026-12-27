@@ -52,6 +52,13 @@ runMutants('website for the daily work', [
     ...PACKAGE,
   },
   {
+    name: 'the daily work may run foreign scripts',
+    file: '../../vps/Caddyfile',
+    find: "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; ",
+    replace: "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; ",
+    ...PACKAGE,
+  },
+  {
     name: 'anything can be asked',
     file: MAIN,
     find: 'if (!isAppCall(call.recordClass, call.method)) return',

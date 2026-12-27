@@ -86,8 +86,8 @@ runMutants('backup', [
   {
     name: 'the dashboard may run foreign scripts',
     file: '../../vps/Caddyfile',
-    find: "script-src 'self'",
-    replace: "script-src 'self' 'unsafe-inline'",
+    find: "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; ",
+    replace: "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; ",
     ...PACKAGE,
   },
 ]);
