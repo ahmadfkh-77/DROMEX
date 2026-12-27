@@ -92,7 +92,7 @@ beforeAll(async () => {
     session = await storedSessionFor(pool, settings, owner);
     // A sign-in with a recovery code that was not finished on that day.
     await pool.query(
-      `INSERT INTO dromex_owner_recovery (user_id, session_id, step, expires_at) VALUES ($1, 'synthetic-session', 'code_accepted', CURRENT_TIMESTAMP + interval '10 minutes')`,
+      `INSERT INTO dromex_owner_recovery (user_id, session_id, step, expires_at) VALUES ($1, 'synthetic-session', 'code_accepted', CURRENT_TIMESTAMP + interval '5 minutes')`,
       [owner.id],
     );
   } finally {

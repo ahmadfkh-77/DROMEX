@@ -352,7 +352,7 @@ update() {
 
 go_back() {
   installed
-  local version backup now with="" question
+  local version backup now older="" question
   version="$(setting version "$STATE/before-update")"
   backup="$(setting backup "$STATE/before-update")"
   now="$(version_now)"
@@ -360,15 +360,15 @@ go_back() {
   begin
   question="DROMEX goes back from version $now to version $version. Nothing that was entered is lost."
   if ! same_tables "$version" "$now"; then
-    with="$BACKUPS/$backup"
-    [ -f "$with" ] || stop "The backup that belongs to version $version is not there any more."
+    older="$BACKUPS/$backup"
+    [ -f "$older" ] || stop "The backup that belongs to version $version is not there any more."
     question="DROMEX goes back from version $now to version $version. That version cannot read the newer tables,
 so everything that was entered since the update is taken away. A backup of now is made first."
   fi
   ask_yes "$question" || stop "Nothing was changed."
   close_doors
   make_backup || { details; open_doors || true; stop "The backup could not be made. Nothing was changed."; }
-  if switch_to "$version" $with; then
+  if switch_to "$version" "$older"; then
     rm -f "$STATE/before-update"
     say "Done. DROMEX runs with version $version. The backup of before: $NAME"
     tell_signed_out
