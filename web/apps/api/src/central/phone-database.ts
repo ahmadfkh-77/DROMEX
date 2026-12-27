@@ -21,6 +21,12 @@ declare module 'node:sqlite' {
 const OPTIONS = { enableForeignKeyConstraints: false, enableDoubleQuotedStringLiterals: true };
 
 export interface PhoneDatabase extends AppDatabase {
+  /**
+   * Runs an action, and gives the caller a list of the rows it changed (the
+   * form of SQLite's "session") before anything is kept. When `keep` or the
+   * action fails, the database is as it was.
+   */
+  attempt<Result>(action: () => Promise<Result>, keep: (changeset: Uint8Array, result: Result) => Promise<void>): Promise<Result>;
   close(): void;
 }
 
@@ -53,11 +59,31 @@ export function openPhoneDatabase(bytes?: Uint8Array): PhoneDatabase {
       return db.prepare(sql).all(...toSqlite(values)).map((row) => ({ ...row }) as Row);
     },
     async withTransactionAsync(action) {
-      db.exec('BEGIN');
+      // Inside `attempt` it is a part of that one.
+      const inside = db.isTransaction;
+      db.exec(inside ? 'SAVEPOINT app' : 'BEGIN');
       try {
         await action();
-        db.exec('COMMIT');
+        db.exec(inside ? 'RELEASE app' : 'COMMIT');
       } catch (cause) {
+        db.exec(inside ? 'ROLLBACK TO app; RELEASE app' : 'ROLLBACK');
+        throw cause;
+      }
+    },
+    async attempt(action, keep) {
+      db.exec('BEGIN');
+      const session = db.createSession();
+      let watching = true;
+      try {
+        const result = await action();
+        const changeset = session.changeset();
+        session.close();
+        watching = false;
+        await keep(changeset, result);
+        db.exec('COMMIT');
+        return result;
+      } catch (cause) {
+        if (watching) session.close();
         db.exec('ROLLBACK');
         throw cause;
       }

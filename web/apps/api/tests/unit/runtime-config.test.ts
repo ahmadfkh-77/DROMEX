@@ -52,9 +52,28 @@ function productionEnvironment(overrides: Record<string, string | undefined> = {
     DROMEX_AUTH_BASE_URL: 'https://owner.example.test',
     DROMEX_AUTH_TRUSTED_ORIGINS: 'https://owner.example.test',
     DROMEX_FRONT_DOOR: '172.30.0.2',
+    DROMEX_APP_ORIGIN: 'https://app.example.test',
+    DROMEX_LOGO_FOLDER: '/logos',
     ...overrides,
   };
 }
+
+describe('the website for the daily work (DEC-730)', () => {
+  it('has its own address and the logo folder on the real server', () => {
+    expect(loadRuntimeConfig(productionEnvironment(), readSecret).appSite).toEqual({ origin: 'https://app.example.test', logoFolder: '/logos' });
+    for (const name of ['DROMEX_APP_ORIGIN', 'DROMEX_LOGO_FOLDER']) expect(rejection(productionEnvironment({ [name]: undefined })), name).toContain(name);
+  });
+
+  it('is not there without both settings elsewhere', () => {
+    expect(loadRuntimeConfig(validEnvironment(), readSecret).appSite).toBeUndefined();
+    expect(rejection(validEnvironment({ DROMEX_APP_ORIGIN: 'http://localhost:5175' }))).toContain('DROMEX_LOGO_FOLDER');
+    expect(rejection(validEnvironment({ DROMEX_LOGO_FOLDER: '/logos' }))).toContain('DROMEX_APP_ORIGIN');
+  });
+
+  it('is never at the address of the Owner\'s pages', () => {
+    expect(rejection(productionEnvironment({ DROMEX_APP_ORIGIN: 'https://owner.example.test' }))).toContain('an address of its own');
+  });
+});
 
 describe('secrets from files', () => {
   it('reads both secrets of the real server from their files', () => {

@@ -93,10 +93,14 @@ describe("what the server's own database user may do", () => {
     expect(SERVER_ACCESS['dromex_terminal_recovery_session']).toEqual(['SELECT']);
   });
 
-  it('only reads what the server keeps about the records, until devices send them', () => {
-    for (const table of ['dromex_change', 'dromex_import', 'dromex_media', 'dromex_photo_note', 'dromex_record']) {
-      expect(SERVER_ACCESS[table], table).toEqual(['SELECT']);
-    }
+  it('only reads which backups were brought in and where photos are', () => {
+    for (const table of ['dromex_import', 'dromex_photo_note']) expect(SERVER_ACCESS[table], table).toEqual(['SELECT']);
+  });
+
+  it('writes down every change of the website, and can never take a line back', () => {
+    for (const table of ['dromex_change', 'dromex_media']) expect(SERVER_ACCESS[table], table).toEqual(['SELECT', 'INSERT']);
+    expect(SERVER_ACCESS['dromex_record']).toEqual(['SELECT', 'INSERT', 'UPDATE']);
+    expect(SERVER_ACCESS['dromex_app_state']).toEqual(['SELECT', 'UPDATE']);
   });
 
   it('deletes a business record only where the app does, or where it is worked out again', () => {

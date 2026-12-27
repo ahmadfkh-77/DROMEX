@@ -23,6 +23,14 @@ import { readSecretFile } from './secret-file.ts';
  * tool that lists the settings of a container would show them.
  */
 
+/** The website for the daily work (DEC-730). */
+export interface AppSiteSettings {
+  /** Its address, for example https://app.example.com. Never the one of the Owner's pages. */
+  origin: string;
+  /** Where the server keeps the company logos. */
+  logoFolder: string;
+}
+
 export interface RuntimeConfig {
   databaseUrl: string;
   host: string;
@@ -35,6 +43,8 @@ export interface RuntimeConfig {
   staffDeviceSignIn: boolean;
   /** The one address that may say which visitor it speaks for. Required on the real server. */
   frontDoor?: string;
+  /** Required on the real server. Elsewhere the website is only there when both settings are. */
+  appSite?: AppSiteSettings;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -130,6 +140,15 @@ function parseFrontDoor(env: Environment, real: boolean): string | undefined {
   return address;
 }
 
+function parseAppSite(env: Environment, real: boolean, dashboards: readonly string[]): AppSiteSettings | undefined {
+  if (!real && !given(env['DROMEX_APP_ORIGIN']) && !given(env['DROMEX_LOGO_FOLDER'])) return undefined;
+  const origin = required(env, 'DROMEX_APP_ORIGIN');
+  const logoFolder = required(env, 'DROMEX_LOGO_FOLDER');
+  // The same rule for a wrong address as for the others comes when sign-in is set up.
+  if (dashboards.includes(origin)) throw new Error('DROMEX_APP_ORIGIN must not be one of DROMEX_AUTH_TRUSTED_ORIGINS: the website for the daily work has an address of its own.');
+  return { origin, logoFolder };
+}
+
 function parseEnvironment(env: Environment): AuthEnvironment {
   const value = required(env, 'DROMEX_ENVIRONMENT');
   if (!ENVIRONMENTS.includes(value as AuthEnvironment)) {
@@ -180,5 +199,6 @@ export function loadRuntimeConfig(env: Environment, readSecret: SecretReader = r
     auth,
     staffDeviceSignIn: parseBoolean(env, 'DROMEX_STAFF_DEVICE_SIGN_IN'),
     frontDoor: parseFrontDoor(env, real),
+    appSite: parseAppSite(env, real, auth.trustedOrigins),
   };
 }

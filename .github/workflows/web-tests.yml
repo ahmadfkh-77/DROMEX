@@ -25,6 +25,13 @@ on:
       - 'src/domain/**'
       - 'src/data/**'
       - 'src/services/backup/**'
+      # The website for the daily work shows the app's own screens (DEC-730).
+      - 'src/**'
+      - 'App.tsx'
+      - 'assets/**'
+      - 'desktop/**'
+      - 'tests/**'
+      - 'package-lock.json'
       - '.github/workflows/web-tests.yml'
       - '.github/workflows/web-release.yml'
   workflow_dispatch:
@@ -521,6 +528,65 @@ jobs:
 
       - name: Install, back up, update, fail, go back, delete, restore
         run: bash vps/rehearse.sh
+
+  # The website for the daily work (DEC-730). The app's own tests of its
+  # records run once more here, with a real central database next to them: what
+  # they save has to arrive there the way the website saves it, and be the same.
+  # Nothing in it depends on the exact time, so it needs no clock gate.
+  app-site:
+    name: Website for the daily work
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.20.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+
+      - name: Install the packages of the app and of the server (npm ci)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix web
+
+      - name: Build the app's rules for the server
+        run: npm run build:rules --prefix web --workspace @dromex/api
+
+      # A throwaway database with made-up records only, on this machine alone.
+      - name: Start a database
+        run: |
+          docker run -d --name replay-database --publish 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql --env POSTGRES_PASSWORD=made-up-for-this-run-only \
+            postgres:18.6-trixie -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=500 > /dev/null
+          for _ in $(seq 1 60); do docker exec replay-database pg_isready --quiet --username postgres --host 127.0.0.1 && exit 0; sleep 1; done
+          echo '::error::The database did not start.'; exit 1
+
+      - name: Every call of the app, saved on the server
+        env:
+          DROMEX_REPLAY_DATABASE: postgresql://postgres:made-up-for-this-run-only@127.0.0.1:55432/postgres
+        run: |
+          set -o pipefail
+          npx vitest run --config web/apps/api/tests/replay/vitest.config.ts 2>&1 | tee "$RUNNER_TEMP/replay.log"
+
+      - name: What the replay did
+        if: ${{ !cancelled() }}
+        run: |
+          line() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-3900; }
+          echo "::notice title=Replay::$(grep -E '^(Replay|Left out|Calls that never saved)' "$RUNNER_TEMP/replay.log" | line)"
+          reasons="$(grep -E 'REPLAY: ' "$RUNNER_TEMP/replay.log" | sed -E 's/.*REPLAY: //' | cut -c1-280 | sort | uniq -c | sort -rn | head -25)"
+          [ -z "$reasons" ] || echo "::error title=Replay reasons::$(printf '%s\n' "$reasons" | line)"
+
+      - name: The server's part, with a real database
+        if: ${{ !cancelled() }}
+        working-directory: web/apps/api
+        run: npx vitest run --project integration tests/integration/app-site.test.ts tests/integration/database-users.test.ts tests/integration/dromex-migrations.test.ts
 
   # The laptop's part: the daily copy, a damaged or missing copy, the alarm.
   laptop:

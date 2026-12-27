@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 
+import { createAppSite } from './app-site/app-site.ts';
+import { registerAppSiteRoutes } from './app-site/app-site-http.ts';
 import { createOwnPassword } from './accounts/own-password.ts';
 import { passwordExpired } from './accounts/password-use.ts';
 import { createPeopleService } from './accounts/people.ts';
@@ -32,7 +34,8 @@ import { createSecurityAudit, securityEvent } from './auth/security-audit.ts';
 import { createSignInAttemptGate } from './auth/sign-in-attempt-gate.ts';
 import { createSignInAudit } from './auth/sign-in-audit.ts';
 import { createTotpReplayGuard } from './auth/totp-replay.ts';
-import { loadRuntimeConfig, type RuntimeConfig } from './config/runtime.ts';
+import { loadAppRules } from './central/app-rules.ts';
+import { loadRuntimeConfig, type AppSiteSettings, type RuntimeConfig } from './config/runtime.ts';
 import { checkDatabase, createPool } from './db.ts';
 import { refusePowerfulDatabaseUser } from './db/database-users.ts';
 import { registerDeviceRoutes } from './devices/device-http.ts';
@@ -54,6 +57,8 @@ export interface BuildServerOptions {
    * other end of the connection, and nobody can claim to be another.
    */
   frontDoor?: string;
+  /** The website for the daily work (DEC-730). Without it there are no such routes. */
+  appSite?: AppSiteSettings;
   /** Structured request logging. Off in tests, on for the running server. */
   logger?: boolean;
   /** Captures structured logs, so tests can prove what is never written. */
@@ -185,7 +190,13 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
 
   let auth: ReturnType<typeof createAuth>;
   try {
-    auth = createAuth({ ...options.auth, database: pool, beforeSignInPasswordCheck: signInAttempts.beforePasswordCheck });
+    auth = createAuth({
+      ...options.auth,
+      // People sign in on the website for the daily work too.
+      trustedOrigins: [...options.auth.trustedOrigins, ...(options.appSite === undefined ? [] : [options.appSite.origin])],
+      database: pool,
+      beforeSignInPasswordCheck: signInAttempts.beforePasswordCheck,
+    });
   } catch (cause) {
     await pool.end().catch(() => undefined);
     throw cause;
@@ -236,6 +247,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     // Already validated and normalised by createAuth, which would have thrown.
     baseURL: new URL(options.auth.baseURL).origin,
     trustedOrigins: options.auth.trustedOrigins,
+    appOrigin: options.appSite?.origin,
   };
 
   // Both guards are installed before any route: registration-time
@@ -330,7 +342,11 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
   registerDeviceRoutes(app, { devices, signIn, ownPassword, confirmation, recovery: lostRecovery });
 
+  const appSite = options.appSite === undefined ? null : createAppSite({ pool, rules: () => loadAppRules(), logoFolder: options.appSite.logoFolder });
+  if (appSite !== null) registerAppSiteRoutes(app, appSite);
+
   app.addHook('onClose', async () => {
+    appSite?.close();
     await pool.end().catch(() => undefined);
   });
 
@@ -357,6 +373,7 @@ export async function buildServerFromConfig(
     auth: config.auth,
     staffDeviceSignIn: config.staffDeviceSignIn,
     frontDoor: config.frontDoor,
+    appSite: config.appSite,
     ...options,
   });
 }

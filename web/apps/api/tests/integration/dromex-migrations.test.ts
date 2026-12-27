@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -846,11 +846,32 @@ describe('DROMEX migration mechanism', () => {
     const snapshot = async () => (await pool.query(`SELECT * FROM dromex_audit_event ORDER BY id`)).rows;
     const before = await snapshot();
 
-    expect((await applyMigrations(pool, migrations)).applied).toEqual(['0022']);
+    expect((await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0022'))).applied).toEqual(['0022']);
     await pool.query(migrations.find((migration) => migration.id === '0022')!.sql);
     expect(await snapshot()).toEqual(before);
     await add('backup_put_back');
     await expect(add('something_else')).rejects.toThrow(/event_type_check/);
+  });
+
+  it('counts the changes of the website, and keeps each setting once for a person or for the company (0023, DEC-730)', async () => {
+    await applyMigrations(pool, await loadDromexMigrations());
+    const revision = async () => (await pool.query<{ revision: string }>('SELECT revision FROM dromex_app_state')).rows.map((row) => row.revision);
+    expect(await revision()).toEqual(['1']);
+    await pool.query('UPDATE dromex_app_state SET revision = revision + 1');
+    for (const wrong of ['revision', 'revision - 1', 'revision + 2']) await expect(pool.query(`UPDATE dromex_app_state SET revision = ${wrong}`), wrong).rejects.toThrow(/goes up by one/);
+    for (const sql of ['DELETE FROM dromex_app_state', 'TRUNCATE dromex_app_state']) await expect(pool.query(sql)).rejects.toThrow(/never/);
+    await expect(pool.query('INSERT INTO dromex_app_state DEFAULT VALUES')).rejects.toThrow(/duplicate key/);
+    expect(await revision()).toEqual(['2']);
+
+    await seedUser(pool, 'the_person');
+    const add = (person: string | null, name: string, value = 'x') => pool.query('INSERT INTO dromex_app_setting (user_id, name, value) VALUES ($1, $2, $3)', [person, name, value]);
+    for (const person of ['the_person', null]) {
+      await add(person, 'dromex.name');
+      await expect(add(person, 'dromex.name')).rejects.toThrow(/dromex_app_setting_once/);
+    }
+    for (const name of ['other.name', 'dromex.', 'dromex.a b']) await expect(add(null, name), name).rejects.toThrow(/name_check/);
+    await expect(add('nobody', 'dromex.name')).rejects.toThrow(/foreign key/);
+    await expect(add(null, 'dromex.long', 'x'.repeat(2_000_001))).rejects.toThrow(/value_check/);
   });
 
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {
@@ -1416,6 +1437,9 @@ describe('DROMEX migration mechanism', () => {
       'dromex_admin_enrolment',
       'dromex_admin_enrolment_session',
       'dromex_admin_invitation',
+      // Migration 0023 (DEC-730).
+      'dromex_app_setting',
+      'dromex_app_state',
       'dromex_audit_event',
       // Migration 0019 (DEC-718).
       'dromex_change',

@@ -127,6 +127,8 @@ function settingsOf({ folder, address, website }: Typed, readSecret: SecretReade
       DROMEX_AUTH_TRUSTED_ORIGINS: website,
       // Required, and of no use here: no visitor ever reaches this program.
       DROMEX_FRONT_DOOR: '127.0.0.1',
+      DROMEX_APP_ORIGIN: 'https://app.example.invalid',
+      DROMEX_LOGO_FOLDER: '/nowhere',
     },
     readSecret,
   );

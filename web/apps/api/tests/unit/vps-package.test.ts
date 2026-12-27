@@ -65,6 +65,14 @@ describe('the package for the server', () => {
     expect(websiteImage).toContain(`USER ${doorUser}`);
   });
 
+  it('lets the server write only in the folder of the logos', () => {
+    const folders = [...part('server').matchAll(/^ {6}- (\/\S+?):(\/\S+)$/gm)].map((found) => `${found[1]} ${found[2]}`);
+    expect(folders.filter((folder) => !folder.endsWith(':ro'))).toEqual(['/var/lib/dromex/logos /logos']);
+    expect(part('server')).toContain('DROMEX_LOGO_FOLDER: /logos\n');
+    expect(part('server')).toContain('DROMEX_APP_ORIGIN: https://${DROMEX_APP_ADDRESS:?}\n');
+    expect(command).toContain(`install -d -m 0755 -o ${SERVER_GROUP} -g ${SERVER_GROUP} "$LOGOS"`);
+  });
+
   it('gives each part only its own secrets, and none as a setting', () => {
     const secretsOf = (name: string) => [...part(name).matchAll(/- \/etc\/dromex\/secrets\/([a-z-]+):\/run\/secrets\/\1:ro/g)].map((found) => found[1]).sort();
     expect(secretsOf('server')).toEqual([SECRET_FILES.auth, SECRET_FILES.server].sort());

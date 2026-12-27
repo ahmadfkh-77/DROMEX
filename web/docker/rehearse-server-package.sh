@@ -109,6 +109,7 @@ server() {
   local name="$1"; shift
   docker run --name "$name" --network "$NET" "${LOCKED[@]}" \
     --env DROMEX_ENVIRONMENT=production --env DROMEX_AUTH_BASE_URL="$WEBSITE" --env DROMEX_AUTH_TRUSTED_ORIGINS="$WEBSITE" \
+    --env DROMEX_APP_ORIGIN=https://app.example.test --env DROMEX_LOGO_FOLDER=/logos \
     --env DROMEX_AUTH_SECRETS_FILE=/run/secrets/auth-secrets --volume "$SECRETS/auth-secrets:/run/secrets/auth-secrets:ro" \
     --env DATABASE_PASSWORD_FILE=/run/secrets/database-password "$@"
 }

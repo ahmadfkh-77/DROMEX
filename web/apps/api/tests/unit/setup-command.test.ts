@@ -82,6 +82,8 @@ describe('making the secrets', () => {
         DROMEX_AUTH_BASE_URL: 'https://owner.example.test',
         DROMEX_AUTH_TRUSTED_ORIGINS: 'https://owner.example.test',
         DROMEX_FRONT_DOOR: '172.30.0.2',
+        DROMEX_APP_ORIGIN: 'https://app.example.test',
+        DROMEX_LOGO_FOLDER: '/logos',
       },
       (_name, file) => readFileSync(join(at('secrets'), file), 'utf8'),
     );

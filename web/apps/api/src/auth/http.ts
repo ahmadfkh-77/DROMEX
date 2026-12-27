@@ -105,6 +105,12 @@ export interface AuthRoutesDependencies {
   baseURL: string;
   /** Browser origins allowed to call state-changing cleanup and challenge routes. */
   trustedOrigins: readonly string[];
+  /**
+   * The website for the daily work (DEC-730), an address of its own. People sign
+   * in and out there as well, but it can change nothing on the Owner's pages,
+   * and those pages can change nothing in the daily work.
+   */
+  appOrigin?: string;
 }
 
 export interface AuthenticatedIdentity {
@@ -278,12 +284,13 @@ function canonicalOrigin(value: string): string | null {
  * cookie is present, so routes that must refuse cross-origin calls in every
  * state check it here. A missing Origin is refused.
  */
-function hasTrustedOrigin(request: FastifyRequest, deps: AuthRoutesDependencies): boolean {
+function hasTrustedOrigin(request: FastifyRequest, deps: AuthRoutesDependencies, from: 'dashboard' | 'app' | 'both' = 'dashboard'): boolean {
   const header = request.headers.origin;
   if (typeof header !== 'string') return false;
   const origin = canonicalOrigin(header);
   if (origin === null || origin !== header.replace(/\/$/, '')) return false;
-  return deps.trustedOrigins.some((trusted) => canonicalOrigin(trusted) === origin);
+  const allowed = [...(from === 'app' ? [] : deps.trustedOrigins), ...(from === 'dashboard' || deps.appOrigin === undefined ? [] : [deps.appOrigin])];
+  return allowed.some((trusted) => canonicalOrigin(trusted) === origin);
 }
 
 /** Largest retry time passed to a client. Anything else is dropped. */
@@ -601,7 +608,8 @@ export function registerAuthenticationGuard(app: FastifyInstance, deps: AuthRout
     if (access === 'authenticated' || access === 'owner') {
       // Owner routes that change state refuse a cross-origin caller before any
       // session work, in addition to the SameSite session cookie.
-      if (access === 'owner' && request.method !== 'GET' && request.method !== 'HEAD' && !hasTrustedOrigin(request, deps)) {
+      const from = request.routeOptions.url?.startsWith('/api/app/') === true ? 'app' : 'dashboard';
+      if (access === 'owner' && request.method !== 'GET' && request.method !== 'HEAD' && !hasTrustedOrigin(request, deps, from)) {
         return reply.code(403).send(FORBIDDEN);
       }
       try {
@@ -731,7 +739,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
     VERIFY_TOTP_PATH,
     { config: { access: 'mfa-challenge' }, bodyLimit: AUTH_BODY_LIMIT },
     async (request, reply) => {
-      if (!hasTrustedOrigin(request, deps)) return reply.code(403).send(FORBIDDEN);
+      if (!hasTrustedOrigin(request, deps, 'both')) return reply.code(403).send(FORBIDDEN);
 
       const code = readTotpCode(request.body);
       const challenge = requestCookie(request, deps.cookies.twoFactor);
@@ -843,7 +851,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesDepende
   // destroy their own session. It acts only on the caller's own cookie, and
   // also expires the challenge and trusted-device cookies.
   app.post(SIGN_OUT_PATH, { config: { access: 'session-cleanup' }, bodyLimit: AUTH_BODY_LIMIT }, async (request, reply) => {
-    if (!hasTrustedOrigin(request, deps)) return reply.code(403).send(FORBIDDEN);
+    if (!hasTrustedOrigin(request, deps, 'both')) return reply.code(403).send(FORBIDDEN);
 
     // Section 26.4: whose session this was is read before sign-out destroys
     // it, and only so it can be logged. A sign-out with no real session adds

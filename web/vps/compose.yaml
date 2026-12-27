@@ -60,13 +60,17 @@ services:
       DROMEX_AUTH_BASE_URL: https://${DROMEX_OWNER_ADDRESS:?}
       DROMEX_AUTH_TRUSTED_ORIGINS: https://${DROMEX_OWNER_ADDRESS:?}
       DROMEX_FRONT_DOOR: 172.30.97.2
+      # The website for the daily work, and the folder of the company logos.
+      DROMEX_APP_ORIGIN: https://${DROMEX_APP_ADDRESS:?}
+      DROMEX_LOGO_FOLDER: /logos
       DROMEX_AUTH_SECRETS_FILE: /run/secrets/auth-secrets
       DATABASE_URL: postgresql://dromex_server@database:5432/dromex
       DATABASE_PASSWORD_FILE: /run/secrets/database-server-password
     volumes:
       - /etc/dromex/secrets/auth-secrets:/run/secrets/auth-secrets:ro
       - /etc/dromex/secrets/database-server-password:/run/secrets/database-server-password:ro
-      - /var/lib/dromex/logos:/logos:ro
+      # The only place outside the database where the server writes.
+      - /var/lib/dromex/logos:/logos
     networks:
       # Fixed as well. Otherwise it could be given the address of the front door.
       door:
