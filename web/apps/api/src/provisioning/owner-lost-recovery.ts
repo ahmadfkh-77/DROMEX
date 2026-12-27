@@ -18,8 +18,7 @@ import {
  * recovery code are lost (DEC-583, DEC-709): the operator's four actions.
  *
  * **Not routable.** This module is unreachable from the server entry point (a
- * boundary test proves it). Only the typed Owner command uses it, and that
- * stays locked until the Owner unlocks it (lock.ts).
+ * boundary test proves it). Only the typed Owner command uses it.
  *
  * - `start` records a pending recovery and nothing else. It needs the Owner's
  *   sign-in name, a typed phrase, and a dated incident number.

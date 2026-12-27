@@ -49,4 +49,7 @@ status="$(sudo dromex status 2>&1 || true)"
 grep -qE "^Version +$version$" <<< "$status" || fail "the status shows another version"
 for part in front-door server database; do grep -qE "^$part +good$" <<< "$status" || fail "the status of $part is not good"; done
 grep -qE '^Backup test +good' <<< "$status" || fail "the first backup is not good"
+# Without a screen it stops at once. What it says shows that the commands of the Owner are open in this version.
+if said="$(sudo dromex owner create < /dev/null 2>&1)"; then fail "an account was made without a person at the screen"; fi
+grep -q 'This works only at a screen' <<< "$said" || fail "the Owner cannot make the account with this version"
 echo "::notice title=Version $version::Fetched from ${source%%:*} without signing in, installed, and it works"

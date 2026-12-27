@@ -469,8 +469,7 @@ records() {
   fi
 }
 
-# The account of the Owner. They are typed by a person at the screen, and stay
-# locked inside the program until the Owner unlocks them (DEC-727).
+# The account of the Owner. Only for a person at the screen (DEC-727).
 owner() {
   installed
   case "${1:-}" in

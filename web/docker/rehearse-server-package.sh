@@ -170,14 +170,14 @@ visit() {
 visit "$FRONT_DOOR" front-door
 visit 172.30.99.9 pretender
 
-begin "The other commands are in the package, and those for the Owner stay switched off"
+begin "The other commands are in the package, and those for the Owner need a person at the screen"
 docker run --rm --network none "${LOCKED[@]}" "$IMAGE" node apps/api/src/central/records-command.ts --help | grep -q take-out || fail "the records command does not run"
 for action in create new-authenticator lost-everything finish stop skip-wait; do
   if docker run --rm --network none "${LOCKED[@]}" "$IMAGE" node apps/api/src/provisioning/owner-command.ts "$action" --secrets-folder /made/up \
     --database-url postgresql://dromex_master@database:5432/dromex --website https://owner.example.test > "$OUT/owner.log" 2>&1; then
     fail "the Owner command $action did something"
   fi
-  grep -qx 'This command is still locked. Nothing was changed.' "$OUT/owner.log" || fail "the Owner command $action does not say that it is locked"
+  grep -qx 'This works only at a screen, with a person in front of it. Nothing was changed.' "$OUT/owner.log" || fail "the Owner command $action does not ask for a person at the screen"
 done
 
 begin "No secret can be seen anywhere"

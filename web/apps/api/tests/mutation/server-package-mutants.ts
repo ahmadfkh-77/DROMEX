@@ -238,11 +238,11 @@ const MUTANTS: Mutant[] = [
     tests: SETUP_TESTS,
   },
   {
-    name: 'the Owner commands are unlocked by accident',
+    name: 'the Owner commands are locked again by accident',
     kind: 'unit',
     file: 'src/provisioning/lock.ts',
-    find: 'boolean = false;',
-    replace: 'boolean = true;',
+    find: 'boolean = true;',
+    replace: 'boolean = false;',
     tests: OWNER_TESTS,
   },
   {

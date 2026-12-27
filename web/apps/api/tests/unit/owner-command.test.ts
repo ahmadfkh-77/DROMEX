@@ -14,6 +14,7 @@ const ACTIONS = ['create', 'new-authenticator', 'lost-everything', 'stop', 'skip
 const DATABASE = 'postgresql://dromex_master@127.0.0.1:1/dromex';
 const COMPLETE = ['--secrets-folder', '/made-up/secrets', '--database-url', DATABASE, '--website', 'https://owner.example.test'];
 const LOCKED = 'This command is still locked. Nothing was changed.\n';
+const NO_SCREEN = 'This works only at a screen, with a person in front of it. Nothing was changed.\n';
 
 // Made-up values that must never be shown again.
 const ARG_PASSWORD = 'synthetic argument phrase';
@@ -48,30 +49,27 @@ afterEach(() => {
 });
 
 describe('the lock of the Owner commands (DEC-727)', () => {
-  it('is closed until the Owner says yes', () => {
-    expect(OWNER_COMMANDS_UNLOCKED).toBe(false);
+  it('is open: the Owner said yes on 2026-12-27', () => {
+    expect(OWNER_COMMANDS_UNLOCKED).toBe(true);
   });
 
-  it.each(ACTIONS)('%s says that it is locked, and reads, asks and connects to nothing', async (action) => {
+  it.each(ACTIONS)('when it is closed, %s says so, and reads, asks and connects to nothing', async (action) => {
     const connect = [vi.spyOn(Pool.prototype, 'connect'), vi.spyOn(Client.prototype, 'connect')];
     const readSecret = vi.fn();
     const terminal = fakeTerminal();
 
     expect(await run([action, ...COMPLETE], unlocked({ unlocked: false, readSecret, terminal }))).toEqual({ code: 1, stdout: '', stderr: LOCKED, all: LOCKED });
-    expect(await run([action, ...COMPLETE])).toMatchObject({ code: 1, stderr: LOCKED });
 
     expect(readSecret).not.toHaveBeenCalled();
     expect(terminal.output.written).toBe('');
     for (const spy of connect) expect(spy).not.toHaveBeenCalled();
   });
 
-  it('is not opened by an argument or by the environment, also as a real program', () => {
+  it('being open, still needs a person at the screen: a real program takes nothing from a pipe or the environment', () => {
     const child = spawnSync(process.execPath, ['--experimental-strip-types', COMMAND, 'create', ...COMPLETE], {
       encoding: 'utf8',
       env: {
         PATH: process.env['PATH'] ?? '',
-        OWNER_COMMANDS_UNLOCKED: 'true',
-        DROMEX_OWNER_COMMANDS_UNLOCKED: 'true',
         DROMEX_OWNER_PASSWORD: ENV_PASSWORD,
         DATABASE_URL: ARG_URL,
       },
@@ -79,8 +77,9 @@ describe('the lock of the Owner commands (DEC-727)', () => {
       timeout: 20_000,
     });
     expect(child.status).toBe(1);
-    expect(child.stderr).toContain(LOCKED.trim());
-    expect(`${child.stdout}${child.stderr}`).not.toMatch(/synthetic|\n\s+at /);
+    expect(child.stdout).toBe('');
+    expect(child.stderr).toContain(NO_SCREEN.trim());
+    expect(child.stderr).not.toMatch(/synthetic|\n\s+at /);
   }, 30_000);
 });
 
@@ -126,7 +125,7 @@ describe('an unlocked Owner command', () => {
   it.each(ACTIONS)('%s refuses without a person at the screen, before it reads a secret', async (action) => {
     const connect = vi.spyOn(Pool.prototype, 'connect');
     const result = await run([action, ...COMPLETE], unlocked({ terminal: fakeTerminal(false) }));
-    expect(result).toMatchObject({ code: 1, stdout: '', stderr: 'This works only at a screen, with a person in front of it. Nothing was changed.\n' });
+    expect(result).toMatchObject({ code: 1, stdout: '', stderr: NO_SCREEN });
     expect(connect).not.toHaveBeenCalled();
   });
 

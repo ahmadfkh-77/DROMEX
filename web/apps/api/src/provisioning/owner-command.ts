@@ -32,7 +32,7 @@ import { recoverOwnerFromTerminal } from './terminal-recovery.ts';
  * lost authenticator, and give the Owner a new login when everything is lost.
  *
  * - They have no web address, and run only with a person at the screen.
- * - Every one is locked until the Owner unlocks them (lock.ts).
+ * - One word closes them all again (lock.ts).
  * - A password or a code is only typed: never an argument, never from the
  *   environment, which is not read at all. A refused argument is never shown
  *   again, because it may be one.

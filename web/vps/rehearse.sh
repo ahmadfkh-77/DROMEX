@@ -125,15 +125,11 @@ begin "Build three versions"
 docker build --quiet --file apps/api/Dockerfile --tag dromex-server:1.0.0 . > /dev/null
 docker build --quiet --file apps/web/Dockerfile --target front-door --tag dromex-front-door:1.0.0 . > /dev/null
 docker pull --quiet "$DATABASE_IMAGE" > /dev/null
-# 1.0.0 is what the Owner gets: the commands for the Owner are locked. From 1.0.1 on they are open, to practise them.
-# 1.0.1 has the same tables. 1.1.0 has one table more and works. 1.2.0 has another one, and a server that does not start.
+# 1.0.0 is what the Owner gets. 1.0.1 is the same with another label.
+# 1.1.0 has one table more and works. 1.2.0 has another one, and a server that does not start.
 docker build --quiet --tag dromex-server:1.0.1 - > /dev/null <<'DOCKERFILE'
 FROM dromex-server:1.0.0
-USER 0:0
-RUN cd apps/api/src/provisioning && grep -qx 'export const OWNER_COMMANDS_UNLOCKED: boolean = false;' lock.ts \
- && sed -i 's/^export const OWNER_COMMANDS_UNLOCKED: boolean = false;$/export const OWNER_COMMANDS_UNLOCKED: boolean = true;/' lock.ts \
- && grep -qx 'export const OWNER_COMMANDS_UNLOCKED: boolean = true;' lock.ts
-USER 10001:10001
+LABEL rehearsal=1.0.1
 DOCKERFILE
 # with_table <new version> <old version> <number> <name> [<one more change>]
 with_table() {
@@ -319,16 +315,32 @@ works status
 if grep -q '^Docker' "$OUT/said.log"; then fail "it speaks of an update for Docker that does not exist"; fi
 sudo rm /usr/local/sbin/apt
 
-begin "The commands for the Owner are locked"
+begin "The commands for the Owner need a person at the screen"
 for action in create new-authenticator lost-everything finish stop skip-wait; do
-  if at_screen "dromex owner $action"; then fail "owner $action did something"; fi
-  said "This command is still locked. Nothing was changed."
+  if attempt owner $action; then fail "owner $action did something without a screen"; fi
+  said "This works only at a screen, with a person in front of it. Nothing was changed."
 done
 if attempt owner; then fail "owner without an action did something"; fi
 said "Possible are: owner create"
 if attempt owner create made-up-word; then fail "a word after owner create was taken"; fi
 if grep -q made-up-word "$OUT/said.log"; then fail "it showed a word that could be a password"; fi
 [ "$(sql 'SELECT count(*) FROM dromex_principal')" = 0 ] || fail "there is an account"
+
+begin "The Owner account is made at the screen"
+DRAFT=('Your name: ' 'Example Owner' 'nobody can guess: ' "$NAME" 'Your password' "$FIRST" 'The same password again' "$FIRST")
+KEY=('the app shows now: ' CODE)
+CODES=('type TWO DEVICES ENROLLED: ' 'TWO DEVICES ENROLLED' 'type CODES RECORDED: ' 'CODES RECORDED')
+if owner_types create "${DRAFT[@]}" "${KEY[@]}" 'type TWO DEVICES ENROLLED: ' yes 'exactly these words' yes 'exactly these words' yes; then fail "it went on without two devices"; fi
+said "There is no Owner account yet"
+[ "$(sign_in "$FIRST")" != 200 ] || fail "half an account can sign in"
+owner_types create "${DRAFT[@]}" "${KEY[@]}" "${CODES[@]}" || fail "the account was not made: $(last_words)"
+said "Done. Your Owner account is ready."
+said "Then sign in at https://$OWNER"
+[ "$(shown "$A_CODE" | sort -u | wc -l)" = 10 ] || fail "there are not ten recovery codes"
+got="$(sign_in "$FIRST")"
+[ "$got $(still_in)" = "200 200" ] || fail "the Owner cannot sign in: $got"
+if owner_types create; then fail "a second Owner was made"; fi
+said "There is already an Owner account. Nothing was changed."
 
 begin "Made-up records from a backup of the phone"
 phone_password="$(node apps/api/tests/e2e-support/made-up-backup.ts "$OUT/made-up.dromexbackup")"
@@ -358,22 +370,7 @@ expect 200 "https://$OWNER/ready"
 [ "$(sql 'SELECT count(*) FROM business.loads')" = "$loads" ] || fail "records are missing"
 works update 1.0.1
 said "already here"
-
-begin "The Owner account is made at the screen"
-DRAFT=('Your name: ' 'Example Owner' 'nobody can guess: ' "$NAME" 'Your password' "$FIRST" 'The same password again' "$FIRST")
-KEY=('the app shows now: ' CODE)
-CODES=('type TWO DEVICES ENROLLED: ' 'TWO DEVICES ENROLLED' 'type CODES RECORDED: ' 'CODES RECORDED')
-if owner_types create "${DRAFT[@]}" "${KEY[@]}" 'type TWO DEVICES ENROLLED: ' yes 'exactly these words' yes 'exactly these words' yes; then fail "it went on without two devices"; fi
-said "There is no Owner account yet"
-[ "$(sign_in "$FIRST")" != 200 ] || fail "half an account can sign in"
-owner_types create "${DRAFT[@]}" "${KEY[@]}" "${CODES[@]}" || fail "the account was not made: $(last_words)"
-said "Done. Your Owner account is ready."
-said "Then sign in at https://$OWNER"
-[ "$(shown "$A_CODE" | sort -u | wc -l)" = 10 ] || fail "there are not ten recovery codes"
-got="$(sign_in "$FIRST")"
-[ "$got $(still_in)" = "200 200" ] || fail "the Owner cannot sign in: $got"
-if owner_types create; then fail "a second Owner was made"; fi
-said "There is already an Owner account. Nothing was changed."
+[ "$(still_in)" = 200 ] || fail "an update signs the Owner out"
 
 begin "The Owner loses the authenticator and the papers"
 owner_types new-authenticator 'whole sign-in name: ' "$NAME" 'Your password' "$FIRST" 'or NO AUTHENTICATOR AVAILABLE: ' 'NO AUTHENTICATOR AVAILABLE' 'To see it, type SHOW ONE CODE: ' 'SHOW ONE CODE' || fail "there was no code: $(last_words)"
