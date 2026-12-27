@@ -76,9 +76,6 @@ export function AccountPage() {
     <>
     {state.kind === 'active' && state.isOwner && <RecoveryBanner />}
     <main className="shell">
-      <span className="banner" data-testid="environment-banner">
-        Development preview
-      </span>
       <h1 ref={heading} tabIndex={-1}>
         {title}
       </h1>

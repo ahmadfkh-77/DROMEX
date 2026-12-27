@@ -47,8 +47,8 @@ let settings: AuthSettings;
 let app: FastifyInstance;
 const servers: FastifyInstance[] = [];
 
-async function startServer(logStream?: Writable, auth: AuthSettings = settings): Promise<FastifyInstance> {
-  const server = await buildServer({ databaseUrl: database.serverUri, auth, logStream });
+async function startServer(logStream?: Writable, auth: AuthSettings = settings, frontDoor?: string): Promise<FastifyInstance> {
+  const server = await buildServer({ databaseUrl: database.serverUri, auth, logStream, frontDoor });
   await server.ready();
   servers.push(server);
   return server;
@@ -771,6 +771,24 @@ describe('authentication flow against PostgreSQL 18.6', () => {
         expect((await passwordStep(app, user.email, user.password, headers)).statusCode).toBe(429);
       }
       expect(await countRows('dromex_rate_limit')).toBe(1);
+    });
+
+    it('stops only the stranger, and not everybody, when all visitors come through the front door', async () => {
+      const user = await activeUser('visitor');
+      const frontDoor = '172.30.0.2';
+      const server = await startServer(undefined, settings, frontDoor);
+      const comingFrom = (address: string, password: string) =>
+        passwordStep(server, user.email, password, { 'x-forwarded-for': address }, frontDoor);
+
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        expect((await comingFrom('203.0.113.66', 'a synthetic wrong passphrase')).statusCode).toBe(401);
+      }
+      expect((await comingFrom('203.0.113.66', user.password)).statusCode).toBe(429);
+      // A made-up address in front of the one that the front door adds changes nothing.
+      expect((await comingFrom('198.51.100.7, 203.0.113.66', user.password)).statusCode).toBe(429);
+      expect((await comingFrom('198.51.100.7', user.password)).statusCode).toBe(200);
+      const { rows } = await pool.query<{ key: string }>('SELECT key FROM dromex_rate_limit ORDER BY key');
+      expect(rows.map((row) => row.key)).toEqual(['198.51.100.7|/sign-in/email', '203.0.113.66|/sign-in/email']);
     });
 
     it('cannot be bypassed by concurrent attempts', async () => {

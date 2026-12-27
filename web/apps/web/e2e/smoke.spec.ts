@@ -1,38 +1,52 @@
 import { expect, test } from '@playwright/test';
 
-test('preview renders its heading', async ({ page }) => {
+import { noSidewaysScroll, stubApi } from './owner-stub.ts';
+
+/** The finished website (plan for the VPS, step 2): what somebody meets who only knows the address. */
+
+const SIGNED_OUT = { 'GET /api/session': { status: 401, body: { error: 'unauthenticated' } } };
+
+for (const address of ['/', '/no-such-page']) {
+  test(`${address} opens the sign-in for somebody who is not signed in`, async ({ page }) => {
+    await stubApi(page, SIGNED_OUT);
+    await page.goto(address);
+
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to DROMEX');
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+
+  test(`${address} opens the account for somebody who is signed in`, async ({ page }) => {
+    await stubApi(page, {});
+    await page.goto(address);
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
+    await expect(page.getByText('owner@example.test')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Manage people' })).toBeVisible();
+  });
+}
+
+const PAGES = ['/', '/sign-in', '/account', '/lost-authenticator', '/recover-authenticator', '/owner/accounts', '/owner/devices', '/owner/recovery'];
+
+for (const path of PAGES) {
+  test(`${path} is named DROMEX and does not call itself a preview`, async ({ page }) => {
+    await stubApi(page, { 'GET /api/owner/people': { body: { people: [] } }, 'GET /api/owner/devices': { body: { devices: [] } } });
+    await page.goto(path);
+
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle('DROMEX');
+    await expect(page.locator('body')).not.toContainText(/preview|development/i);
+  });
+}
+
+test('somebody who is not signed in is shown no business information', async ({ page }) => {
+  await stubApi(page, SIGNED_OUT);
   await page.goto('/');
-
-  await expect(page).toHaveTitle(/DROMEX/i);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('DROMEX');
-});
-
-test('preview is labelled as a non-production environment', async ({ page }) => {
-  await page.goto('/');
-
-  // A screenshot of this page must never be mistaken for a working product.
-  await expect(page.getByTestId('environment-banner')).toContainText(
-    /development preview/i,
-  );
-});
-
-test('preview exposes no business data before authentication exists', async ({ page }) => {
-  await page.goto('/');
-  const body = (await page.textContent('body')) ?? '';
+  await expect(page).toHaveURL(/\/sign-in$/);
+  const body = (await page.textContent('#root')) ?? '';
 
   // DEC-409: an unauthenticated visitor receives no business information.
-  // Phase 1 ships no authentication, so it must ship no business data either.
   for (const term of ['customer', 'supplier', 'invoice', 'payment', 'load']) {
     expect(body.toLowerCase()).not.toContain(term);
   }
-});
-
-test('layout does not overflow horizontally at this viewport', async ({ page }) => {
-  await page.goto('/');
-
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-
-  expect(overflow).toBe(false);
 });

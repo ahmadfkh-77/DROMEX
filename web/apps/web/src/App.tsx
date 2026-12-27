@@ -26,17 +26,6 @@ const STYLES = `
     line-height: 1.5;
   }
   .shell { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-  .banner {
-    display: inline-block;
-    background: var(--signal-orange);
-    color: #fff;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 0.35rem 0.75rem;
-    border-radius: 999px;
-  }
   h1 {
     font-size: clamp(1.75rem, 5vw, 2.5rem);
     line-height: 1.15;
@@ -120,7 +109,7 @@ const STYLES = `
   .facts dd { margin: 0; }
 `;
 
-/** The other paths the preview serves. */
+/** One page per path. Any other address opens the account, which sends a visitor who is not signed in to the sign-in. */
 const PAGES: Record<string, ComponentType> = {
   '/sign-in': SignInPage,
   '/account': SessionAccountPage,
@@ -136,72 +125,12 @@ function isAccountsPath(pathname: string): boolean {
 }
 
 export function App() {
-  const Page = isAccountsPath(window.location.pathname) ? AccountsPage : PAGES[window.location.pathname];
-  if (Page !== undefined) {
-    return (
-      <>
-        <style>{STYLES}</style>
-        <Page />
-      </>
-    );
-  }
-
+  const { pathname } = window.location;
+  const Page = isAccountsPath(pathname) ? AccountsPage : (PAGES[pathname] ?? SessionAccountPage);
   return (
     <>
       <style>{STYLES}</style>
-      <main className="shell">
-        <span className="banner" data-testid="environment-banner">
-          Development preview
-        </span>
-        <h1>DROMEX Web</h1>
-        <p className="lede">
-          This page confirms the local web foundation runs. It is not the product, and
-          nothing here reads or writes real business records.
-        </p>
-
-        <div className="grid">
-          <section className="card">
-            <h2>Liveness</h2>
-            <p>
-              <code>GET /health</code> reports whether the process is running. It never
-              consults the database.
-            </p>
-          </section>
-          <section className="card">
-            <h2>Readiness</h2>
-            <p>
-              <code>GET /ready</code> verifies PostgreSQL answers, and returns 503 with a
-              generic body when it does not.
-            </p>
-          </section>
-          <section className="card">
-            <h2>Sign-in</h2>
-            <p>
-              Email, password, and a code from your authenticator app. No real account
-              exists yet.{' '}
-              <a className="link" href="/sign-in">
-                Sign in
-              </a>
-            </p>
-          </section>
-          <section className="card">
-            <h2>Accounts</h2>
-            <p>
-              For the Owner: the people who may use DROMEX, and what each may do.{' '}
-              <a className="link" href="/owner/accounts">
-                Open accounts
-              </a>{' '}
-              <a className="link" href="/owner/devices">
-                Open devices
-              </a>
-            </p>
-          </section>
-        </div>
-
-        <p className="note">
-          Android remains the working application and is unaffected by anything here.
-        </p>
-      </main>
+      <Page />
     </>
   );
 }

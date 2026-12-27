@@ -1,9 +1,14 @@
 import { execFile } from 'node:child_process';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { getMigrations } from 'better-auth/db/migration';
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { createAuthOptions } from '../../src/auth/config.ts';
 import { loadRuntimeConfig } from '../../src/config/runtime.ts';
 import {
   SERVER_ACCESS,
@@ -12,8 +17,10 @@ import {
   refusePowerfulDatabaseUser,
 } from '../../src/db/database-users.ts';
 import { buildServerFromConfig } from '../../src/server.ts';
+import { SECRET_FILES } from '../../src/setup/secrets.ts';
+import { runSetupCommand } from '../../src/setup/setup-command.ts';
 import { migrateAuthSchema } from '../helpers/auth-fixtures.ts';
-import { settle, syntheticSecret } from '../helpers/auth-settings.ts';
+import { settle, syntheticAuthSettings, syntheticSecret } from '../helpers/auth-settings.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
 
 /**
@@ -281,16 +288,26 @@ describe('when the tables or the rights are not as they should be', () => {
   });
 });
 
-describe('the real server and its key', () => {
-  const production = (databaseUrl: string) =>
-    loadRuntimeConfig({
-      DATABASE_URL: databaseUrl,
+/** The real server's settings: the address without the password, which lies in a file. */
+function production(databaseUrl: string) {
+  const address = new URL(databaseUrl);
+  const { password } = address;
+  address.password = '';
+  return loadRuntimeConfig(
+    {
+      DATABASE_URL: address.toString(),
+      DATABASE_PASSWORD_FILE: '/made-up/database-password',
       DROMEX_ENVIRONMENT: 'production',
-      DROMEX_AUTH_SECRETS: `1:${syntheticSecret()}`,
+      DROMEX_AUTH_SECRETS_FILE: '/made-up/auth-secrets',
       DROMEX_AUTH_BASE_URL: 'https://api.example.test',
       DROMEX_AUTH_TRUSTED_ORIGINS: 'https://app.example.test',
-    });
+      DROMEX_FRONT_DOOR: '172.30.0.2',
+    },
+    (_name, path) => (path === '/made-up/database-password' ? password : `1:${syntheticSecret()}`),
+  );
+}
 
+describe('the real server and its key', () => {
   it('starts with the server key', async () => {
     const app = await buildServerFromConfig(production(database.serverUri));
     try {
@@ -326,5 +343,105 @@ describe('the real server and its key', () => {
 
   it('accepts the server key when asked directly', async () => {
     await expect(refusePowerfulDatabaseUser(server)).resolves.toBeUndefined();
+  });
+});
+
+// In this file because users belong to the whole PostgreSQL: a second file that
+// makes them at the same moment would get in its way.
+describe('the set-up command, on a database that has nothing in it', () => {
+  let empty: EphemeralDatabase;
+  let folder: string;
+
+  beforeAll(async () => {
+    empty = await createEphemeralDatabase();
+    folder = await mkdtemp(join(tmpdir(), 'dromex-setup-'));
+    const passwords = inject('databasePasswords');
+    const secrets = { admin: new URL(empty.adminUri).password, ...passwords, auth: `1:${syntheticSecret()}` };
+    for (const [who, secret] of Object.entries(secrets)) await writeFile(join(folder, SECRET_FILES[who as keyof typeof SECRET_FILES]), secret, { mode: 0o400 });
+  });
+  afterAll(async () => {
+    await empty?.drop();
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  async function prepare() {
+    const address = new URL(empty.adminUri);
+    address.password = '';
+    let text = '';
+    const output = { write: (chunk: string) => (text += chunk) };
+    const code = await runSetupCommand(['prepare-database', '--secrets-folder', folder, '--database-url', address.toString()], { stdout: output, stderr: output });
+    for (const secret of [new URL(empty.adminUri).password, ...Object.values(inject('databasePasswords'))]) expect(text).not.toContain(secret);
+    return { code, text };
+  }
+
+  async function asked<Row extends object>(sql: string): Promise<Row[]> {
+    const client = new Client({ connectionString: empty.uri });
+    await client.connect();
+    try {
+      return (await client.query<Row>(sql)).rows;
+    } finally {
+      await client.end();
+    }
+  }
+
+  it('says which password is wrong, in plain words', async () => {
+    const file = join(folder, SECRET_FILES.admin);
+    await chmod(file, 0o600);
+    await writeFile(file, syntheticSecret());
+    try {
+      const { code, text } = await prepare();
+      expect(code).toBe(1);
+      expect(text).toMatch(/database-admin-password/);
+      expect(await asked("SELECT 1 FROM pg_tables WHERE schemaname = 'public'")).toEqual([]);
+    } finally {
+      await writeFile(file, new URL(empty.adminUri).password);
+    }
+  });
+
+  it('makes everything the server needs, also when two of them run at the same moment', async () => {
+    const both = await Promise.all([prepare(), prepare()]);
+
+    expect(both.map((result) => result.code)).toEqual([0, 0]);
+    expect(both.map((result) => result.text).join('\n')).toMatch(/The database is ready/);
+    const app = await buildServerFromConfig(production(empty.serverUri));
+    try {
+      expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200);
+      await settle();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('leaves the sign-in library nothing to add', async () => {
+    const pool = new Pool({ connectionString: empty.uri, max: 1 });
+    try {
+      const missing = await getMigrations(createAuthOptions({ ...syntheticAuthSettings(), database: pool }));
+      expect({ tables: missing.toBeCreated, columns: missing.toBeAdded }).toEqual({ tables: [], columns: [] });
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it('can run again, as with every update, and keeps what is there', async () => {
+    await asked(`INSERT INTO "user" (id, name, email, "emailVerified") VALUES ('made-up', 'Made Up', 'made-up@synthetic.invalid', false)`);
+    const applied = await asked('SELECT * FROM dromex_migration ORDER BY id');
+
+    const { code, text } = await prepare();
+
+    expect(code).toBe(0);
+    expect(text).toMatch(/already there/);
+    expect(await asked('SELECT * FROM dromex_migration ORDER BY id')).toEqual(applied);
+    expect(await asked('SELECT id FROM "user"')).toEqual([{ id: 'made-up' }]);
+  });
+
+  it('stops with the name of the step, and works again once the reason is gone', async () => {
+    await asked('CREATE TABLE dromex_synthetic (a int)');
+    const stopped = await prepare();
+    expect(stopped.code).toBe(1);
+    expect(stopped.text).toMatch(/rights/);
+    expect(stopped.text).not.toMatch(/The database is ready/);
+
+    await asked('DROP TABLE dromex_synthetic');
+    expect((await prepare()).code).toBe(0);
   });
 });

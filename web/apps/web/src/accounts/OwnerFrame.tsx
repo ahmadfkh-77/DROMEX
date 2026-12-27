@@ -85,9 +85,6 @@ export function OwnerFrame({
           </nav>
         )}
         <main>
-          <span className="banner" data-testid="environment-banner">
-            Development preview
-          </span>
           <p className="live" role="status" aria-live="polite">
             {flash}
           </p>

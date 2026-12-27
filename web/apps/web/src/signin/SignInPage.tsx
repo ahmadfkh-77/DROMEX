@@ -113,9 +113,6 @@ export function SignInPage() {
 
   return (
     <main className="shell">
-      <span className="banner" data-testid="environment-banner">
-        Development preview
-      </span>
       <h1>{step === 'password' ? T.signInTitle : T.codeTitle}</h1>
 
       {step === 'password' ? (

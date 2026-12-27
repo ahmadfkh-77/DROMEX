@@ -1,3 +1,4 @@
+import { Client } from 'pg';
 import { describe, expect, it } from 'vitest';
 
 import { loadRuntimeConfig } from '../../src/config/runtime.ts';
@@ -24,12 +25,107 @@ function validEnvironment(overrides: Record<string, string | undefined> = {}) {
 
 function rejection(environment: Record<string, string | undefined>): string {
   try {
-    loadRuntimeConfig(environment);
+    loadRuntimeConfig(environment, readSecret);
   } catch (error) {
     return `${(error as Error).message}\n${(error as Error).stack ?? ''}`;
   }
   throw new Error('expected the environment to be rejected');
 }
+
+/** The real server: no secret in the environment, only where it lies. */
+const FILES: Record<string, string> = {
+  '/run/secrets/database-server-password': 'made-up-database-password-0123456789',
+  '/run/secrets/auth-secrets': '1:made-up-server-secret-0123456789-0123456789',
+};
+const readSecret = (_name: string, path: string) => {
+  const secret = FILES[path];
+  if (secret === undefined) throw new Error('no such made-up file');
+  return secret;
+};
+
+function productionEnvironment(overrides: Record<string, string | undefined> = {}) {
+  return {
+    DATABASE_URL: 'postgresql://dromex_server@database:5432/dromex',
+    DATABASE_PASSWORD_FILE: '/run/secrets/database-server-password',
+    DROMEX_ENVIRONMENT: 'production',
+    DROMEX_AUTH_SECRETS_FILE: '/run/secrets/auth-secrets',
+    DROMEX_AUTH_BASE_URL: 'https://owner.example.test',
+    DROMEX_AUTH_TRUSTED_ORIGINS: 'https://owner.example.test',
+    DROMEX_FRONT_DOOR: '172.30.0.2',
+    ...overrides,
+  };
+}
+
+describe('secrets from files', () => {
+  it('reads both secrets of the real server from their files', () => {
+    const config = loadRuntimeConfig(productionEnvironment(), readSecret);
+
+    expect(config.databaseUrl).toBe('postgresql://dromex_server:made-up-database-password-0123456789@database:5432/dromex');
+    expect(config.auth.secrets).toEqual([{ version: 1, value: 'made-up-server-secret-0123456789-0123456789' }]);
+  });
+
+  it.each([
+    ['the server secret', { DROMEX_AUTH_SECRETS_FILE: undefined, DROMEX_AUTH_SECRETS: `1:${'z'.repeat(40)}` }, 'DROMEX_AUTH_SECRETS_FILE'],
+    ['the database password', { DATABASE_PASSWORD_FILE: undefined, DATABASE_URL: `postgresql://dromex_server:${'z'.repeat(40)}@database:5432/dromex` }, 'DATABASE_PASSWORD_FILE'],
+    ['the database password as a setting of the address', { DATABASE_PASSWORD_FILE: undefined, DATABASE_URL: `postgresql://dromex_server@database/dromex?password=${'z'.repeat(40)}` }, 'DATABASE_PASSWORD_FILE'],
+  ])('refuses %s in the environment of the real server, and does not show it', (_what, overrides, named) => {
+    const text = rejection(productionEnvironment(overrides));
+
+    expect(text).toContain(named);
+    expect(text).not.toContain('zzz');
+  });
+
+  it.each([
+    ['the server secret', { DROMEX_AUTH_SECRETS: `1:${'z'.repeat(40)}` }, 'DROMEX_AUTH_SECRETS_FILE'],
+    ['the database password', { DATABASE_URL: `postgresql://dromex_server:${'z'.repeat(40)}@database:5432/dromex` }, 'DATABASE_PASSWORD_FILE'],
+    ['the database password as a setting of the address', { DATABASE_URL: `postgresql://dromex_server@database/dromex?password=${'z'.repeat(40)}` }, 'DATABASE_PASSWORD_FILE'],
+  ])('refuses %s from two places at once, anywhere', (_what, overrides, named) => {
+    for (const DROMEX_ENVIRONMENT of ['production', 'development', 'test']) {
+      const text = rejection(productionEnvironment({ ...overrides, DROMEX_ENVIRONMENT }));
+
+      expect(text).toContain(named);
+      expect(text).toMatch(/both/);
+      expect(text).not.toContain('zzz');
+    }
+  });
+
+  it('refuses a database address it cannot put the password into, and does not show it', () => {
+    for (const address of ['database zzz', 'postgresql:///zzz', 'postgresql://zzz:5432/dromex', 'mysql://zzz@database/dromex']) {
+      const text = rejection(productionEnvironment({ DATABASE_URL: address }));
+
+      expect(text.split('\n')[0], address).toContain('DATABASE_URL');
+      expect(text, address).not.toContain('zzz');
+    }
+  });
+
+  it('puts every password in unchanged, whatever signs it holds', () => {
+    const awkward = 'a%41/b@c:d?e#f+g&h=i';
+    const { databaseUrl } = loadRuntimeConfig(productionEnvironment(), (name, path) => (name === 'DATABASE_PASSWORD_FILE' ? awkward : readSecret(name, path)));
+
+    expect(new Client({ connectionString: databaseUrl })).toMatchObject({ user: 'dromex_server', password: awkward, host: 'database', port: 5432, database: 'dromex' });
+  });
+});
+
+describe('the front door', () => {
+  it('is one exact address', () => {
+    expect(loadRuntimeConfig(productionEnvironment(), readSecret).frontDoor).toBe('172.30.0.2');
+    expect(loadRuntimeConfig(productionEnvironment({ DROMEX_FRONT_DOOR: 'fd00::2' }), readSecret).frontDoor).toBe('fd00::2');
+  });
+
+  it('is needed on the real server and nowhere else', () => {
+    expect(rejection(productionEnvironment({ DROMEX_FRONT_DOOR: undefined }))).toContain('DROMEX_FRONT_DOOR');
+    expect(rejection(productionEnvironment({ DROMEX_FRONT_DOOR: '' }))).toContain('DROMEX_FRONT_DOOR');
+    expect(loadRuntimeConfig(validEnvironment()).frontDoor).toBeUndefined();
+  });
+
+  it.each(['true', '1', '*', 'loopback', 'uniquelocal', 'caddy', '172.30.0.0/16', '0.0.0.0/0', '172.30.0.2,172.30.0.3', ' 172.30.0.2', '172.30.0.2:80'])(
+    'refuses "%s", which could mean more than one machine',
+    (value) => {
+      expect(rejection(productionEnvironment({ DROMEX_FRONT_DOOR: value }))).toContain('DROMEX_FRONT_DOOR');
+      expect(rejection(validEnvironment({ DROMEX_FRONT_DOOR: value }))).toContain('DROMEX_FRONT_DOOR');
+    },
+  );
+});
 
 describe('runtime configuration', () => {
   it('parses a complete environment', () => {

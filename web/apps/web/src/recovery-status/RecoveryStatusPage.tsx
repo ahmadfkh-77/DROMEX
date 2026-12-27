@@ -107,9 +107,6 @@ export function RecoveryStatusPage() {
     <>
       <style>{STYLES}</style>
       <main className="shell">
-        <span className="banner" data-testid="environment-banner">
-          Development preview
-        </span>
         <p className="eyebrow rs-help">{RS.eyebrow}</p>
         <h1 ref={heading} tabIndex={-1}>
           {RS.title}

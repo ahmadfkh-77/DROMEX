@@ -1,6 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 
 import { betterAuth } from 'better-auth';
 import type { Pool } from 'pg';
@@ -13,6 +11,7 @@ import {
 import { applyDatabaseAccess } from '../../src/db/database-users.ts';
 import { loadDromexMigrations } from '../../src/db/dromex-migrations.ts';
 import { applyMigrations } from '../../src/db/migrator.ts';
+import { applySignInTables } from '../../src/db/sign-in-tables.ts';
 import { TotpSequence } from './totp.ts';
 
 /**
@@ -25,15 +24,9 @@ import { TotpSequence } from './totp.ts';
  * switched on by any flag.
  */
 
-const BETTER_AUTH_MIGRATIONS = ['0001_better_auth_init.sql', '0002_two_factor.sql'].map((file) =>
-  fileURLToPath(new URL(`../../migrations/better-auth/${file}`, import.meta.url)),
-);
-
 /** Better Auth's generated sequence first, then the DROMEX ledger, then who may do what. */
 export async function migrateAuthSchema(pool: Pool): Promise<void> {
-  for (const file of BETTER_AUTH_MIGRATIONS) {
-    await pool.query(await readFile(file, 'utf8'));
-  }
+  await applySignInTables(pool);
   await applyMigrations(pool, await loadDromexMigrations());
   await applyDatabaseAccess(pool);
 }

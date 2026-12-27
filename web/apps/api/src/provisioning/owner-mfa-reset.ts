@@ -130,9 +130,12 @@ export async function readFactorSnapshot(client: PoolClient, userId: string): Pr
 }
 
 export class FactorResetRefused extends Error {
-  constructor(readonly reason: 'not_eligible' | 'factor_changed') {
+  readonly reason: 'not_eligible' | 'factor_changed';
+
+  constructor(reason: 'not_eligible' | 'factor_changed') {
     super('The Owner factor reset was refused. Nothing was changed.');
     this.name = 'FactorResetRefused';
+    this.reason = reason;
   }
 }
 

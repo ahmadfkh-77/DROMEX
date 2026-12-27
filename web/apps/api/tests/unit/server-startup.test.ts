@@ -24,7 +24,16 @@ const STRIP_TYPES = Number(process.versions.node.split('.')[0]) < 23 ? ['--exper
  * real Node process can prove the production import path loads.
  */
 describe('runtime compatibility of the production import path', { timeout: 60_000 }, () => {
-  const MODULES = ['src/server.ts', 'src/auth/owner-recovery.ts'];
+  const MODULES = [
+    'src/server.ts',
+    'src/auth/owner-recovery.ts',
+    'src/setup/setup-command.ts',
+    'src/central/records-command.ts',
+    // The Owner's typed commands do not load these yet. They have to work the day they do.
+    'src/provisioning/owner-provisioning.ts',
+    'src/provisioning/owner-lost-recovery.ts',
+    'src/provisioning/terminal-recovery.ts',
+  ];
 
   it.each(MODULES)('%s loads under plain Node type stripping', async (module) => {
     const target = fileURLToPath(new URL(`../../${module}`, import.meta.url));

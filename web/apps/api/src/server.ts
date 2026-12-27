@@ -48,6 +48,12 @@ export interface BuildServerOptions {
   auth: AuthSettings;
   /** The staff switch (DEC-717). Off unless given: only the Owner may sign in on the apps. */
   staffDeviceSignIn?: boolean;
+  /**
+   * The exact address of the front door (Caddy). Only what comes from there may
+   * say which visitor it speaks for. Without it the visitor is whoever is at the
+   * other end of the connection, and nobody can claim to be another.
+   */
+  frontDoor?: string;
   /** Structured request logging. Off in tests, on for the running server. */
   logger?: boolean;
   /** Captures structured logs, so tests can prove what is never written. */
@@ -136,6 +142,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
 
   const logging = options.logStream !== undefined || options.logger === true;
   const app = Fastify({
+    // Every attempt limit and the security log count `request.ip`.
+    trustProxy: options.frontDoor ?? false,
     logger: logging
       ? {
           level: options.logStream ? 'trace' : 'info',
@@ -348,6 +356,7 @@ export async function buildServerFromConfig(
     databaseUrl: config.databaseUrl,
     auth: config.auth,
     staffDeviceSignIn: config.staffDeviceSignIn,
+    frontDoor: config.frontDoor,
     ...options,
   });
 }

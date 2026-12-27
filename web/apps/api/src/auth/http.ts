@@ -321,8 +321,9 @@ function readSignInName(body: unknown): string | null {
 
 /**
  * Builds the headers Better Auth sees. Client-supplied address claims are
- * dropped, then the address is set from `request.ip`, which with Fastify's
- * `trustProxy` disabled is the TCP peer. A trusted-device cookie is never
+ * dropped, then the address is set from `request.ip`: the other end of the
+ * connection, or the visitor the front door names when the request comes from
+ * the front door itself (`frontDoor` in server.ts). A trusted-device cookie is never
  * forwarded, so Better Auth can never skip the second factor for one. An
  * Authorization header is never forwarded either: DROMEX authenticates no
  * account by a bearer value, so a device credential sent that way can never

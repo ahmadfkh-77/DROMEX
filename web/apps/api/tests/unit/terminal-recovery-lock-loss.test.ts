@@ -43,8 +43,11 @@ class FakeClient extends EventEmitter {
   _queryable = true;
   _ending = false;
 
-  constructor(private readonly world: World) {
+  private readonly world: World;
+
+  constructor(world: World) {
     super();
+    this.world = world;
     world.clients.push(this);
   }
 

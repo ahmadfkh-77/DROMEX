@@ -178,9 +178,6 @@ export function OwnerRecoveryPage() {
 
   return (
     <main className="shell">
-      <span className="banner" data-testid="environment-banner">
-        Development preview
-      </span>
       <h1>{T.recoverTitle}</h1>
       <p className="lede">{T.recoverIntro}</p>
       {step.kind !== 'done' && <p className="hint">{T.recoverStepLabel(POSITION[step.kind], TOTAL_STEPS)}</p>}

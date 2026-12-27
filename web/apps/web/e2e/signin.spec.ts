@@ -136,15 +136,23 @@ test.describe('password step', () => {
     expect(border.slice(0, 2)).toEqual(border.slice(2));
   });
 
-  test('the old pages for a password or an invitation by email are gone, and send nothing', async ({ page }) => {
-    const captured = await stubApi(page, {});
+  test('the old pages for a password or an invitation by email are gone, and an old link gives nothing away', async ({ page, baseURL }) => {
+    const seen = watch(page);
+    const captured = await stubApi(page, { [SESSION]: { status: 401, body: { error: 'unauthenticated' } } });
     for (const path of ['/forgot-password', '/reset-password#token=synthetic', '/invitation#token=synthetic']) {
+      await page.goto('about:blank');
       await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1, name: 'DROMEX Web' })).toBeVisible();
-      await expect(page.getByRole('textbox')).toHaveCount(0);
-      await expect(page.getByText(/forgot|invitation/i)).toHaveCount(0);
+      // The ordinary sign-in, and the token is no longer in the address.
+      await expect(page).toHaveURL(`${baseURL}/sign-in`);
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in to DROMEX' })).toBeVisible();
+      await expect(page.getByRole('link')).toHaveCount(0);
+      await expect(page.getByText(/invitation/i)).toHaveCount(0);
     }
-    expect(captured).toEqual([]);
+    expect(paths(captured)).toEqual([SESSION]);
+    for (const { body, referer } of captured) expect({ body, referer }).toEqual({ body: undefined, referer: undefined });
+    for (const request of seen.requests) {
+      expect(`${new URL(request.url()).pathname}${new URL(request.url()).search}${JSON.stringify(request.headers())}${request.postData() ?? ''}`).not.toContain('synthetic');
+    }
   });
 
   test('Enter submits, and only the email and password are sent, to a same-origin path', async ({ page, baseURL }) => {
@@ -415,12 +423,6 @@ test.describe('layout and reach', () => {
     await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
     await expect(page.getByText('N'.repeat(120))).toBeVisible();
     expect(await noHorizontalOverflow(page)).toBe(true);
-  });
-
-  test('the home page links to sign-in', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/sign-in$/);
   });
 
   test('the sign-in page loads nothing from another origin', async ({ page, baseURL }) => {

@@ -180,6 +180,16 @@ jobs:
           node --experimental-strip-types tests/mutation/database-users-mutants.ts unit
           node --experimental-strip-types tests/mutation/database-users-mutants.ts db
 
+      # What the real server needs: the front door, secrets from files and the
+      # set-up command. Each protection is taken away on purpose, one at a time,
+      # and the tests must notice.
+      - name: Server package mutation check (tests must catch deliberate breakage)
+        working-directory: web/apps/api
+        timeout-minutes: 15
+        run: |
+          node --experimental-strip-types tests/mutation/server-package-mutants.ts unit
+          node --experimental-strip-types tests/mutation/server-package-mutants.ts db
+
       # The tables of the business records (DEC-718): each protection rule is
       # taken away on purpose, one at a time, and the tests must notice.
       - name: Central tables mutation check (database tests must catch deliberate breakage)
@@ -445,3 +455,35 @@ jobs:
           const summary = process.env.GITHUB_STEP_SUMMARY ?? '';
           if (summary !== '') appendFileSync(summary, ['## Web app tests', '', ...rows.map(([n, o, c]) => `- ${n}: **${o}** (${c})`), ''].join('\n') + '\n');
           NODE
+
+  # The server's package itself (plan for the VPS, step 2): built, and used once
+  # from start to end the way the real server will, with made-up data only.
+  # Nothing in it depends on the exact time, so it needs no clock gate.
+  server-package:
+    name: Server package, built and used once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.20.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies (npm ci)
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the app's rules for the server
+        run: npm run build:rules --workspace @dromex/api
+
+      - name: Build the package, make secrets, prepare a database, start the server
+        run: bash docker/rehearse-server-package.sh

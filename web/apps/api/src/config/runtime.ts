@@ -1,4 +1,8 @@
+import { isIP } from 'node:net';
+
 import type { AuthEnvironment, AuthSecret, AuthSettings } from '../auth/config.ts';
+import { holdsPassword, withUserAndPassword } from './database-address.ts';
+import { readSecretFile } from './secret-file.ts';
 
 /**
  * Validated process configuration, read once at process start.
@@ -13,6 +17,10 @@ import type { AuthEnvironment, AuthSecret, AuthSettings } from '../auth/config.t
  * Only presence and simple shape are checked here. Secret shape, version
  * uniqueness, origin normalisation, and the insecure-cookie rule are enforced
  * by `createAuthOptions`, which is the single place those rules live.
+ *
+ * The real server takes its two secrets from files (`DROMEX_AUTH_SECRETS_FILE`,
+ * `DATABASE_PASSWORD_FILE`) and refuses them in the environment, where any
+ * tool that lists the settings of a container would show them.
  */
 
 export interface RuntimeConfig {
@@ -25,6 +33,8 @@ export interface RuntimeConfig {
    * phone and Windows apps. Off unless turned on by name.
    */
   staffDeviceSignIn: boolean;
+  /** The one address that may say which visitor it speaks for. Required on the real server. */
+  frontDoor?: string;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -50,6 +60,15 @@ function required(env: Environment, name: string): string {
   return value;
 }
 
+/** Reads the secret a `..._FILE` setting points at. The name is for the message. */
+export type SecretReader = (name: string, path: string) => string;
+
+const given = (value: string | undefined): value is string => value !== undefined && value !== '';
+
+function onlyOneSource(name: string, fileName: string): Error {
+  return new Error(`${name} and ${fileName} both hold a secret. Keep it in the file only. The values are not shown.`);
+}
+
 function refuseAmbiguousSecrets(env: Environment): void {
   const legacy = env['DROMEX_AUTH_SECRET'];
   if (legacy !== undefined && legacy !== '') {
@@ -72,8 +91,10 @@ function refuseAmbiguousSecrets(env: Environment): void {
  * Parses `DROMEX_AUTH_SECRETS`, a comma-separated list of `<version>:<value>`
  * entries, for example `2:<current>,1:<previous>`.
  */
-function parseSecrets(env: Environment): AuthSecret[] {
-  const raw = required(env, 'DROMEX_AUTH_SECRETS');
+function parseSecrets(env: Environment, real: boolean, readSecret: SecretReader): AuthSecret[] {
+  const file = env['DROMEX_AUTH_SECRETS_FILE'];
+  if (given(file) && given(env['DROMEX_AUTH_SECRETS'])) throw onlyOneSource('DROMEX_AUTH_SECRETS', 'DROMEX_AUTH_SECRETS_FILE');
+  const raw = given(file) || real ? readSecret('DROMEX_AUTH_SECRETS_FILE', required(env, 'DROMEX_AUTH_SECRETS_FILE')) : required(env, 'DROMEX_AUTH_SECRETS');
 
   return raw.split(',').map((entry, index) => {
     const match = SECRET_ENTRY.exec(entry);
@@ -84,6 +105,29 @@ function parseSecrets(env: Environment): AuthSecret[] {
     }
     return { version: Number(match[1]), value: match[2]! };
   });
+}
+
+function parseDatabaseUrl(env: Environment, real: boolean, readSecret: SecretReader): string {
+  const address = required(env, 'DATABASE_URL');
+  const file = env['DATABASE_PASSWORD_FILE'];
+  if (!given(file) && !real) return address;
+
+  const passwordFile = required(env, 'DATABASE_PASSWORD_FILE');
+  if (holdsPassword(address)) throw onlyOneSource('DATABASE_URL', 'DATABASE_PASSWORD_FILE');
+  const complete = withUserAndPassword(address, readSecret('DATABASE_PASSWORD_FILE', passwordFile));
+  if (complete === null) {
+    throw new Error('DATABASE_URL must name the user, the computer and the database: postgresql://user@computer:5432/database. The value itself is not shown.');
+  }
+  return complete;
+}
+
+/** One exact address: a range or a name could let somebody else speak for a visitor. */
+function parseFrontDoor(env: Environment, real: boolean): string | undefined {
+  const value = env['DROMEX_FRONT_DOOR'];
+  if (!given(value) && !real) return undefined;
+  const address = required(env, 'DROMEX_FRONT_DOOR');
+  if (isIP(address) === 0) throw new Error('DROMEX_FRONT_DOOR must be the one exact IP address of the front door.');
+  return address;
 }
 
 function parseEnvironment(env: Environment): AuthEnvironment {
@@ -113,12 +157,14 @@ function parsePort(env: Environment): number {
   return port;
 }
 
-export function loadRuntimeConfig(env: Environment): RuntimeConfig {
+export function loadRuntimeConfig(env: Environment, readSecret: SecretReader = readSecretFile): RuntimeConfig {
   refuseAmbiguousSecrets(env);
   const host = env['API_HOST'];
+  const environment = parseEnvironment(env);
+  const real = environment === 'production';
   const auth: AuthSettings = {
-    environment: parseEnvironment(env),
-    secrets: parseSecrets(env),
+    environment,
+    secrets: parseSecrets(env, real, readSecret),
     baseURL: required(env, 'DROMEX_AUTH_BASE_URL'),
     trustedOrigins: required(env, 'DROMEX_AUTH_TRUSTED_ORIGINS')
       .split(',')
@@ -128,10 +174,11 @@ export function loadRuntimeConfig(env: Environment): RuntimeConfig {
   };
 
   return {
-    databaseUrl: required(env, 'DATABASE_URL'),
+    databaseUrl: parseDatabaseUrl(env, real, readSecret),
     host: host !== undefined && host.trim() !== '' ? host : '0.0.0.0',
     port: parsePort(env),
     auth,
     staffDeviceSignIn: parseBoolean(env, 'DROMEX_STAFF_DEVICE_SIGN_IN'),
+    frontDoor: parseFrontDoor(env, real),
   };
 }

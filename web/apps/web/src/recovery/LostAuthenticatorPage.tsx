@@ -9,9 +9,6 @@ import { RECOVERY_STRINGS as T } from '../signin/strings.ts';
 export function LostAuthenticatorPage() {
   return (
     <main className="shell">
-      <span className="banner" data-testid="environment-banner">
-        Development preview
-      </span>
       <h1>{T.chooserTitle}</h1>
       <p className="lede">{T.chooserIntro}</p>
       <div className="grid">
