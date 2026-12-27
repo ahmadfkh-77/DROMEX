@@ -103,6 +103,6 @@ describe('the package for the server', () => {
 
   it('is plain text that Windows and Linux read in the same way', () => {
     for (const file of ['DROMEX-Backups.ps1', 'test-laptop.ps1']) expect(read(`vps/laptop/${file}`), file).toMatch(/^[\n\x20-\x7e]*$/);
-    for (const file of ['dromex', 'make-release.sh', 'rehearse.sh']) expect(readFileSync(web(`vps/${file}`), 'utf8'), file).not.toContain('\r');
+    for (const file of ['dromex', 'make-release.sh', 'rehearse.sh', 'try-release.sh']) expect(readFileSync(web(`vps/${file}`), 'utf8'), file).not.toContain('\r');
   });
 });

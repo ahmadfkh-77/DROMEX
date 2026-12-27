@@ -26,6 +26,7 @@ on:
       - 'src/data/**'
       - 'src/services/backup/**'
       - '.github/workflows/web-tests.yml'
+      - '.github/workflows/web-release.yml'
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,189 @@
+# Makes one version of DROMEX for the server (plan for the VPS, step 5; DEC-728).
+#
+# It starts when a version number like v1.0.0 is set on a commit, and goes on only
+# when that commit is in the main version and its tests are green. The version is
+# tried on a fresh machine before it is published, and fetched once more after.
+#
+# This repository is public, and so are these logs, the parts and the version. There
+# is no secret in any of them: the server makes its own (sudo dromex setup). GitHub
+# has no way to reach the server; the Owner fetches a version from there.
+name: Web release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+# Each job below gets only the rights it names itself.
+permissions: {}
+
+concurrency:
+  group: web-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  look:
+    name: Is it in the main version, with green tests?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Only a commit of the main version
+        run: |
+          git fetch --quiet origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::This commit is not in the main version."; exit 1; }
+
+      - name: Only with a green run of all tests for exactly this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web-tests.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          [ "$green" -ge 1 ] || { echo "::error::There is no green run of the web tests for this commit."; exit 1; }
+
+      - name: Never a version that is already published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --json tagName > /dev/null 2>&1; then echo "::error::This version is already published. Take the next number."; exit 1; fi
+
+  build:
+    name: Build the parts
+    needs: look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.parts.outputs.version }}
+      server: ${{ steps.parts.outputs.server }}
+      front-door: ${{ steps.parts.outputs.front-door }}
+      database: ${{ steps.parts.outputs.database }}
+      fingerprint: ${{ steps.parts.outputs.fingerprint }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to the place of the parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build, store and name the parts
+        id: parts
+        working-directory: web
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          place="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          server="$place/dromex-server:$version"
+          door="$place/dromex-front-door:$version"
+          database=postgres:18.6-trixie
+          docker build --quiet --label "$label" --file apps/api/Dockerfile --tag "$server" .
+          docker build --quiet --label "$label" --file apps/web/Dockerfile --target front-door --tag "$door" .
+          docker push --quiet "$server"
+          docker push --quiet "$door"
+          docker pull --quiet "$database"
+          # The name with the fingerprint: it can never mean anything else later.
+          exact() { docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1" | grep -E "^${1%:*}@sha256:[0-9a-f]{64}$"; }
+          server="$(exact "$server")"
+          door="$(exact "$door")"
+          database="$(exact "$database")"
+          mkdir "$RUNNER_TEMP/version"
+          file="$(bash vps/make-release.sh "$version" "$server" "$door" "$database" "$RUNNER_TEMP/version")"
+          fingerprint="$(sha256sum "$file" | cut -d ' ' -f 1)"
+          printf '%s\n' "version=$version" "server=$server" "front-door=$door" "database=$database" "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Version $version::Fingerprint of the file: $fingerprint"
+
+      - name: Sign out again
+        run: docker logout ghcr.io
+
+  # A fresh machine that has never signed in anywhere, like the real server.
+  try:
+    name: Install it on a fresh machine, before it is published
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pack the same file again, install it and look whether it works
+        working-directory: web
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SERVER: ${{ needs.build.outputs.server }}
+          DOOR: ${{ needs.build.outputs.front-door }}
+          DATABASE: ${{ needs.build.outputs.database }}
+          FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/versions/v$VERSION"
+          bash vps/make-release.sh "$VERSION" "$SERVER" "$DOOR" "$DATABASE" "$RUNNER_TEMP/versions/v$VERSION"
+          bash vps/try-release.sh "$VERSION" "$FINGERPRINT" "file://$RUNNER_TEMP/versions"
+
+  publish:
+    name: Publish it
+    needs: [build, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Publish the file that was tried
+        working-directory: web
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SERVER: ${{ needs.build.outputs.server }}
+          DOOR: ${{ needs.build.outputs.front-door }}
+          DATABASE: ${{ needs.build.outputs.database }}
+          FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
+        run: |
+          mkdir "$RUNNER_TEMP/version"
+          file="$(bash vps/make-release.sh "$VERSION" "$SERVER" "$DOOR" "$DATABASE" "$RUNNER_TEMP/version")"
+          echo "$FINGERPRINT  $file" | sha256sum --check
+          printf 'DROMEX for the server, version %s. The app for the phone is not in it.\n\nFingerprint of the file (SHA-256): `%s`\n' "$VERSION" "$FINGERPRINT" > "$RUNNER_TEMP/words.md"
+          gh release create "v$VERSION" "$file" "$file.sha256" --verify-tag --title "DROMEX server $VERSION" --notes-file "$RUNNER_TEMP/words.md"
+
+  fetch:
+    name: Fetch it as the server does
+    needs: [build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install it from the public address on a fresh machine
+        working-directory: web
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
+        run: bash vps/try-release.sh "$VERSION" "$FINGERPRINT" https://github.com/ahmadfkh-77/DROMEX/releases/download

@@ -118,7 +118,7 @@ newest() { sudo sed -n 's/^newest=//p' $BACKUPS/status.txt; }
 
 begin "The scripts have no known mistake"
 # SC2024: the files that sudo's words go into are ours, on purpose.
-found="$(shellcheck --format=gcc --severity=warning --exclude=SC2024 vps/dromex vps/make-release.sh vps/rehearse.sh docker/rehearse-server-package.sh 2>&1 || true)"
+found="$(shellcheck --format=gcc --severity=warning --exclude=SC2024 vps/dromex vps/make-release.sh vps/try-release.sh vps/rehearse.sh docker/rehearse-server-package.sh 2>&1 || true)"
 if [ -n "$found" ]; then later "$found"; fi
 
 begin "Build three versions"
