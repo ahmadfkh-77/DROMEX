@@ -67,7 +67,11 @@ services:
       - /etc/dromex/secrets/auth-secrets:/run/secrets/auth-secrets:ro
       - /etc/dromex/secrets/database-server-password:/run/secrets/database-server-password:ro
       - /var/lib/dromex/logos:/logos:ro
-    networks: [door, data]
+    networks:
+      # Fixed as well. Otherwise it could be given the address of the front door.
+      door:
+        ipv4_address: 172.30.97.3
+      data:
     depends_on:
       database: { condition: service_healthy }
     stop_grace_period: 20s

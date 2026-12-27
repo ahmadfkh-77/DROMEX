@@ -42,8 +42,8 @@ fail() {
 trap 'fail "stopped at line $LINENO"' ERR
 
 # Runs dromex, keeps what it says, and gives back whether it worked.
-dromex() { sudo dromex "$@" > "$OUT/said.log" 2>&1; }
-works() { dromex "$@" || fail "dromex $1 did not work: $(last_words)"; }
+attempt() { sudo dromex "$@" > "$OUT/said.log" 2>&1; }
+works() { attempt "$@" || fail "dromex $1 did not work: $(last_words)"; }
 said() { grep -q -- "$1" "$OUT/said.log" || fail "it did not say: $1. It said: $(last_words)"; }
 # What it said last, without the secrets of the paper.
 last_words() { tr -d '\r' < "$OUT/said.log" | grep -avE '([0-9a-z]{4} ){3}' | tail -n 8; }
@@ -211,7 +211,7 @@ begin "A backup that is damaged is found"
 good="$(newest)"
 sudo cp -p "$BACKUPS/$good" "$OUT/good.backup"
 printf 'made-up damage in the middle' | sudo dd of="$BACKUPS/$good" bs=1 seek=5000 conv=notrunc status=none
-if dromex test-backup; then fail "the damaged backup passed"; fi
+if attempt test-backup; then fail "the damaged backup passed"; fi
 said "does NOT work"
 sudo grep -qx 'testResult=failed' $BACKUPS/status.txt || fail "the laptop would not hear of it"
 if echo yes | sudo dromex restore "$BACKUPS/$good" > "$OUT/said.log" 2>&1; then fail "the damaged backup was put back"; fi
@@ -285,7 +285,7 @@ said "already here"
 
 begin "Updates that cannot be fetched change nothing"
 for version in 1.0.9 3.0.0 "../1" ""; do
-  if dromex update "$version"; then fail "it took version $version"; fi
+  if attempt update "$version"; then fail "it took version $version"; fi
 done
 grep -qx DROMEX_VERSION=1.0.1 /opt/dromex/current/release.env || fail "another version is there"
 expect 200 "https://$OWNER/ready"
@@ -303,7 +303,7 @@ expect 200 "https://$OWNER/ready"
 
 begin "An update that does not work puts everything back by itself"
 works update 1.1.0
-if dromex update 1.2.0; then fail "the broken version was kept"; fi
+if attempt update 1.2.0; then fail "the broken version was kept"; fi
 said "Version 1.1.0 runs again, with everything that was entered"
 expect 200 "https://$OWNER/ready"
 [ "$(sql "SELECT to_regclass('public.dromex_rehearsal_two') IS NULL AND to_regclass('public.dromex_rehearsal_one') IS NOT NULL")" = t ] || fail "the tables are not those of 1.1.0"

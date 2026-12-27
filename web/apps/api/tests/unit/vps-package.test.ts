@@ -39,7 +39,12 @@ describe('the package for the server', () => {
   it('opens only the front door, and shows the server its real address', () => {
     expect(compose.match(/^ +ports:/gm)).toHaveLength(1);
     expect(part('front-door')).toContain('- "0.0.0.0:80:80"\n      - "0.0.0.0:443:443"\n    environment:');
-    const door = /ipv4_address: (\S+)/.exec(part('front-door'))![1];
+    const addressOf = (name: string) => /\n {6}door:\n {8}ipv4_address: (172\.30\.97\.\d+)\n/.exec(part(name))?.[1];
+    const door = addressOf('front-door');
+    expect(door).toBeDefined();
+    // Without one of its own the server is given the first free one, which is that of the door.
+    expect(addressOf('server')).toBeDefined();
+    expect(addressOf('server')).not.toBe(door);
     expect(part('server')).toContain(`DROMEX_FRONT_DOOR: ${door}\n`);
     expect(part('front-door')).toMatch(/\n {4}networks:\n {6}outside:\n {6}door:\n {8}ipv4_address: \S+\n {4}\S/);
     expect(part('database')).toContain('networks: [data]');
