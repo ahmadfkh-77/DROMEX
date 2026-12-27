@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import { loadAppRules } from '../central/app-rules.ts';
 import { readSecretFile, SecretFileError } from '../config/secret-file.ts';
-import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/owner-command.ts';
+import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/command-io.ts';
 import { backupsToDelete, momentOf, nameOfBackup, newestFirst } from './keep.ts';
 import { BackupRefused, COUNTS_FILE, DATABASE_FILE, LOGO_NAME, packServerBackup, unpackServerBackup } from './server-backup.ts';
 

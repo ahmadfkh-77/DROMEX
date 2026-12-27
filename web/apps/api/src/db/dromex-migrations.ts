@@ -30,6 +30,7 @@ const MIGRATIONS: ReadonlyArray<{ id: string; name: string; file: string }> = [
   { id: '0019', name: 'dromex_records', file: '0019_dromex_records.sql' },
   { id: '0020', name: 'business_records', file: '0020_business_records.sql' },
   { id: '0021', name: 'dromex_person_sign_out', file: '0021_dromex_person_sign_out.sql' },
+  { id: '0022', name: 'dromex_backup_put_back', file: '0022_dromex_backup_put_back.sql' },
 ];
 
 export async function loadDromexMigrations(): Promise<DromexMigration[]> {

@@ -136,6 +136,8 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'person_own_password_refused',
   // The Owner signed one person out everywhere (DEC-722, migration 0021).
   'person_signed_out_everywhere',
+  // An older backup was put back, so every sign-in ended (DEC-727, migration 0022).
+  'backup_put_back',
 ] as const;
 
 export type SecurityAuditEventType = (typeof SECURITY_AUDIT_EVENT_TYPES)[number];

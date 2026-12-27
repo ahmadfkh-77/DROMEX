@@ -4,129 +4,146 @@ import { fileURLToPath } from 'node:url';
 import { Client, Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { runOwnerCommand } from '../../src/provisioning/owner-command.ts';
+import { OWNER_COMMANDS_UNLOCKED } from '../../src/provisioning/lock.ts';
+import { runOwnerCommand, type OwnerMachine } from '../../src/provisioning/owner-command.ts';
+import { momentText } from '../../src/provisioning/owner-lost-recovery.ts';
+import { fakeTerminal } from '../helpers/fake-terminal.ts';
 
 const COMMAND = fileURLToPath(new URL('../../src/provisioning/owner-command.ts', import.meta.url));
+const ACTIONS = ['create', 'new-authenticator', 'lost-everything', 'stop', 'skip-wait', 'finish'];
+const DATABASE = 'postgresql://dromex_master@127.0.0.1:1/dromex';
+const COMPLETE = ['--secrets-folder', '/made-up/secrets', '--database-url', DATABASE, '--website', 'https://owner.example.test'];
+const LOCKED = 'This command is still locked. Nothing was changed.\n';
 
-// Synthetic values that must never be echoed anywhere.
+// Made-up values that must never be shown again.
 const ARG_PASSWORD = 'synthetic argument phrase';
 const ENV_PASSWORD = 'synthetic environment phrase';
 const ARG_URL = 'postgresql://synthetic_user:synthetic_url_secret@127.0.0.1:1/synthetic_db';
 
-function capture() {
+async function run(argv: string[], machine?: OwnerMachine) {
   const out = { stdout: '', stderr: '' };
-  return {
-    out,
-    io: {
-      stdout: { write: (chunk: string) => ((out.stdout += chunk), true) },
-      stderr: { write: (chunk: string) => ((out.stderr += chunk), true) },
-    },
-  };
-}
-
-function run(argv: string[]) {
-  const { out, io } = capture();
-  const code = runOwnerCommand(argv, io);
+  const code = await runOwnerCommand(
+    argv,
+    { stdout: { write: (chunk: string) => (out.stdout += chunk) }, stderr: { write: (chunk: string) => (out.stderr += chunk) } },
+    machine,
+  );
   return { code, ...out, all: `${out.stdout}${out.stderr}` };
 }
 
-describe('Owner provisioning command (pre-MFA)', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+/** An unlocked command with somebody at the screen, and no secret to read. */
+function unlocked(overrides: Partial<OwnerMachine> = {}): OwnerMachine {
+  return {
+    unlocked: true,
+    terminal: fakeTerminal(),
+    readSecret: () => {
+      throw new Error('the secrets were read');
+    },
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('the lock of the Owner commands (DEC-727)', () => {
+  it('is closed until the Owner says yes', () => {
+    expect(OWNER_COMMANDS_UNLOCKED).toBe(false);
   });
 
-  it('refuses real execution before MFA exists, exits non-zero, and creates nothing', () => {
-    const poolConnect = vi.spyOn(Pool.prototype, 'connect');
-    const clientConnect = vi.spyOn(Client.prototype, 'connect');
+  it.each(ACTIONS)('%s says that it is locked, and reads, asks and connects to nothing', async (action) => {
+    const connect = [vi.spyOn(Pool.prototype, 'connect'), vi.spyOn(Client.prototype, 'connect')];
+    const readSecret = vi.fn();
+    const terminal = fakeTerminal();
 
-    const result = run(['--database-url-file', '/nonexistent/synthetic-database-url']);
+    expect(await run([action, ...COMPLETE], unlocked({ unlocked: false, readSecret, terminal }))).toEqual({ code: 1, stdout: '', stderr: LOCKED, all: LOCKED });
+    expect(await run([action, ...COMPLETE])).toMatchObject({ code: 1, stderr: LOCKED });
 
-    expect(result.code).not.toBe(0);
-    expect(result.stderr).toMatch(/unavailable until .*MFA/i);
-    expect(result.all).toMatch(/no account was created/i);
-    expect(poolConnect).not.toHaveBeenCalled();
-    expect(clientConnect).not.toHaveBeenCalled();
+    expect(readSecret).not.toHaveBeenCalled();
+    expect(terminal.output.written).toBe('');
+    for (const spy of connect) expect(spy).not.toHaveBeenCalled();
   });
 
-  it('refuses with no arguments, the same way', () => {
-    const result = run([]);
+  it('is not opened by an argument or by the environment, also as a real program', () => {
+    const child = spawnSync(process.execPath, ['--experimental-strip-types', COMMAND, 'create', ...COMPLETE], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        OWNER_COMMANDS_UNLOCKED: 'true',
+        DROMEX_OWNER_COMMANDS_UNLOCKED: 'true',
+        DROMEX_OWNER_PASSWORD: ENV_PASSWORD,
+        DATABASE_URL: ARG_URL,
+      },
+      input: `${ENV_PASSWORD}\n`,
+      timeout: 20_000,
+    });
+    expect(child.status).toBe(1);
+    expect(child.stderr).toContain(LOCKED.trim());
+    expect(`${child.stdout}${child.stderr}`).not.toMatch(/synthetic|\n\s+at /);
+  }, 30_000);
+});
 
-    expect(result.code).not.toBe(0);
-    expect(result.stderr).toMatch(/unavailable until .*MFA/i);
-  });
-
-  it('states in its help that it is not approved for real use before MFA', () => {
-    const result = run(['--help']);
-
-    expect(result.code).toBe(0);
-    expect(result.stdout).toMatch(/not approved for real use/i);
-    expect(result.stdout).toMatch(/MFA/);
-    expect(result.stdout).toMatch(/--database-url-file/);
+describe('how an Owner command is typed', () => {
+  it('shows help, also while it is locked', async () => {
+    for (const flag of ['--help', '-h']) {
+      const result = await run([flag]);
+      expect(result.code).toBe(0);
+      for (const action of ACTIONS) expect(result.stdout).toContain(`\n  ${action} `);
+    }
   });
 
   it.each([
-    [['--password', ARG_PASSWORD]],
-    [[`--password=${ARG_PASSWORD}`]],
-    [['--owner-password', ARG_PASSWORD]],
-    [['--database-url', ARG_URL]],
-    [[`--database-url=${ARG_URL}`]],
-    [[ARG_URL]],
-  ])('refuses a secret-bearing argument without echoing it: %j', (argv) => {
-    const result = run(argv);
+    [[], 'an action is required'],
+    [['create', 'finish'], 'only one action'],
+    [['explode'], 'unrecognised argument'],
+    [['create', '--unlock', 'yes'], 'unrecognised argument'],
+    [['create'], '--secrets-folder is required'],
+    [['create', '--secrets-folder'], 'requires a value'],
+    [['create', ...COMPLETE, '--website', 'https://other.example.test'], 'only once'],
+    [['create', '--secrets-folder', 'secrets', ...COMPLETE.slice(2)], 'full path'],
+    [['create', ...COMPLETE.slice(0, 4), '--website', 'http://owner.example.test'], 'https://'],
+    [['create', ...COMPLETE.slice(0, 4), '--website', 'https://owner.example.test/page'], 'https://'],
+    [['create', ...COMPLETE.slice(0, 2), '--database-url', 'synthetic', ...COMPLETE.slice(4)], '--database-url must look like'],
+  ])('refuses %j, and does nothing', async (argv, message) => {
+    const result = await run(argv, unlocked());
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.toLowerCase()).toContain(message);
+  });
 
-    expect(result.code).not.toBe(0);
-    for (const leak of [ARG_PASSWORD, ARG_URL, 'synthetic_url_secret', 'synthetic_user']) {
-      expect(result.all).not.toContain(leak);
+  it.each([[['--password', ARG_PASSWORD]], [[`--password=${ARG_PASSWORD}`]], [[ARG_URL]], [[...COMPLETE.slice(0, 2), '--database-url', ARG_URL]]])(
+    'never takes a password as an argument, and never shows it again: %j',
+    async (argv) => {
+      const result = await run(['create', ...argv], unlocked());
+      expect(result.code).toBe(2);
+      expect(result.all).not.toMatch(/synthetic/);
+    },
+  );
+});
+
+describe('an unlocked Owner command', () => {
+  it.each(ACTIONS)('%s refuses without a person at the screen, before it reads a secret', async (action) => {
+    const connect = vi.spyOn(Pool.prototype, 'connect');
+    const result = await run([action, ...COMPLETE], unlocked({ terminal: fakeTerminal(false) }));
+    expect(result).toMatchObject({ code: 1, stdout: '', stderr: 'This works only at a screen, with a person in front of it. Nothing was changed.\n' });
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('says in plain words that something is wrong, and shows no details', async () => {
+    const secrets: Record<string, string> = { 'database-master-password': 'synthetic-master-value', 'auth-secrets': `1:${'synthetic'.repeat(6)}` };
+    const readSecret = (_name: string, path: string) => secrets[path.split(/[\\/]/).at(-1)!]!;
+    for (const machine of [unlocked(), unlocked({ readSecret })]) {
+      const result = await run(['create', ...COMPLETE], machine);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toMatch(/^Something went wrong\./);
+      expect(result.all).not.toMatch(/synthetic|secrets were read|127\.0\.0\.1|\n\s+at /);
     }
-    expect(result.all).not.toMatch(/unavailable until/i);
   });
+});
 
-  it('refuses an unknown argument without echoing it', () => {
-    const result = run(['--synthetic-unknown-flag']);
-
-    expect(result.code).not.toBe(0);
-    expect(result.all).not.toContain('synthetic-unknown-flag');
-  });
-
-  it('refuses a repeated or valueless --database-url-file', () => {
-    expect(run(['--database-url-file']).code).not.toBe(0);
-    expect(run(['--database-url-file', 'a', '--database-url-file', 'b']).code).not.toBe(0);
-  });
-
-  it('ignores password and connection values in the environment entirely', () => {
-    vi.stubEnv('DROMEX_OWNER_PASSWORD', ENV_PASSWORD);
-    vi.stubEnv('OWNER_PASSWORD', ENV_PASSWORD);
-    vi.stubEnv('DATABASE_URL', ARG_URL);
-
-    const poolConnect = vi.spyOn(Pool.prototype, 'connect');
-    const result = run([]);
-
-    expect(result.code).not.toBe(0);
-    expect(result.stderr).toMatch(/unavailable until .*MFA/i);
-    expect(result.all).not.toContain(ENV_PASSWORD);
-    expect(result.all).not.toContain('synthetic_url_secret');
-    expect(poolConnect).not.toHaveBeenCalled();
-  });
-
-  it('fails closed as a real process, printing no stack and no secret', () => {
-    const child = spawnSync(
-      process.execPath,
-      [COMMAND, '--database-url-file', '/nonexistent/synthetic-database-url'],
-      {
-        encoding: 'utf8',
-        env: { PATH: process.env['PATH'] ?? '', DROMEX_OWNER_PASSWORD: ENV_PASSWORD, DATABASE_URL: ARG_URL },
-        input: `${ENV_PASSWORD}\n`,
-        timeout: 20_000,
-      },
-    );
-
-    const output = `${child.stdout}${child.stderr}`;
-    expect(child.status).not.toBe(0);
-    expect(child.status).not.toBeNull();
-    expect(output).toMatch(/unavailable until .*MFA/i);
-    expect(output).not.toContain(ENV_PASSWORD);
-    expect(output).not.toContain('synthetic_url_secret');
-    expect(output).not.toMatch(/\n\s+at /);
-  });
+it('shows a moment like the other commands, and never too early', () => {
+  expect(momentText('2026-12-28T09:40:00.000Z')).toBe('28 December 2026, 09:40 UTC');
+  expect(momentText('2026-12-28T09:40:00.001Z')).toBe('28 December 2026, 09:41 UTC');
+  expect(momentText('2026-12-31T23:59:59.000Z')).toBe('1 January 2027, 00:00 UTC');
 });

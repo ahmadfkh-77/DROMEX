@@ -38,6 +38,8 @@ DROMEX on this server. Every command begins with: sudo dromex
   records check <file>      Tries a backup of the phone, and saves nothing.
   records bring-in <file>   Brings the records of a backup of the phone into the empty database.
   records take-out <file>   Makes a backup for the phone or the Windows program.
+  owner <action>            The account of the Owner. The actions are: create, new-authenticator,
+                            lost-everything, finish, stop and skip-wait.
   laptop                    Lets the laptop fetch the backups. "laptop off" stops it.
   paper                     Shows the two secrets for the paper. "paper check" checks the paper.
   setup <address>           Installs DROMEX, for example: setup example.com
@@ -130,6 +132,15 @@ prepare() {
     node apps/api/src/setup/setup-command.ts prepare-database --secrets-folder /run/dromex-secrets --database-url "postgresql://postgres@database:5432/$1"
 }
 
+# With a backup everybody is back who was signed in on that day. So every sign-in
+# in it ends first. What the Owner has to know then is kept in $WORK/signed-out.
+end_sign_ins() {
+  tool --network dromex_data --user 0:0 --volume "$SECRETS:/run/dromex-secrets:ro" "$(image SERVER)" \
+    node apps/api/src/setup/setup-command.ts end-sign-ins --secrets-folder /run/dromex-secrets \
+    --database-url "postgresql://postgres@database:5432/$1" --compare-with postgresql://postgres@database:5432/dromex > "$WORK/signed-out" 2>> "$LOG"
+}
+tell_signed_out() { if [ -s "$WORK/signed-out" ]; then say "" && cat "$WORK/signed-out"; fi; }
+
 # --------------------------------------------------------------------- backups
 
 backup_tool() {
@@ -155,10 +166,13 @@ open_backup() {
 
 copy_into() { tar -c -C "$WORK/in" database.dump counts.txt | quietly in_database "$COPY_IN" "$1"; }
 
-# Beside the database that is there. That one is only replaced when all is well.
+# put_back <file> [stay]. Beside the database that is there, which is only
+# replaced when all is well. "stay" is for a backup made a moment ago, with the
+# doors closed: whoever is signed in stays signed in.
 put_back() {
+  rm -f "$WORK/signed-out" || return 1
   open_backup "$1" || return 1
-  if ! { copy_into dromex_incoming && prepare dromex_incoming; }; then
+  if ! { copy_into dromex_incoming && prepare dromex_incoming && { [ "${2:-}" = stay ] || end_sign_ins dromex_incoming; }; }; then
     quietly in_database "$DROP" dromex_incoming || true
     return 1
   fi
@@ -213,7 +227,7 @@ Everything that was entered or changed after that is taken away. A backup of now
   fi
   open_doors || { details; stop "The records are back, but DROMEX does not answer."; }
   say "Done. DROMEX is again as it was on $(moment "$(setting made "$WORK/about")")."
-  say "Please look at the devices and the people now: whoever was removed after that is back too."
+  tell_signed_out
 }
 
 # ------------------------------------------------------- versions and starting
@@ -249,12 +263,12 @@ tables_of() {
 }
 same_tables() { [ "$(tables_of "$1")" = "$(tables_of "$2")" ]; }
 
-# switch_to <version> [<backup that belongs to it>]. The doors are closed before.
+# switch_to <version> [<backup that belongs to it> [stay]]. The doors are closed before.
 switch_to() {
   ln -sfn "releases/$1" "$PROGRAM/new" && mv -Tf "$PROGRAM/new" "$CURRENT" || return 1
   install_units || return 1
   quietly compose up -d --wait --wait-timeout 180 database || return 1
-  if [ -n "${2:-}" ]; then put_back "$2" || return 1; else prepare dromex || return 1; fi
+  if [ -n "${2:-}" ]; then put_back "$2" "${3:-}" || return 1; else prepare dromex || return 1; fi
   open_doors
 }
 
@@ -326,9 +340,9 @@ update() {
   quietly compose logs --no-color --tail 100 || true
   say "Version $version does not work here. Putting back version $before."
   close_doors
-  local with=""
-  if ! same_tables "$before" "$version"; then with="$BACKUPS/$NAME"; fi
-  if switch_to "$before" $with; then
+  local with=()
+  if ! same_tables "$before" "$version"; then with=("$BACKUPS/$NAME" stay); fi
+  if switch_to "$before" "${with[@]}"; then
     details
     stop "Version $before runs again, with everything that was entered. The update was NOT done."
   fi
@@ -357,10 +371,11 @@ so everything that was entered since the update is taken away. A backup of now i
   if switch_to "$version" $with; then
     rm -f "$STATE/before-update"
     say "Done. DROMEX runs with version $version. The backup of before: $NAME"
+    tell_signed_out
     return 0
   fi
   close_doors
-  switch_to "$now" "$BACKUPS/$NAME" || { details; stop "DROMEX does not run at the moment. Your records are safe in this backup: $BACKUPS/$NAME"; }
+  switch_to "$now" "$BACKUPS/$NAME" stay || { details; stop "DROMEX does not run at the moment. Your records are safe in this backup: $BACKUPS/$NAME"; }
   details
   stop "That did not work. Version $now runs again, with everything that was entered."
 }
@@ -454,6 +469,21 @@ records() {
   fi
 }
 
+# The account of the Owner. They are typed by a person at the screen, and stay
+# locked inside the program until the Owner unlocks them (DEC-727).
+owner() {
+  installed
+  case "${1:-}" in
+    create | new-authenticator | lost-everything | finish | stop | skip-wait) ;;
+    *) stop "Possible are: owner create, owner new-authenticator, owner lost-everything, owner finish, owner stop and owner skip-wait." ;;
+  esac
+  [ $# = 1 ] || stop "Nothing else can be written after owner $1. Passwords and codes are asked for later."
+  begin
+  tool --interactive "${SCREEN[@]}" --network dromex_data --user 0:0 --volume "$SECRETS:/run/dromex-secrets:ro" "$(image SERVER)" \
+    node apps/api/src/provisioning/owner-command.ts "$1" --secrets-folder /run/dromex-secrets \
+    --database-url postgresql://dromex_master@database:5432/dromex --website "https://$(owner_address)" || exit 1
+}
+
 laptop() {
   installed; begin
   local rules=/etc/ssh/sshd_config.d/60-dromex-copies.conf key=""
@@ -485,9 +515,13 @@ laptop() {
 
 # ---------------------------------------------------------------------- status
 
+# The first five wrong tries of a visitor in 15 minutes; after that they are refused without being written down.
+WRONG_SIGN_INS="SELECT count(*) FROM dromex_audit_event WHERE occurred_at > now() - interval '24 hours'
+  AND event_type IN ('sign_in_failed', 'device_sign_in_failed', 'recovery_code_rejected');"
+
 status() {
   installed
-  local bad=0 part state made tested result free fetched
+  local bad=0 part state made tested result free fetched tries
   line() { printf '%-16s%s\n' "$1" "$2"; }
   wrong() { line "$1" "NOT WELL: $2"; bad=1; }
   hours_since() { echo $((($(date +%s) - $(date -d "$1" +%s)) / 3600)); }
@@ -522,6 +556,10 @@ status() {
 
   free=$((100 - $(df --output=pcent / | tail -n 1 | tr -dc 0-9)))
   if [ "$free" -lt 15 ]; then wrong "Disk" "only $free% is free"; else line "Disk" "$free% is free"; fi
+  tries="$(in_database 'psql -XqAt -h 127.0.0.1 -U dromex_reader -d dromex -c "$1"' "$WRONG_SIGN_INS" 2> /dev/null || true)"
+  if [ -n "$tries" ]; then line "Wrong sign-ins" "$tries in the last 24 hours"; else wrong "Wrong sign-ins" "they could not be read"; fi
+  # Ubuntu renews its own parts by itself, but not Docker.
+  if apt list --upgradable 2> /dev/null | grep -E '^(docker|containerd|runc)' > /dev/null; then line "Docker" "an update is waiting"; fi
   if [ -e /var/run/reboot-required ]; then line "Ubuntu" "wants a restart when it suits you: sudo reboot"; fi
 
   if [ "$bad" = 0 ]; then say "Everything is well."; else say "Something needs attention."; return 1; fi
@@ -539,6 +577,7 @@ case "$COMMAND" in
   go-back) go_back ;;
   restore) restore "$@" ;;
   records) records "$@" ;;
+  owner) owner "$@" ;;
   laptop) laptop "$@" ;;
   paper) paper "$@" ;;
   setup) setup "$@" ;;

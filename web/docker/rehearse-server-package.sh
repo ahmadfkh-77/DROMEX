@@ -172,16 +172,13 @@ visit 172.30.99.9 pretender
 
 begin "The other commands are in the package, and those for the Owner stay switched off"
 docker run --rm --network none "${LOCKED[@]}" "$IMAGE" node apps/api/src/central/records-command.ts --help | grep -q take-out || fail "the records command does not run"
-switched_off() {
-  local command="$1" expected="$2"; shift 2
-  if docker run --rm --network none "${LOCKED[@]}" "$IMAGE" node "apps/api/src/provisioning/$command.ts" "$@" > "$OUT/owner.log" 2>&1; then
-    fail "$command did something"
+for action in create new-authenticator lost-everything finish stop skip-wait; do
+  if docker run --rm --network none "${LOCKED[@]}" "$IMAGE" node apps/api/src/provisioning/owner-command.ts "$action" --secrets-folder /made/up \
+    --database-url postgresql://dromex_master@database:5432/dromex --website https://owner.example.test > "$OUT/owner.log" 2>&1; then
+    fail "the Owner command $action did something"
   fi
-  grep -q "$expected" "$OUT/owner.log" || fail "$command does not say that it is switched off"
-}
-switched_off owner-command 'No account was created' --database-url-file /made/up
-switched_off owner-recovery-command 'is not enabled' --database-url-file /made/up
-switched_off owner-lost-recovery-command 'is not enabled' start
+  grep -qx 'This command is still locked. Nothing was changed.' "$OUT/owner.log" || fail "the Owner command $action does not say that it is locked"
+done
 
 begin "No secret can be seen anywhere"
 docker logs dromex-server > "$OUT/server.log" 2>&1

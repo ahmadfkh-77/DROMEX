@@ -24,27 +24,24 @@ export type TerminalRecoveryCode =
   | 'session_remains'
   | 'failed';
 
-const BLOCKED = 'Business access stays blocked until a later run completes.';
+const CLOSED = 'Your account stays closed until you run the same command again to the end.';
+const PERHAPS_CLOSED = 'If your password was accepted, your account stays closed until you run the same command again to the end.';
 
 const MESSAGES: Record<TerminalRecoveryCode, string> = {
-  not_interactive: 'Terminal Owner recovery requires an interactive terminal. Nothing was changed.',
-  cancelled: `Terminal Owner recovery was cancelled. If recovery had begun, ${BLOCKED.toLowerCase()}`,
-  in_progress: 'Another terminal Owner recovery is in progress. Nothing was changed.',
-  not_eligible: 'Terminal Owner recovery requires exactly one active Owner. Nothing was changed.',
-  version_mismatch:
-    'The installed Better Auth version is not the version this recovery was verified against. Nothing was changed.',
-  schema_mismatch:
-    'The database schema is not the schema this recovery was verified against. Nothing was changed.',
-  throttled: 'Too many rejected passwords recently. Wait fifteen minutes, then run the command again. Nothing was changed.',
-  not_confirmed: `A required confirmation was not given exactly. If recovery had begun, ${BLOCKED.toLowerCase()}`,
-  verification_failed:
-    'The password could not be verified. Nothing was changed. This command does not reset a forgotten password.',
-  totp_attempts_exhausted: `The authenticator code could not be verified in five attempts. ${BLOCKED}`,
-  totp_locked: `Too many failed authenticator verifications. Wait for the lockout to end, then run the command again. ${BLOCKED}`,
-  factor_changed:
-    "The Owner's factor changed while the reset was being confirmed. Nothing was reset; run the command again.",
-  session_remains: `An Owner session could not be confirmed as revoked, so recovery did not complete. ${BLOCKED}`,
-  failed: `Terminal Owner recovery failed. No details are shown. ${BLOCKED}`,
+  not_interactive: 'This works only at a screen, with a person in front of it. Nothing was changed.',
+  cancelled: `Stopped. ${PERHAPS_CLOSED}`,
+  in_progress: 'This command is already running in another window. Nothing was changed.',
+  not_eligible: 'There is not exactly one Owner account that can be used. Nothing was changed.',
+  version_mismatch: 'The sign-in part of this version is not the one that was tested. Nothing was changed.',
+  schema_mismatch: 'The tables of the database do not belong to this version. Nothing was changed.',
+  throttled: 'The password was wrong too often. Wait 15 minutes, then run the same command again. Nothing was changed.',
+  not_confirmed: `What you typed was not right. ${PERHAPS_CLOSED}`,
+  verification_failed: 'That password is not right. Nothing was changed. If you do not know it any more: sudo dromex owner lost-everything',
+  totp_attempts_exhausted: `The code was wrong five times. ${CLOSED}`,
+  totp_locked: `Too many wrong codes. Wait 15 minutes. ${CLOSED}`,
+  factor_changed: 'Something else changed the account at the same moment. Nothing was taken away. Run the same command again.',
+  session_remains: `A sign-in could not be ended. ${CLOSED}`,
+  failed: `Something went wrong. ${CLOSED}`,
 };
 
 export class TerminalRecoveryError extends Error {

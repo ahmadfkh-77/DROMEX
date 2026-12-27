@@ -65,12 +65,13 @@ function fakeAuth(sessions: FakeSession[]) {
 }
 
 describe('Owner session-revocation capability boundary (checkpoint 4E)', () => {
-  it('is built by the server alone, which hands it to the people service as a port', async () => {
+  it('is built by the server, and by the typed Owner command, and handed on as a port', async () => {
     const importers: string[] = [];
     for (const file of await sourceFiles(SRC)) {
       if ((await importsOf(file)).includes(SESSION_CONTROL)) importers.push(label(file));
     }
-    expect(importers.sort()).toEqual(['accounts/people.ts', label(SERVER)]);
+    // DEC-727: for the recovery of an Owner who lost everything (DEC-583).
+    expect(importers.sort()).toEqual(['accounts/people.ts', 'provisioning/owner-command.ts', label(SERVER)]);
     // The people service knows its shape only; the server gives it the port.
     const people = await readFile(join(SRC, 'accounts', 'people.ts'), 'utf8');
     expect(people).toMatch(/import type \{ SessionControlPort \} from '\.\/session-control\.ts';/);

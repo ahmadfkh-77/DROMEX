@@ -170,6 +170,8 @@ describe('how the set-up command is typed', () => {
     [['prepare-database', '--secrets-folder', '/a'], '--database-url is required'],
     [['make-secrets', '--secrets-folder', 'secrets'], 'full path'],
     [['make-secrets', '--secrets-folder', '/a', '--from-paper', 'synthetic'], 'can only be yes'],
+    [['end-sign-ins', '--secrets-folder', '/a', '--database-url', DATABASE], '--compare-with is required'],
+    [['prepare-database', '--secrets-folder', '/a', '--database-url', DATABASE, '--compare-with', DATABASE], 'does not use --compare-with'],
     [['show-paper', '--secrets-folder', '/a', '--from-paper', 'yes'], 'does not use --from-paper'],
   ])('rejects bad usage %j with exit code 2, and does nothing', async (argv, message) => {
     const result = await run(argv);
@@ -199,6 +201,15 @@ describe('how the set-up command is typed', () => {
     const result = await run(['prepare-database', '--secrets-folder', at('secrets'), '--database-url', address]);
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('--database-url');
+    expect(result.all).not.toContain('synthetic');
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('takes no password in the second address either', async () => {
+    const connect = vi.spyOn(Pool.prototype, 'connect');
+    const result = await run(['end-sign-ins', '--secrets-folder', at('secrets'), '--database-url', DATABASE, '--compare-with', 'postgresql://postgres:synthetic@database/dromex']);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('--compare-with');
     expect(result.all).not.toContain('synthetic');
     expect(connect).not.toHaveBeenCalled();
   });

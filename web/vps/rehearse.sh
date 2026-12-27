@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Plays the whole life of the server on a fresh Ubuntu 24.04 at GitHub: install,
 # backups, the laptop's key, an update, a failed update, the way back, made-up
-# records, and everything deleted and restored (DEC-720, DEC-721).
+# records, the Owner who loses everything, and everything deleted and restored
+# (DEC-720, DEC-721, DEC-727).
 #
 # GitHub only. Everything is made up and thrown away with the machine. The logs
 # are public: no secret and no key is ever printed.
@@ -48,12 +49,13 @@ later() { tell error "$step: $1"; mistakes="yes"; }
 attempt() { sudo dromex "$@" > "$OUT/said.log" 2>&1; }
 works() { attempt "$@" || fail "dromex $1 did not work: $(last_words)"; }
 said() { grep -q -- "$1" "$OUT/said.log" || fail "it did not say: $1. It said: $(last_words)"; }
-# What it said last, without the secrets of the paper.
-last_words() { tr -d '\r' < "$OUT/said.log" | grep -avE '([0-9a-z]{4} ){3}' | tail -n 8; }
+# What it said last, without the secrets of the paper, the keys and the codes.
+last_words() { tr -d '\r' < "$OUT/said.log" | grep -avE '([0-9A-Za-z]{4}[ -]){3}' | tail -n 8; }
 # With a person at the screen: at_screen <command> [<question> <answer>]...
-# Every answer is typed only when its question is on the screen.
+# Every answer is typed only when its question is on the screen. The answer CODE
+# is what the authenticator app shows, with the key that was last on the screen.
 at_screen() {
-  local command="$1" seen=0; shift
+  local command="$1" seen=0 answer; shift
   rm -f "$OUT/ended"
   sudo rm -f "$OUT/screen.log"
   touch "$OUT/screen.log"
@@ -64,7 +66,9 @@ at_screen() {
       sleep 0.2
     done
     seen="$(stat -c %s "$OUT/screen.log")"
-    printf '%s\n' "$2"
+    answer="$2"
+    if [ "$answer" = CODE ]; then answer="$(code_now "$(shown "$A_KEY" | tail -n 1 | tr -d ' ')")"; fi
+    printf '%s\n' "$answer"
     shift 2
   done | { code=0; sudo script --quiet --return --flush --command "$command" "$OUT/screen.log" > "$OUT/said.log" 2>&1 || code=$?; touch "$OUT/ended"; exit $code; }
 }
@@ -73,6 +77,43 @@ PAPER_1='Password of the backups, from the paper'
 PAPER_2='Secret of the server, from the paper'
 sql() { sudo docker exec --user postgres dromex-database-1 psql -XqAt -d "${2:-dromex}" -c "$1"; }
 visit() { curl --silent --insecure --max-time 20 --resolve "$OWNER:443:127.0.0.1" --resolve "$APP:443:127.0.0.1" "$@"; }
+
+# The made-up Owner: what they type, their authenticator app, and their browser.
+NAME=river-lamp-47@synthetic.invalid
+FIRST='a made-up first passphrase'
+SECOND='a made-up second passphrase'
+A_KEY='([A-Z2-7]{4} ){4,}[A-Z2-7]{1,4}'
+A_CODE='[0-9A-Z]{4}(-[0-9A-Z]{4}){5}'
+shown() { tr -d '\r' < "$OUT/screen.log" | grep -aoE -- "$1" || true; }
+code_now() { node apps/api/tests/e2e-support/code-now.ts "$OUT/app.json" "${1:-}"; }
+# owner_types <action> [<question> <answer>]... What was shown is a secret from then on.
+owner_types() {
+  local action="$1" worked=0; shift
+  at_screen "dromex owner $action" "$@" || worked=$?
+  { shown "$A_KEY"; shown "$A_KEY" | tr -d ' '; shown "$A_CODE"; } >> "$OUT/look-for.txt"
+  if grep -qaF -e "$FIRST" -e "$SECOND" "$OUT/screen.log"; then fail "a password was on the screen"; fi
+  if grep -qa otpauth "$OUT/screen.log"; then fail "the long address of the key was on the screen"; fi
+  return $worked
+}
+# post <path> <JSON>. The answer is in answer.json. After too many tries it waits a minute, once.
+post() {
+  local try got=""
+  for try in 1 2; do
+    got="$(visit --cookie "$OUT/cookies.txt" --cookie-jar "$OUT/cookies.txt" --output "$OUT/answer.json" --write-out '%{http_code}' \
+      --header "origin: https://$OWNER" --header 'content-type: application/json' --data "$2" "https://$OWNER$1")"
+    if [ "$got" != 429 ] || [ "$try" = 2 ]; then break; fi
+    sleep 61
+  done
+  echo "$got"
+}
+password_step() { rm -f "$OUT/cookies.txt"; post /api/auth/sign-in/email "{\"email\":\"$NAME\",\"password\":\"$1\"}"; }
+# Both print 200 when it works.
+sign_in() {
+  local got; got="$(password_step "$1")"
+  if [ "$got" = 200 ]; then got="$(post /api/auth/two-factor/verify-totp "{\"code\":\"$(code_now)\"}")"; fi
+  echo "$got"
+}
+still_in() { visit --cookie "$OUT/cookies.txt" --output /dev/null --write-out '%{http_code}' "https://$OWNER/api/session"; }
 newest() { sudo sed -n 's/^newest=//p' $BACKUPS/status.txt; }
 
 begin "The scripts have no known mistake"
@@ -84,8 +125,16 @@ begin "Build three versions"
 docker build --quiet --file apps/api/Dockerfile --tag dromex-server:1.0.0 . > /dev/null
 docker build --quiet --file apps/web/Dockerfile --target front-door --tag dromex-front-door:1.0.0 . > /dev/null
 docker pull --quiet "$DATABASE_IMAGE" > /dev/null
+# 1.0.0 is what the Owner gets: the commands for the Owner are locked. From 1.0.1 on they are open, to practise them.
 # 1.0.1 has the same tables. 1.1.0 has one table more and works. 1.2.0 has another one, and a server that does not start.
-docker tag dromex-server:1.0.0 dromex-server:1.0.1
+docker build --quiet --tag dromex-server:1.0.1 - > /dev/null <<'DOCKERFILE'
+FROM dromex-server:1.0.0
+USER 0:0
+RUN cd apps/api/src/provisioning && grep -qx 'export const OWNER_COMMANDS_UNLOCKED: boolean = false;' lock.ts \
+ && sed -i 's/^export const OWNER_COMMANDS_UNLOCKED: boolean = false;$/export const OWNER_COMMANDS_UNLOCKED: boolean = true;/' lock.ts \
+ && grep -qx 'export const OWNER_COMMANDS_UNLOCKED: boolean = true;' lock.ts
+USER 10001:10001
+DOCKERFILE
 # with_table <new version> <old version> <number> <name> [<one more change>]
 with_table() {
   docker build --quiet --tag "dromex-server:$1" - > /dev/null <<DOCKERFILE
@@ -99,7 +148,7 @@ RUN echo 'CREATE TABLE dromex_$4 (id integer PRIMARY KEY);' > apps/api/migration
 USER 10001:10001
 DOCKERFILE
 }
-with_table 1.1.0 1.0.0 0098 rehearsal_one
+with_table 1.1.0 1.0.1 0098 rehearsal_one
 with_table 1.2.0 1.1.0 0099 rehearsal_two "sed -i '1i throw new Error(\"made-up mistake\");' apps/api/src/server.ts"
 for version in 1.0.0 1.0.1 1.1.0 1.2.0; do
   mkdir -p "$OUT/releases/v$version"
@@ -126,7 +175,7 @@ cp "$OUT/said.log" "$OUT/setup.log"
 works setup $SITE
 [ "$(sudo ls /etc/dromex/secrets | wc -l)" = 6 ] || fail "there are not six secrets"
 secrets() { sudo sh -c 'for file in /etc/dromex/secrets/*; do sed "s/^1://" "$file"; echo; done' | grep .; }
-secrets > "$OUT/look-for.txt"
+{ secrets; echo "$FIRST"; echo "$SECOND"; } > "$OUT/look-for.txt"
 
 begin "Only the front door is open, and every part has as little as possible"
 ports="$(sudo docker ps --format '{{.Names}} {{.Ports}}' | grep -- '->' | cut -d ' ' -f 1)"
@@ -256,6 +305,30 @@ if sudo dromex paper < /dev/null > "$OUT/said.log" 2>&1; then fail "the paper is
 begin "Everything is well"
 works status
 said "Everything is well"
+# Five wrong tries of the stranger and one of the neighbour.
+tries="$(sed -nE 's/^Wrong sign-ins  ([0-9]+) in the last 24 hours$/\1/p' "$OUT/said.log")"
+[ "${tries:-0}" -ge 6 ] || fail "it does not know of the six wrong sign-ins: ${tries:-none}"
+# In the place where this command looks first, only here.
+waiting() { printf '#!/bin/sh\necho "%s/noble 5:99 amd64 [upgradable from: 5:1]"\n' "$1" | sudo tee /usr/local/sbin/apt > /dev/null && sudo chmod 755 /usr/local/sbin/apt; }
+waiting docker-ce
+works status
+said "^Docker          an update is waiting$"
+said "Everything is well"
+waiting something-else
+works status
+if grep -q '^Docker' "$OUT/said.log"; then fail "it speaks of an update for Docker that does not exist"; fi
+sudo rm /usr/local/sbin/apt
+
+begin "The commands for the Owner are locked"
+for action in create new-authenticator lost-everything finish stop skip-wait; do
+  if at_screen "dromex owner $action"; then fail "owner $action did something"; fi
+  said "This command is still locked. Nothing was changed."
+done
+if attempt owner; then fail "owner without an action did something"; fi
+said "Possible are: owner create"
+if attempt owner create made-up-word; then fail "a word after owner create was taken"; fi
+if grep -q made-up-word "$OUT/said.log"; then fail "it showed a word that could be a password"; fi
+[ "$(sql 'SELECT count(*) FROM dromex_principal')" = 0 ] || fail "there is an account"
 
 begin "Made-up records from a backup of the phone"
 phone_password="$(node apps/api/tests/e2e-support/made-up-backup.ts "$OUT/made-up.dromexbackup")"
@@ -286,6 +359,56 @@ expect 200 "https://$OWNER/ready"
 works update 1.0.1
 said "already here"
 
+begin "The Owner account is made at the screen"
+DRAFT=('Your name: ' 'Example Owner' 'nobody can guess: ' "$NAME" 'Your password' "$FIRST" 'The same password again' "$FIRST")
+KEY=('the app shows now: ' CODE)
+CODES=('type TWO DEVICES ENROLLED: ' 'TWO DEVICES ENROLLED' 'type CODES RECORDED: ' 'CODES RECORDED')
+if owner_types create "${DRAFT[@]}" "${KEY[@]}" 'type TWO DEVICES ENROLLED: ' yes 'exactly these words' yes 'exactly these words' yes; then fail "it went on without two devices"; fi
+said "There is no Owner account yet"
+[ "$(sign_in "$FIRST")" != 200 ] || fail "half an account can sign in"
+owner_types create "${DRAFT[@]}" "${KEY[@]}" "${CODES[@]}" || fail "the account was not made: $(last_words)"
+said "Done. Your Owner account is ready."
+said "Then sign in at https://$OWNER"
+[ "$(shown "$A_CODE" | sort -u | wc -l)" = 10 ] || fail "there are not ten recovery codes"
+got="$(sign_in "$FIRST")"
+[ "$got $(still_in)" = "200 200" ] || fail "the Owner cannot sign in: $got"
+if owner_types create; then fail "a second Owner was made"; fi
+said "There is already an Owner account. Nothing was changed."
+
+begin "The Owner loses the authenticator and the papers"
+owner_types new-authenticator 'whole sign-in name: ' "$NAME" 'Your password' "$FIRST" 'or NO AUTHENTICATOR AVAILABLE: ' 'NO AUTHENTICATOR AVAILABLE' 'To see it, type SHOW ONE CODE: ' 'SHOW ONE CODE' || fail "there was no code: $(last_words)"
+said "Now open https://$OWNER and choose"
+one_code="$(shown "$A_CODE" | tail -n 1)"
+got="$(password_step "$FIRST")"
+got="$got $(post /api/auth/recovery/verify-code "{\"code\":\"$one_code\"}")"
+got="$got $(post /api/auth/recovery/authenticator/start "{\"password\":\"$FIRST\"}")"
+new_key="$(jq -r '.manualEntrySecret // ""' "$OUT/answer.json")"
+printf '%s\n' "${new_key:-no key}" "$(tr -d - <<< "${new_key:-no key}")" >> "$OUT/look-for.txt"
+got="$got $(post /api/auth/recovery/authenticator/verify "{\"code\":\"$(code_now "$(tr -d - <<< "$new_key")")\"}")"
+jq -r '.recoveryCodes // [] | .[]' "$OUT/answer.json" > "$OUT/new-codes.txt"
+cat "$OUT/new-codes.txt" >> "$OUT/look-for.txt"
+[ "$got $(wc -l < "$OUT/new-codes.txt")" = "200 200 200 200 10" ] || fail "the website did not take the code: $got"
+[ "$(sign_in "$FIRST")" = 200 ] || fail "the new authenticator does not work"
+
+begin "The Owner loses everything"
+START=('whole sign-in name: ' "$NAME" 'type START OWNER RECOVERY: ' 'START OWNER RECOVERY' 'A number for this event' 'INC-20000101-01')
+owner_types lost-everything "${START[@]}" || fail "it did not begin: $(last_words)"
+said "Your account has not changed yet"
+said "You can finish it after .* UTC, with: sudo dromex owner finish"
+[ "$(still_in)" = 200 ] || fail "the Owner was signed out too early"
+if owner_types finish; then fail "it was finished before 24 hours"; fi
+said "The 24 hours are not over yet"
+owner_types stop 'whole sign-in name: ' "$NAME" 'type CANCEL OWNER RECOVERY: ' 'CANCEL OWNER RECOVERY' || fail "it cannot be stopped: $(last_words)"
+if owner_types finish; then fail "it was finished although it was stopped"; fi
+said "There is nothing to finish"
+owner_types skip-wait 'whole sign-in name: ' "$NAME" 'type SKIP THE 24 HOUR WAIT: ' 'SKIP THE 24 HOUR WAIT' || fail "the wait cannot be skipped: $(last_words)"
+owner_types finish 'whole sign-in name: ' "$NAME" 'type REPLACE OWNER LOGIN: ' 'REPLACE OWNER LOGIN' 'Your new password' "$SECOND" 'The same password again' "$SECOND" "${KEY[@]}" "${CODES[@]}" || fail "it was not finished: $(last_words)"
+said "The new password is saved. Everybody who used your account is signed out."
+said "Done. Your new authenticator works."
+[ "$(still_in)" = 401 ] || fail "the old sign-in still works"
+[ "$(sign_in "$FIRST")" = 401 ] || fail "the old password still works"
+[ "$(sign_in "$SECOND")" = 200 ] || fail "the new password does not work"
+
 begin "Updates that cannot be fetched change nothing"
 for version in 1.0.9 3.0.0 "../1" ""; do
   if attempt update "$version"; then fail "it took version $version"; fi
@@ -294,12 +417,21 @@ grep -qx DROMEX_VERSION=1.0.1 /opt/dromex/current/release.env || fail "another v
 expect 200 "https://$OWNER/ready"
 
 begin "An update with a new table, and the way back"
+sql "INSERT INTO \"user\" (id, name, email, \"emailVerified\") VALUES ('made-up-rami', 'Made-up Rami', 'rami@synthetic.invalid', true);
+  INSERT INTO dromex_principal (user_id, status) VALUES ('made-up-rami', 'active');
+  INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) SELECT 'rami', 'made-up-rami', user_id, now() FROM dromex_principal WHERE is_owner;"
 works update 1.1.0
+[ "$(still_in)" = 200 ] || fail "an update signs the Owner out"
+sql "UPDATE dromex_principal SET status = 'disabled' WHERE user_id = 'made-up-rami'"
 [ "$(sql "SELECT to_regclass('public.dromex_rehearsal_one') IS NOT NULL")" = t ] || fail "the new table is not there"
 [ "$(sql 'SELECT count(*) FROM business.loads')" = "$loads" ] || fail "records are missing"
 echo yes | sudo dromex go-back > "$OUT/said.log" 2>&1 || fail "$(last_words)"
 said "taken away"
 said "DROMEX runs with version 1.0.1"
+said "Everybody is signed out, on every phone and computer."
+said "  Made-up Rami     was removed"
+[ "$(still_in)" = 401 ] || fail "with the old backup the old sign-in came back"
+[ "$(sign_in "$SECOND")" = 200 ] || fail "the Owner cannot sign in with the backup"
 [ "$(sql "SELECT to_regclass('public.dromex_rehearsal_one') IS NULL")" = t ] || fail "the new table is still there"
 [ "$(sql 'SELECT count(*) FROM business.loads')" = "$loads" ] || fail "records are missing"
 expect 200 "https://$OWNER/ready"
@@ -308,6 +440,7 @@ begin "An update that does not work puts everything back by itself"
 works update 1.1.0
 if attempt update 1.2.0; then fail "the broken version was kept"; fi
 said "Version 1.1.0 runs again, with everything that was entered"
+[ "$(still_in)" = 200 ] || fail "an update that did not work signs the Owner out"
 expect 200 "https://$OWNER/ready"
 [ "$(sql "SELECT to_regclass('public.dromex_rehearsal_two') IS NULL AND to_regclass('public.dromex_rehearsal_one') IS NOT NULL")" = t ] || fail "the tables are not those of 1.1.0"
 [ "$(sql 'SELECT count(*) FROM business.loads')" = "$loads" ] || fail "records are missing"
@@ -340,6 +473,9 @@ at_screen "$OUT/dromex-1.1.0/dromex setup $SITE from-paper" "$PAPER_1" "$first_s
 [ "$(sql 'SELECT count(*) FROM business.loads')" = 0 ] || fail "the new server is not empty"
 echo yes | sudo dromex restore "$from_laptop" > "$OUT/said.log" 2>&1 || fail "$(last_words)"
 said "DROMEX is again as it was on"
+said "This server does not know which people you changed after that day."
+[ "$(still_in)" = 401 ] || fail "with the old backup the old sign-in came back"
+[ "$(sign_in "$SECOND")" = 200 ] || fail "the Owner cannot sign in with the backup"
 echo "::notice title=Server life::Everything deleted and back in $((SECONDS - started)) seconds"
 [ "$(sql "SELECT md5(string_agg(t::text, '' ORDER BY id)) FROM business.loads t")" = "$before" ] || fail "the loads are not the same"
 [ "$(sudo cat "/var/lib/dromex/logos/$logo")" = 'a made-up logo' ] || fail "the logo is not back"
@@ -355,10 +491,11 @@ for part in front-door server database; do
 done
 sudo journalctl --no-pager --unit 'dromex-*' > "$OUT/journal.log"
 sudo cat $BACKUPS/status.txt /etc/dromex/settings > "$OUT/reports.log"
-[ "$(wc -l < "$OUT/look-for.txt")" = 12 ] || fail "the list of secrets is not complete"
+[ "$(secrets | wc -l)" = 6 ] || fail "the list of secrets is not complete"
+if grep -q '^$' "$OUT/look-for.txt"; then fail "the list of secrets has an empty line"; fi
 for file in "$OUT"/dromex.log "$OUT"/front-door*.log "$OUT"/server*.log "$OUT"/database*.log "$OUT"/journal.log "$OUT"/reports.log "$OUT"/setup.log; do
   if grep -qFf "$OUT/look-for.txt" "$file"; then fail "a secret can be read in $(basename "$file")"; fi
 done
-sudo rm -f "$OUT"/look-for.txt "$OUT"/paper.txt "$OUT"/screen.log "$OUT"/said.log
+sudo rm -f "$OUT"/look-for.txt "$OUT"/paper.txt "$OUT"/screen.log "$OUT"/said.log "$OUT"/app.json "$OUT"/answer.json "$OUT"/new-codes.txt "$OUT"/cookies.txt
 [ -z "$mistakes" ] || fail "everything ran, but some checks before this one failed"
 echo "::notice title=Server life::All steps of the rehearsal worked."

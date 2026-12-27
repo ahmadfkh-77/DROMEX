@@ -27,28 +27,22 @@ export type OwnerProvisioningCode =
   | 'failed';
 
 const MESSAGES: Record<OwnerProvisioningCode, string> = {
-  invalid_name: 'The Owner name must be 1 to 100 characters with no control characters.',
-  invalid_email: 'The Owner email address is not valid.',
-  invalid_password: 'The password must be 15 to 128 characters.',
-  common_password: 'That password is too common. Choose a longer, less predictable passphrase.',
-  confirmation_mismatch: 'The password confirmation does not match.',
-  not_interactive: 'Owner provisioning requires an interactive terminal.',
-  cancelled: 'Owner provisioning was cancelled. Nothing was created.',
-  owner_exists: 'An Owner already exists. Provisioning is refused.',
-  in_progress: 'Another Owner provisioning operation is in progress. Nothing was changed.',
-  different_pending_email:
-    'An interrupted Owner provisioning exists for a different email address. Resume it with the original email address.',
-  identity_conflict:
-    'An identity with this email address exists that this provisioning cannot claim. Nothing was changed.',
-  verification_failed:
-    'The password could not be verified for the interrupted provisioning. Nothing was claimed.',
-  session_remains:
-    'A session for the identity could not be confirmed as revoked. The Owner was not created.',
-  totp_attempts_exhausted:
-    'The authenticator code could not be verified in five attempts. Nothing was activated; the operation can be run again.',
-  totp_locked:
-    'Too many failed authenticator verifications. Wait for the lockout to end, then run the operation again. Nothing was activated.',
-  failed: 'Owner provisioning failed. No details are shown; the operation can be retried.',
+  invalid_name: 'Your name must have 1 to 100 signs.',
+  invalid_email: 'The sign-in name must look like an e-mail address, for example river-lamp-47@example.com',
+  invalid_password: 'A password must have 15 to 128 signs.',
+  common_password: 'That password is too easy to guess. Please choose another one.',
+  confirmation_mismatch: 'The two passwords are not the same. Please type both again.',
+  not_interactive: 'This works only at a screen, with a person in front of it. Nothing was changed.',
+  cancelled: 'Stopped. There is no Owner account yet. To go on, run the same command again.',
+  owner_exists: 'There is already an Owner account. Nothing was changed.',
+  in_progress: 'This command is already running in another window. Nothing was changed.',
+  different_pending_email: 'The account was begun with another sign-in name. Please use that one. Nothing was changed.',
+  identity_conflict: 'That sign-in name is already used. Please choose another one. Nothing was changed.',
+  verification_failed: 'That is not the password you chose the first time. Nothing was changed.',
+  session_remains: 'A sign-in could not be ended, so the account is not ready yet. Run the same command again.',
+  totp_attempts_exhausted: 'The code was wrong five times. The account is not ready yet. Run the same command again.',
+  totp_locked: 'Too many wrong codes. The account is not ready yet. Wait 15 minutes, then run the same command again.',
+  failed: 'Something went wrong. The account is not ready yet. Run the same command again.',
 };
 
 export class OwnerProvisioningError extends Error {

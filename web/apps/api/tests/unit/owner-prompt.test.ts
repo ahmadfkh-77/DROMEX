@@ -3,8 +3,8 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 
 import { OwnerProvisioningError } from '../../src/provisioning/errors.ts';
+import { collectOwnerDraft } from '../../src/provisioning/owner-screens.ts';
 import {
-  collectOwnerDraft,
   readTerminalLine,
   type PromptInput,
   type PromptOutput,

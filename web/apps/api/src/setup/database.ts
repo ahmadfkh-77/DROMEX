@@ -22,7 +22,7 @@ export class PreparationStopped extends Error {
   }
 }
 
-async function step<Result>(name: string, work: () => Promise<Result>): Promise<Result> {
+export async function step<Result>(name: string, work: () => Promise<Result>): Promise<Result> {
   try {
     return await work();
   } catch (cause) {
@@ -31,7 +31,7 @@ async function step<Result>(name: string, work: () => Promise<Result>): Promise<
   }
 }
 
-async function connected<Result>(connectionString: string, work: (pool: Pool) => Promise<Result>): Promise<Result> {
+export async function connected<Result>(connectionString: string, work: (pool: Pool) => Promise<Result>): Promise<Result> {
   const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
   // Reported by the question that was being asked.
   pool.on('error', () => undefined);

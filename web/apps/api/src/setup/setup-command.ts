@@ -4,8 +4,9 @@ import { pathToFileURL } from 'node:url';
 import { holdsPassword, withUserAndPassword } from '../config/database-address.ts';
 import { readSecretFile, SecretFileError } from '../config/secret-file.ts';
 import { OwnerProvisioningError } from '../provisioning/errors.ts';
-import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/owner-command.ts';
+import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/command-io.ts';
 import { readTerminalLine } from '../provisioning/terminal-prompt.ts';
+import { endSignInsAfterRestore } from './after-restore.ts';
 import { PreparationStopped, prepareDatabase } from './database.ts';
 import { fromPaper, toPaper } from './paper.ts';
 import { AUTH_SECRET, BACKUP_PASSWORD_LENGTH, SECRET_FILES, SECRET_LENGTH, SecretsRefused, giveToGroup, makeSecrets, type GiveToGroup, type PaperSecrets } from './secrets.ts';
@@ -24,6 +25,7 @@ const HELP = `DROMEX: prepare the server
 Usage:
   setup-command.ts make-secrets     --secrets-folder <folder> [--from-paper yes]
   setup-command.ts prepare-database --secrets-folder <folder> --database-url <address>
+  setup-command.ts end-sign-ins     --secrets-folder <folder> --database-url <address> --compare-with <address>
   setup-command.ts show-paper       --secrets-folder <folder>
   setup-command.ts check-paper      --secrets-folder <folder>
 
@@ -34,6 +36,8 @@ Actions:
                     new server that takes over the backups of an old one.
   prepare-database  Makes the database users, the tables and their rights, or brings them
                     up to date. Can run again at any time. Makes no account and no record.
+  end-sign-ins      After a backup was put back: ends every sign-in in it, and names the people who
+                    were changed since, compared with the database that is still in use.
   show-paper        Shows the two secrets that the Owner keeps on paper, then clears the screen.
   check-paper       Asks for what is on the paper and says whether it is right.
 
@@ -41,13 +45,15 @@ Options:
   --secrets-folder <folder>  The full path of the folder with the secrets.
   --database-url <address>   The database and its administrator, without the password:
                              postgresql://postgres@computer:5432/database
+  --compare-with <address>   The database that is still in use, in the same form.
   --help, -h                 Show this help.
 `;
 
-const FLAGS = ['--secrets-folder', '--database-url', '--from-paper'] as const;
+const FLAGS = ['--secrets-folder', '--database-url', '--compare-with', '--from-paper'] as const;
 const NEEDS = {
   'make-secrets': ['--secrets-folder'],
   'prepare-database': ['--secrets-folder', '--database-url'],
+  'end-sign-ins': ['--secrets-folder', '--database-url', '--compare-with'],
   'show-paper': ['--secrets-folder'],
   'check-paper': ['--secrets-folder'],
 } as const satisfies Record<string, readonly (typeof FLAGS)[number][]>;
@@ -55,7 +61,7 @@ type Action = keyof typeof NEEDS;
 
 class Usage extends Error {}
 
-function readArguments(argv: readonly string[]): { action: Action; folder: string; address: string; fromPaper: boolean } {
+function readArguments(argv: readonly string[]): { action: Action; folder: string; address: string; present: string; fromPaper: boolean } {
   let action: Action | undefined;
   const given = new Map<string, string>();
   for (let index = 0; index < argv.length; index += 1) {
@@ -79,14 +85,17 @@ function readArguments(argv: readonly string[]): { action: Action; folder: strin
 
   const folder = given.get('--secrets-folder')!;
   if (!isAbsolute(folder)) throw new Usage('--secrets-folder must be a full path.');
-  const address = given.get('--database-url') ?? '';
-  if (needed.includes('--database-url')) {
-    if (holdsPassword(address)) throw new Usage('--database-url must not hold a password: it is read from its file. The address is not shown.');
-    if (withUserAndPassword(address, '') === null) throw new Usage('--database-url must look like postgresql://postgres@computer:5432/database.');
-  }
+  const [address, present] = ['--database-url', '--compare-with'].map((flag) => {
+    const typed = given.get(flag) ?? '';
+    if (needed.includes(flag)) {
+      if (holdsPassword(typed)) throw new Usage(`${flag} must not hold a password: it is read from its file. The address is not shown.`);
+      if (withUserAndPassword(typed, '') === null) throw new Usage(`${flag} must look like postgresql://postgres@computer:5432/database.`);
+    }
+    return typed;
+  }) as [string, string];
   const paper = given.get('--from-paper');
   if (paper !== undefined && paper !== 'yes') throw new Usage('--from-paper can only be yes.');
-  return { action, folder, address, fromPaper: paper === 'yes' };
+  return { action, folder, address, present, fromPaper: paper === 'yes' };
 }
 
 /** What depends on the machine, so that tests can stand in for it. */
@@ -165,7 +174,7 @@ export async function runSetupCommand(argv: readonly string[], io: CommandIO, ma
     return 0;
   }
   try {
-    const { action, folder, address, fromPaper: withPaper } = readArguments(argv);
+    const { action, folder, address, present, fromPaper: withPaper } = readArguments(argv);
     const { readSecret: read = readSecretFile, ask = thisMachine.ask } = machine;
     if (action === 'make-secrets') {
       if (!machine.isAdministrator()) throw new SecretsRefused('Only the administrator (root) of a Linux machine can make the secrets. Nothing was changed.');
@@ -176,6 +185,10 @@ export async function runSetupCommand(argv: readonly string[], io: CommandIO, ma
     if (action === 'show-paper' || action === 'check-paper') {
       await (action === 'show-paper' ? showPaper : checkPaper)(folder, read, ask);
       io.stdout.write(action === 'show-paper' ? 'Now check the paper: sudo dromex paper check\n' : 'The paper is right.\n');
+      return 0;
+    }
+    if (action === 'end-sign-ins') {
+      io.stdout.write(await endSignInsAfterRestore(address, present, folder));
       return 0;
     }
     const { signInTables, changes, changesBefore } = await prepareDatabase(address, folder);

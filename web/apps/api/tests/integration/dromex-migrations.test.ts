@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -817,7 +817,7 @@ describe('DROMEX migration mechanism', () => {
     });
     const before = await snapshot();
 
-    expect((await applyMigrations(pool, migrations)).applied).toEqual(['0021']);
+    expect((await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0021'))).applied).toEqual(['0021']);
     await pool.query(migrations.find((migration) => migration.id === '0021')!.sql);
     expect(await snapshot()).toEqual(before);
   });
@@ -835,6 +835,22 @@ describe('DROMEX migration mechanism', () => {
       await expect(pool.query(sql)).rejects.toThrow(/never changed or deleted/);
     }
     await pool.query(`INSERT INTO dromex_audit_event (event_type, outcome, target_user_id) VALUES ('person_signed_out_everywhere', 'success', 'the_person')`);
+  });
+
+  it('applies 0022 over 0021, and a second time, changing nothing that is there', async () => {
+    const migrations = await loadDromexMigrations();
+    await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0021'));
+    const add = (type: string) => pool.query(`INSERT INTO dromex_audit_event (event_type, outcome) VALUES ($1, 'success')`, [type]);
+    await add('person_signed_out_everywhere');
+    await expect(add('backup_put_back')).rejects.toThrow(/event_type_check/);
+    const snapshot = async () => (await pool.query(`SELECT * FROM dromex_audit_event ORDER BY id`)).rows;
+    const before = await snapshot();
+
+    expect((await applyMigrations(pool, migrations)).applied).toEqual(['0022']);
+    await pool.query(migrations.find((migration) => migration.id === '0022')!.sql);
+    expect(await snapshot()).toEqual(before);
+    await add('backup_put_back');
+    await expect(add('something_else')).rejects.toThrow(/event_type_check/);
   });
 
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {

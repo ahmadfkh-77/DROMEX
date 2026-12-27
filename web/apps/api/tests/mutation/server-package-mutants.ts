@@ -2,7 +2,8 @@ import { runMutants, type Mutant } from './run-mutants.ts';
 
 /**
  * Shows that the tests of what the real server needs (the front door, secrets
- * from files, the set-up command) are not decoration: each protection is
+ * from files, the set-up command, the lock of the Owner commands, and signing
+ * everybody out after an old backup) are not decoration: each protection is
  * removed on purpose, one at a time, and a test must notice.
  *
  *   node --experimental-strip-types tests/mutation/server-package-mutants.ts unit
@@ -21,6 +22,10 @@ const DOOR_TESTS = ['tests/unit/front-door.test.ts'];
 const SETTINGS_TESTS = ['tests/unit/runtime-config.test.ts'];
 const FILE_TESTS = ['tests/unit/secret-file.test.ts'];
 const SETUP_TESTS = ['tests/unit/setup-command.test.ts'];
+const OWNER = 'src/provisioning/owner-command.ts';
+const OWNER_TESTS = ['tests/unit/owner-command.test.ts'];
+const RESTORE = 'src/setup/after-restore.ts';
+const RESTORED: Pick<Mutant, 'kind' | 'tests'> = { kind: 'db', tests: ['tests/integration/after-restore.test.ts'] };
 const DB: Pick<Mutant, 'kind' | 'tests' | 'only'> = { kind: 'db', tests: ['tests/integration/database-users.test.ts'], only: 'the set-up command' };
 
 const MUTANTS: Mutant[] = [
@@ -220,7 +225,7 @@ const MUTANTS: Mutant[] = [
     name: 'a password in the typed command is accepted',
     kind: 'unit',
     file: COMMAND,
-    find: 'if (holdsPassword(address))',
+    find: 'if (holdsPassword(typed))',
     replace: 'if (false)',
     tests: SETUP_TESTS,
   },
@@ -231,6 +236,59 @@ const MUTANTS: Mutant[] = [
     find: 'Unrecognised argument at position ${index + 1}.',
     replace: 'Unrecognised argument ${argument}.',
     tests: SETUP_TESTS,
+  },
+  {
+    name: 'the Owner commands are unlocked by accident',
+    kind: 'unit',
+    file: 'src/provisioning/lock.ts',
+    find: 'boolean = false;',
+    replace: 'boolean = true;',
+    tests: OWNER_TESTS,
+  },
+  {
+    name: 'a locked Owner command goes on',
+    kind: 'unit',
+    file: OWNER,
+    find: 'if (!machine.unlocked)',
+    replace: 'if (false)',
+    tests: OWNER_TESTS,
+  },
+  {
+    name: 'an Owner command runs without a person at the screen',
+    kind: 'unit',
+    file: OWNER,
+    find: 'if (terminal.input.isTTY !== true || terminal.output.isTTY !== true)',
+    replace: 'if (false)',
+    tests: OWNER_TESTS,
+  },
+  {
+    name: 'an Owner command shows what the database said',
+    kind: 'unit',
+    file: OWNER,
+    find: "return ours ? cause.message : 'Something went wrong. No details are shown.';",
+    replace: 'return (cause as Error).message;',
+    tests: OWNER_TESTS,
+  },
+  {
+    name: 'an old backup keeps everybody signed in',
+    file: RESTORE,
+    find: 'sessions_revoked_at = GREATEST(sessions_revoked_at, clock_timestamp())',
+    replace: 'sessions_revoked_at = sessions_revoked_at',
+    ...RESTORED,
+  },
+  {
+    name: 'half a sign-in with a recovery code survives an old backup',
+    file: RESTORE,
+    find: "    await client.query(`UPDATE dromex_owner_recovery SET step = 'abandoned', ended_at = CURRENT_TIMESTAMP WHERE ended_at IS NULL`);\n",
+    replace: '',
+    ...RESTORED,
+  },
+  {
+    name: 'nobody is told whom the Owner removed since the backup',
+    file: RESTORE,
+    find: 'now === null ? null : changedPeople(now, backup)',
+    replace: '[]',
+    ...RESTORED,
   },
   {
     name: 'the tables of the sign-in are made again with every update',

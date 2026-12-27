@@ -17,10 +17,9 @@ import {
  * Server-only Owner recovery when the password, the authenticator and every
  * recovery code are lost (DEC-583, DEC-709): the operator's four actions.
  *
- * **Not routable and not enabled.** This module is unreachable from the
- * server entry point (a boundary test proves it), and its command refuses
- * every run until a separate reviewed decision enables it. It is tested only
- * against disposable databases, with a scripted terminal.
+ * **Not routable.** This module is unreachable from the server entry point (a
+ * boundary test proves it). Only the typed Owner command uses it, and that
+ * stays locked until the Owner unlocks it (lock.ts).
  *
  * - `start` records a pending recovery and nothing else. It needs the Owner's
  *   sign-in name, a typed phrase, and a dated incident number.
@@ -31,9 +30,9 @@ import {
  *   access, ends every session and device registration, writes the new
  *   password through the server-internal password capability, and removes the
  *   lost authenticator and recovery codes by the one statement pair DEC-437
- *   allows. It never signs anyone in. The Owner then runs terminal Owner
- *   recovery once with the new password to enrol a new authenticator and
- *   receive new recovery codes; business access returns only then.
+ *   allows. It never signs anyone in. The command then goes on with terminal
+ *   Owner recovery, with the new password, to enrol a new authenticator and
+ *   issue new recovery codes; business access returns only then.
  *
  * Nothing proves the operator is the Owner except control of the server, which
  * is the accepted risk of DEC-583. An apply that stops half way leaves the
@@ -72,21 +71,21 @@ export type LostRecoveryErrorCode =
   | 'failed';
 
 const MESSAGES: Record<LostRecoveryErrorCode, string> = {
-  in_progress: 'Another Owner recovery command is already running. Nothing was changed.',
-  not_eligible: 'There is not exactly one active Owner, or the Owner could not be used. Nothing was changed.',
-  version_mismatch: 'The authentication library is not the verified version. Nothing was changed.',
-  schema_mismatch: 'The database does not match the verified layout. Nothing was changed.',
-  not_confirmed: 'A typed confirmation did not match. Nothing was changed.',
-  already_open: 'An Owner recovery is already open. Nothing was changed.',
-  not_pending: 'There is no pending Owner recovery to cancel. Nothing was changed.',
-  nothing_to_skip: 'There is no pending or cancelled Owner recovery whose wait can be skipped. Nothing was changed.',
-  too_old: 'The recovery was cancelled more than 7 days ago and cannot be reopened. Start a new one. Nothing was changed.',
-  no_recovery: 'There is no open Owner recovery to apply. Nothing was changed.',
-  wait_not_over: 'The 24-hour wait is not over. Nothing was changed.',
-  password_rejected: 'The new password was refused: it must match twice and meet the password rules. Nothing was changed.',
-  cancelled: 'The command was cancelled.',
-  not_interactive: 'The command needs an interactive terminal. Nothing was changed.',
-  failed: 'Owner recovery failed. No details are shown. If it had begun applying, business access stays blocked and the command can be run again.',
+  in_progress: 'This command is already running in another window. Nothing was changed.',
+  not_eligible: 'There is not exactly one Owner account that can be used. Nothing was changed.',
+  version_mismatch: 'The sign-in part of this version is not the one that was tested. Nothing was changed.',
+  schema_mismatch: 'The tables of the database do not belong to this version. Nothing was changed.',
+  not_confirmed: 'What you typed was not right. Nothing was changed. Run the same command again.',
+  already_open: 'This was begun already. To finish it: sudo dromex owner finish\nTo stop it: sudo dromex owner stop',
+  not_pending: 'There is nothing to stop. Nothing was changed.',
+  nothing_to_skip: 'There is no wait to skip. To begin: sudo dromex owner lost-everything',
+  too_old: 'It was stopped more than 7 days ago. Please begin again: sudo dromex owner lost-everything',
+  no_recovery: 'There is nothing to finish. To begin: sudo dromex owner lost-everything\nIf your new password is saved already: sudo dromex owner new-authenticator',
+  wait_not_over: 'The 24 hours are not over yet. Nothing was changed.',
+  password_rejected: 'The new password was not accepted. Run the same command again.',
+  cancelled: 'Stopped. To go on, run the same command again.',
+  not_interactive: 'This works only at a screen, with a person in front of it. Nothing was changed.',
+  failed: 'Something went wrong. Run the same command again. If the new password was begun, your account stays closed until then.',
 };
 
 export class LostRecoveryError extends Error {
@@ -187,6 +186,13 @@ function typed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** As the other commands show a moment. The next full minute, so that it is never told too early. */
+export function momentText(iso: string): string {
+  const moment = new Date(Math.ceil(Date.parse(iso) / 60_000) * 60_000);
+  const day = moment.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return `${day}, ${moment.toISOString().slice(11, 16)} UTC`;
+}
+
 function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');
   return at <= 0 ? '***' : `${email.slice(0, 1)}***${email.slice(at)}`;
@@ -230,25 +236,23 @@ async function runWhileLocked(
       const started = await store.start(actor, incident);
       if (!started.ok) return refuse(started.error, actor);
       await deps.terminal.presentOutcome([
-        'Owner recovery is recorded. Nothing about the account has changed.',
-        `It can be applied after ${started.notice.notBefore}, unless the wait is skipped.`,
-        'Signed-in devices and the dashboard now warn about it. The Owner can cancel it on the dashboard.',
+        'It is written down. Your account has not changed yet.',
+        `You can finish it after ${momentText(started.notice.notBefore)}, with: sudo dromex owner finish`,
+        'Every device that is signed in shows a warning until then.',
+        'If this was not you: sudo dromex owner stop',
       ]);
       return { status: 'started', notBefore: started.notice.notBefore };
     }
     case 'cancel': {
       const cancelled = await store.cancel(actor, 'server', null);
       if (!cancelled.ok) return refuse(cancelled.error, actor);
-      await deps.terminal.presentOutcome(['The pending Owner recovery was cancelled.']);
+      await deps.terminal.presentOutcome(['It is stopped. Your account was not changed.']);
       return { status: 'cancelled' };
     }
     case 'skip': {
       const skipped = await store.skipWait(actor);
       if (!skipped.ok) return refuse(skipped.error, actor);
-      await deps.terminal.presentOutcome([
-        skipped.reopened ? 'The cancelled recovery is open again and its wait is skipped.' : 'The wait is skipped.',
-        'Nothing about the account has changed yet. Run the apply action to replace the Owner login.',
-      ]);
+      await deps.terminal.presentOutcome(['The wait is skipped. Your account has not changed yet.', 'To finish it now: sudo dromex owner finish']);
       return { status: 'skipped', reopened: skipped.reopened };
     }
     case 'apply':
@@ -322,10 +326,7 @@ async function apply(
     throw toError(error);
   }
 
-  await deps.terminal.presentOutcome([
-    'The Owner password was replaced, every session and device was signed out, and the old authenticator and recovery codes were removed.',
-    'Business access stays blocked. Run terminal Owner recovery now, with the new password, to enrol a new authenticator and receive new recovery codes.',
-  ]);
+  await deps.terminal.presentOutcome(['The new password is saved. Everybody who used your account is signed out.']);
   return { status: 'applied' };
 }
 

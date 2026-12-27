@@ -20,14 +20,6 @@ import { runMutants, type Mutant } from './run-mutants.ts';
 const MUTANTS: Mutant[] = [
   // --- Unit tests: no database needed.
   {
-    name: 'the command runs instead of refusing',
-    kind: 'unit',
-    file: 'src/provisioning/owner-lost-recovery-command.ts',
-    find: 'io.stderr.write(NOT_ENABLED);\n  return EXIT_REFUSED;',
-    replace: 'return 0;',
-    tests: ['tests/unit/owner-lost-recovery-command.test.ts'],
-  },
-  {
     name: 'dashboard cancel skips the fresh password and code',
     kind: 'unit',
     file: 'src/auth/lost-recovery-http.ts',

@@ -10,7 +10,7 @@ import { createSourceTree } from '../helpers/source-tree.ts';
 
 /**
  * DEC-487 (2): the server-internal Better Auth instance that writes a new
- * password is reachable only from the two places that set one, is never mounted, never creates a session, and Better Auth's own
+ * password is reachable only from the three places that set one, is never mounted, never creates a session, and Better Auth's own
  * reset routes stay unreachable. Architectural tests; none needs a database.
  */
 
@@ -35,14 +35,15 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
     while (servers.length > 0) await servers.pop()!.close();
   });
 
-  it('is imported by the Owner’s people service and a person’s own change, and by nothing else', async () => {
+  it('is imported by the Owner’s people service, a person’s own change and the typed Owner command, and by nothing else', async () => {
     const importers: string[] = [];
     for (const file of await tree.files()) {
       if ((await tree.importsOf(file)).includes(PASSWORD_WRITER)) importers.push(label(file));
     }
     // DEC-716: the Owner sets a created person's password through the same write.
     // DEC-717: a person changes their own on a device, after password and code.
-    expect(importers.sort()).toEqual(['accounts/own-password.ts', 'accounts/people.ts']);
+    // DEC-727: the typed command hands it to the recovery of an Owner who lost everything (DEC-583).
+    expect(importers.sort()).toEqual(['accounts/own-password.ts', 'accounts/people.ts', 'provisioning/owner-command.ts']);
   });
 
   it('exports only its constructor', () => {

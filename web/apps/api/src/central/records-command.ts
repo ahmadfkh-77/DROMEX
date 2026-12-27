@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { Client, Pool } from 'pg';
 
 import { OwnerProvisioningError } from '../provisioning/errors.ts';
-import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/owner-command.ts';
+import { EXIT_REFUSED, EXIT_USAGE, type CommandIO } from '../provisioning/command-io.ts';
 import { readTerminalLine } from '../provisioning/terminal-prompt.ts';
 import { loadAppRules } from './app-rules.ts';
 import { openBackup, RecordsRefused } from './backup-file.ts';

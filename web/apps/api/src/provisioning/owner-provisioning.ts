@@ -284,8 +284,8 @@ async function completeOwner(client: PoolClient, userId: string): Promise<void> 
   }
 }
 
-async function ownerExists(client: PoolClient): Promise<boolean> {
-  const { rows } = await client.query(`SELECT 1 FROM dromex_principal WHERE is_owner LIMIT 1`);
+export async function ownerExists(database: Pick<Pool | PoolClient, 'query'>): Promise<boolean> {
+  const { rows } = await database.query(`SELECT 1 FROM dromex_principal WHERE is_owner LIMIT 1`);
   return rows.length > 0;
 }
 
