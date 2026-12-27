@@ -16,10 +16,17 @@ $Port = 18231
 New-Item -ItemType Directory -Path $Server | Out-Null
 $env:DROMEX_NO_PAUSE = 'yes'
 $failed = 0
+$checks = 0
 
 function Check([string] $What, $Got, $Expected) {
+    $script:checks += 1
     $got = ConvertTo-Json -Compress -InputObject $Got; $expected = ConvertTo-Json -Compress -InputObject $Expected
-    if ($got -ceq $expected) { Write-Host "  ok    $What" } else { $script:failed += 1; Write-Host "  WRONG $What`n        got      $got`n        expected $expected" }
+    if ($got -ceq $expected) { Write-Host "  ok    $What" } else {
+        $script:failed += 1
+        Write-Host "  WRONG $What`n        got      $got`n        expected $expected"
+        # On GitHub also as an annotation, which can be read without signing in.
+        if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::error title=Laptop::$What%0Agot      $("$got".Substring(0, [Math]::Min(300, "$got".Length)))%0Aexpected $expected" }
+    }
 }
 
 # Stands where sftp stands: keeps what it was told, and lets the real sftp read the folder of "the server".
@@ -235,3 +242,4 @@ try {
 }
 if ($failed -gt 0) { Write-Host "$failed checks are wrong."; exit 1 }
 Write-Host 'All checks of the laptop part are good.'
+if ($WithTask) { Write-Host "::notice title=Laptop::All $checks checks are good, with the daily task and the real window." }

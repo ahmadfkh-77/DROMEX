@@ -23,10 +23,20 @@ mkdir -p "$OUT/releases"
 
 step=""
 begin() { step="$1"; echo "== $step"; }
+# As an annotation, which can be read without signing in. Never with a secret in it.
+tell() {
+  local words="$2"
+  if [ -s "$OUT/look-for.txt" ]; then words="$(printf '%s\n' "$words" | grep -avFf "$OUT/look-for.txt" || true)"; fi
+  words="${words//'%'/%25}"
+  words="${words//$'\r'/}"
+  echo "::$1 title=Server life::${words//$'\n'/%0A}"
+}
 fail() {
-  echo "::error title=Server life::$step: $1"
+  trap - ERR
+  tell error "$step: $1"
   # Everything here is made up, so the details may be read.
-  sudo tail -n 60 /var/log/dromex.log 2> /dev/null || true
+  local details; details="$(sudo tail -n 25 /var/log/dromex.log 2> /dev/null || true)"
+  if [ -n "$details" ]; then tell warning "$details"; fi
   exit 1
 }
 trap 'fail "stopped at line $LINENO"' ERR
@@ -64,7 +74,8 @@ newest() { sudo sed -n 's/^newest=//p' $BACKUPS/status.txt; }
 
 begin "The scripts have no known mistake"
 # SC2024: the files that sudo's words go into are ours, on purpose.
-shellcheck --severity=warning --exclude=SC2024 vps/dromex vps/make-release.sh vps/rehearse.sh docker/rehearse-server-package.sh
+mistakes="$(shellcheck --format=gcc --severity=warning --exclude=SC2024 vps/dromex vps/make-release.sh vps/rehearse.sh docker/rehearse-server-package.sh 2>&1 || true)"
+if [ -n "$mistakes" ]; then tell error "$mistakes"; fi
 
 begin "Build three versions"
 docker build --quiet --file apps/api/Dockerfile --tag dromex-server:1.0.0 . > /dev/null
@@ -155,7 +166,7 @@ done
 visit --output /dev/null --dump-header - "https://$OWNER/api/session" | grep -i '^cache-control: .*no-store' > /dev/null || fail "an answer with a person's details may be kept"
 
 begin "The pages work under these protections, in a real browser"
-(cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || { tail -n 60 "$OUT/pages.log"; fail "a page does not work"; }
+(cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || fail "a page does not work: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/pages.log" | tail -n 40)"
 pages="$(sed -nE 's/^ *([0-9]+) passed.*/\1/p' "$OUT/pages.log")"
 [ "${pages:-0}" -gt 100 ] || fail "only ${pages:-0} page tests ran"
 echo "::notice title=Server life::$pages page tests passed behind the front door"
@@ -345,5 +356,6 @@ sudo cat $BACKUPS/status.txt /etc/dromex/settings > "$OUT/reports.log"
 for file in "$OUT"/dromex.log "$OUT"/front-door*.log "$OUT"/server*.log "$OUT"/database*.log "$OUT"/journal.log "$OUT"/reports.log "$OUT"/setup.log; do
   if grep -qFf "$OUT/look-for.txt" "$file"; then fail "a secret can be read in $(basename "$file")"; fi
 done
-rm -f "$OUT"/look-for.txt "$OUT"/paper.txt "$OUT"/screen.log "$OUT"/said.log
+sudo rm -f "$OUT"/look-for.txt "$OUT"/paper.txt "$OUT"/screen.log "$OUT"/said.log
+[ -z "$mistakes" ] || fail "the first check found mistakes in the scripts"
 echo "::notice title=Server life::All steps of the rehearsal worked."
