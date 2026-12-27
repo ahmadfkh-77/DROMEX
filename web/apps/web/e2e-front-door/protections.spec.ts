@@ -48,5 +48,6 @@ test('nobody can put the page into theirs', async ({ page, baseURL }) => {
   await page.goto('https://foreign.example.test/');
   // Refused because of what the front door says about it, and not for another reason.
   expect((await refused).failure()?.errorText).toBe('net::ERR_BLOCKED_BY_RESPONSE');
-  expect(page.frames().map((frame) => frame.url())).toEqual(['https://foreign.example.test/', 'chrome-error://chromewebdata/']);
+  // The empty error page of the browser takes a moment to appear in its place.
+  await expect.poll(() => page.frames().map((frame) => frame.url())).toEqual(['https://foreign.example.test/', 'chrome-error://chromewebdata/']);
 });
