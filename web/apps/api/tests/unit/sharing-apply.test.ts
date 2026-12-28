@@ -305,27 +305,55 @@ describe('asphalt and concrete', () => {
     expect(await rows(usedBitumen)).toEqual([{ batch: other, kg: 500 }]);
   });
 
-  it('nobody takes more out of a batch than there is', async () => {
+  const truck = (batchId: string, kg: string) => (does: Do) =>
+    does('BitumenRepository.recordFill', { recordDate: '2026-10-16', truckId: 'mixer', batchId, destinationType: 'project', projectId: 'road', companySiteId: '', layerNote: '', kg, ticketNumber: '', notes: '' });
+
+  it('stock that two people used is saved twice, also when it is more than there was (DEC-733)', async () => {
     const { server, phone, laptop, rows } = await plant();
-    const use = (quantity: string) => (does: Do) => does('StockRepository.recordUse', { itemId: 'cement', quantity, usedOn: '2026-10-16', note: '' });
-    const first = phone.packet(await phone.work(use('6000')));
-    const second = laptop.packet(await laptop.work(use('6000')));
-    const less = laptop.packet(await laptop.work(use('4000')));
+    const use = (does: Do) => does('StockRepository.recordUse', { itemId: 'cement', quantity: '6000', usedOn: '2026-10-16', note: '' });
+    const first = phone.packet(await phone.work(use));
+    const second = laptop.packet(await laptop.work(use));
     saved(await server.take(first));
-    const [batch] = await rows<{ id: string }>('SELECT id FROM stock_batches');
-    expect(await server.take(second)).toEqual({ result: 'refused', reason: 'changed_elsewhere', records: [{ table: 'stock_batches', id: batch!.id }] });
-    saved(await server.take(less));
-    expect(await rows('SELECT sum(quantity) AS kg FROM stock_use')).toEqual([{ kg: 10_000 }]);
+    saved(await server.take(second));
+    expect(await rows('SELECT sum(quantity) AS kg FROM stock_use')).toEqual([{ kg: 12_000 }]);
+    // The app shows how much is missing, and goes on working.
+    const seen = await new rules.SqliteStockRepository(server.copy.phone).getOverview();
+    expect(seen.items.flatMap((item) => item.batches.map((batch) => batch.remainingQuantity))).toEqual([-2000]);
+    saved(await server.take(phone.packet(await phone.work((does) => does('LoadRepository.confirmLoad', LOAD)))));
   });
 
-  it('nor two trucks', async () => {
-    const { server, phone, laptop } = await plant();
-    const [batch] = await server.copy.phone.getAllAsync<{ id: string }>('SELECT id FROM bitumen_batches ORDER BY sequence');
-    const fill = (does: Do) => does('BitumenRepository.recordFill', { recordDate: '2026-10-16', truckId: 'mixer', batchId: batch!.id, destinationType: 'project', projectId: 'road', companySiteId: '', layerNote: '', kg: '700', ticketNumber: '', notes: '' });
-    const first = phone.packet(await phone.work(fill));
-    const second = laptop.packet(await laptop.work(fill));
+  it('and so are two trucks with bitumen, and two fills of diesel (DEC-733)', async () => {
+    const { server, phone, laptop, rows } = await plant();
+    const [batch] = await rows<{ id: string }>('SELECT id FROM bitumen_batches ORDER BY sequence');
+    const first = phone.packet(await phone.work(truck(batch!.id, '700')));
+    const second = laptop.packet(await laptop.work(truck(batch!.id, '700')));
     saved(await server.take(first));
-    expect(await server.take(second)).toEqual({ result: 'refused', reason: 'changed_elsewhere', records: [{ table: 'bitumen_batches', id: batch!.id }] });
+    saved(await server.take(second));
+    expect(await rows('SELECT batch_id AS batch, sum(kg) AS kg FROM bitumen_fill_portions GROUP BY 1')).toEqual([{ batch: batch!.id, kg: 1400 }]);
+    saved(await server.take(phone.packet(await phone.work((does) => does('LoadRepository.confirmLoad', ASPHALT)))));
+
+    const tank = await twoDevices((does) => withDiesel(does, '100'));
+    for (const device of [tank.phone, tank.laptop]) saved(await tank.server.take(device.packet(await device.work((does) => does('FuelRepository.recordFill', FILL)))));
+    let diesel: unknown;
+    await tank.server.website(async (does) => {
+      diesel = await does('FuelRepository.getBatchOverview');
+    });
+    expect(diesel).toMatchObject({ overfillAlert: true, outstandingShortfallLitres: 20 });
+  });
+
+  it('a load is not moved to a batch in which somebody else left too little', async () => {
+    const { server, phone, laptop, rows } = await plant();
+    const { rows: made, records } = await server.website(async (does) => {
+      await does('LoadRepository.confirmLoad', ASPHALT);
+      await does('BitumenRepository.syncUse');
+    });
+    for (const device of [phone, laptop]) await device.receive(made, records);
+    const [load] = await rows<{ id: string }>('SELECT id FROM loads');
+    const other = (await rows<{ id: string }>('SELECT id FROM bitumen_batches ORDER BY sequence'))[1]!.id;
+    const fill = phone.packet(await phone.work(truck(other, '700')));
+    const move = laptop.packet(await laptop.work((does) => does('BitumenRepository.moveLoad', load!.id, other)));
+    saved(await server.take(fill));
+    expect(await server.take(move)).toEqual({ result: 'refused', reason: 'changed_elsewhere', records: [{ table: 'bitumen_batches', id: other }] });
   });
 
   it('what somebody measured counts only against what the server expects', async () => {

@@ -1,7 +1,8 @@
 import { DatabaseError, type Pool, type PoolClient } from 'pg';
 
+import { RECEIPT_KEY } from '../app-site/settings.ts';
 import { ADVISORY_LOCK_KEY } from '../db/migrator.ts';
-import { RECEIPT_KEY, RecordsRefused, type OpenedBackup } from './backup-file.ts';
+import { RecordsRefused, type OpenedBackup } from './backup-file.ts';
 import { findProblems, type Problem } from './check-records.ts';
 import { addLogos } from './logo-folder.ts';
 import { seriesOf, startSeries } from './numbers.ts';

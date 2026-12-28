@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { RECEIPT_KEY } from '../app-site/settings.ts';
 import type { AppRules, BackupContents } from './app-rules.ts';
 import { openPhoneDatabase, type PhoneDatabase } from './phone-database.ts';
 import { LOGO_COLUMNS } from './tables.ts';
@@ -32,9 +33,6 @@ export interface OpenedBackup {
   /** With it the QR codes of the receipts that were printed so far can be checked (DEC-541). Null: there is none in the file. */
   receiptKey: string | null;
 }
-
-/** Where the app keeps that key. */
-export const RECEIPT_KEY = 'dromex.receipt-qr-key.v1';
 
 const NEWER = 'This backup was made by a newer DROMEX version. Update the server first.';
 const DAMAGED = 'The database in the backup is damaged.';

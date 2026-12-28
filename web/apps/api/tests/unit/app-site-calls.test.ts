@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { APP_CALLS, isAppCall, NOT_ON_THE_WEBSITE } from '../../src/app-site/calls.ts';
-import { RECEIPT_KEY } from '../../src/central/backup-file.ts';
+import { RECEIPT_KEY } from '../../src/app-site/settings.ts';
 
 // DEC-730: the list of what the website may ask, compared with the app's source.
 
@@ -63,6 +63,13 @@ describe('what the website may ask of the records', () => {
       ['', ''],
     ] as const) {
       expect(isAppCall(name, method), `${name}.${method}`).toBe(false);
+    }
+  });
+
+  it('needs nothing of the server: both lists are also part of the page in the browser', async () => {
+    for (const file of ['calls.ts', 'settings.ts']) {
+      const text = await readFile(new URL(`../../src/app-site/${file}`, import.meta.url), 'utf8');
+      expect(text.match(/^import (?!type ).*$/gm), file).toBeNull();
     }
   });
 

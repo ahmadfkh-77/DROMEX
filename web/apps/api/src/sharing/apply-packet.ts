@@ -109,7 +109,7 @@ export async function applyPacket(copy: WorkingCopy, rules: AppRules, packet: Pa
   await numberLoads(copy, rules, touches, now);
   for (const each of byHand.filter((one) => !one.automatic)) await placeByHand(copy, each);
   await refuseBrokenLinks(copy, touches);
-  await refuseMoreThanThereIs(copy, rules, touches, byHand, known);
+  await refuseFullBatch(copy, rules, byHand, known);
   await workOutAgain(copy, rules, touches, known);
   for (const each of byHand.filter((one) => one.automatic)) {
     await placeByHand(copy, each).catch((cause: unknown) => {
@@ -454,12 +454,8 @@ async function placeByHand(copy: WorkingCopy, { touches, record, tooLittle }: By
   });
 }
 
-/** How much is left in each batch, as the app works it out. */
-async function leftIn(copy: WorkingCopy, rules: AppRules, table: string, known: KnownRecords): Promise<Map<string, number>> {
-  if (table === 'stock_batches') {
-    const { items } = await new rules.SqliteStockRepository(copy.phone).getOverview();
-    return new Map(items.flatMap((item) => item.batches.map((batch) => [batch.id, batch.remainingQuantity])));
-  }
+/** How many kilograms of bitumen are left in each batch, as the app works it out. */
+async function bitumenLeft(copy: WorkingCopy, rules: AppRules, known: KnownRecords): Promise<Map<string, number>> {
   const { batches } = await new rules.SqliteBitumenRepository(copy.phone, { getItem: (name) => known.setting(name) }).getOverview();
   return new Map(batches.map((batch) => [batch.id, batch.remainingKg]));
 }
@@ -471,27 +467,26 @@ async function leftIn(copy: WorkingCopy, rules: AppRules, table: string, known: 
 async function refuseOldMeasure(copy: WorkingCopy, rules: AppRules, touches: readonly Touch[], known: KnownRecords): Promise<void> {
   const measured = touches.filter((touch) => touch.table.name === 'bitumen_adjustments' && touch.kind === 'added');
   if (measured.length === 0) return;
-  const left = await leftIn(copy, rules, 'bitumen_batches', known);
+  const left = await bitumenLeft(copy, rules, known);
   const old = measured.filter(({ row }) => Math.abs((left.get(String(row['batch_id'])) ?? 0) - Number(row['estimated_before'])) > SAME);
   if (old.length > 0) throw new Refused('changed_elsewhere', old.map(({ row }) => ({ table: 'bitumen_batches', id: String(row['batch_id']) })));
 }
 
-/** Where it is written down how much was taken from a batch. */
-const TAKEN_FROM: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  stock_batches: { stock_use: 'quantity' },
-  bitumen_batches: { bitumen_use: 'kg', bitumen_fill_portions: 'kg' },
-};
-
-/** Two people can take the last of a batch. The app never lets one person do that. */
-async function refuseMoreThanThereIs(copy: WorkingCopy, rules: AppRules, touches: readonly Touch[], byHand: readonly ByHand[], known: KnownRecords): Promise<void> {
-  const taking = [...touches, ...byHand.filter((each) => !each.automatic).flatMap((each) => each.touches)];
-  for (const [table, amounts] of Object.entries(TAKEN_FROM)) {
-    const from = taking.filter(({ table: { name }, kind, row }) => kind === 'added' && Number(row[amounts[name] ?? ''] ?? 0) > 0).map(({ row }) => String(row['batch_id']));
-    if (from.length === 0) continue;
-    const left = await leftIn(copy, rules, table, known);
-    const empty = [...new Set(from)].filter((id) => (left.get(id) ?? 0) < -SAME);
-    if (empty.length > 0) throw new Refused('changed_elsewhere', empty.map((id) => ({ table, id })));
-  }
+/**
+ * A load is not moved to a batch in which somebody else left too little: that
+ * is only a choice in the books. What was really used is always saved, also
+ * when it is more than there was (DEC-733).
+ */
+async function refuseFullBatch(copy: WorkingCopy, rules: AppRules, byHand: readonly ByHand[], known: KnownRecords): Promise<void> {
+  const to = byHand
+    .filter((each) => !each.automatic)
+    .flatMap((each) => each.touches)
+    .filter(({ table, row }) => table.name === 'bitumen_use' && Number(row['kg']) > 0)
+    .map(({ row }) => String(row['batch_id']));
+  if (to.length === 0) return;
+  const left = await bitumenLeft(copy, rules, known);
+  const full = [...new Set(to)].filter((id) => (left.get(id) ?? 0) < -SAME);
+  if (full.length > 0) throw new Refused('changed_elsewhere', full.map((id) => ({ table: 'bitumen_batches', id })));
 }
 
 /** Everything a record points to must be there. */

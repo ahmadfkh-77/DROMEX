@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,7 +31,11 @@ const cleanUp: Array<() => Promise<unknown>> = [];
 const OWNER = 'the_owner';
 const LOGO = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
+// The devices of this test are in Beirut, wherever the test itself runs.
+const zone = process.env['TZ'];
+
 beforeAll(async () => {
+  process.env['TZ'] = ZONE;
   rules = await freshAppRules();
   ready = await createEphemeralDatabase();
   const master = new Pool({ connectionString: ready.uri });
@@ -39,7 +43,11 @@ beforeAll(async () => {
   await master.query(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, $1, $1 || '@synthetic.invalid', TRUE, now(), now())`, [OWNER]);
   await master.end();
 });
-afterAll(() => ready?.drop());
+afterAll(async () => {
+  if (zone === undefined) delete process.env['TZ'];
+  else process.env['TZ'] = zone;
+  await ready?.drop();
+});
 afterEach(async () => {
   for (const each of cleanUp.splice(0).reverse()) await each();
 });
@@ -73,8 +81,8 @@ async function newServer({ records = COMPANY as string | 'every table' | null, p
   };
   const device = async (name: string): Promise<Device> => {
     const { rows } = await master.query<{ id: string }>(
-      `INSERT INTO dromex_device (user_id, name, platform, credential_generation, current_credential_hash) VALUES ($1, $2, 'android', 1, sha256($2::bytea)) RETURNING id`,
-      [OWNER, name],
+      `INSERT INTO dromex_device (user_id, name, platform, credential_generation, current_credential_hash) VALUES ($1, $2, 'android', 1, $3) RETURNING id`,
+      [OWNER, name, createHash('sha256').update(name).digest()],
     );
     return { userId: OWNER, deviceId: rows[0]!.id };
   };

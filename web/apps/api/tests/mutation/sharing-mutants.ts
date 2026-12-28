@@ -84,10 +84,10 @@ runMutants('sharing between devices', [
     ...doing('may take money'),
   },
   {
-    name: 'two people take the last of a batch',
-    find: '  await refuseMoreThanThereIs(copy, rules, touches, byHand, known);\n',
+    name: 'a load is moved to a batch that is empty',
+    find: '  await refuseFullBatch(copy, rules, byHand, known);\n',
     replace: '',
-    ...doing('nobody takes more'),
+    ...doing('left too little'),
   },
   {
     name: 'an old measure counts',
