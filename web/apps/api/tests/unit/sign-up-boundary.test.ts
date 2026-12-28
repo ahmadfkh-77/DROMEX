@@ -33,7 +33,7 @@ describe('sign-up capability boundary (DEC-444 (5), DEC-716)', () => {
   });
 
   afterEach(async () => {
-    // Only a built server needs time for Better Auth's schema probe to settle.
+    // Only a built server needs time to settle.
     if (servers.length > 0) await settle();
     while (servers.length > 0) await servers.pop()!.close();
   });

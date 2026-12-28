@@ -30,7 +30,7 @@ describe('internal password-write capability boundary (DEC-487 (2))', () => {
   });
 
   afterEach(async () => {
-    // Only a built server needs time for Better Auth's schema probe to settle.
+    // Only a built server needs time to settle.
     if (servers.length > 0) await settle();
     while (servers.length > 0) await servers.pop()!.close();
   });

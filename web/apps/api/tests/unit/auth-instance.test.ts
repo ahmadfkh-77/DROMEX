@@ -5,8 +5,7 @@ import { createAuth } from '../../src/auth/instance.ts';
 import * as instanceModule from '../../src/auth/instance.ts';
 import { syntheticSecret } from '../helpers/auth-settings.ts';
 
-// Port 1 is reserved and closed, so Better Auth's asynchronous schema probe
-// can never reach a real database from these tests.
+// Port 1 is reserved and closed, so Better Auth's look at the tables can never reach a real database from these tests.
 const openedPools: Pool[] = [];
 
 function inertPool(): Pool {
@@ -53,14 +52,25 @@ describe('Better Auth instance', () => {
     expect(querySpy).not.toHaveBeenCalled();
   });
 
-  it('probes the database asynchronously after construction, and survives failure', async () => {
+  // Better Auth 1.7.4 also looked once by itself after the start; 1.7.31 does not.
+  it('looks at the tables before anything else, and answers no request when they are missing', async () => {
     const pool = inertPool();
-    const connectSpy = vi.spyOn(pool, 'connect');
+    const asked: string[] = [];
+    // A database that can be reached and is empty.
+    const query = async (text: string | { text: string }) => {
+      asked.push(typeof text === 'string' ? text : text.text);
+      return { rows: [], rowCount: 0, command: 'SELECT', fields: [], oid: 0 };
+    };
+    vi.spyOn(pool, 'connect').mockImplementation(async () => ({ query, release: () => undefined, on: () => undefined, off: () => undefined, removeListener: () => undefined }) as never);
+    vi.spyOn(pool, 'query').mockImplementation(query as never);
+    const auth = createAuth(safeInput({ database: pool }));
 
-    createAuth(safeInput({ database: pool }));
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    expect(connectSpy).toHaveBeenCalled();
+    for (let time = 0; time < 2; time += 1) {
+      const answer = await auth.handler(new Request('http://127.0.0.1:3000/api/auth/get-session')).then((response) => response.status, () => 'refused');
+      expect(answer === 'refused' || Number(answer) >= 500).toBe(true);
+    }
+    expect(asked.length).toBeGreaterThan(0);
+    for (const text of asked) expect(text).toMatch(/pg_catalog|information_schema|pg_class|pg_namespace|current_schema|search_path/i);
   });
 
   it('mounts no route and exposes no Fastify plugin', () => {

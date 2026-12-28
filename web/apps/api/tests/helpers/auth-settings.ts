@@ -36,8 +36,9 @@ export function syntheticAuthSettings(overrides: Partial<AuthSettings> = {}): Au
 }
 
 /**
- * Better Auth runs an asynchronous schema probe after construction. Letting
- * it settle before teardown keeps its log from racing the worker shutdown.
+ * A server that was just built may still be working (Better Auth 1.7.4 looked
+ * at the tables by itself). Letting it settle before teardown keeps its log
+ * from racing the worker shutdown.
  */
 export async function settle(ms = 200): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
