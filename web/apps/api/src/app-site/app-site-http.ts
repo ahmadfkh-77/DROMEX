@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { FORBIDDEN, INTERNAL_ERROR, errorCode, errorName } from '../auth/http.ts';
-import { AppAnswer, NoSuchCall, TooBusy, type AppCall, type AppSite } from './app-site.ts';
+import { AppAnswer, NoSuchCall, type AppCall, type AppSite } from './app-site.ts';
+import { TooBusy } from './desk.ts';
 import { NotSaved } from './saving.ts';
 import { isSettingChange } from './settings.ts';
 
@@ -24,14 +25,14 @@ const MOST_SETTINGS = 50;
 const ZONE = /^[A-Za-z][A-Za-z0-9_+\-/]{1,63}$/;
 const CALL_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const LOGO = /^([0-9a-f]{64})\.([a-z0-9]{1,8})$/;
-const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+export const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 const INVALID_REQUEST = { error: 'invalid_request' } as const;
 const NOT_FOUND = { error: 'not_found' } as const;
 const BUSY = { error: 'busy' } as const;
 const PICTURES: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 
-const isZone = (value: unknown): value is string => {
+export const isZone = (value: unknown): value is string => {
   if (typeof value !== 'string' || !ZONE.test(value)) return false;
   try {
     new Intl.DateTimeFormat('en', { timeZone: value });
@@ -42,7 +43,7 @@ const isZone = (value: unknown): value is string => {
 };
 
 /** An object with exactly these keys, or null. */
-function read(body: unknown, keys: readonly string[]): Record<string, unknown> | null {
+export function read(body: unknown, keys: readonly string[]): Record<string, unknown> | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
   const own = Object.keys(body);
   return own.length === keys.length && keys.every((key) => own.includes(key)) ? (body as Record<string, unknown>) : null;

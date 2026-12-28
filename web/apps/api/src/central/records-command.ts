@@ -49,9 +49,10 @@ Options:
   --logo-folder <folder>      Where the server keeps the company logos.
   --help, -h                  Show this help.
 
-Photos stay on the phone. So do its preferences: the chosen printer, half-typed forms and
-the secret that checks the QR code of a receipt (DEC-541). A backup from here does not
-replace the backup of the phone.
+Photos stay on the phone. So do its preferences: the chosen printer and half-typed forms.
+Only the secret that checks the QR code of a receipt comes along with bring-in, because
+every device needs the same one (DEC-541, DEC-734). A backup from here does not hold it,
+and does not replace the backup of the phone.
 Restoring a backup replaces everything on a device, its photos too: never restore one
 from here over a device that still holds photos without that device's own backup.
 The password of the backup is typed when asked for, and not shown.

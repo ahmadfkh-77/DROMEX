@@ -17,7 +17,7 @@ const BETTER_AUTH_MIGRATION = fileURLToPath(
 );
 
 const BETTER_AUTH_TABLES = ['user', 'session', 'account', 'verification', 'rateLimit'];
-const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023'];
+const ALL_DROMEX_MIGRATIONS = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023', '0024'];
 
 describe('DROMEX migration mechanism', () => {
   let database: EphemeralDatabase;
@@ -874,6 +874,60 @@ describe('DROMEX migration mechanism', () => {
     await expect(add(null, 'dromex.long', 'x'.repeat(2_000_001))).rejects.toThrow(/value_check/);
   });
 
+  it('keeps what devices sent and what they were told, for good (0024, DEC-734)', async () => {
+    await applyMigrations(pool, await loadDromexMigrations());
+    await seedUser(pool, 'the_person');
+    const devices: string[] = [];
+    for (const hash of ['ab', 'cd', 'ef']) {
+      const { rows } = await pool.query<{ id: string }>(
+        `INSERT INTO dromex_device (user_id, platform, name, credential_generation, current_credential_hash) VALUES ('the_person', 'android', 'Phone', 1, decode(repeat($1, 32), 'hex')) RETURNING id`,
+        [hash],
+      );
+      devices.push(rows[0]!.id);
+    }
+    const share = (device: string, code: string) => pool.query('INSERT INTO dromex_shared_device (device_id, code) VALUES ($1, $2)', [device, code]);
+    for (const wrong of ['WEB1', 'k7m2', 'K7M', 'K7M2X']) await expect(share(devices[0]!, wrong), wrong).rejects.toThrow(/code_check|dromex_shared_device_check/);
+    await share(devices[0]!, 'K7M2');
+    await expect(share(devices[1]!, 'K7M2')).rejects.toThrow(/dromex_shared_device_code/);
+    await expect(share(devices[0]!, 'P3QX')).rejects.toThrow(/dromex_shared_device_pkey/);
+
+    const save = (revision: number, device: string | null, rows = '[]') =>
+      pool.query('INSERT INTO dromex_save (revision, rows_json, records_json, changed_by_user_id, device_id, made_at) VALUES ($1, $2, $3, $4, $5, now())', [revision, rows, '[]', 'the_person', device]);
+    await expect(save(1, null)).rejects.toThrow(/revision_check/);
+    await expect(save(2, null, '{}')).rejects.toThrow(/rows_json_check/);
+    // A device that has not joined saves nothing.
+    await expect(save(2, devices[1]!)).rejects.toThrow(/foreign key/);
+    await save(2, devices[0]!);
+    await save(3, null);
+    await expect(save(3, null)).rejects.toThrow(/dromex_save_pkey/);
+
+    const ID = (n: number) => `0f0e0d0c-0b0a-4908-8706-05040302010${n}`;
+    const packet = (n: number, { result = 'saved', revision = null as number | null, content = null as string | null, answers = null as string | null, choice = null as string | null, fingerprint = 'ab'.repeat(32) } = {}) =>
+      pool.query(
+        `INSERT INTO dromex_packet (id, device_id, user_id, fingerprint, result, answer_json, revision, content_json, answers, choice, made_at)
+         VALUES ($1, $2, 'the_person', $3, $4, '{}', $5, $6, $7, $8, now())`,
+        [ID(n), devices[0], fingerprint, result, revision, content, answers, choice],
+      );
+    await packet(1, { revision: 2 });
+    await expect(packet(1, { revision: 3 })).rejects.toThrow(/dromex_packet_pkey/);
+    await expect(packet(2, { revision: 2 })).rejects.toThrow(/dromex_packet_one_save/);
+    await expect(packet(2, { fingerprint: 'short' })).rejects.toThrow(/fingerprint_check/);
+    await expect(packet(2, { result: 'maybe' })).rejects.toThrow(/dromex_packet/);
+    await expect(packet(2, { result: 'refused' })).rejects.toThrow(/dromex_packet_content/);
+    await expect(packet(2, { content: '{}' })).rejects.toThrow(/dromex_packet_content/);
+    await expect(packet(2, { result: 'refused', content: '{}', revision: 3 })).rejects.toThrow(/dromex_packet_refused/);
+    await packet(2, { result: 'refused', content: '{}' });
+    await expect(packet(3, { answers: ID(2) })).rejects.toThrow(/dromex_packet_choice/);
+    await expect(packet(3, { answers: ID(3), choice: 'mine' })).rejects.toThrow(/dromex_packet_not_itself/);
+    await expect(packet(3, { answers: ID(9), choice: 'mine' })).rejects.toThrow(/foreign key/);
+    await packet(3, { answers: ID(2), choice: 'mine', revision: 3 });
+
+    for (const table of ['dromex_shared_device', 'dromex_save', 'dromex_packet']) {
+      const [column] = table === 'dromex_shared_device' ? ['joined_at'] : ['made_at'];
+      for (const sql of [`UPDATE ${table} SET ${column} = now()`, `DELETE FROM ${table}`, `TRUNCATE ${table} CASCADE`]) await expect(pool.query(sql), sql).rejects.toThrow(/never/);
+    }
+  });
+
   it('preserves existing principals and audit rows exactly when 0012 is applied over 0011', async () => {
     const migrations = await loadDromexMigrations();
     await applyMigrations(pool, migrations.filter((migration) => migration.id <= '0011'));
@@ -1455,6 +1509,8 @@ describe('DROMEX migration mechanism', () => {
       // Migration 0013 (DEC-710).
       'dromex_owner_confirmation',
       'dromex_owner_recovery',
+      // Migration 0024 (DEC-734).
+      'dromex_packet',
       // Migration 0012 (section 26.2).
       'dromex_password_attempt',
       'dromex_password_reset',
@@ -1474,6 +1530,9 @@ describe('DROMEX migration mechanism', () => {
       'dromex_rate_limit',
       'dromex_record',
       'dromex_recovery_session',
+      // Migration 0024 (DEC-734).
+      'dromex_save',
+      'dromex_shared_device',
       'dromex_terminal_recovery',
       'dromex_terminal_recovery_session',
       'dromex_totp_replay',

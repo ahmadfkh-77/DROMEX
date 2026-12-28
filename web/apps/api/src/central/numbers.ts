@@ -171,14 +171,30 @@ export async function passDocumentNumber(client: ClientBase, prefix: string, typ
 /** Lets a phone database go on counting where the server is. Its stock items have their counter with them. */
 export async function countOnPhone(client: ClientBase, phone: PhoneDatabase): Promise<void> {
   const { rows } = await client.query<Record<keyof Series, string>>('SELECT kind, prefix, year, next_number AS next FROM dromex_number_series');
-  for (const { kind, prefix, year, ...row } of rows) {
-    // The driver hands a bigint over as text.
-    const next = Number(row.next);
-    if (kind === 'company_load') await phone.runAsync('INSERT INTO load_number_counters (prefix_key, year, next_number) VALUES (?, ?, ?)', prefix, year, next);
-    else if (kind === 'document' || kind === 'document_draft') await phone.runAsync('INSERT INTO business_document_counters (prefix_key, year, next_number) VALUES (?, ?, ?)', prefix, year, next);
-    else if (kind === 'diesel_batch') await phone.runAsync('INSERT INTO fuel_batch_counters (year, next_number) VALUES (?, ?)', year, next);
-    else if (kind === 'bitumen_batch') await phone.runAsync('INSERT INTO bitumen_batch_counters (year, next_number) VALUES (?, ?)', year, next);
-    else if (kind === 'supplier_load') await phone.runAsync('UPDATE device_state SET next_quarry_sequence = ?', next);
-    else if (kind === 'quick_text') await phone.runAsync('UPDATE device_state SET next_quick_text_sequence = ?', next);
-  }
+  // The driver hands a bigint over as text.
+  for (const { kind, prefix, year, next } of rows) if (kind !== 'stock_batch') await setCounter(phone, { kind, prefix, year: Number(year), next: Number(next) } as Series);
+}
+
+/** Sets the counter the app itself looks at. */
+async function setCounter(phone: PhoneDatabase, { kind, prefix, year, next }: Series): Promise<void> {
+  const own = 'ON CONFLICT DO UPDATE SET next_number = excluded.next_number';
+  if (kind === 'company_load') await phone.runAsync(`INSERT INTO load_number_counters (prefix_key, year, next_number) VALUES (?, ?, ?) ${own}`, prefix, year, next);
+  else if (kind === 'document' || kind === 'document_draft') await phone.runAsync(`INSERT INTO business_document_counters (prefix_key, year, next_number) VALUES (?, ?, ?) ${own}`, prefix, year, next);
+  else if (kind === 'diesel_batch') await phone.runAsync(`INSERT INTO fuel_batch_counters (year, next_number) VALUES (?, ?) ${own}`, year, next);
+  else if (kind === 'bitumen_batch') await phone.runAsync(`INSERT INTO bitumen_batch_counters (year, next_number) VALUES (?, ?) ${own}`, year, next);
+  else if (kind === 'stock_batch') await phone.runAsync('UPDATE stock_items SET next_number = ? WHERE prefix = ?', next, prefix);
+  else if (kind === 'supplier_load') await phone.runAsync('UPDATE device_state SET next_quarry_sequence = ?', next);
+  else await phone.runAsync('UPDATE device_state SET next_quick_text_sequence = ?', next);
+}
+
+/**
+ * The next number of a series, taken on a phone database: the server's copy,
+ * for a record a device sent without a number. The copy is saved afterwards,
+ * and the series in PostgreSQL with it.
+ */
+export async function takeNumber(phone: PhoneDatabase, rules: AppRules, series: Omit<Series, 'next'>): Promise<{ number: number; printed: string }> {
+  const { kind, prefix, year } = series;
+  const number = (await seriesOf(phone)).find((each) => each.kind === kind && each.prefix === prefix && each.year === year)?.next ?? 1;
+  await setCounter(phone, { ...series, next: number + 1 });
+  return { number, printed: PRINTED[kind](rules, prefix, year, number) };
 }

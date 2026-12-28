@@ -13,6 +13,7 @@ const PACKAGE: Pick<Mutant, 'kind' | 'tests'> = { kind: 'unit', tests: ['tests/u
 const site = (only: string): Pick<Mutant, 'kind' | 'tests' | 'only'> => ({ kind: 'db', tests: ['tests/integration/app-site.test.ts'], only });
 
 const MAIN = 'src/app-site/app-site.ts';
+const DESK = 'src/app-site/desk.ts';
 const SAVING = 'src/app-site/saving.ts';
 
 runMutants('website for the daily work', [
@@ -89,14 +90,14 @@ runMutants('website for the daily work', [
   },
   {
     name: 'records that somebody else changed are not noticed',
-    file: MAIN,
+    file: DESK,
     find: 'copy !== null && copy.revision !== (await readRevision(pool))',
     replace: 'false',
     ...site('works on a backup'),
   },
   {
     name: 'two servers save over each other',
-    file: MAIN,
+    file: DESK,
     find: 'if ((await readRevision(client)) !== copied.revision) throw',
     replace: 'if (false) throw',
     ...site('another server was faster'),
@@ -117,21 +118,21 @@ runMutants('website for the daily work', [
   },
   {
     name: 'there is no end to the line of those who wait',
-    file: MAIN,
+    file: DESK,
     find: 'if (waiting >= MOST_WAITING) return',
     replace: 'if (false) return',
     ...site('far too many'),
   },
   {
     name: 'the day of the server counts, and not the one of the person',
-    file: MAIN,
-    find: '          setTimeZone(timeZone);\n',
+    file: DESK,
+    find: '  setTimeZone(timeZone);\n',
     replace: '',
     ...site('knows which day'),
   },
   {
     name: 'a file that is no picture becomes a logo',
-    file: MAIN,
+    file: 'src/app-site/logos.ts',
     find: 'begin.every((byte, i) => bytes[i] === byte)',
     replace: 'begin.length > 0',
     ...site('must be a picture'),
@@ -160,14 +161,14 @@ runMutants('website for the daily work', [
   {
     name: 'nobody writes down who changed what',
     file: SAVING,
-    find: '  await writeHistory(client, records, before, after, person, now);\n',
-    replace: '',
+    find: 'await writeHistory(client, records, before, after, person, now);',
+    replace: '[] as RecordVersion[];',
     ...site('shows the lists of a new phone'),
   },
   {
     name: 'a Supplier Load keeps the long number',
     file: MAIN,
-    find: 'if (records) await shortenNumbers(copied, touched);',
+    find: 'if (changesRecords) await shortenNumbers(copied, touched);',
     replace: '',
     ...site('short number'),
   },

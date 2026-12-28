@@ -29,7 +29,12 @@ export interface OpenedBackup {
   databaseVersion: number;
   /** By fingerprint. */
   logos: ReadonlyMap<string, Logo>;
+  /** With it the QR codes of the receipts that were printed so far can be checked (DEC-541). Null: there is none in the file. */
+  receiptKey: string | null;
 }
+
+/** Where the app keeps that key. */
+export const RECEIPT_KEY = 'dromex.receipt-qr-key.v1';
 
 const NEWER = 'This backup was made by a newer DROMEX version. Update the server first.';
 const DAMAGED = 'The database in the backup is damaged.';
@@ -44,7 +49,7 @@ export async function openBackup(encrypted: Uint8Array, password: string, rules:
     // The app's own words, the same as on the phone.
     throw new RecordsRefused((cause as Error).message);
   }
-  const { manifest, databaseBytes, files } = contents;
+  const { manifest, databaseBytes, files, preferences } = contents;
   if (manifest.databaseVersion > rules.DATABASE_VERSION) throw new RecordsRefused(NEWER);
 
   let phone: PhoneDatabase | undefined;
@@ -56,7 +61,8 @@ export async function openBackup(encrypted: Uint8Array, password: string, rules:
 
     const logos = await placeLogos(phone, manifest.media, files);
     await rules.migrateDatabase(phone);
-    return { phone, fingerprint: sha256(encrypted), madeAt: manifest.createdAt, databaseVersion: inside!.user_version, logos };
+    const key = preferences.find(([name]) => name === RECEIPT_KEY)?.[1] ?? '';
+    return { phone, fingerprint: sha256(encrypted), madeAt: manifest.createdAt, databaseVersion: inside!.user_version, logos, receiptKey: /^[0-9a-f]{64}$/.test(key) ? key : null };
   } catch (cause) {
     phone?.close();
     // The words of SQLite can hold a value.

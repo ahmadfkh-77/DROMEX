@@ -1,14 +1,13 @@
 import type { ClientBase, Pool } from 'pg';
 
+import { RECEIPT_KEY } from '../central/backup-file.ts';
+
 /**
  * What the app keeps as settings (DEC-730). On a phone they belong to the
  * phone. Here most belong to the person, and a few to the whole company.
  */
 
 type Asks = Pick<ClientBase, 'query'> | Pick<Pool, 'query'>;
-
-/** With this key the app signs the QR code on a receipt, so everybody needs the same one. */
-export const RECEIPT_KEY = 'dromex.receipt-qr-key.v1';
 
 const OF_THE_COMPANY: ReadonlySet<string> = new Set([
   RECEIPT_KEY,

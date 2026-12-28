@@ -66,9 +66,9 @@ export const MINISTRY_LOGO = { path: `${PHONE}/ministry.JPG`, bytes: new Uint8Ar
 export const PHOTO = { path: `${PHONE}/photo-secret-name.jpg`, bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 7, 7, 7]) };
 
 /** An ordinary encrypted backup of this database, made by the app's own code. */
-export async function backupOf(rules: AppRules, db: PhoneDatabase): Promise<Uint8Array> {
+export async function backupOf(rules: AppRules, db: PhoneDatabase, preferences: Array<[string, string]> = [['dromex.made-up', 'yes']]): Promise<Uint8Array> {
   for (const file of [LOGO, MINISTRY_LOGO, PHOTO]) rules.filesInMemory.set(file.path, file.bytes);
-  const { bytes } = await rules.createBackupArchive(db, [['dromex.made-up', 'yes']], randomUUID(), '2026-11-01T06:30:00.000Z');
+  const { bytes } = await rules.createBackupArchive(db, preferences, randomUUID(), '2026-11-01T06:30:00.000Z');
   return rules.encryptBackupBytes(bytes, MADE_UP_PASSWORD, { iterations: ITERATIONS });
 }
 

@@ -105,6 +105,10 @@ describe('the package for the server', () => {
     expect(app.match(/handle [^{]*\{/g)).toEqual(['handle @needed {', 'handle /api/* {', 'handle {']);
     expect(app).toContain('@needed path /api/device/* /api/app/* /api/session /api/auth/sign-in/email /api/auth/two-factor/verify-totp /api/auth/sign-out\n');
     expect(app.match(/import server/g)).toHaveLength(1);
+    // What a person or a device saves may be large. Nothing else may, at both addresses.
+    const large = '/api/app/* /api/device/sharing/*';
+    expect(app).toContain(`@work path ${large}\n\t@other not path ${large}\n\trequest_body @work {\n\t\tmax_size 4MB\n\t}\n\trequest_body @other {\n\t\tmax_size 1MB\n\t}\n`);
+    expect(owner).toContain('request_body {\n\t\tmax_size 1MB\n\t}\n');
     expect(app.slice(app.indexOf('handle /api/* {'), app.indexOf('handle {'))).toContain('respond 404');
     expect([owner, app].map((site) => /root \* (\S+)/.exec(site)?.[1])).toEqual(['/srv', '/srv-app']);
     expect(websiteImage).toMatch(/dist \/srv\nCOPY app-site\/built \/srv-app\n/);

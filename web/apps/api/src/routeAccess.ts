@@ -28,10 +28,11 @@ import type { FastifyInstance, RouteOptions } from 'fastify';
  *                     session. The use case checks the Owner again (DEC-428).
  * - `device-credential` reachable only by a phone or Windows app, to get, swap,
  *                     or give up its device credential (section 26.2, DEC-580,
- *                     DEC-717). No cookie, session, or Origin is consulted and
- *                     no identity is filled: the route establishes everything
- *                     from the body alone, and must never open a session or
- *                     grant access to any account route. Allowed only for POST routes under `/api/device/`,
+ *                     DEC-717), or to share records with it (DEC-734). No
+ *                     cookie, session, or Origin is consulted and no identity
+ *                     is filled: the route itself checks the credential, and
+ *                     must never open a session or grant access to any account
+ *                     route. Allowed only for POST routes under `/api/device/`,
  *                     so a device credential route cannot sit beside account
  *                     routes.
  *

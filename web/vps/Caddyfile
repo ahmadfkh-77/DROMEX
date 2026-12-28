@@ -102,9 +102,9 @@
 	# (data: and blob:), and never asks another website for one.
 	header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
-	# A logo is the largest thing that anybody sends.
-	@work path /api/app/*
-	@other not path /api/app/*
+	# A logo is the largest thing that anybody sends, here or from a phone or laptop.
+	@work path /api/app/* /api/device/sharing/*
+	@other not path /api/app/* /api/device/sharing/*
 	request_body @work {
 		max_size 4MB
 	}

@@ -5,6 +5,8 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { createAppSite } from './app-site/app-site.ts';
 import { registerAppSiteRoutes } from './app-site/app-site-http.ts';
+import { createDesk } from './app-site/desk.ts';
+import { createLogos } from './app-site/logos.ts';
 import { createOwnPassword } from './accounts/own-password.ts';
 import { passwordExpired } from './accounts/password-use.ts';
 import { createPeopleService } from './accounts/people.ts';
@@ -43,6 +45,8 @@ import { createDeviceIdentity } from './devices/device-identity.ts';
 import { createDeviceRegistry } from './devices/device-registry.ts';
 import { createDeviceSignIn } from './devices/device-sign-in.ts';
 import { registerRouteAccessGuard } from './routeAccess.ts';
+import { createSharing } from './sharing/sharing.ts';
+import { registerSharingRoutes } from './sharing/sharing-http.ts';
 
 export interface BuildServerOptions {
   /** PostgreSQL connection string. Required; there is no ambient fallback. */
@@ -57,7 +61,7 @@ export interface BuildServerOptions {
    * other end of the connection, and nobody can claim to be another.
    */
   frontDoor?: string;
-  /** The website for the daily work (DEC-730). Without it there are no such routes. */
+  /** The website for the daily work (DEC-730), and sharing with the apps (DEC-734). Without it there are no such routes. */
   appSite?: AppSiteSettings;
   /** Structured request logging. Off in tests, on for the running server. */
   logger?: boolean;
@@ -342,11 +346,16 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
   registerDeviceRoutes(app, { devices, signIn, ownPassword, confirmation, recovery: lostRecovery });
 
-  const appSite = options.appSite === undefined ? null : createAppSite({ pool, rules: () => loadAppRules(), logoFolder: options.appSite.logoFolder });
-  if (appSite !== null) registerAppSiteRoutes(app, appSite);
+  // Everybody who changes records does it at the same desk, one after the other.
+  const desk = createDesk({ pool, rules: () => loadAppRules() });
+  if (options.appSite !== undefined) {
+    const logos = createLogos({ pool, folder: options.appSite.logoFolder });
+    registerAppSiteRoutes(app, createAppSite({ pool, desk, logos }));
+    registerSharingRoutes(app, { sharing: createSharing({ pool, desk, logos }), devices });
+  }
 
   app.addHook('onClose', async () => {
-    appSite?.close();
+    desk.close();
     await pool.end().catch(() => undefined);
   });
 

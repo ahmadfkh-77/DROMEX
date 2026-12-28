@@ -103,6 +103,10 @@ describe("what the server's own database user may do", () => {
     expect(SERVER_ACCESS['dromex_app_state']).toEqual(['SELECT', 'UPDATE']);
   });
 
+  it('keeps what a device sent and what it was told, and can never take it back', () => {
+    for (const table of ['dromex_packet', 'dromex_save', 'dromex_shared_device']) expect(SERVER_ACCESS[table], table).toEqual(['SELECT', 'INSERT']);
+  });
+
   it('deletes a business record only where the app does, or where it is worked out again', () => {
     const calculated = Object.keys(BUSINESS_TABLES).filter((table) => BUSINESS_TABLES[table] === 'calculated');
     const mayDelete = Object.keys(SERVER_ACCESS).filter((table) => table.startsWith('business.') && SERVER_ACCESS[table]!.includes('DELETE'));

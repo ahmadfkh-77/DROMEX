@@ -66,6 +66,7 @@ describe('DROMEX rate-limit storage on PostgreSQL 18.7', () => {
       { id: '0021', name: 'dromex_person_sign_out' },
       { id: '0022', name: 'dromex_backup_put_back' },
       { id: '0023', name: 'dromex_app_site' },
+      { id: '0024', name: 'dromex_sharing' },
     ]);
 
     const { rows } = await pool.query<{ column_name: string; data_type: string }>(

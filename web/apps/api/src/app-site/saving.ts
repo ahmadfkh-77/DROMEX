@@ -21,22 +21,39 @@ interface ChangedTable {
   added: Row[];
 }
 
-interface OneRecord {
+export interface OneRecord {
   table: string;
   id: string;
 }
 
-const nameOf = ({ table, id }: OneRecord) => `${table} ${id}`;
+/** What one save changed in one table, as PostgreSQL keeps it. A removed row is its key. */
+export interface TableRows {
+  table: string;
+  removed?: KeyPart[][];
+  changed?: Row[];
+  added?: Row[];
+}
+
+export type RecordVersion = [table: string, id: string, version: number];
+
+export interface SavedChanges {
+  rows: TableRows[];
+  records: RecordVersion[];
+  /** Where each series of numbers goes on now. */
+  series: Map<string, number>;
+}
+
+export const nameOf = ({ table, id }: OneRecord) => `${table} ${id}`;
 
 /**
  * Columns with an order nobody else may have. The app moves the rows out of the
  * way first when it changes the order; only the end of that is seen here.
  */
-const ORDER_COLUMNS: Readonly<Record<string, string>> = { construction_lifts: 'sequence', wall_layers: 'phase_order' };
-const OUT_OF_THE_WAY = 1_000_000;
+export const ORDER_COLUMNS: Readonly<Record<string, string>> = { construction_lifts: 'sequence', wall_layers: 'phase_order' };
+export const OUT_OF_THE_WAY = 1_000_000;
 
 /** The tables that have a part of this one, with the column that says of which record. */
-const partsOf = (table: string) => Object.entries(PART_OF).filter(([, place]) => place.table === table).map(([part, place]) => ({ part, column: place.column }));
+export const partsOf = (table: string) => Object.entries(PART_OF).filter(([, place]) => place.table === table).map(([part, place]) => ({ part, column: place.column }));
 
 /**
  * New Supplier Loads and Quick Texts carry no day and no code (DEC-718 (4)):
@@ -236,35 +253,38 @@ const fromServer = (client: ClientBase): RowsOf => async (table, column, ids) =>
 
 export interface Person {
   userId: string;
+  /** The phone or laptop it was done on. Nothing: the website. */
+  deviceId?: string | null;
 }
 
-/** Writes down the new version of every record that is different now. */
-async function writeHistory(client: ClientBase, records: readonly OneRecord[], before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, person: Person, now: Date): Promise<void> {
+/** Writes down the new version of every record that is different now, and returns those. */
+async function writeHistory(client: ClientBase, records: readonly OneRecord[], before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, person: Person, now: Date): Promise<RecordVersion[]> {
   const different = records.filter((record) => before.get(nameOf(record)) !== after.get(nameOf(record)));
-  if (different.length === 0) return;
+  if (different.length === 0) return [];
+  const device = person.deviceId ?? null;
   const names = [different.map((record) => record.table), different.map((record) => record.id)];
   const { rows } = await client.query<{ table: string; id: string; version: number }>(
-    `INSERT INTO dromex_record (table_name, record_id, changed_by_user_id, removed)
-     SELECT table_name, record_id, $3, removed FROM unnest($1::text[], $2::text[], $4::boolean[]) AS changed (table_name, record_id, removed)
+    `INSERT INTO dromex_record (table_name, record_id, changed_by_user_id, removed, changed_on_device_id)
+     SELECT table_name, record_id, $3, removed, $5::bigint FROM unnest($1::text[], $2::text[], $4::boolean[]) AS changed (table_name, record_id, removed)
      ON CONFLICT DO NOTHING RETURNING table_name AS "table", record_id AS id, version`,
-    [...names, person.userId, different.map((record) => !after.has(nameOf(record)))],
+    [...names, person.userId, different.map((record) => !after.has(nameOf(record))), device],
   );
   const versions = new Map(rows.map((row) => [nameOf(row), row.version]));
   const known = different.filter((record) => !versions.has(nameOf(record)));
   if (known.length > 0) {
     const { rows: raised } = await client.query<{ table: string; id: string; version: number }>(
       `UPDATE dromex_record AS known
-          SET version = known.version + 1, received_at = now(), changed_by_user_id = $3, changed_on_device_id = NULL, removed = changed.removed
+          SET version = known.version + 1, received_at = now(), changed_by_user_id = $3, changed_on_device_id = $5, removed = changed.removed
          FROM unnest($1::text[], $2::text[], $4::boolean[]) AS changed (table_name, record_id, removed)
         WHERE known.table_name = changed.table_name AND known.record_id = changed.record_id
         RETURNING known.table_name AS "table", known.record_id AS id, known.version`,
-      [known.map((record) => record.table), known.map((record) => record.id), person.userId, known.map((record) => !after.has(nameOf(record)))],
+      [known.map((record) => record.table), known.map((record) => record.id), person.userId, known.map((record) => !after.has(nameOf(record))), device],
     );
     for (const row of raised) versions.set(nameOf(row), row.version);
   }
   await client.query(
-    `INSERT INTO dromex_change (table_name, record_id, version, kind, before_json, after_json, changed_by_user_id, made_at)
-     SELECT table_name, record_id, version, kind, before_json, after_json, $7, $8
+    `INSERT INTO dromex_change (table_name, record_id, version, kind, before_json, after_json, changed_by_user_id, made_at, device_id)
+     SELECT table_name, record_id, version, kind, before_json, after_json, $7, $8, $9::bigint
        FROM unnest($1::text[], $2::text[], $3::int[], $4::text[], $5::text[], $6::text[]) AS changed (table_name, record_id, version, kind, before_json, after_json)`,
     [
       ...names,
@@ -274,9 +294,18 @@ async function writeHistory(client: ClientBase, records: readonly OneRecord[], b
       different.map((record) => after.get(nameOf(record)) ?? null),
       person.userId,
       now,
+      device,
     ],
   );
+  return different.map((record) => [record.table, record.id, versions.get(nameOf(record))!]);
 }
+
+const asRows = ({ table, removed, changed, added }: ChangedTable): TableRows => ({
+  table: table.name,
+  ...(removed.length > 0 && { removed }),
+  ...(changed.length > 0 && { changed }),
+  ...(added.length > 0 && { added }),
+});
 
 /** Whether these rows hold anything PostgreSQL has a place for. */
 export function concernsRecords(copy: Pick<WorkingCopy, 'empty'>, touched: readonly TouchedRow[]): boolean {
@@ -287,14 +316,14 @@ export function concernsRecords(copy: Pick<WorkingCopy, 'empty'>, touched: reado
   });
 }
 
-export async function saveChanges(client: ClientBase, copy: WorkingCopy, touched: readonly TouchedRow[], person: Person, now: Date): Promise<Map<string, number>> {
+export async function saveChanges(client: ClientBase, copy: WorkingCopy, touched: readonly TouchedRow[], person: Person, now: Date): Promise<SavedChanges> {
   await refusePhotos(copy, touched);
   const changes = await changedTables(copy, touched);
   const records = await recordsOf(client, changes);
   const before = await describe(copy, records, fromServer(client));
   for (const change of changes) await writeRows(client, change);
   const after = await describe(copy, records, fromServer(client));
-  await writeHistory(client, records, before, after, person, now);
+  const versions = await writeHistory(client, records, before, after, person, now);
 
   const series = await seriesIn(copy.phone);
   const moved = series.filter((each) => each.next > (copy.series.get(seriesName(each)) ?? 0));
@@ -306,5 +335,5 @@ export async function saveChanges(client: ClientBase, copy: WorkingCopy, touched
     );
   }
   await client.query('SET CONSTRAINTS ALL IMMEDIATE');
-  return new Map(series.map((each) => [seriesName(each), each.next]));
+  return { rows: changes.map(asRows), records: versions, series: new Map(series.map((each) => [seriesName(each), each.next])) };
 }

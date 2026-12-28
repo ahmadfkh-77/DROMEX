@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { APP_CALLS, isAppCall, NOT_ON_THE_WEBSITE } from '../../src/app-site/calls.ts';
-import { RECEIPT_KEY } from '../../src/app-site/settings.ts';
+import { RECEIPT_KEY } from '../../src/central/backup-file.ts';
 
 // DEC-730: the list of what the website may ask, compared with the app's source.
 

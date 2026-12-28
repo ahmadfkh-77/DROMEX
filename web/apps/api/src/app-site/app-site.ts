@@ -1,24 +1,19 @@
 import { randomBytes } from 'node:crypto';
 
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 
 import type { AppDatabase, AppRules } from '../central/app-rules.ts';
-import { sha256 } from '../central/backup-file.ts';
-import { addLogos, readLogo } from '../central/logo-folder.ts';
-import { ADVISORY_LOCK_KEY } from '../db/migrator.ts';
 import { isAppCall, type RecordClass } from './calls.ts';
-import { readChangeset } from './changeset.ts';
-import { concernsRecords, NotSaved, saveChanges, shortenNumbers, withoutCode, type Person } from './saving.ts';
+import type { Desk } from './desk.ts';
+import type { Logos } from './logos.ts';
+import { shortenNumbers, withoutCode, type Person } from './saving.ts';
 import { ensureReceiptKey, LOAD_DRAFT, readSetting, readSettings, writeSettings, type SettingChange } from './settings.ts';
-import { fillWorkingCopy, logoAddress, readRevision, type WorkingCopy } from './working-copy.ts';
+import { logoAddress, type WorkingCopy } from './working-copy.ts';
 
 /**
  * The daily work on the website (DEC-730): the screens of the app run in the
  * browser, and each thing they ask of the records is done here, by the app's
- * own record classes on the working copy, and saved in PostgreSQL.
- *
- * One call at a time. That is how the app works on a phone too, and it keeps
- * the copy and the database in step.
+ * own record classes at the desk (`desk.ts`), and saved in PostgreSQL.
  */
 
 export interface AppCall {
@@ -38,8 +33,6 @@ export interface AppCall {
 export class AppAnswer extends Error {}
 /** This cannot be asked. */
 export class NoSuchCall extends Error {}
-/** Too many are waiting. */
-export class TooBusy extends Error {}
 
 export interface AppSite {
   call(person: Person, call: AppCall): Promise<unknown>;
@@ -48,21 +41,16 @@ export interface AppSite {
   /** Keeps a logo, and returns where the browser finds it. */
   addLogo(bytes: Uint8Array): Promise<string>;
   logo(fingerprint: string, extension: string): Promise<Uint8Array | null>;
-  close(): void;
 }
 
 export interface AppSiteOptions {
   pool: Pool;
-  /** The app's rules, asked for once, at the first call. */
-  rules: () => Promise<AppRules>;
-  logoFolder: string;
+  /** Where records are changed, one after the other. Shared with whatever else changes them. */
+  desk: Desk;
+  logos: Logos;
   now?: () => Date;
 }
 
-/** The copy does not fit the database any more. It is made again, and the call is done once more. */
-class OutOfStep extends Error {}
-
-const MOST_WAITING = 500;
 /** How many answers are remembered, for a browser that has to ask again. More than can wait. */
 const MOST_REMEMBERED = 600;
 
@@ -75,66 +63,8 @@ interface Preferences {
   setItem(name: string, value: string): Promise<void>;
 }
 
-const PICTURES: ReadonlyArray<[extension: string, begin: readonly number[]]> = [
-  ['png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
-  ['jpg', [0xff, 0xd8, 0xff]],
-];
-const LARGEST_LOGO = 2_000_000;
-
-export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => new Date() }: AppSiteOptions): AppSite {
-  let copy: WorkingCopy | null = null;
-  let rules: Promise<AppRules> | undefined;
-  let waiting = 0;
-  let last: Promise<unknown> = Promise.resolve();
+export function createAppSite({ pool, desk, logos, now = () => new Date() }: AppSiteOptions): AppSite {
   const remembered = new Map<string, Promise<unknown>>();
-
-  function inTurn<Result>(action: () => Promise<Result>): Promise<Result> {
-    if (waiting >= MOST_WAITING) return Promise.reject(new TooBusy());
-    waiting += 1;
-    const turn = last.then(action).finally(() => {
-      waiting -= 1;
-    });
-    last = turn.catch(() => undefined);
-    return turn;
-  }
-
-  function forget(): void {
-    copy?.phone.close();
-    copy = null;
-  }
-
-  async function inTransaction<Result>(begin: string, action: (client: PoolClient) => Promise<Result>): Promise<Result> {
-    const client = await pool.connect();
-    let broken: Error | undefined;
-    const onLost = (cause: Error) => {
-      broken = cause;
-    };
-    client.on('error', onLost);
-    try {
-      await client.query(begin);
-      const result = await action(client);
-      await client.query('COMMIT');
-      return result;
-    } catch (cause) {
-      await client.query('ROLLBACK').catch((lost: Error) => {
-        broken = lost;
-      });
-      throw cause;
-    } finally {
-      client.off('error', onLost);
-      client.release(broken);
-    }
-  }
-
-  /** The copy, made again when somebody else changed the database. */
-  async function current(): Promise<WorkingCopy> {
-    if (copy !== null && copy.revision !== (await readRevision(pool))) forget();
-    if (copy === null) {
-      const appRules = await (rules ??= loadRules());
-      copy = await inTransaction('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', (client) => fillWorkingCopy(client, appRules));
-    }
-    return copy;
-  }
 
   async function draftFor(copied: WorkingCopy, userId: string): Promise<void> {
     if (copied.draftOf === userId) return;
@@ -144,10 +74,9 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
     copied.draftOf = userId;
   }
 
-  async function once(person: Person, { recordClass, method, args, timeZone }: AppCall, onSaved: () => void): Promise<unknown> {
-    const copied = await current();
+  async function once(copied: WorkingCopy, person: Person, { recordClass, method, args, timeZone }: AppCall, onSaved: () => void): Promise<unknown> {
     await draftFor(copied, person.userId);
-    const appRules = await rules!;
+    const appRules = await desk.rules();
 
     const settings: SettingChange[] = [];
     const preferences: Preferences = {
@@ -157,61 +86,27 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
       },
     };
     const Records = (appRules as unknown as Record<string, RecordsOn>)[`Sqlite${recordClass}`]!;
-    let saved: { revision: string; series: Map<string, number> } | undefined;
-    let sending = false;
-
-    const zone = process.env['TZ'];
-    try {
-      const result = await copied.phone.attempt(
-        async () => {
-          setTimeZone(timeZone);
-          try {
-            return await new Records(copied.phone, preferences)[method]!(...args);
-          } catch (cause) {
-            throw answerOf(cause);
-          } finally {
-            setTimeZone(zone);
-          }
-        },
-        async (changeset) => {
-          // The app's own list of what still has to be sent to a cloud.
-          await copied.phone.execAsync('DELETE FROM sync_outbox');
-          const touched = readChangeset(changeset);
-          if (touched.some((row) => row.table === 'load_drafts')) {
-            const draft = await copied.phone.getFirstAsync<{ payload_json: string }>('SELECT payload_json FROM load_drafts');
-            settings.push([LOAD_DRAFT, draft?.payload_json ?? null]);
-          }
-          const records = concernsRecords(copied, touched);
-          if (!records && settings.length === 0) return;
-          if (records) await shortenNumbers(copied, touched);
-
-          await inTransaction('BEGIN', async (client) => {
-            await writeSettings(client, person.userId, settings);
-            if (!records) return;
-            // Never at the same time as a migration, or as a backup that is brought in.
-            await client.query('SELECT pg_advisory_xact_lock($1)', [ADVISORY_LOCK_KEY]);
-            if ((await readRevision(client)) !== copied.revision) throw new OutOfStep();
-            const series = await saveChanges(client, copied, touched, person, now());
-            await client.query('UPDATE dromex_app_state SET revision = revision + 1');
-            saved = { series, revision: await readRevision(client) };
-            sending = true;
-          });
-          sending = false;
-        },
-      );
-      if (saved !== undefined) {
-        Object.assign(copied, saved, { empty: false });
-        onSaved();
-      }
-      return result;
-    } catch (cause) {
-      // Whether the last word arrived is not known, so the copy may be wrong.
-      if (sending) {
-        forget();
-        onSaved();
-      }
-      throw cause;
-    }
+    return desk.change(copied, {
+      person,
+      madeAt: now(),
+      timeZone,
+      onSaved,
+      action: async () => {
+        try {
+          return await new Records(copied.phone, preferences)[method]!(...args);
+        } catch (cause) {
+          throw answerOf(cause);
+        }
+      },
+      alongside: async (touched, changesRecords) => {
+        if (touched.some((row) => row.table === 'load_drafts')) {
+          const draft = await copied.phone.getFirstAsync<{ payload_json: string }>('SELECT payload_json FROM load_drafts');
+          settings.push([LOAD_DRAFT, draft?.payload_json ?? null]);
+        }
+        if (changesRecords) await shortenNumbers(copied, touched);
+        return settings.length === 0 ? null : (client) => writeSettings(client, person.userId, settings);
+      },
+    });
   }
 
   return {
@@ -224,15 +119,7 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
       const onSaved = () => {
         mayHaveSaved = true;
       };
-      const answer = inTurn(async () => {
-        try {
-          return shortened(await once(person, call, onSaved));
-        } catch (cause) {
-          if (!(cause instanceof OutOfStep)) throw cause;
-          forget();
-          return shortened(await once(person, call, onSaved));
-        }
-      });
+      const answer = desk.inTurn(async (copied) => shortened(await once(copied, person, call, onSaved)));
       remembered.set(name, answer);
       if (remembered.size > MOST_REMEMBERED) remembered.delete(remembered.keys().next().value!);
       // Looking something up twice does no harm, and the lists are long.
@@ -249,30 +136,15 @@ export function createAppSite({ pool, rules: loadRules, logoFolder, now = () => 
     saveSettings: ({ userId }, changes) => writeSettings(pool, userId, changes),
 
     async addLogo(bytes) {
-      const extension = PICTURES.find(([, begin]) => begin.every((byte, i) => bytes[i] === byte))?.[0];
-      if (extension === undefined) throw new NotSaved('Choose a PNG or JPEG picture.');
-      if (bytes.length > LARGEST_LOGO) throw new NotSaved('This picture is too large. Choose a smaller one.');
-      const logo = { fingerprint: sha256(bytes), extension, bytes };
-      const { rows } = await pool.query<{ extension: string }>('SELECT extension FROM dromex_media WHERE fingerprint = $1', [logo.fingerprint]);
-      if (rows[0] !== undefined) return logoAddress(logo.fingerprint, rows[0].extension);
-      await addLogos(logoFolder, [logo]);
-      await pool.query('INSERT INTO dromex_media (fingerprint, extension, byte_count) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [logo.fingerprint, extension, bytes.length]);
-      return logoAddress(logo.fingerprint, extension);
+      const { fingerprint, extension } = await logos.add(bytes);
+      return logoAddress(fingerprint, extension);
     },
 
     async logo(fingerprint, extension) {
-      const { rows } = await pool.query('SELECT 1 FROM dromex_media WHERE fingerprint = $1 AND extension = $2', [fingerprint, extension]);
-      return rows.length === 0 ? null : readLogo(logoFolder, { fingerprint, extension });
+      const found = await logos.read(fingerprint);
+      return found?.extension === extension ? found.bytes : null;
     },
-
-    close: forget,
   };
-}
-
-function setTimeZone(zone: string | undefined): void {
-  if (process.env['TZ'] === zone) return;
-  if (zone === undefined) delete process.env['TZ'];
-  else process.env['TZ'] = zone;
 }
 
 /** SQLite's numbers for a name or a record that is there already: a UNIQUE rule and a primary key. */

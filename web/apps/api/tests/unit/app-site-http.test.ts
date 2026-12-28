@@ -4,7 +4,8 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { registerAppSiteRoutes } from '../../src/app-site/app-site-http.ts';
-import { AppAnswer, NoSuchCall, TooBusy, type AppSite } from '../../src/app-site/app-site.ts';
+import { AppAnswer, NoSuchCall, type AppSite } from '../../src/app-site/app-site.ts';
+import { TooBusy } from '../../src/app-site/desk.ts';
 import { NotSaved } from '../../src/app-site/saving.ts';
 import { registerAuthenticationGuard, registerAuthRoutes, type AuthRoutesDependencies } from '../../src/auth/http.ts';
 import type { Principal } from '../../src/auth/principal.ts';
@@ -31,7 +32,6 @@ function fakeSite() {
     saveSettings: vi.fn<AppSite['saveSettings']>(async () => undefined),
     addLogo: vi.fn<AppSite['addLogo']>(async () => `/api/app/logos/${FINGERPRINT}.png`),
     logo: vi.fn<AppSite['logo']>(async () => new Uint8Array([1, 2, 3])),
-    close: vi.fn(),
   } satisfies AppSite;
 }
 

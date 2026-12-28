@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { AppAnswer, createAppSite, NoSuchCall, TooBusy, type AppSite } from '../../src/app-site/app-site.ts';
+import { AppAnswer, createAppSite, NoSuchCall, type AppSite } from '../../src/app-site/app-site.ts';
+import { createDesk, TooBusy } from '../../src/app-site/desk.ts';
+import { createLogos } from '../../src/app-site/logos.ts';
 import { NotSaved } from '../../src/app-site/saving.ts';
 import type { AppRules } from '../../src/central/app-rules.ts';
 import { openBackup } from '../../src/central/backup-file.ts';
@@ -51,9 +53,13 @@ async function newSite() {
   const pool = new Pool({ connectionString: database.serverUri });
   for (const each of [master, pool]) each.on('error', () => undefined);
   const logoFolder = await mkdtemp(join(tmpdir(), 'dromex-logos-'));
-  const another = () => createAppSite({ pool, rules: async () => rules, logoFolder });
+  cleanUp.push(() => database.drop(), () => master.end(), () => pool.end(), () => rm(logoFolder, { recursive: true, force: true }));
+  const another = () => {
+    const desk = createDesk({ pool, rules: async () => rules });
+    cleanUp.push(async () => desk.close());
+    return createAppSite({ pool, desk, logos: createLogos({ pool, folder: logoFolder }) });
+  };
   const site = another();
-  cleanUp.push(() => database.drop(), () => master.end(), () => pool.end(), () => rm(logoFolder, { recursive: true, force: true }), async () => site.close());
   return { site, master, pool, logoFolder, another, database };
 }
 
@@ -101,7 +107,6 @@ describe('a change', () => {
     const { site, another } = await newSite();
     await ask(site, 'QuarryRepository.createSupplier', [SUPPLIER]);
     const later = another();
-    cleanUp.push(async () => later.close());
     for (const person of [OWNER, OTHER]) {
       const { suppliers } = await ask<{ suppliers: Array<{ name: string }> }>(later, 'QuarryRepository.getSetup', [], person);
       expect(suppliers.map((each) => each.name)).toEqual(['Made-up Quarry']);
@@ -114,7 +119,6 @@ describe('a change', () => {
     const first = await ask<{ id: string; purchaseNumber: string }>(site, 'QuarryRepository.confirmPurchase', [draft]);
     expect(first.purchaseNumber).toBe('SUP-00001');
     const later = another();
-    cleanUp.push(async () => later.close());
     expect((await ask(later, 'QuarryRepository.confirmPurchase', [draft]))['purchaseNumber']).toBe('SUP-00002');
     // The first server notices, and does not give the same number again.
     expect((await ask(site, 'QuarryRepository.confirmPurchase', [draft]))['purchaseNumber']).toBe('SUP-00003');
@@ -169,7 +173,6 @@ describe('a change', () => {
     const { site, master, another } = await newSite();
     const draft = await forDeliveries(site);
     const other = another();
-    cleanUp.push(async () => other.close());
     const numbers: unknown[] = [];
     for (let round = 0; round < 6; round += 1) {
       const both = await Promise.all([site, other].map((each) => ask(each, 'QuarryRepository.confirmPurchase', [draft])));
@@ -251,7 +254,6 @@ describe('what belongs to one person', () => {
     expect(await draftOf(site, OTHER)).toBeNull();
     await ask(site, 'LoadRepository.saveDraft', [{ ...empty, notes: 'theirs' }], OTHER);
     const later = another();
-    cleanUp.push(async () => later.close());
     for (const each of [site, later]) expect([(await draftOf(each, OWNER))?.notes, (await draftOf(each, OTHER))?.notes]).toEqual(['mine', 'theirs']);
     await ask(site, 'LoadRepository.clearDraft', [], OWNER);
     expect([await draftOf(later, OWNER), (await draftOf(later, OTHER))?.notes]).toEqual([null, 'theirs']);

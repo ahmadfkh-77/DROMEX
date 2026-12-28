@@ -1,7 +1,7 @@
 import { DatabaseError, type Pool, type PoolClient } from 'pg';
 
 import { ADVISORY_LOCK_KEY } from '../db/migrator.ts';
-import { RecordsRefused, type OpenedBackup } from './backup-file.ts';
+import { RECEIPT_KEY, RecordsRefused, type OpenedBackup } from './backup-file.ts';
 import { findProblems, type Problem } from './check-records.ts';
 import { addLogos } from './logo-folder.ts';
 import { seriesOf, startSeries } from './numbers.ts';
@@ -12,7 +12,9 @@ import { isRecord } from './tables.ts';
  * Brings the records of one backup into an empty server database (DEC-718 step
  * 4). Everything happens in one transaction: it is checked, saved, read back
  * and compared value by value, and one difference undoes all of it. Photos stay
- * on the phone; only how many there are is written down (DEC-719).
+ * on the phone; only how many there are is written down (DEC-719). The key that
+ * checks the QR code of a receipt becomes the key of the whole company: every
+ * device gets it from the server (DEC-734).
  */
 
 export interface BringInOptions {
@@ -164,6 +166,14 @@ async function writeDown(client: PoolClient, backup: OpenedBackup, tables: reado
   }
   for (const { table, id, count } of photos) {
     await client.query('INSERT INTO dromex_photo_note (table_name, record_id, import_id, photo_count) VALUES ($1, $2, $3, $4)', [table, id, importId, count]);
+  }
+  if (backup.receiptKey !== null) {
+    // The server may have made one by itself, but no receipt was printed with it: there were no records.
+    await client.query(
+      `INSERT INTO dromex_app_setting (user_id, name, value) VALUES (NULL, $1, $2)
+       ON CONFLICT ON CONSTRAINT dromex_app_setting_once DO UPDATE SET value = EXCLUDED.value, saved_at = now()`,
+      [RECEIPT_KEY, backup.receiptKey],
+    );
   }
   const series = await seriesOf(backup.phone);
   await naming('dromex_number_series', () => startSeries(client, series));

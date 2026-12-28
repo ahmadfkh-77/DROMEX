@@ -2,7 +2,10 @@
 // repository. Only src/domain, src/data and src/services/backup may be used;
 // tools/build-app-rules.ts refuses anything else.
 export { DATABASE_VERSION, migrateDatabase } from '@app/src/data/database/migrations';
+export { recalculateDieselBatches } from '@app/src/data/repositories/dieselBatches';
+export { issueLoadNumber } from '@app/src/data/repositories/SqliteLoadNumberSeriesRepository';
 export { formatBitumenBatchNumber } from '@app/src/domain/bitumen';
+export { AUTO_PLACED_NOTE } from '@app/src/domain/bitumenUse';
 export { formatDocumentNumber } from '@app/src/domain/businessDocuments';
 export { emptyCompanyTotalsFilters } from '@app/src/domain/companyTotals';
 export { formatBatchNumber } from '@app/src/domain/fuelBatches';

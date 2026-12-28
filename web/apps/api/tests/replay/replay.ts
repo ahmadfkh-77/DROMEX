@@ -154,7 +154,7 @@ async function byHand(db: Watched, raw: DatabaseSync, central: Central, empty: b
   await central.admin.query("BEGIN; SET LOCAL session_replication_role = 'replica'");
   try {
     await addLogos(central, raw);
-    central.series = await saveChanges(central.admin, copyOf(raw, central, empty), touched, PERSON, new Date());
+    ({ series: central.series } = await saveChanges(central.admin, copyOf(raw, central, empty), touched, PERSON, new Date()));
     await central.admin.query('COMMIT');
   } catch (cause) {
     await central.admin.query('ROLLBACK');
@@ -231,7 +231,7 @@ async function save(db: Watched, call: string): Promise<void> {
   await addLogos(central, db.raw);
   await central.server.query('BEGIN');
   try {
-    central.series = await saveChanges(central.server, copyOf(db.raw, central, false), touched, PERSON, new Date());
+    ({ series: central.series } = await saveChanges(central.server, copyOf(db.raw, central, false), touched, PERSON, new Date()));
     await central.server.query('COMMIT');
   } catch (cause) {
     await central.server.query('ROLLBACK');

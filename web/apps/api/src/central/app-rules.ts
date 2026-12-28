@@ -99,12 +99,28 @@ export interface AppRules {
   /** CEM-0007 */
   formatStockBatchNumber(prefix: string, sequence: number): string;
   emptyCompanyTotalsFilters(): CompanyTotalsFilters;
-  readonly SqliteFinancialRepository: OnDatabase<{ getOverview(): Promise<{ targets: MoneyTarget[] }> }>;
+  readonly SqliteFinancialRepository: OnDatabase<{
+    getOverview(): Promise<{ targets: MoneyTarget[] }>;
+    /** Writes down again how much of it is paid. The app calls it after every payment; its own source keeps it private. */
+    updateTargetStatus(type: MoneyTarget['type'], id: string): Promise<void>;
+  }>;
   readonly SqliteFuelRepository: OnDatabase<{ getOverview(): Promise<{ currentBalanceLitres: number; movements: FuelMovement[] }> }>;
   readonly SqliteCompanyTotalsRepository: OnDatabase<{
     getCompanyTotals(filters: CompanyTotalsFilters): Promise<{ deliveries: unknown[]; usage: unknown[] }>;
     getCompanyLoadTotals(filters: CompanyTotalsFilters): Promise<CompanyLoadTotal[]>;
   }>;
+  /** Gives a saved company load its number, and writes down that it was given. */
+  issueLoadNumber(db: AppDatabase, load: { loadId: string; itemId: string; recordDate: string; issuedAt: string }): Promise<{ loadNumber: string }>;
+  /** Works out again which batch every diesel fill took from, and what it cost. */
+  recalculateDieselBatches(db: AppDatabase, causedByMovementId: string | null): Promise<void>;
+  /** The note on bitumen that the app placed in a batch by itself, on the day of the load. */
+  readonly AUTO_PLACED_NOTE: string;
+  /** Both bring what the loads used in line with the loads. */
+  readonly SqliteBitumenRepository: new (db: AppDatabase, preferences: { getItem(name: string): Promise<string | null> }) => {
+    syncUse(): Promise<unknown>;
+    getOverview(): Promise<{ batches: Array<{ id: string; remainingKg: number }> }>;
+  };
+  readonly SqliteStockRepository: OnDatabase<{ syncUse(): Promise<unknown>; getOverview(): Promise<{ items: Array<{ batches: Array<{ id: string; remainingQuantity: number }> }> }> }>;
   readonly SqliteProjectTotalsRepository: OnDatabase<{ getProjectTotals(projectId: string, range: DateRange): Promise<unknown> }>;
 }
 
