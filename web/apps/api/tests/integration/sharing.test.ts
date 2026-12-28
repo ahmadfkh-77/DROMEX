@@ -146,6 +146,10 @@ const ofWebsite = (site: ReturnType<typeof createAppSite>, call: string, ...args
   const [recordClass, method] = call.split('.') as [string, string];
   return site.call({ userId: OWNER }, { id: randomUUID(), recordClass, method, args, timeZone: ZONE });
 };
+/** What the database never allows, done by whoever owns it. */
+async function byForce(master: Pool, sql: string): Promise<void> {
+  for (const each of ['ALTER TABLE dromex_save DISABLE TRIGGER USER', sql, 'ALTER TABLE dromex_save ENABLE TRIGGER USER']) await master.query(each);
+}
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date());
 
 describe('the phone, the laptop and the website', () => {
@@ -256,8 +260,8 @@ describe('joining', () => {
     const own = await MadeUpDevice.empty(rules);
     cleanUp.push(async () => own.phone.close());
     const packet = own.packet({ id: randomUUID(), madeAt: '2026-10-16T09:00:00.000Z', rows: [{ table: 'suppliers', removed: [['quarry']] }], records: [] });
-    for (const asked of [sharing.records(who, null), sharing.changes(who, '1/i1'), sharing.packet(who, packet), sharing.addLogo(who, LOGO), sharing.logo(who, 'ab'.repeat(32))]) {
-      await expect(asked).rejects.toThrow(NotJoined);
+    for (const ask of [() => sharing.records(who, null), () => sharing.changes(who, '1/i1'), () => sharing.packet(who, packet), () => sharing.addLogo(who, LOGO), () => sharing.logo(who, 'ab'.repeat(32))]) {
+      await expect(ask()).rejects.toThrow(NotJoined);
     }
   });
 });
@@ -373,7 +377,7 @@ describe('what happened since', () => {
     expect(await sharing.changes(phone.who, phone.marker)).toEqual({ startAgain: false, changes: [], marker: phone.marker, more: false });
 
     // Somebody took a line out of the list by hand.
-    await master.query(`SET session_replication_role = 'replica'; DELETE FROM dromex_save WHERE revision = 4; SET session_replication_role = 'origin'`);
+    await byForce(master, 'DELETE FROM dromex_save WHERE revision = 4');
     expect(await sharing.changes(phone.who, '3/' + (await master.query(`SELECT 's' || (extract(epoch FROM saved_at) * 1000000)::bigint AS s FROM dromex_save WHERE revision = 3`)).rows[0].s)).toEqual({ startAgain: true });
   });
 
@@ -384,7 +388,7 @@ describe('what happened since', () => {
     await phone.ask();
     expect(await sharing.changes(phone.who, phone.marker)).toMatchObject({ startAgain: false });
     // The same number, but another save: the server was put back, and people went on.
-    await master.query(`SET session_replication_role = 'replica'; UPDATE dromex_save SET saved_at = saved_at + interval '1 second'; SET session_replication_role = 'origin'`);
+    await byForce(master, "UPDATE dromex_save SET saved_at = saved_at + interval '1 second'");
     for (const marker of [phone.marker, '9/s1', '0/i1', 'nonsense', '']) expect(await sharing.changes(phone.who, marker)).toEqual({ startAgain: true });
   });
 });
