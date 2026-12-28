@@ -15,7 +15,7 @@ fi
 cd "$(dirname "$0")/.."
 
 IMAGE=dromex-server:rehearsal
-DATABASE_IMAGE=postgres:18.6-trixie
+DATABASE_IMAGE=postgres:18.7-trixie
 NET=dromex-rehearsal
 FRONT_DOOR=172.30.99.2
 SETTINGS="$RUNNER_TEMP/dromex"

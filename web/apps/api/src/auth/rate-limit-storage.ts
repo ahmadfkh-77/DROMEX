@@ -4,8 +4,8 @@ import type { Pool } from 'pg';
  * DROMEX-owned, PostgreSQL-backed rate-limit storage, plugged into Better
  * Auth through its supported `rateLimit.customStorage` interface.
  *
- * It exists because Better Auth 1.7.4's database storage reads its BIGINT
- * timestamp as the text node-postgres returns and then adds a number to it,
+ * It exists because Better Auth 1.7.4's database storage read its BIGINT
+ * timestamp as the text node-postgres returns and then added a number to it,
  * producing a corrupt retry time. This module reads its own BIGINT column
  * explicitly and never touches the process-wide type parser.
  *

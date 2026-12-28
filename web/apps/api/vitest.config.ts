@@ -9,7 +9,7 @@ export default defineConfig({
     // fast feedback loop, and the /ready no-leak security assertion,
     // available on a machine without a container runtime.
     //
-    // "integration" starts one real postgres:18.6-trixie container for the
+    // "integration" starts one real postgres:18.7-trixie container for the
     // run and therefore requires Docker.
     projects: [
       {

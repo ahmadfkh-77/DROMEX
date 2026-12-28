@@ -5,7 +5,7 @@ import { checkDatabase, createPool } from '../../src/db.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
 
 /**
- * F9 against a real PostgreSQL 18.6: an administrator killing an idle pooled
+ * F9 against a real PostgreSQL 18.7: an administrator killing an idle pooled
  * connection (what a restart or failover does to every idle connection) must
  * not end the process, and the next use of the pool must work.
  */

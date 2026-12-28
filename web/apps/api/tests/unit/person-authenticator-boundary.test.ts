@@ -67,8 +67,10 @@ describe('removing a person’s authenticator', () => {
   });
 
   it('matches the Better Auth version it was written from: read its “disable” again before changing this', async () => {
-    const root = new URL('../../../../node_modules/better-auth/', import.meta.url);
-    expect((JSON.parse(await readFile(new URL('package.json', root), 'utf8')) as { version: string }).version).toBe('1.7.4');
+    // Wherever npm put the one that the server uses.
+    const main = import.meta.resolve('better-auth');
+    const root = main.slice(0, main.lastIndexOf('/better-auth/') + '/better-auth/'.length);
+    expect((JSON.parse(await readFile(new URL('package.json', root), 'utf8')) as { version: string }).version).toBe('1.7.31');
     const source = await readFile(new URL('dist/plugins/two-factor/index.mjs', root), 'utf8');
     const disable = source.slice(source.indexOf('disableTwoFactor: createAuthEndpoint'));
     expect(disable).toMatch(/internalAdapter\.updateUser\(user\.id, \{ twoFactorEnabled: false \}\);\s*await ctx\.context\.adapter\.delete\(\{\s*model: opts\.twoFactorTable,/);

@@ -5,7 +5,7 @@ import { buildServer } from '../../src/server.ts';
 import { settle, syntheticAuthSettings } from '../helpers/auth-settings.ts';
 import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.ts';
 
-// Requires Docker: runs against a real postgres:18.6-trixie container started
+// Requires Docker: runs against a real postgres:18.7-trixie container started
 // by the integration project's globalSetup.
 describe('GET /ready when PostgreSQL is reachable', () => {
   let database: EphemeralDatabase;

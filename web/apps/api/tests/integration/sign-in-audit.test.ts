@@ -83,7 +83,7 @@ async function allAuditText(): Promise<string> {
   return rows.map((row: { t: string }) => row.t).join('\n').toLowerCase();
 }
 
-describe('sign-in logging against PostgreSQL 18.6', () => {
+describe('sign-in logging against PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });

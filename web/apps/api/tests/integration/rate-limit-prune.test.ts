@@ -14,7 +14,7 @@ import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.t
  * SEC-1b (DEC-492): pruning idle rows of
  * `dromex_rate_limit`. A row idle for longer than its rule's window behaves
  * exactly like a missing row, so removing rows idle for far longer than the
- * longest window (900 seconds) changes no decision. Real PostgreSQL 18.6.
+ * longest window (900 seconds) changes no decision. Real PostgreSQL 18.7.
  */
 
 const NOW = 1_800_000_000_000;
@@ -22,7 +22,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const CUTOFF = NOW - DAY;
 const RULE = { window: 60, max: 5 };
 
-describe('pruning idle rate-limit rows on PostgreSQL 18.6 (SEC-1b)', () => {
+describe('pruning idle rate-limit rows on PostgreSQL 18.7 (SEC-1b)', () => {
   let database: EphemeralDatabase;
   /** The master key: prepares records and looks at the result. */
   let pool: Pool;

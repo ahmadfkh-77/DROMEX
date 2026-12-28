@@ -28,7 +28,48 @@ const RESTORE = 'src/setup/after-restore.ts';
 const RESTORED: Pick<Mutant, 'kind' | 'tests'> = { kind: 'db', tests: ['tests/integration/after-restore.test.ts'] };
 const DB: Pick<Mutant, 'kind' | 'tests' | 'only'> = { kind: 'db', tests: ['tests/integration/database-users.test.ts'], only: 'the set-up command' };
 
+const PACKAGE: Pick<Mutant, 'kind' | 'tests'> = { kind: 'unit', tests: ['tests/unit/vps-package.test.ts'] };
+const WEEKLY: Pick<Mutant, 'kind' | 'file' | 'tests'> = { kind: 'unit', file: 'tools/look-for-repairs.ts', tests: ['tests/unit/weekly-check.test.ts'] };
+
 const MUTANTS: Mutant[] = [
+  {
+    name: 'a changed version is installed',
+    file: '../../vps/dromex',
+    find: 'echo "$2  $WORK/$file" | sha256sum --check --status || {',
+    replace: 'true || {',
+    ...PACKAGE,
+  },
+  {
+    name: 'a version is installed without a fingerprint',
+    file: '../../vps/dromex',
+    find: '[[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]] || stop',
+    replace: 'true || stop',
+    ...PACKAGE,
+  },
+  {
+    name: 'a repair of Node is not noticed',
+    find: "each['security'] === true && isLater(",
+    replace: "each['security'] === true && !isLater(",
+    ...WEEKLY,
+  },
+  {
+    name: 'an answer that is no list counts as good news',
+    find: 'if (!Array.isArray(answer) || !answer.every(isObject)) throw',
+    replace: 'if (!Array.isArray(answer) || !answer.every(isObject)) return [];\n  if (false) throw',
+    ...WEEKLY,
+  },
+  {
+    name: 'an audit of nothing counts as good news',
+    find: '!isObject(found) || !(Number(counted) > 0)',
+    replace: '!isObject(found)',
+    ...WEEKLY,
+  },
+  {
+    name: 'a weakness on the server that npm calls small is not told',
+    find: '...onServer.map(',
+    replace: "...onServer.filter(({ severity }) => severity !== 'low').map(",
+    ...WEEKLY,
+  },
   {
     name: 'everybody may say who they speak for',
     kind: 'unit',

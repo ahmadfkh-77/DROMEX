@@ -22,6 +22,7 @@ interface Job {
   if?: string;
   needs?: string | string[];
   permissions?: Record<string, string>;
+  outputs?: Record<string, string>;
   steps: Step[];
 }
 interface Workflow {
@@ -73,12 +74,13 @@ describe('how a version for the server is made', () => {
     expect(text).not.toMatch(/cache:/);
   });
 
-  it('goes one step after the other: look, build, try, publish, fetch', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['look', 'build', 'try', 'publish', 'fetch']);
+  it('goes one step after the other: look, build, try and update, publish, fetch', () => {
+    expect(Object.keys(workflow.jobs)).toEqual(['look', 'build', 'try', 'update', 'publish', 'fetch']);
     expect(job('look').needs).toBeUndefined();
     expect(job('build').needs).toBe('look');
     expect(job('try').needs).toBe('build');
-    expect(job('publish').needs).toEqual(['build', 'try']);
+    expect(job('update').needs).toEqual(['look', 'build']);
+    expect(job('publish').needs).toEqual(['build', 'try', 'update']);
     expect(job('fetch').needs).toEqual(['build', 'publish']);
     // A step that may fail, or runs in spite of a failure, would let a bad version through.
     expect(text).not.toMatch(/continue-on-error|always\(\)|failure\(\)|\|\| true/);
@@ -97,12 +99,13 @@ describe('how a version for the server is made', () => {
       look: { actions: 'read', contents: 'read' },
       build: { contents: 'read', packages: 'write' },
       try: { contents: 'read' },
+      update: { contents: 'read' },
       publish: { contents: 'write' },
       fetch: { contents: 'read' },
     });
     expect(text).not.toMatch(/secrets\./);
     // The key of the run is only where it is used, and never on the machine that tries the version.
-    for (const name of ['try', 'fetch']) expect(JSON.stringify(job(name))).not.toMatch(/github\.token|docker login/);
+    for (const name of ['try', 'update', 'fetch']) expect(JSON.stringify(job(name))).not.toMatch(/github\.token|docker login/);
   });
 
   it('names every part with its fingerprint, and uses only exact versions of foreign steps', () => {
@@ -123,6 +126,19 @@ describe('how a version for the server is made', () => {
     expect(words('fetch')).toContain(`vps/try-release.sh "$VERSION" "$FINGERPRINT" ${source}`);
     expect(words('try')).toContain('vps/try-release.sh "$VERSION" "$FINGERPRINT" "file://');
     expect(words('publish')).toContain('sha256sum --check');
+  });
+
+  it('is first tried as the next step after the version that runs on the real server', () => {
+    // The newest version that is published is the one the Owner has.
+    expect(words('look')).toContain('gh release view --json tagName --jq .tagName');
+    expect(job('look').outputs).toEqual({ before: '${{ steps.before.outputs.version }}' });
+    const step = job('update').steps.find(({ run }) => run?.includes('try-release.sh'))!;
+    expect(step.env?.['BEFORE']).toBe('${{ needs.look.outputs.before }}');
+    expect(step.run).toContain('vps/try-release.sh "$VERSION" "$FINGERPRINT" "file://$RUNNER_TEMP/versions" "$BEFORE"');
+    const script = read('web/vps/try-release.sh');
+    expect(script).toContain('sudo dromex update "$version" "$fingerprint"');
+    // The real one is fetched from where the server got it, and not built again.
+    expect(script).toContain('from=https://github.com/ahmadfkh-77/DROMEX/releases/download');
   });
 
   it('is itself tested when it changes', () => {

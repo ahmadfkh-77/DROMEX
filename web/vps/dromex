@@ -32,7 +32,8 @@ DROMEX on this server. Every command begins with: sudo dromex
   status                    Shows whether everything is well.
   backup                    Makes a backup now. By itself: every 30 minutes.
   test-backup               Opens the newest backup in an empty database. By itself: every night.
-  update <version>          Goes to another version. Puts the old one back if it does not work.
+  update <version> <fingerprint>
+                            Goes to another version. Puts the old one back if it does not work.
   go-back                   Goes back to the version before the last update.
   restore <file>            Puts a backup of the server back.
   records check <file>      Tries a backup of the phone, and saves nothing.
@@ -233,12 +234,13 @@ Everything that was entered or changed after that is taken away. A backup of now
 # ------------------------------------------------------- versions and starting
 
 owner_address() { setting DROMEX_OWNER_ADDRESS "$SETTINGS"; }
+app_address() { setting DROMEX_APP_ADDRESS "$SETTINGS"; }
 
-# Asked from here, but with the real name and the real certificate.
+# Asked from here, but with the real name and the real certificate: answers [<address> <page>]
 answers() {
-  local own=()
+  local address="${1:-$(owner_address)}" page="${2:-/ready}" own=()
   if [ -n "$(setting DROMEX_CERTIFICATES "$SETTINGS")" ]; then own=(--insecure); fi
-  quietly curl --silent --show-error --fail --max-time 15 --noproxy '*' --output /dev/null "${own[@]}" --resolve "$(owner_address):443:127.0.0.1" "https://$(owner_address)/ready"
+  quietly curl --silent --show-error --fail --max-time 15 --noproxy '*' --output /dev/null "${own[@]}" --resolve "$address:443:127.0.0.1" "https://$address$page"
 }
 close_doors() { quietly compose stop front-door server || true; }
 open_doors() {
@@ -284,12 +286,13 @@ place_release() {
   chmod 755 "$RELEASES/new/dromex" && mv -T "$RELEASES/new" "$RELEASES/$version"
 }
 
+# fetch_release <version> <fingerprint of its file>
 fetch_release() {
   local version="$1" source file="dromex-$1.tar.gz"
   source="$(setting DROMEX_RELEASE_SOURCE "$SETTINGS")"
   quietly curl --silent --show-error --fail --location --max-time 300 --remote-name-all --output-dir "$WORK" \
-    "${source:-$RELEASE_SOURCE}/v$version/$file" "${source:-$RELEASE_SOURCE}/v$version/$file.sha256" || { say "Version $version could not be fetched. Does it exist?" >&2; return 1; }
-  (cd "$WORK" && sha256sum --check --status "$file.sha256") || { say "The file of version $version arrived damaged." >&2; return 1; }
+    "${source:-$RELEASE_SOURCE}/v$version/$file" || { say "Version $version could not be fetched. Does it exist?" >&2; return 1; }
+  echo "$2  $WORK/$file" | sha256sum --check --status || { say "The file of version $version does not have this fingerprint. Try once more. If it says the same again, do not install this version, and ask." >&2; return 1; }
   # Exactly these files, and none that would land somewhere else.
   [ "$(tar -tzf "$WORK/$file" | sort)" = "$(for name in $RELEASE_FILES; do say "dromex-$version/$name"; done | sort)" ] || { say "The file of version $version is not a DROMEX version." >&2; return 1; }
   tar -xzf "$WORK/$file" -C "$WORK" --no-same-owner || return 1
@@ -318,14 +321,18 @@ tidy_releases() {
 }
 
 update() {
-  local version="${1:-}" before
+  local version="${1:-}" fingerprint="${2:-}" before
   installed
-  [[ "$version" =~ $VERSION ]] || stop "Which version? For example: sudo dromex update 1.0.1"
+  [[ "$version" =~ $VERSION ]] || stop "Which version? For example: sudo dromex update 1.0.1 <fingerprint>"
   before="$(version_now)"
   if [ "$version" = "$before" ]; then say "Version $version is already here."; return 0; fi
+  # Whoever got into our place at GitHub could change a version there, but not what the Owner was told.
+  if [ ! -d "$RELEASES/$version" ]; then
+    [[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]] || stop "The fingerprint of version $version is missing or not complete. It has 64 letters and numbers, and is in the message about the new version. Nothing was changed."
+  fi
   begin
   say "1. Fetching version $version. DROMEX goes on working meanwhile."
-  if [ ! -d "$RELEASES/$version" ]; then fetch_release "$version" || stop "Nothing was changed."; fi
+  if [ ! -d "$RELEASES/$version" ]; then fetch_release "$version" "$fingerprint" || stop "Nothing was changed."; fi
   fetch_images "$RELEASES/$version" || { details; stop "Its parts could not be fetched. Nothing was changed."; }
   say "2. Closing DROMEX for a moment, and making a backup."
   close_doors
@@ -527,6 +534,7 @@ status() {
 
   line "Version" "$(version_now)"
   if answers; then line "Address" "https://$(owner_address) answers"; else wrong "Address" "https://$(owner_address) does not answer"; fi
+  if answers "$(app_address)" /; then line "Daily work" "https://$(app_address) answers"; else wrong "Daily work" "https://$(app_address) does not answer"; fi
   for part in front-door server database; do
     state="$(docker inspect --format '{{.State.Health.Status}}' "$(compose ps --quiet --all "$part" 2> /dev/null)" 2> /dev/null || echo missing)"
     if [ "$state" = healthy ]; then line "$part" "good"; else wrong "$part" "$state"; fi
@@ -561,7 +569,7 @@ status() {
   if apt list --upgradable 2> /dev/null | grep -E '^(docker|containerd|runc)' > /dev/null; then line "Docker" "an update is waiting"; fi
   if [ -e /var/run/reboot-required ]; then line "Ubuntu" "wants a restart when it suits you: sudo reboot"; fi
 
-  if [ "$bad" = 0 ]; then say "Everything is well."; else say "Something needs attention."; return 1; fi
+  if [ "$bad" = 0 ]; then say "Everything is well."; else say "Something needs attention."; exit 1; fi
 }
 
 COMMAND="${1:-help}"

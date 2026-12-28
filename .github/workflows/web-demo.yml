@@ -60,7 +60,7 @@ jobs:
       - name: Clock-stability gate (150 s, 500 ms samples, 5 ms limits, pattern check)
         working-directory: ${{ github.workspace }}
         run: |
-          docker run --rm -i --network none node:24.20.0-trixie-slim node - <<'EOF'
+          docker run --rm -i --network none node:24.24.0-trixie-slim node - <<'EOF'
           const INTERVAL_MS = 500;
           const DURATION_MS = 150_000;
           const CORRECTION_LIMIT_MS = 5;
@@ -109,10 +109,10 @@ jobs:
           }, INTERVAL_MS);
           EOF
 
-      - name: Set up Node.js 24.20.0
+      - name: Set up Node.js 24.24.0
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -122,10 +122,10 @@ jobs:
           npm -v
           docker version --format 'Docker client {{.Client.Version}}, server {{.Server.Version}}'
 
-      - name: Pre-pull postgres:18.6-trixie (3 attempts)
+      - name: Pre-pull postgres:18.7-trixie (3 attempts)
         run: |
           for attempt in 1 2 3; do
-            if docker pull postgres:18.6-trixie; then
+            if docker pull postgres:18.7-trixie; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -134,7 +134,7 @@ jobs:
               sleep "$delay"
             fi
           done
-          echo "Could not pull postgres:18.6-trixie after 3 attempts."
+          echo "Could not pull postgres:18.7-trixie after 3 attempts."
           exit 1
 
       - name: Install dependencies (npm ci)
@@ -164,7 +164,7 @@ jobs:
           echo "::add-mask::$database_url"
           # Port 25432 is below the range Linux hands out by itself (32768 and up),
           # so a leftover connection of the browser tests cannot hold it.
-          if ! docker run -d --name dromex-e2e-db -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB="$db_name" -p 127.0.0.1:25432:5432 postgres:18.6-trixie > /dev/null 2> "$RUNNER_TEMP/e2e-db-error.txt"; then
+          if ! docker run -d --name dromex-e2e-db -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB="$db_name" -p 127.0.0.1:25432:5432 postgres:18.7-trixie > /dev/null 2> "$RUNNER_TEMP/e2e-db-error.txt"; then
             echo "::error title=The disposable database did not start::$(tr '\n' ' ' < "$RUNNER_TEMP/e2e-db-error.txt" | head -c 400)"
             exit 1
           fi

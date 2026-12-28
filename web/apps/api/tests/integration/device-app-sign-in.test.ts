@@ -21,7 +21,7 @@ import { totpCode, wrongCode } from '../helpers/totp.ts';
 
 /**
  * Signing in on the phone and Windows apps (DEC-717, section 28.4), against
- * disposable PostgreSQL 18.6 and real Better Auth. Every account is synthetic.
+ * disposable PostgreSQL 18.7 and real Better Auth. Every account is synthetic.
  * Each test makes its own people, so none has to wait for a new code.
  *
  * `app` runs as the server will at first: staff sign-in off. `staffApp` is the
@@ -157,7 +157,7 @@ afterAll(async () => {
   await database?.drop().catch(() => undefined);
 });
 
-describe('signing in on a device, against PostgreSQL 18.6', () => {
+describe('signing in on a device, against PostgreSQL 18.7', () => {
   it('signs the Owner in with one code, leaves no website session, and stores no secret', async () => {
     const owner = await newOwner();
     const started = await start(app, `  ${owner.email.toUpperCase()} `, owner.password);

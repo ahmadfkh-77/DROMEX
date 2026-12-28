@@ -50,7 +50,7 @@ import { TotpSequence, wrongCode } from '../helpers/totp.ts';
 
 /**
  * Checkpoint 3F-D (DEC-437): terminal emergency Owner recovery against
- * disposable PostgreSQL 18.6. Three paths — supported retrieval of one code,
+ * disposable PostgreSQL 18.7. Three paths — supported retrieval of one code,
  * supported authenticator replacement, and the narrowly scoped DEC-437 reset —
  * plus concurrency, interruption, reruns, session revocation, the audit trail,
  * secret redaction, and the web recovery protections of checkpoint 3F-C.
@@ -493,7 +493,7 @@ async function businessStatus(app: FastifyInstance, cookie: string): Promise<num
 
 // ---------------------------------------------------------------------------
 
-describe('Terminal Owner recovery against PostgreSQL 18.6', () => {
+describe('Terminal Owner recovery against PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     authPool = new Pool({ connectionString: database.uri, max: 10 });
@@ -678,10 +678,10 @@ describe('Terminal Owner recovery against PostgreSQL 18.6', () => {
   });
 
   describe('version and schema pinning', () => {
-    it('refuses a Better Auth version other than 1.7.4 before touching the Owner', async () => {
+    it('refuses a Better Auth version other than the one that was looked at before touching the Owner', async () => {
       const owner = await ownerWithFactor();
 
-      const run = await recover(owner, {}, { betterAuthVersion: '1.7.5' });
+      const run = await recover(owner, {}, { betterAuthVersion: '1.7.4' });
 
       expect(codeOf(run.error)).toBe('version_mismatch');
       expect(run.record.steps).toEqual([]);

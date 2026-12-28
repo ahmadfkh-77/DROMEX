@@ -2,7 +2,8 @@
 #
 # It starts when a version number like v1.0.0 is set on a commit, and goes on only
 # when that commit is in the main version and its tests are green. The version is
-# tried on a fresh machine before it is published, and fetched once more after.
+# tried on a fresh machine, and as the next step after the version before, before
+# it is published, and fetched once more after.
 #
 # A trial: the same, for a commit that is pushed to the branch release-trial, with
 # the number 0.0.<run>. Nothing is published then, so the fetching is left out too.
@@ -38,6 +39,8 @@ jobs:
     permissions:
       actions: read
       contents: read
+    outputs:
+      before: ${{ steps.before.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,6 +69,16 @@ jobs:
         run: |
           if gh release view "$GITHUB_REF_NAME" --json tagName > /dev/null 2>&1; then echo "::error::This version is already published. Take the next number."; exit 1; fi
 
+      # The newest one that is published. The Owner has it on the real server.
+      - name: Which version is before it
+        id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before="$(gh release view --json tagName --jq .tagName)"
+          [[ "$before" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::There is no version before this one: $before"; exit 1; }
+          echo "version=${before#v}" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build the parts
     needs: look
@@ -86,10 +99,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js 24.20.0
+      - name: Set up Node.js 24.24.0
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
 
       # The server calculates with the app's own rules. They are built from the
       # source of the app, which is not inside the parts.
@@ -125,7 +138,7 @@ jobs:
           label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           server="$place/dromex-server:$version"
           door="$place/dromex-front-door:$version"
-          database=postgres:18.6-trixie
+          database=postgres:18.7-trixie
           docker build --quiet --label "$label" --file apps/api/Dockerfile --tag "$server" .
           docker build --quiet --label "$label" --file apps/web/Dockerfile --target front-door --tag "$door" .
           docker push --quiet "$server"
@@ -172,9 +185,37 @@ jobs:
           bash vps/make-release.sh "$VERSION" "$SERVER" "$DOOR" "$DATABASE" "$RUNNER_TEMP/versions/v$VERSION"
           bash vps/try-release.sh "$VERSION" "$FINGERPRINT" "file://$RUNNER_TEMP/versions"
 
+  # The real server does not begin anew: it goes on from the version before.
+  update:
+    name: Go on to it from the version before, before it is published
+    needs: [look, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pack the same file again, install the version before, and update
+        working-directory: web
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SERVER: ${{ needs.build.outputs.server }}
+          DOOR: ${{ needs.build.outputs.front-door }}
+          DATABASE: ${{ needs.build.outputs.database }}
+          FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
+          BEFORE: ${{ needs.look.outputs.before }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/versions/v$VERSION"
+          bash vps/make-release.sh "$VERSION" "$SERVER" "$DOOR" "$DATABASE" "$RUNNER_TEMP/versions/v$VERSION"
+          bash vps/try-release.sh "$VERSION" "$FINGERPRINT" "file://$RUNNER_TEMP/versions" "$BEFORE"
+
   publish:
     name: Publish it
-    needs: [build, try]
+    needs: [build, try, update]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

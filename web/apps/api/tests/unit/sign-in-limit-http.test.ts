@@ -19,7 +19,7 @@ import { TEST_BASE_URL, TEST_COOKIE_NAMES, TEST_TRUSTED_ORIGIN } from '../helper
 // request. A refused reservation is never checked, a request the per-address
 // limit refuses is never counted, and only a verified password clears the
 // count. The fake backend below calls the gate exactly where Better Auth
-// 1.7.4 calls its before hooks.
+// 1.7.31 calls its before hooks.
 
 const COOKIES = TEST_COOKIE_NAMES;
 const CHALLENGE = `${COOKIES.twoFactor}=signed-challenge-value; Max-Age=300; Path=/; HttpOnly; Secure; SameSite=Lax`;

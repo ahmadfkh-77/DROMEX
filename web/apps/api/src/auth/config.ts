@@ -278,7 +278,7 @@ function resolveUseSecureCookies(environment: AuthEnvironment, allowInsecureCook
  *   device allows ten (DEC-717), because the person may have to find the phone
  *   with the authenticator; the website keeps five.
  * - Account lockout after 10 consecutive failed verifications, for 900 s.
- * - `trustDeviceMaxAge: 1`: Better Auth 1.7.4 has no option that disables
+ * - `trustDeviceMaxAge: 1`: Better Auth 1.7.31 has no option that disables
  *   trusted devices. DROMEX never lets `trustDevice` reach it and never
  *   forwards the cookie; the one-second lifetime is defence in depth only.
  * - Ten 120-bit Crockford recovery codes, stored through Better Auth's

@@ -46,7 +46,7 @@ export function assertNotDevelopmentDatabase(uri: string): void {
 let container: StartedPostgreSqlContainer | undefined;
 
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  container = await new PostgreSqlContainer('postgres:18.6-trixie')
+  container = await new PostgreSqlContainer('postgres:18.7-trixie')
     .withDatabase('dromex_test')
     .withUsername('dromex_test')
     .withPassword('dromex_test_local_only')

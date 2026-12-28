@@ -141,7 +141,7 @@ async function activeUser(label: string, auth = settings): Promise<EnrolledUser>
   return enrollSyntheticMfa(pool, auth, user);
 }
 
-describe('authentication flow against PostgreSQL 18.6', () => {
+describe('authentication flow against PostgreSQL 18.7', () => {
   let migrated = false;
 
   beforeEach(async () => {

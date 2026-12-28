@@ -4,16 +4,21 @@
 # in it works is shown by rehearse.sh; this shows that the version can be fetched
 # without signing in anywhere, is the one that was built, and starts.
 #
-#   try-release.sh <version> <fingerprint of its file> <address of the versions>
+#   try-release.sh <version> <fingerprint of its file> <address of the versions> [<version before>]
+#
+# With a version before, that one is fetched from the public address and installed
+# first, and then "dromex update" goes on to the new one, like on the real server.
 #
 # GitHub only. Everything is made up and thrown away with the machine.
 set -Eeuo pipefail
 
 [ "${GITHUB_ACTIONS:-}" = "true" ] || { echo "This runs only at GitHub." >&2; exit 2; }
-[ $# = 3 ] || { echo "Usage: try-release.sh <version> <fingerprint> <address of the versions>" >&2; exit 2; }
+[ $# = 3 ] || [ $# = 4 ] || { echo "Usage: try-release.sh <version> <fingerprint> <address of the versions> [<version before>]" >&2; exit 2; }
 version="$1"
 fingerprint="$2"
 source="$3"
+before="${4:-}"
+from=https://github.com/ahmadfkh-77/DROMEX/releases/download
 SITE=dromex.example.test
 OWNER=owner.$SITE
 APP=app.$SITE
@@ -29,8 +34,16 @@ echo "$fingerprint  $file" | sha256sum --check --status || fail "it is not the f
 tar -xzf "$file"
 names="$(cut -d = -f 2 "dromex-$version/release.env" | tail -n 3 | sort)"
 [ "$(grep -cE '^[a-z0-9./-]+@sha256:[0-9a-f]{64}$' <<< "$names")" = 3 ] || fail "a part has no fingerprint"
+first="$version"
+if [ -n "$before" ]; then
+  echo "== Fetch version $before, which runs on the real server"
+  first="$before"
+  curl --silent --show-error --fail --location --max-time 300 --remote-name-all "$from/v$first/dromex-$first.tar.gz" "$from/v$first/dromex-$first.tar.gz.sha256" || fail "version $first could not be fetched"
+  sha256sum --check --status "dromex-$first.tar.gz.sha256" || fail "version $first arrived damaged"
+  tar -xzf "dromex-$first.tar.gz"
+fi
 
-echo "== Install it"
+echo "== Install version $first"
 if sudo test -e /root/.docker/config.json; then sudo rm /root/.docker/config.json; fi
 # A program of GitHub's machine may already use the two ports. The real server is empty.
 on_ports() { sudo ss -Hltnp '( sport = :80 or sport = :443 )'; }
@@ -43,8 +56,23 @@ fi
 # Only here: certificates made by Caddy itself, because the address is made up.
 sudo install -d /etc/dromex
 printf 'DROMEX_OWNER_ADDRESS=%s\nDROMEX_APP_ADDRESS=%s\nDROMEX_CERTIFICATES=local_certs\n' "$OWNER" "$APP" | sudo tee /etc/dromex/settings > /dev/null
-said="$(sudo "./dromex-$version/dromex" setup "$SITE" 2>&1)" || fail "it could not be installed: $(tail -n 5 <<< "$said" | tr '\n' ' ')"
+said="$(sudo "./dromex-$first/dromex" setup "$SITE" 2>&1)" || fail "it could not be installed: $(tail -n 5 <<< "$said" | tr '\n' ' ')"
 grep -q "DROMEX runs: https://$OWNER" <<< "$said" || fail "it did not say that it runs"
+
+if [ -n "$before" ]; then
+  # Exactly the commands of the Owner. Only the place of the new version is another one.
+  printf 'DROMEX_RELEASE_SOURCE=%s\n' "$source" | sudo tee -a /etc/dromex/settings > /dev/null
+  not() { fail "it did not work: $(tail -n 5 <<< "$said" | tr '\n' ' ')"; }
+  echo "== Go on to version $version"
+  said="$(sudo dromex update "$version" "$fingerprint" 2>&1)" || not
+  grep -q "DROMEX runs with version $version" <<< "$said" || fail "it did not say that version $version runs"
+  echo "== Back to version $before, and on again"
+  said="$(echo yes | sudo dromex go-back 2>&1)" || not
+  grep -q "DROMEX runs with version $before" <<< "$said" || fail "it did not say that version $before runs again"
+  said="$(sudo dromex update "$version" "$fingerprint" 2>&1)" || not
+  echo "== The new version opens a backup that was made by itself"
+  said="$(sudo dromex backup 2>&1 && sudo dromex test-backup 2>&1)" || not
+fi
 
 echo "== Look whether it works"
 running="$(sudo docker ps --format '{{.Names}}' | grep '^dromex-' | xargs sudo docker inspect --format '{{.Config.Image}}' | sort)"
@@ -62,4 +90,4 @@ grep -qE '^Backup test +good' <<< "$status" || fail "the first backup is not goo
 # Without a screen it stops at once. What it says shows that the commands of the Owner are open in this version.
 if said="$(sudo dromex owner create < /dev/null 2>&1)"; then fail "an account was made without a person at the screen"; fi
 grep -q 'This works only at a screen' <<< "$said" || fail "the Owner cannot make the account with this version"
-echo "::notice title=Version $version::Fetched from ${source%%:*} without signing in, installed, and it works"
+echo "::notice title=Version $version::Fetched from ${source%%:*} without signing in, installed${before:+ after version $before}, and it works"

@@ -12,7 +12,7 @@ const RULE = { window: 60, max: 5 };
 const KEY = '192.0.2.1|/sign-in/email';
 const T0 = 1_789_289_796_705;
 
-describe('DROMEX rate-limit storage on PostgreSQL 18.6', () => {
+describe('DROMEX rate-limit storage on PostgreSQL 18.7', () => {
   let database: EphemeralDatabase;
   /** The master key: prepares records and looks at the result. */
   let pool: Pool;

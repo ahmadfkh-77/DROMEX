@@ -7,7 +7,7 @@ import type { PasswordAttemptLimiter } from './password-attempts.ts';
  *
  * The reservation must happen after Better Auth's per-address limit, or one
  * address could add counts to an account with requests that limit refuses and
- * that never reach a password check. Better Auth 1.7.4 orders a request like
+ * that never reach a password check. Better Auth 1.7.31 orders a request like
  * this (verified in node_modules):
  *
  *   better-call router `handler`  -> `config.onRequest`, which is

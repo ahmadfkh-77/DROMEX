@@ -2,7 +2,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 import type { AppDatabase } from './app-rules.ts';
 
-// In Node since 24.16 (the server runs 24.20); the installed type list is older.
+// In Node since 24.16 (the server runs 24.24); the installed type list is older.
 declare module 'node:sqlite' {
   interface DatabaseSync {
     deserialize(bytes: Uint8Array): void;

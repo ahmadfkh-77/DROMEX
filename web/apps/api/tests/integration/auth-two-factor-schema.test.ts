@@ -34,7 +34,7 @@ interface Column {
   column_default: string | null;
 }
 
-describe('Better Auth two-factor schema on PostgreSQL 18.6', () => {
+describe('Better Auth two-factor schema on PostgreSQL 18.7', () => {
   let database: EphemeralDatabase;
   let client: Client;
   let twoFactorSql: string;

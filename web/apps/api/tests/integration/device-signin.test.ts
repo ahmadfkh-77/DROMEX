@@ -131,7 +131,7 @@ async function deviceEvents() {
   ).rows;
 }
 
-describe('device sign-in against PostgreSQL 18.6', () => {
+describe('device sign-in against PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });

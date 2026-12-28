@@ -26,7 +26,7 @@ import { TotpSequence, waitForFreshStep, wrongCode } from '../helpers/totp.ts';
 /**
  * Checkpoint 3F-C (DEC-435 precision correction, DEC-436): Owner recovery-code
  * sign-in, the restricted recovery state, supported authenticator
- * replacement, and the security audit, against disposable PostgreSQL 18.6.
+ * replacement, and the security audit, against disposable PostgreSQL 18.7.
  *
  * Every identity is synthetic and vanishes with its disposable database.
  * Every password step and every TOTP or recovery-code step uses its own
@@ -265,7 +265,7 @@ async function expectNoBusinessAccess(cookie: string): Promise<void> {
   }
 }
 
-describe('Owner recovery against PostgreSQL 18.6', () => {
+describe('Owner recovery against PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });

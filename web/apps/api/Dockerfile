@@ -8,7 +8,7 @@
 # server reads them from files when it starts.
 
 # The packages, exactly as in package-lock.json.
-FROM node:24.20.0-trixie-slim AS packages
+FROM node:24.24.0-trixie-slim AS packages
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY apps/api/package.json ./apps/api/
@@ -20,9 +20,10 @@ RUN npm ci --omit=dev --workspace apps/api --no-audit --no-fund \
  && mv node_modules/@node-rs /tmp/node-rs \
  && npm ci --omit=dev --omit=optional --workspace apps/api --no-audit --no-fund \
  && mv /tmp/node-rs/argon2-linux-* node_modules/@node-rs/ \
+ && mkdir -p apps/api/node_modules \
  && node -e "const a = require('@node-rs/argon2'); a.verify(a.hashSync('made-up'), 'made-up').then((same) => process.exit(same ? 0 : 1))"
 
-FROM node:24.20.0-trixie-slim
+FROM node:24.24.0-trixie-slim
 ENV NODE_ENV=production
 WORKDIR /app
 
@@ -30,7 +31,9 @@ WORKDIR /app
 # the server may read its own two secrets, and nothing on the computer has this number.
 RUN groupadd --gid 10001 dromex && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin dromex
 
+# npm puts a package into the common folder or into the one of the server.
 COPY --from=packages /app/node_modules ./node_modules
+COPY --from=packages /app/apps/api/node_modules ./apps/api/node_modules
 COPY package.json tsconfig.base.json ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/api/migrations ./apps/api/migrations

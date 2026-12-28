@@ -25,7 +25,7 @@ import { createEphemeralDatabase, type EphemeralDatabase } from '../helpers/db.t
 
 /**
  * People whose accounts the Owner creates (DEC-716, section 27.7), against
- * disposable PostgreSQL 18.6 and real Better Auth. Every person is synthetic.
+ * disposable PostgreSQL 18.7 and real Better Auth. Every person is synthetic.
  */
 
 const TYPED = 'a synthetic typed passphrase';

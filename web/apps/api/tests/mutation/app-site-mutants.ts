@@ -17,6 +17,14 @@ const SAVING = 'src/app-site/saving.ts';
 
 runMutants('website for the daily work', [
   {
+    name: 'the words of the small database reach the person',
+    file: MAIN,
+    find: "if ('errcode' in cause) return",
+    replace: "if (cause.name === 'never' && 'errcode' in cause) return",
+    kind: 'unit',
+    tests: ['tests/unit/app-site-answer.test.ts'],
+  },
+  {
     name: 'a browser may keep records on its disk',
     file: 'src/app-site/app-site-http.ts',
     find: "    reply.header('cache-control', 'no-store');\n",

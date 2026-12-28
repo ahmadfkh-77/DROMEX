@@ -275,9 +275,14 @@ function setTimeZone(zone: string | undefined): void {
   else process.env['TZ'] = zone;
 }
 
+/** SQLite's numbers for a name or a record that is there already: a UNIQUE rule and a primary key. */
+const TWICE: ReadonlySet<unknown> = new Set([2067, 1555]);
+
 /** What the app says when something is not allowed is meant for the person. A fault in a program is not. */
-function answerOf(cause: unknown): unknown {
+export function answerOf(cause: unknown): unknown {
   if (!(cause instanceof Error)) return cause;
+  // The small database makes its errors in the same way as the app, but with a code. Its words are not for people.
+  if ('errcode' in cause) return TWICE.has(cause.errcode) ? new AppAnswer('This is already there. Look for one with the same name, number or plate.') : cause;
   const fromRules = Object.getPrototypeOf(cause) === Error.prototype;
   return fromRules && cause.message !== '' ? new AppAnswer(cause.message) : cause;
 }

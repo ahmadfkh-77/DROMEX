@@ -263,7 +263,7 @@ async function webPasswordStep(email = OWNER_EMAIL, password = PASSPHRASE) {
   });
 }
 
-describe('Owner activation against PostgreSQL 18.6', () => {
+describe('Owner activation against PostgreSQL 18.7', () => {
   let migrated = false;
 
   beforeEach(async () => {

@@ -10,7 +10,7 @@ import { checkNewPassword } from '../auth/password-policy.ts';
  * person by the Owner and by the person themselves (DEC-487 (2), DEC-716,
  * DEC-717). DROMEX itself sends no email (DEC-573, DEC-722).
  *
- * Better Auth 1.7.4 offers exactly one supported way to set a password
+ * Better Auth 1.7.31 offers exactly one supported way to set a password
  * without a session or the current password: its reset endpoints. This module
  * uses them only as a write primitive. The caller has already checked who is
  * asking, and ended the person's access, before

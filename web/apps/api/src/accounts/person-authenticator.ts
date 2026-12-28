@@ -4,7 +4,7 @@
  *
  * Better Auth lets a person disable only their own, from a signed-in session
  * with their password; the Owner has neither. DEC-431 forbids DROMEX SQL on
- * Better Auth's rows. So this does exactly what Better Auth 1.7.4's own
+ * Better Auth's rows. So this does exactly what Better Auth 1.7.31's own
  * "disable" does, through the same internal adapter, and then confirms it. A
  * test pins the version and reads that code: an upgrade must look again.
  *

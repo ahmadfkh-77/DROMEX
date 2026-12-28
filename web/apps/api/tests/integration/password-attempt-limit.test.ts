@@ -56,7 +56,7 @@ async function attemptRows(): Promise<Array<{ account_key: Buffer; failed_count:
   return (await pool.query(`SELECT account_key, failed_count, window_started_ms FROM dromex_password_attempt`)).rows;
 }
 
-describe('per-account password attempt limit against PostgreSQL 18.6', () => {
+describe('per-account password attempt limit against PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 30 });

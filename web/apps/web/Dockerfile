@@ -8,7 +8,7 @@
 # That one is made from the source of the app, which is outside of "web", so it
 # has to be there already: node app-site/build.mjs.
 # Without a target it is the development preview for docker-compose.dev.yml.
-FROM node:24.20.0-trixie-slim AS packages
+FROM node:24.24.0-trixie-slim AS packages
 WORKDIR /app
 
 COPY package.json package-lock.json .npmrc ./

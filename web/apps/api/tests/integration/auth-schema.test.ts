@@ -39,7 +39,7 @@ const FORBIDDEN_TABLE_FRAGMENTS = [
   'consulting',
 ];
 
-describe('Better Auth schema on PostgreSQL 18.6', () => {
+describe('Better Auth schema on PostgreSQL 18.7', () => {
   let database: EphemeralDatabase;
   let client: Client;
   let migrationSql: string;
@@ -61,13 +61,13 @@ describe('Better Auth schema on PostgreSQL 18.6', () => {
     await database?.drop().catch(() => undefined);
   });
 
-  it('confirms the server really is PostgreSQL 18.6', async () => {
+  it('confirms the server really is PostgreSQL 18.7', async () => {
     // `SHOW server_version` returns a column named after the setting itself.
     const { rows } = await client.query<{ server_version: string }>(
       'SHOW server_version',
     );
 
-    expect(rows[0]?.server_version).toMatch(/^18\.6\b/);
+    expect(rows[0]?.server_version).toMatch(/^18\.7\b/);
   });
 
   it('creates every expected Better Auth table', async () => {

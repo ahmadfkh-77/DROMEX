@@ -8,7 +8,7 @@ import { createTwoFactorPlugin } from '../auth/config.ts';
  * DEC-437: the one DROMEX module permitted to change a Better Auth-owned row,
  * and the checks that pin that permission to what was verified.
  *
- * Better Auth 1.7.4 offers no supported way to recover an Owner whose factor
+ * Better Auth 1.7.31 offers no supported way to recover an Owner whose factor
  * is enabled, whose authenticator is lost, and who has no usable stored
  * recovery code. DEC-437 permits exactly two statements, for that case only,
  * and this module is the only place either may appear (a static allowlist
@@ -28,11 +28,12 @@ import { createTwoFactorPlugin } from '../auth/config.ts';
  * whole transaction rolls back.
  *
  * The pinned version and schema below were verified against Better Auth
- * 1.7.4. Any Better Auth upgrade must re-review this module before either pin
+ * 1.7.4, and again against 1.7.31 on 2026-12-28 (its tables, its own disable
+ * and its enrolment are the same). Any Better Auth upgrade must re-review this module before either pin
  * changes (DEC-437, DEC-431).
  */
 
-export const BETTER_AUTH_VERIFIED_VERSION = '1.7.4';
+export const BETTER_AUTH_VERIFIED_VERSION = '1.7.31';
 
 const TIMESTAMPTZ = 'timestamp with time zone';
 

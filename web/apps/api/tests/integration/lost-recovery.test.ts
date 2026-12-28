@@ -202,7 +202,7 @@ async function ageRecovery(userId: string): Promise<void> {
   );
 }
 
-describe('server-only Owner recovery against PostgreSQL 18.6', () => {
+describe('server-only Owner recovery against PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });

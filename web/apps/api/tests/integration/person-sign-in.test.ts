@@ -27,7 +27,7 @@ import { TotpSequence, wrongCode } from '../helpers/totp.ts';
 /**
  * A person the Owner created signs in for the first time, connects an
  * authenticator, loses it, and changes their own password (DEC-717, section
- * 28.4), against disposable PostgreSQL 18.6 and real Better Auth. Everybody
+ * 28.4), against disposable PostgreSQL 18.7 and real Better Auth. Everybody
  * is synthetic, and each test makes its own person.
  */
 

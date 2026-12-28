@@ -115,6 +115,29 @@ describe('the package for the server', () => {
     }
   });
 
+  it('takes a new version only with the fingerprint that the Owner types, and looks before it opens the file', () => {
+    // Whoever gets into our place at GitHub could change the file and its fingerprint there, but not what the Owner was told.
+    const update = command.slice(command.indexOf('\nupdate() {'), command.indexOf('\ngo_back() {'));
+    expect(update).toContain('[[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]] || stop');
+    expect(update.indexOf('=~ ^[0-9a-f]{64}$')).toBeLessThan(update.indexOf('fetch_release "$version" "$fingerprint"'));
+    const fetch = command.slice(command.indexOf('\nfetch_release() {'), command.indexOf('\nfetch_images() {'));
+    const [compared, opened] = [fetch.indexOf('"$2  $WORK/$file" | sha256sum --check --status'), fetch.indexOf('tar ')];
+    expect(compared).toBeGreaterThan(0);
+    expect(compared).toBeLessThan(opened);
+    // The one that lies next to the file proves nothing against such a person.
+    expect(fetch).not.toContain('.sha256');
+    expect(command).toContain('  update <version> <fingerprint>\n');
+  });
+
+  it('says in its status that something is wrong, without a second message about itself', () => {
+    const status = command.slice(command.indexOf('\nstatus() {'), command.indexOf('\nCOMMAND='));
+    // "return 1" would wake the alarm for surprises of the command (seen by the Owner on the first day).
+    expect(status).toContain('say "Something needs attention."; exit 1;');
+    expect(status).not.toMatch(/\breturn\b/);
+    // Both addresses, because the daily work has one of its own.
+    expect(status).toContain('answers "$(app_address)" /');
+  });
+
   it('is plain text that Windows and Linux read in the same way', () => {
     for (const file of ['DROMEX-Backups.ps1', 'test-laptop.ps1']) expect(read(`vps/laptop/${file}`), file).toMatch(/^[\n\x20-\x7e]*$/);
     for (const file of ['dromex', 'make-release.sh', 'rehearse.sh', 'try-release.sh']) expect(readFileSync(web(`vps/${file}`), 'utf8'), file).not.toContain('\r');

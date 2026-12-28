@@ -35,7 +35,7 @@ async function age(userId: string, seconds: number): Promise<void> {
   );
 }
 
-describe('DROMEX TOTP replay protection on PostgreSQL 18.6', () => {
+describe('DROMEX TOTP replay protection on PostgreSQL 18.7', () => {
   beforeEach(async () => {
     database = await createEphemeralDatabase();
     pool = new Pool({ connectionString: database.uri, max: 20 });

@@ -1,0 +1,50 @@
+# Looks once a week whether a part of the server has a known weakness (DEC-495,
+# DEC-732). When something must be repaired this run is red, and GitHub sends
+# the Owner an email. It only reads public lists and the names of our packages;
+# it installs nothing, has no secret, and has no way to reach the server.
+#
+# By itself it runs only in the main version. GitHub switches it off, with an
+# email before, when nothing was changed in this repository for 60 days.
+name: Web weekly check
+
+on:
+  schedule:
+    # Monday, 05:23 UTC: a quiet minute, because GitHub leaves runs out when many begin at once.
+    - cron: '23 5 * * 1'
+  push:
+    # A change of the check itself is tried once.
+    branches:
+      - 'verify/**'
+    paths:
+      - 'web/apps/api/tools/look-for-repairs.ts'
+      - '.github/workflows/web-weekly.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-weekly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Is every part of the server up to date?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.24.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.24.0'
+
+      # The key of this run may only read what everybody can read. Without it GitHub answers only a few questions in an hour.
+      - name: Look for repairs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node web/apps/api/tools/look-for-repairs.ts

@@ -19,7 +19,7 @@ SITE=dromex.example.test
 OWNER=owner.$SITE
 APP=app.$SITE
 BACKUPS=/var/lib/dromex/copies/backups
-DATABASE_IMAGE=postgres:18.6-trixie
+DATABASE_IMAGE=postgres:18.7-trixie
 mkdir -p "$OUT/releases"
 
 step=""
@@ -152,7 +152,8 @@ for version in 1.0.0 1.0.1 1.1.0 1.2.0; do
 done
 mkdir -p "$OUT/releases/v1.0.9"
 head -c 5000 "$OUT/releases/v1.0.1/dromex-1.0.1.tar.gz" > "$OUT/releases/v1.0.9/dromex-1.0.9.tar.gz"
-sed 's/1\.0\.1/1.0.9/' "$OUT/releases/v1.0.1/dromex-1.0.1.tar.gz.sha256" > "$OUT/releases/v1.0.9/dromex-1.0.9.tar.gz.sha256"
+# What the Owner is told together with a new version.
+fingerprint() { sha256sum "$OUT/releases/v$1/dromex-$1.tar.gz" | cut -d ' ' -f 1; }
 
 begin "Install"
 tar -xzf "$OUT/releases/v1.0.0/dromex-1.0.0.tar.gz" -C "$OUT"
@@ -179,6 +180,15 @@ works setup $SITE
 [ "$(sudo ls /etc/dromex/secrets | wc -l)" = 6 ] || fail "there are not six secrets"
 secrets() { sudo sh -c 'for file in /etc/dromex/secrets/*; do sed "s/^1://" "$file"; echo; done' | grep .; }
 { secrets; echo "$FIRST"; echo "$SECOND"; } > "$OUT/look-for.txt"
+
+begin "The status says what is still missing, and nothing about itself"
+if attempt status; then fail "everything is called well, before the paper and the laptop"; fi
+said "^Paper  *NOT WELL"
+said "^Laptop  *NOT WELL"
+said "^Address  *https://$OWNER answers$"
+said "^Daily work  *https://$APP answers$"
+said "^Something needs attention.$"
+if grep -q "by surprise" "$OUT/said.log"; then fail "it speaks of a surprise that is none"; fi
 
 begin "Only the front door is open, and every part has as little as possible"
 ports="$(sudo docker ps --format '{{.Names}} {{.Ports}}' | grep -- '->' | cut -d ' ' -f 1)"
@@ -400,8 +410,17 @@ works backup
 size="$(sudo stat -c %s "$BACKUPS/$(newest)")"
 echo "::notice title=Server life::$loads made-up loads; the backup has $((size / 1000)) KB"
 
+begin "A version without its fingerprint, or with a wrong one, is not taken"
+if attempt update 1.0.1; then fail "it took a version without a fingerprint"; fi
+said "The fingerprint of version 1.0.1 is missing"
+if attempt update 1.0.1 "$(fingerprint 1.1.0)"; then fail "it took a version with the fingerprint of another one"; fi
+said "The file of version 1.0.1 does not have this fingerprint"
+grep -qx DROMEX_VERSION=1.0.0 /opt/dromex/current/release.env || fail "another version is there"
+if [ -e /opt/dromex/releases/1.0.1 ]; then fail "the refused version stayed on the server"; fi
+expect 200 "https://$OWNER/ready"
+
 begin "An update with the same tables"
-works update 1.0.1
+works update 1.0.1 "$(fingerprint 1.0.1)"
 said "DROMEX runs with version 1.0.1"
 expect 200 "https://$OWNER/ready"
 [ "$(sql 'SELECT count(*) FROM business.loads')" = "$loads" ] || fail "records are missing"
@@ -445,7 +464,7 @@ said "Done. Your new authenticator works."
 
 begin "Updates that cannot be fetched change nothing"
 for version in 1.0.9 3.0.0 "../1" ""; do
-  if attempt update "$version"; then fail "it took version $version"; fi
+  if attempt update "$version" "$(fingerprint 1.0.1)"; then fail "it took version $version"; fi
 done
 grep -qx DROMEX_VERSION=1.0.1 /opt/dromex/current/release.env || fail "another version is there"
 expect 200 "https://$OWNER/ready"
@@ -454,7 +473,7 @@ begin "An update with a new table, and the way back"
 sql "INSERT INTO \"user\" (id, name, email, \"emailVerified\") VALUES ('made-up-rami', 'Made-up Rami', 'rami@synthetic.invalid', true);
   INSERT INTO dromex_principal (user_id, status) VALUES ('made-up-rami', 'active');
   INSERT INTO dromex_person (sign_in_name, user_id, created_by_user_id, completed_at) SELECT 'rami', 'made-up-rami', user_id, now() FROM dromex_principal WHERE is_owner;"
-works update 1.1.0
+works update 1.1.0 "$(fingerprint 1.1.0)"
 [ "$(still_in)" = 200 ] || fail "an update signs the Owner out"
 sql "UPDATE dromex_principal SET status = 'disabled' WHERE user_id = 'made-up-rami'"
 [ "$(sql "SELECT to_regclass('public.dromex_rehearsal_one') IS NOT NULL")" = t ] || fail "the new table is not there"
@@ -471,8 +490,9 @@ said "  Made-up Rami     was removed"
 expect 200 "https://$OWNER/ready"
 
 begin "An update that does not work puts everything back by itself"
+# This one was already looked at, and is still on the server.
 works update 1.1.0
-if attempt update 1.2.0; then fail "the broken version was kept"; fi
+if attempt update 1.2.0 "$(fingerprint 1.2.0)"; then fail "the broken version was kept"; fi
 said "Version 1.1.0 runs again, with everything that was entered"
 [ "$(still_in)" = 200 ] || fail "an update that did not work signs the Owner out"
 expect 200 "https://$OWNER/ready"
