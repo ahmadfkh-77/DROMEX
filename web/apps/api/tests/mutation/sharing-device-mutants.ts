@@ -35,31 +35,31 @@ runMutants('sharing on a device', [
     name: 'a record loses the number that came in the meantime',
     find: 'if(row[column]!==waitingNumber(id))continue;',
     replace: 'continue;',
-    ...settling('device', 'keeps the number when the record is changed again'),
+    ...settling('device', 'has the number as soon as it came'),
   },
   {
     name: 'a load loses the number that came in the meantime',
     find: 'if(numbers)changed={...changed,...numbers};',
     replace: '',
-    ...settling('device', 'keeps the number when the record is changed again'),
+    ...settling('device', 'has the number as soon as it came'),
   },
   {
     name: 'photos of a project go away while the project waits',
     find: "async function photosOut(raw:Raw):Promise<void>{\n",
     replace: "async function photosOut(raw:Raw):Promise<void>{\n  await raw.execAsync('DELETE FROM project_media WHERE project_id NOT IN (SELECT id FROM projects)');\n",
-    ...settling('device', 'photos stay on this device'),
+    ...settling('device', 'photos of a project that still waits'),
   },
   {
     name: 'photos do not come back to their record',
     find: '  await photosBack(raw);\n',
     replace: '',
-    ...settling('device', 'photos stay on this device'),
+    ...settling('device', 'photos of a project that still waits'),
   },
   {
     name: 'the next save of the same record is refused, because of the own one before it',
     find: 'for(const [table,id,version] of answer.records)became.set(`${table} ${id}`,version);',
     replace: '',
-    ...settling('device', 'everything arrives later in its order'),
+    ...settling('device', 'neither is in the way of the other'),
   },
   {
     name: 'a link that leads nowhere is put in',
@@ -77,7 +77,7 @@ runMutants('sharing on a device', [
     name: 'a save on top of a waiting one overwrites what somebody else did',
     find: 'if(waiting.has(name)){found.push([table,id,waiting.get(name)!]);continue;}',
     replace: '',
-    ...noting('device', 'only what builds on it waits too'),
+    ...noting('device', 'as if the person had seen'),
   },
   {
     name: 'an open page overwrites the news',
@@ -101,7 +101,7 @@ runMutants('sharing on a device', [
     name: 'a packet is made anew when its answer was lost',
     find: 'if(packet.sent_json!==null)return packet.sent_json;',
     replace: '',
-    ...engine('device', 'the same packet again'),
+    ...engine('device', 'the save goes in its old form'),
   },
   {
     name: 'a server with another past is not noticed',
@@ -165,9 +165,15 @@ runMutants('sharing on a device', [
   },
   {
     name: 'a cancellation of one of two counts for both',
-    find: "server?.['status']!=='Cancelled'||row['status']!=='Cancelled'||",
+    find: '      if(different.length)return false;\n',
     replace: '',
     ...asking('questions', 'when only one of them cancelled'),
+  },
+  {
+    name: 'a person is asked about something both typed the same',
+    find: "Object.keys(row).filter(column=>column!=='updated_at'&&row[column]!==server[column])",
+    replace: "['asked']",
+    ...asking('questions', 'when both typed the same'),
   },
   {
     name: 'something is still asked when nothing stands in the way',
@@ -194,10 +200,10 @@ runMutants('sharing on a device', [
     ...asking('questions', 'is one truck, and the load made here'),
   },
   {
-    name: 'photos of the own truck go away',
+    name: 'photos of the own report go away',
     find: '  await movePhotos(raw,table,from,to);\n  return moved(rows);',
     replace: '  return moved(rows);',
-    ...asking('questions', 'is one truck, and the load made here'),
+    ...asking('questions', 'stays the report of that day'),
   },
   {
     name: 'later saves keep the wrong plate',
@@ -221,7 +227,7 @@ runMutants('sharing on a device', [
     name: 'money that was taken twice can only be thrown away',
     find: "if(moneyFor(rows,about).length)question.choices=['theirs','in_advance'];",
     replace: 'if(moneyFor(rows,about).length);',
-    ...asking('questions', 'or kept as money paid in advance'),
+    ...asking('questions', 'the second payment can be left out'),
   },
   {
     name: 'a load that was paid elsewhere is asked about as a second payment',
@@ -260,8 +266,26 @@ runMutants('sharing on a device', [
     replace: '',
   },
   {
+    name: 'Needs Attention counts what was sent long ago',
+    ...from('data/repositories/SqliteWorkspaceRepository.ts')('device', 'counts what really waits'),
+    find: 'CASE WHEN EXISTS(SELECT 1 FROM sharing_state) THEN',
+    replace: 'CASE WHEN 0 THEN',
+  },
+  {
+    name: 'a new device has to send its empty settings',
+    ...from('data/sharing/compare.ts')('device', 'has nothing to send'),
+    find: 'isAsTheAppMadeIt(table.name,row)||',
+    replace: '',
+  },
+  {
+    name: 'what a person changed on a new device is lost',
+    ...from('data/sharing/sharedTables.ts')('device', 'what a person already changed'),
+    find: "row['updated_at']===row['created_at']",
+    replace: 'true',
+  },
+  {
     name: 'the same logo counts as a difference',
-    ...from('data/sharing/compare.ts')('device', 'sees no difference when there is none'),
+    ...from('data/sharing/compare.ts')('device', 'the same logo in files with other names'),
     find: '&&samePicture(mine[column]!,other[column]!)',
     replace: '&&false',
   },

@@ -47,12 +47,16 @@ const ownParts = [
   [/\/services\/account\/serverDoor$/, shim('use-account')],
   [/\/screens\/AccountCloudScreen$/, join(here, 'src/pages/AccountPage.tsx')],
   [/\/screens\/AccountScreen$/, shim('nothing')],
+  [/\/screens\/SharingScreen$/, shim('nothing')],
+  [/\/data\/sharing\/spoken$/, shim('no-sharing')],
   [/\/screens\/BackupRestoreScreen$/, join(here, 'src/pages/BackupPage.tsx')],
   [/\/screens\/BluetoothPrinterScreen$/, join(here, 'src/pages/PrinterPage.tsx')],
   [/^\.\/(media)$/, shim('media')],
 ];
+/** More than one file of the app has this name, so the place counts. */
+const SHARING = join(root, 'src/ui/sharing');
 /** What must never be part of the website: SQL, the phone's own database, backups, the switched-off cloud. */
-const NEVER = [/^src\/data\/database\//, /^src\/data\/repositories\/Sqlite/, /^src\/services\/(backup|cloud|account)\//, /^src\/services\/(escpos|receiptPrint)/, /node_modules\/(expo|firebase)/];
+const NEVER = [/^src\/data\/database\//, /^src\/data\/sharing\//, /^src\/data\/repositories\/Sqlite/, /^src\/services\/(backup|cloud|account|sharing)\//, /^src\/services\/(escpos|receiptPrint)/, /node_modules\/(expo|firebase)/];
 
 const RECORDS = /\/data\/repositories\/Sqlite(\w+Repository)$/;
 const nameOf = (path) => relative(root, path).split(sep).join('/');
@@ -74,9 +78,11 @@ const website = {
       resolveDir: here,
     }));
     bundle.onResolve({ filter: /^\.{1,2}\// }, (args) => {
+      // Also the layout for a wide window asks for it.
+      if (resolve(args.resolveDir, args.path) === SHARING) return { path: shim('no-sharing') };
       if (!args.importer.startsWith(appFiles)) return undefined;
       const found = ownParts.find(([name]) => name.test(args.path));
-      return found && { path: found[1] };
+      return found ? { path: found[1] } : undefined;
     });
     bundle.onResolve({ filter: /^[^./]/ }, (args) => {
       if (phoneParts[args.path]) return { path: shim(phoneParts[args.path]) };

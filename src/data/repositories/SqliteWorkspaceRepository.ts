@@ -191,7 +191,8 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
   }
 
   async getAttentionSnapshot():Promise<AttentionSnapshot>{const today=this.today();const[pending,unpriced,outstanding,missing,incomplete,blocked,issues,drafts]=await Promise.all([
-    this.db.getFirstAsync<CountRow>('SELECT COUNT(*) count FROM sync_outbox'),
+    // DEC-734. On a device that shares, what waits for the server; the earlier list is never sent and only grows.
+    this.db.getFirstAsync<CountRow>(`SELECT CASE WHEN EXISTS(SELECT 1 FROM sharing_state) THEN (SELECT COUNT(*) FROM sharing_packets WHERE state<>'saved') ELSE (SELECT COUNT(*) FROM sync_outbox) END count`),
     this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count FROM loads WHERE is_archived=0 AND status='Active' AND payment_status='Unpriced'`),
     this.db.getFirstAsync<CountRow>(`SELECT (SELECT COUNT(*) FROM loads WHERE is_archived=0 AND status='Active' AND payment_status IN ('Unpaid','Partially Paid'))+(SELECT COUNT(*) FROM quarry_purchases WHERE status='Active' AND payment_status IN ('Unpaid','Partially Paid'))+(SELECT COUNT(*) FROM fuel_movements WHERE status='Active' AND movement_type='delivery' AND payment_status IN ('Unpaid','Partially Paid'))+(SELECT COUNT(*) FROM opening_balances WHERE status='Active' AND payment_status IN ('Unpaid','Partially Paid')) count`),
     this.db.getFirstAsync<CountRow>(`SELECT COUNT(*) count FROM projects p WHERE p.status='active' AND p.is_archived=0 AND EXISTS(SELECT 1 FROM loads l WHERE l.project_id=p.id AND l.is_archived=0 AND l.status='Active' AND substr(l.confirmed_at,1,10)=?) AND NOT EXISTS(SELECT 1 FROM daily_project_reports r WHERE r.project_id=p.id AND r.work_date=?)`,today,today),

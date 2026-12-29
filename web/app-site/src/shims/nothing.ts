@@ -1,3 +1,4 @@
 /** A screen that the website never shows. */
 export const AccountScreen = () => null;
 export const LockedAccount = () => null;
+export const SharingScreen = () => null;

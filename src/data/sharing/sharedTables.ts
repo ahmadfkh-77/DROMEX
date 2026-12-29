@@ -48,6 +48,29 @@ export const ADDED_ONLY:ReadonlySet<string>=new Set([...HISTORY,'bitumen_fill_po
 /** The only parts of a record the app really takes away. Everything else is switched off or cancelled. */
 export const MAY_BE_REMOVED:ReadonlySet<string>=new Set(['business_document_records','daily_attendance_places','wall_layers']);
 
+/** The records every app makes by itself when it is new, before a person did anything. */
+export const MADE_BY_THE_APP:Readonly<Record<string,readonly string[]>>={
+  bitumen_grades:['bitumen_grade_60_70','bitumen_grade_80_100','bitumen_grade_emulsion','bitumen_grade_mc_70'],
+  business_document_settings:['documents'],
+  conversion_options:['conversion_kg_ton'],
+  driver_profiles:['system_supplier_delivery_driver'],
+  load_number_series:['series_load'],
+  measurement_units:['unit_bundle','unit_kg','unit_m3','unit_metre','unit_piece','unit_ton'],
+  steel_settings:['steel'],
+  truck_profiles:['system_supplier_delivery_truck'],
+};
+/** The two of them that do not say when they were made; everything else in them is empty. */
+const WHEN_NEW:Readonly<Record<string,Readonly<Record<string,string|number>>>>={
+  business_document_settings:{customer_invoice_prefix:'INV',supplier_bill_prefix:'BILL',customer_statement_prefix:'CST',supplier_statement_prefix:'SST'},
+  steel_settings:{density_kg_m3:7850,diameters_json:'[8,10,12,14,16,18,20,25,32]'},
+};
+/** Nobody changed this on this device since the app made it by itself. So it says nothing that the server does not know. */
+export function isAsTheAppMadeIt(table:string,row:Readonly<Record<string,unknown>>):boolean{
+  if(!MADE_BY_THE_APP[table]?.includes(String(row['id'])))return false;
+  const asNew=WHEN_NEW[table];
+  return asNew?Object.entries(row).every(([column,value])=>column==='id'||column==='updated_at'||value===(asNew[column]??null)):row['updated_at']===row['created_at'];
+}
+
 /** The server does not take these from a device at all. */
 export const NEVER_SENT:ReadonlySet<string>=new Set(['fuel_batch_allocations','fuel_allocation_events']);
 

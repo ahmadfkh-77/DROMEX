@@ -133,6 +133,18 @@ describe('the same record changed twice', () => {
     await answered(hub, phone, laptop, question.id, { choice: 'mine' });
   });
 
+  it('is no question when both typed the same: they agree', async () => {
+    const { hub, phone, laptop } = await twoDevices();
+    for (const device of [phone, laptop]) await device.does('QuarryRepository.updateSupplier', 'quarry', { name: 'Hill Quarry' });
+    await laptop.share();
+    expect(await phone.share()).toMatchObject({ refused: 0, waiting: 0, trouble: null });
+    await laptop.share();
+    await expectSame(hub, phone, laptop);
+    // Another name is a question.
+    const question = await apart(hub, phone, laptop, (does) => does('QuarryRepository.updateSupplier', 'quarry', { name: 'A' }), (does) => does('QuarryRepository.updateSupplier', 'quarry', { name: 'B' }));
+    expect(question).toMatchObject({ about: 'changed_twice' });
+  });
+
   const change = (id: string, directQuantity: string) => (does: Do) =>
     does('LoadRepository.correctLoad', id, { requestedQuantityKg: '', emptyWeightKg: '', fullWeightKg: '', directQuantity, unitPriceUsd: '80', destinationAddress: 'Beirut site', notes: '', correctionReason: `To ${directQuantity}`, driverId: 'omar' });
 

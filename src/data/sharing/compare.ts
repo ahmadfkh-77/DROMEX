@@ -2,7 +2,7 @@ import type {BitumenPreferenceStore} from '../repositories/BitumenRepository';
 import {addPacket,raiseVersions,toSend,type NotedVersion} from './notes';
 import {keyOf,keyText,quoted,type Raw,type RecordVersion,type Row,type SharedTable,type TableRows,type Value} from './rows';
 import {replaceAll,settle,type Tables} from './settle';
-import {ADDED_ONLY,LOGO_COLUMNS,MAY_BE_REMOVED,NEVER_SENT} from './sharedTables';
+import {ADDED_ONLY,isAsTheAppMadeIt,LOGO_COLUMNS,MAY_BE_REMOVED,NEVER_SENT} from './sharedTables';
 import {NUMBERED,putNumbersIn,WAITING,waitingNumber} from './waitingNumbers';
 
 /**
@@ -55,7 +55,7 @@ export async function compare(raw:Raw,tables:Tables,server:OnServer,samePicture:
       if(table.record&&table.record.table===table.name)all.add(`${table.name} ${String(row[table.record.column])}`);
       const other=left.get(nameIn(row))?.shift();
       if(!other){added.push(row);note(row,'here');continue;}
-      if(await isSame(table,row,other,numberOf,samePicture))continue;
+      if(isAsTheAppMadeIt(table.name,row)||await isSame(table,row,other,numberOf,samePicture))continue;
       if(ADDED_ONLY.has(table.name))continue;
       changed.push(await keepNumbers(table,row,other,numberOf));note(row,'different');
     }

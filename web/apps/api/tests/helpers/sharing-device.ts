@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -31,6 +31,8 @@ export interface DeviceCode extends AppRules {
   readonly NEVER_SENT: ReadonlySet<string>;
   readonly ADDED_ONLY: ReadonlySet<string>;
   readonly MAY_BE_REMOVED: ReadonlySet<string>;
+  readonly MADE_BY_THE_APP: Readonly<Record<string, readonly string[]>>;
+  isAsTheAppMadeIt(table: string, row: Readonly<Record<string, unknown>>): boolean;
   toSend(rows: readonly TableRows[]): TableRows[];
   isRecordTable(table: string): boolean;
   notesOf(db: PhoneDatabase): { close(): Promise<void>; looked(): void } | null;
@@ -76,6 +78,7 @@ export interface Engine {
   answer(id: string, answer: { choice: string; text?: string }): Promise<void>;
   photosElsewhere(records: Array<{ table: string; id: string }>): Promise<Array<{ count: number; place: string | null }>>;
   readonly current: View;
+  looked(): void;
   start(): Promise<void>;
   share(): Promise<void>;
   compare(): Promise<Compared>;
@@ -86,11 +89,18 @@ export type Reply = { kind: 'answer'; status: number; body: unknown } | { kind: 
 /** The questions of one device, as they come out of the internet. */
 export type Door = (question: string, body: unknown) => Promise<Reply>;
 
-export async function freshDeviceCode(): Promise<DeviceCode> {
+export async function freshDeviceCode(databaseVersion?: number): Promise<DeviceCode> {
   const folder = await mkdtemp(join(tmpdir(), 'dromex-device-'));
   try {
     const file = join(folder, 'device-code.mjs');
     await bundleAppCode(fileURLToPath(new URL('./device-code.entry.mjs', import.meta.url)), file, ['src/services/sharing', 'web/apps/api/tools']);
+    // The app after an update.
+    if (databaseVersion !== undefined) {
+      const text = await readFile(file, 'utf8');
+      const updated = text.replace(/\bDATABASE_VERSION = \d+;/, `DATABASE_VERSION = ${databaseVersion};`);
+      if (updated === text) throw new Error('The version of the database was not found in the code of the app.');
+      await writeFile(file, updated);
+    }
     return (await import(pathToFileURL(file).href)) as DeviceCode;
   } finally {
     await rm(folder, { recursive: true, force: true });
@@ -131,6 +141,14 @@ export class MadeUpHub {
     const turn = this.last.then(work);
     this.last = turn.catch(() => undefined);
     return turn;
+  }
+
+  /** As if somebody had chosen this logo on the website. */
+  async addPicture(picture: string): Promise<string> {
+    const fingerprint = sha256(Buffer.from(picture, 'base64'));
+    this.pictures.set(fingerprint, picture);
+    this.server.logos.set(fingerprint, `logo:${fingerprint}`);
+    return fingerprint;
   }
 
   /** Somebody on the website. */
@@ -203,6 +221,11 @@ export class MadeUpHub {
         const before = this.packets.get(packet.id);
         if (before !== undefined) return before.sent === sent ? before.reply : answer({ error: 'packet_changed' }, 409);
         if (packet.databaseVersion !== this.databaseVersion) return answer({ error: 'update_needed', databaseVersion: this.databaseVersion }, 409);
+        // The real server also only knows what it refused itself.
+        if (packet.answers !== null && (this.packets.get(packet.answers.packet)?.reply as { body?: { result?: string } } | undefined)?.body?.result !== 'refused') {
+          this.broken.push(`An answer to a question nobody asked: ${sent}`);
+          return answer({ error: 'invalid_request' }, 400);
+        }
         const taken = await server.take(packet).catch((cause: unknown) => {
           if (cause instanceof BadPacket) return cause;
           throw cause;
@@ -277,8 +300,8 @@ export class Device {
   readonly files = new Map<string, string>();
   readonly preferences = new Map<string, string>();
   readonly asked: string[] = [];
-  /** What happens to the next questions. */
-  readonly mishaps: Array<'lost' | 'answer lost'> = [];
+  /** What happens to the next questions, one after the other. */
+  readonly mishaps: Array<'none' | 'lost' | 'answer lost'> = [];
   /** Somebody else is just a moment earlier, and the internet goes before this device could get what that was. */
   justBefore: (() => Promise<unknown>) | null = null;
   online = true;
@@ -305,8 +328,8 @@ export class Device {
   }
 
   /** The app is closed, and opened again with the same database. */
-  async restart(): Promise<Device> {
-    const next = await Device.open(this.code, this.id!, this.door, await this.phone.serializeAsync());
+  async restart(code = this.code): Promise<Device> {
+    const next = await Device.open(code, this.id!, this.door, await this.phone.serializeAsync());
     for (const [name, file] of this.files) next.files.set(name, file);
     this.close();
     return next;

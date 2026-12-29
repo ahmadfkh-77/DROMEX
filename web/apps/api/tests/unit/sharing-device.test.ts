@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { seriesOf } from '../../src/central/numbers.ts';
 import * as onServer from '../../src/central/tables.ts';
-import { DELIVERY, FILL, FUEL_DELIVERY, LOAD, MadeUpServer, STOCK_BATCH, type Do } from '../helpers/sharing.ts';
+import { COMPANY, DELIVERY, FILL, FUEL_DELIVERY, LOAD, MadeUpServer, STOCK_BATCH, type Do } from '../helpers/sharing.ts';
 import { Device, expectSame, freshDeviceCode, MadeUpHub, openTwoDevices, type DeviceCode } from '../helpers/sharing-device.ts';
 
 /**
@@ -60,6 +60,20 @@ describe('the lists of the app and of the server', () => {
   });
 });
 
+describe('the records every app makes by itself', () => {
+  it('are all in the list, as they are in a new app', async () => {
+    const phone = await Device.open(code, '1', () => async () => ({ kind: 'offline' }));
+    open.push(phone);
+    const found: Record<string, unknown[]> = {};
+    for (const table of code.SHARED_TABLES) {
+      const rows = await phone.rows<Record<string, unknown>>(`SELECT * FROM ${table}`);
+      if (rows.length > 0) found[table] = rows.map((row) => row['id']).sort();
+      for (const row of rows) expect([table, row['id'], code.isAsTheAppMadeIt(table, row)]).toEqual([table, row['id'], true]);
+    }
+    expect(found).toEqual(code.MADE_BY_THE_APP);
+  });
+});
+
 describe('joining', () => {
   it('gives a new device everything the server has', async () => {
     const { hub, phone, laptop } = await twoDevices(async (does) => {
@@ -71,6 +85,66 @@ describe('joining', () => {
     expect(await phone.everything()).toEqual(all);
     expect(await laptop.everything()).toEqual(all);
     expect(phone.engine.current).toMatchObject({ shares: true, waiting: 0, refused: 0, trouble: null });
+  });
+});
+
+describe('a new device without records', () => {
+  const anotherDay = async () => {
+    const made = await twoDevices(async (does) => {
+      await does('LoadRepository.confirmLoad', LOAD);
+      await does('LoadRepository.setUnitActive', 'unit_bundle', false);
+      await does('BusinessDocumentRepository.saveSettings', { ...(await does<object>('BusinessDocumentRepository.getSettings')), legalName: 'Made-up Company', customerInvoicePrefix: 'MU' });
+    });
+    vi.setSystemTime(new Date('2026-10-20T12:00:00+03:00'));
+    const fresh = await Device.open(await freshDeviceCode(), '3', (id) => made.hub.door(id));
+    open.push(fresh);
+    return { ...made, fresh };
+  };
+
+  it('has nothing to send: the units and settings every app makes by itself are no difference', async () => {
+    const { hub, fresh } = await anotherDay();
+    // They really were made at another moment.
+    expect(await fresh.rows("SELECT created_at AS at FROM measurement_units WHERE id = 'unit_kg'")).not.toEqual(await hub.server.copy.phone.getAllAsync("SELECT created_at AS at FROM measurement_units WHERE id = 'unit_kg'"));
+    expect(await fresh.engine.compare()).toMatchObject({ here: 0, different: 0 });
+    await fresh.engine.begin('send');
+    expect(fresh.asked).not.toContain('packets');
+    await expectSame(hub, fresh);
+  }, 30_000);
+
+  it('and what a person already changed on it is one', async () => {
+    const { fresh } = await anotherDay();
+    vi.setSystemTime(new Date('2026-10-20T12:05:00+03:00'));
+    await fresh.does('LoadRepository.updateUnit', 'unit_m3', { name: 'Cube', symbol: 'm³' });
+    await fresh.does('BusinessDocumentRepository.saveSettings', { ...(await fresh.does('BusinessDocumentRepository.getSettings')), legalName: 'Another Company' });
+    const { records } = await fresh.engine.compare();
+    expect(records.filter((record) => record.where !== 'server')).toEqual([
+      { table: 'business_document_settings', id: 'documents', where: 'different' },
+      { table: 'measurement_units', id: 'unit_m3', where: 'different' },
+    ]);
+  }, 30_000);
+});
+
+describe('Needs Attention', () => {
+  it('counts what really waits for the server, and nothing once it is sent', async () => {
+    const { phone } = await twoDevices();
+    const pending = async () => (await phone.does('WorkspaceRepository.getAttentionSnapshot'))['syncPending'];
+    phone.online = false;
+    await phone.does('LoadRepository.confirmLoad', LOAD);
+    await phone.does('LoadRepository.confirmLoad', LOAD);
+    await phone.share();
+    expect(await pending()).toBe(2);
+    phone.online = true;
+    await phone.share();
+    expect(await pending()).toBe(0);
+  });
+
+  it('counts the earlier list on a device that does not share, as before', async () => {
+    const phone = await Device.open(code, '1', () => async () => ({ kind: 'offline' }));
+    open.push(phone);
+    await phone.phone.execAsync(COMPANY);
+    const before = (await phone.does('WorkspaceRepository.getAttentionSnapshot'))['syncPending'] as number;
+    await phone.does('LoadRepository.confirmLoad', LOAD);
+    expect((await phone.does('WorkspaceRepository.getAttentionSnapshot'))['syncPending']).toBeGreaterThan(before);
   });
 });
 
@@ -186,12 +260,10 @@ describe('what the person sees while a save waits', () => {
     await laptop.does('QuarryRepository.updateSupplier', 'oil', { name: 'Fuel Two' });
     await laptop.share();
     // The news arrive, and then the internet is gone.
-    phone.mishaps.push('lost');
-    await phone.share();
-    const door = phone.mishaps;
-    door.length = 0;
-    expect(phone.engine.current.waiting).toBe(2);
-    phone.online = true;
+    phone.mishaps.push('none', 'lost');
+    expect(await phone.share()).toMatchObject({ waiting: 2, trouble: 'offline' });
+    expect(await phone.rows('SELECT name FROM suppliers ORDER BY id')).toEqual([{ name: 'Fuel Two' }, { name: 'Quarry One' }]);
+    expect(await phone.rows('SELECT direct_quantity AS quantity FROM loads ORDER BY direct_quantity')).toEqual([{ quantity: 7 }, { quantity: 10 }]);
     const received = phone.engine.current.news;
     await phone.share();
     expect(phone.engine.current.news).toBeGreaterThan(received);
@@ -213,6 +285,48 @@ describe('what the person sees while a save waits', () => {
     await phone.share();
     await laptop.share();
     expect(await laptop.rows('SELECT purchase_number AS number, status FROM quarry_purchases')).toEqual([{ number: 'SUP-00001', status: 'Cancelled' }]);
+    await expectSame(hub, phone, laptop);
+  });
+
+  it('has the number as soon as it came, also under a later save that still waits', async () => {
+    const { hub, phone, laptop } = await twoDevices((does) => does('StockRepository.recordBatch', STOCK_BATCH));
+    phone.online = false;
+    await phone.does('QuarryRepository.confirmPurchase', DELIVERY);
+    const load = await phone.does('LoadRepository.confirmLoad', LOAD);
+    const batch = await phone.does('StockRepository.recordBatch', { ...STOCK_BATCH, quantity: '5' });
+    const [purchase] = await phone.rows<{ id: string }>('SELECT id FROM quarry_purchases');
+    await phone.does('QuarryRepository.cancelPurchase', purchase!.id, 'Made up');
+    await phone.does('LoadRepository.saveLoadSignature', load['id'], ['M 1 1']);
+    await phone.does('StockRepository.cancelBatch', batch['id'], 'Made up');
+    phone.online = true;
+    // The three records arrive, and then the internet is gone. Next time only the news get through.
+    phone.mishaps.push('none', 'none', 'none', 'none', 'lost', 'none', 'lost');
+    expect(await phone.share()).toMatchObject({ waiting: 3, trouble: 'offline' });
+    expect(await phone.share()).toMatchObject({ waiting: 3, trouble: 'offline' });
+    const now = async (device: Device) => ({
+      purchase: await device.rows('SELECT purchase_number AS number, status FROM quarry_purchases'),
+      load: await device.rows('SELECT load_number AS number, signature_status AS signed FROM loads'),
+      batch: await device.rows("SELECT substr(batch_number, -3) AS number, sequence, status FROM stock_batches WHERE status = 'Cancelled'"),
+    });
+    const all = { purchase: [{ number: 'SUP-00001', status: 'Cancelled' }], load: [{ number: 'LOAD-00001', signed: 'Signed' }], batch: [{ number: '002', sequence: 2, status: 'Cancelled' }] };
+    expect(await now(phone)).toEqual(all);
+    await phone.share();
+    await laptop.share();
+    expect(await now(laptop)).toEqual(all);
+    await expectSame(hub, phone, laptop);
+  });
+
+  it('is both saves of the same record, one after the other, and neither is in the way of the other', async () => {
+    const { hub, phone, laptop } = await twoDevices();
+    phone.online = false;
+    await rename('First')(phone);
+    await phone.share();
+    await rename('Second')(phone);
+    expect(await phone.share()).toMatchObject({ waiting: 2 });
+    phone.online = true;
+    expect(await phone.share()).toMatchObject({ refused: 0, waiting: 0, trouble: null });
+    await laptop.share();
+    expect(await laptop.rows("SELECT name FROM suppliers WHERE id = 'quarry'")).toEqual([{ name: 'Second' }]);
     await expectSame(hub, phone, laptop);
   });
 });
@@ -238,6 +352,25 @@ describe('two people with the same record', () => {
     expect(await hub.server.copy.phone.getAllAsync("SELECT name FROM suppliers WHERE id = 'quarry'")).toEqual([{ name: 'Theirs' }]);
     // Asked again, nothing is sent twice and nothing is lost.
     expect(await phone.share()).toMatchObject({ waiting: 1, refused: 1 });
+  });
+
+  it('a second save on top of the first is not sent as if the person had seen what others did', async () => {
+    const { hub, phone, laptop } = await twoDevices();
+    await rename('Mine')(phone);
+    await rename('Theirs')(laptop);
+    await laptop.share();
+    phone.mishaps.push('none', 'lost');
+    expect(await phone.share()).toMatchObject({ waiting: 1, trouble: 'offline' });
+    // Another page is opened, but it still shows the own name, and nothing said yet that there is another one.
+    phone.engine.looked();
+    await rename('Mine again')(phone);
+    expect(await phone.share()).toMatchObject({ waiting: 1, refused: 1, trouble: null });
+    const [first] = await phone.engine.questions();
+    await phone.engine.answer(first!.id, { choice: 'theirs' });
+    expect(await phone.share()).toMatchObject({ waiting: 0, refused: 1 });
+    expect(await hub.server.copy.phone.getAllAsync("SELECT name FROM suppliers WHERE id = 'quarry'")).toEqual([{ name: 'Theirs' }]);
+    const [second] = await phone.engine.questions();
+    expect(second!.differences).toEqual([{ label: 'Name', server: 'Theirs', mine: 'Mine again' }]);
   });
 
   it('a page that was open since before the news does not overwrite them unseen', async () => {
@@ -278,6 +411,9 @@ describe('two people with the same record', () => {
     ]);
     // Only one truck with this plate can be in the tables, and that is the one of the server.
     expect(await phone.rows("SELECT id FROM truck_profiles WHERE plate LIKE 'b 777'")).toEqual(await laptop.rows("SELECT id FROM truck_profiles WHERE plate LIKE 'b 777'"));
+    // And no load that speaks of a truck which is not there.
+    expect(await phone.rows('SELECT load_number AS number FROM loads')).toEqual([{ number: 'LOAD-00001' }]);
+    expect(await phone.rows('PRAGMA foreign_key_check')).toEqual([]);
     await laptop.share();
     expect(await laptop.rows('SELECT load_number AS number FROM loads')).toEqual([{ number: 'LOAD-00001' }]);
     void hub;
@@ -317,6 +453,23 @@ describe('photos and logos', () => {
     expect(await phone.rows('SELECT uri FROM project_media')).toEqual([{ uri: 'file:///photos/2.jpg' }]);
     await expectSame(hub, phone, laptop);
   });
+
+  it('photos of a project that still waits are there with it when news from elsewhere came', async () => {
+    const { hub, phone, laptop } = await twoDevices();
+    const project = await phone.does('LoadRepository.createProject', { name: 'Harbour', customerId: 'customer', location: 'Tripoli', startDate: '2026-10-01', endDate: '' });
+    await phone.does('WorkspaceRepository.addProjectPhoto', project['id'], 'file:///photos/3.jpg', 'Made up');
+    await rename('Theirs')(laptop);
+    await laptop.share();
+    phone.mishaps.push('none', 'lost');
+    expect(await phone.share()).toMatchObject({ waiting: 1, trouble: 'offline' });
+    expect(await phone.rows("SELECT name FROM suppliers WHERE id = 'quarry'")).toEqual([{ name: 'Theirs' }]);
+    const photos = "SELECT p.name, m.uri, m.caption FROM project_media m JOIN projects p ON p.id = m.project_id";
+    expect(await phone.rows(photos)).toEqual([{ name: 'Harbour', uri: 'file:///photos/3.jpg', caption: 'Made up' }]);
+    await phone.share();
+    await laptop.share();
+    expect(await phone.rows(photos)).toEqual([{ name: 'Harbour', uri: 'file:///photos/3.jpg', caption: 'Made up' }]);
+    await expectSame(hub, phone, laptop);
+  });
 });
 
 describe('a device that worked before it joined', () => {
@@ -339,6 +492,19 @@ describe('a device that worked before it joined', () => {
     const compared = await phone.engine.compare();
     expect(compared).toMatchObject({ here: 0, server: 0, different: 0, records: [] });
     expect(compared.same).toBeGreaterThan(30);
+    await phone.engine.begin('send');
+    expect(phone.asked).not.toContain('packets');
+    await expectSame(hub, phone);
+  });
+
+  it('sees none either when both have the same logo in files with other names', async () => {
+    const { hub, phone } = await phoneFromBefore(async (device) => {
+      device.files.set('file:///mine/logo.png', PICTURE);
+      await device.phone.runAsync("UPDATE company_settings SET logo_uri = 'file:///mine/logo.png'");
+    });
+    const fingerprint = await hub.addPicture(PICTURE);
+    await hub.server.copy.phone.runAsync('UPDATE company_settings SET logo_uri = ?', `logo:${fingerprint}`);
+    expect(await phone.engine.compare()).toMatchObject({ here: 0, server: 0, different: 0, records: [] });
     await phone.engine.begin('send');
     expect(phone.asked).not.toContain('packets');
     await expectSame(hub, phone);
@@ -423,9 +589,14 @@ describe('a server that is not the one from before', () => {
   });
 
   it('another version of the app is on the server: nothing is mixed', async () => {
-    const { hub, phone } = await twoDevices();
-    await phone.does('LoadRepository.confirmLoad', LOAD);
+    const { hub, phone, laptop } = await twoDevices();
+    await rename('Theirs')(laptop);
+    await laptop.share();
     hub.databaseVersion += 1;
+    // Also when there is nothing to send: what comes is of the other version.
+    expect(await phone.share()).toMatchObject({ trouble: 'update_app', waiting: 0 });
+    expect(await phone.rows("SELECT name FROM suppliers WHERE id = 'quarry'")).not.toEqual([{ name: 'Theirs' }]);
+    await phone.does('LoadRepository.confirmLoad', LOAD);
     expect(await phone.share()).toMatchObject({ trouble: 'update_app', waiting: 1 });
     hub.databaseVersion -= 2;
     expect(await phone.share()).toMatchObject({ trouble: 'update_server', waiting: 1 });
@@ -434,10 +605,26 @@ describe('a server that is not the one from before', () => {
   });
 });
 
+describe('an update of the app', () => {
+  it('while the answer to a save was still to come: the save goes in its old form, and is not saved twice', async () => {
+    const { hub, phone, laptop } = await twoDevices();
+    await phone.does('LoadRepository.confirmLoad', LOAD);
+    phone.mishaps.push('none', 'answer lost');
+    expect(await phone.share()).toMatchObject({ waiting: 1, trouble: 'offline' });
+    const updated = await phone.restart(await freshDeviceCode(hub.databaseVersion + 1));
+    open.splice(open.indexOf(phone), 1, updated);
+    hub.databaseVersion += 1;
+    expect(await updated.share()).toMatchObject({ waiting: 0, refused: 0, trouble: null });
+    expect(await updated.rows('SELECT load_number AS number FROM loads')).toEqual([{ number: 'LOAD-00001' }]);
+    expect(await laptop.share()).toMatchObject({ trouble: 'update_app' });
+    expect(await updated.everything()).toEqual(await hub.everything());
+  }, 30_000);
+});
+
 describe('signing in again', () => {
   it('gives the device a new code, and nothing has to be compared', async () => {
     const { hub, phone, laptop } = await twoDevices();
-    phone.mishaps.push(undefined as never, 'answer lost');
+    phone.mishaps.push('none', 'answer lost');
     await phone.does('LoadRepository.confirmLoad', LOAD);
     await phone.share();
     phone.id = null;

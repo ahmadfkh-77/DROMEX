@@ -262,7 +262,11 @@ describe('two people with the same record', () => {
     saved(await server.take(more));
     expect(server.versions.get(`fuel_movements ${late}`)).toBe(2);
     expect(cancelLate.records).toContainEqual(['fuel_movements', late, 1]);
+    // The phone knew the old price. The new one stays with the fill, also when it is cancelled.
+    const price = (await rows(`SELECT price_per_litre_usd_cents AS cents FROM fuel_movements WHERE id = '${late}'`))[0]!['cents'];
+    expect(cancelLate.rows.find((each) => each.table === 'fuel_movements')!.changed!.find((row) => row['id'] === late)!['price_per_litre_usd_cents']).not.toBe(price);
     saved(await server.take(cancelLate));
+    expect(await rows(`SELECT price_per_litre_usd_cents AS cents FROM fuel_movements WHERE id = '${late}'`)).toEqual([{ cents: price }]);
     expect(await rows(`SELECT id, status FROM fuel_movements WHERE movement_type = 'fill' ORDER BY confirmed_at`)).toEqual([{ id: early, status: 'Active' }, { id: late, status: 'Cancelled' }]);
   });
 
@@ -301,16 +305,23 @@ describe('the history of the diesel batches', () => {
       await does('FuelRepository.recordFill', { ...FILL, recordDate: '2026-10-13', litres: '20' });
     });
     const [first, second] = await rows<{ id: string }>("SELECT id FROM fuel_movements WHERE movement_type = 'fill' ORDER BY rowid");
-    const history = () => rows<{ fill: string; cause: string }>('SELECT movement_id AS fill, caused_by_movement_id AS cause FROM fuel_allocation_events ORDER BY id');
+    const history = () => rows<{ fill: string; cause: string | null }>('SELECT movement_id AS fill, caused_by_movement_id AS cause FROM fuel_allocation_events ORDER BY id');
     // A delivery that was forgotten.
-    const late = await phone.work((does) => does('FuelRepository.recordDelivery', { ...FUEL_DELIVERY, recordDate: '2026-10-10' }));
+    const late = await phone.work((does) => does('FuelRepository.recordDelivery', { ...FUEL_DELIVERY, recordDate: '2026-10-10', pricePerLitreUsd: '2.00' }));
     const answer = saved(await server.take(phone.packet(late)));
     const [delivery] = await rows<{ id: string }>("SELECT id FROM fuel_movements WHERE movement_type = 'delivery' ORDER BY rowid DESC LIMIT 1");
     expect(await history()).toEqual([{ fill: first!.id, cause: delivery!.id }, { fill: second!.id, cause: delivery!.id }]);
     // A fill that is taken back: the other one moved because of it.
     await phone.receive(answer.rows, answer.records);
-    saved(await server.take(phone.packet(await phone.work((does) => does('FuelRepository.cancelMovement', first!.id, 'Typed twice')))));
+    const taken = saved(await server.take(phone.packet(await phone.work((does) => does('FuelRepository.cancelMovement', first!.id, 'Typed twice')))));
     expect((await history()).slice(2)).toEqual([{ fill: second!.id, cause: first!.id }]);
+    // A batch is closed by hand. The fill moves to the next one and gets its price, but nobody did anything to a fill.
+    await phone.receive(taken.rows, taken.records);
+    const [opening] = await rows<{ id: string }>("SELECT id FROM fuel_batches WHERE kind = 'opening'");
+    const close = phone.packet(await phone.work((does) => does('FuelRepository.closeDieselBatch', opening!.id, '2026-10-11', 'Made up')));
+    expect(close.rows.find((each) => each.table === 'fuel_movements')!.changed!.map((row) => row['id'])).toEqual([second!.id]);
+    saved(await server.take(close));
+    expect((await history()).slice(3)).toEqual([{ fill: second!.id, cause: null }]);
   });
 });
 

@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {ActivityIndicator,Pressable,StyleSheet,Text,View} from 'react-native';
 
 import {homeFigures,type CompanyDailyReport,type DayTile} from '../../domain/companyDailyReport';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 const tileLabel:Record<DayTile['key'],string>={loadsOut:'Loads out',supplierLoads:'Supplier loads',fuel:'Fuel given',waste:'Waste trips'};
@@ -19,6 +20,7 @@ export function CompanyDailyReportCard({dateLabel,loadToday,onOpen}:{dateLabel:s
     const next=!open;setOpen(next);
     if(next){setState({status:'loading'});void loadToday().then(report=>setState({status:'ready',report})).catch(()=>setState({status:'error'}));}
   };
+  useNews(()=>{if(open)return loadToday().then(report=>setState({status:'ready',report}));});
   const figures=state.report?homeFigures(state.report):[];
   return <View style={styles.card}>
     <Pressable onPress={toggle} style={styles.header} accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityLabel={`Company Daily Report, ${dateLabel}. ${open?'Fold':'Unfold'}`}>

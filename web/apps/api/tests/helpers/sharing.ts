@@ -198,7 +198,8 @@ async function throughTriggers(phone: PhoneDatabase, table: string, action: () =
 export function waiting(rows: readonly TableRows[]): TableRows[] {
   const numbers = new Map<string, string>();
   for (const { table, added = [] } of rows) {
-    for (const row of added) for (const column of NUMBERS[table] ?? []) if (row[column] !== null) numbers.set(String(row[column]), `${WAITING}${String(row['id'])}`);
+    // A load has nothing in the column of its number while it waits, but what speaks of it says for which one.
+    for (const row of added) for (const column of table === 'loads' ? ['load_number'] : (NUMBERS[table] ?? [])) if (row[column] !== null) numbers.set(String(row[column]), `${WAITING}${String(row['id'])}`);
   }
   const replaced = (row: Row): Row => {
     const found = { ...row };

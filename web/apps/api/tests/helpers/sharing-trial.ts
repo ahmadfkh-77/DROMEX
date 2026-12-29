@@ -82,6 +82,20 @@ const amount = (chance: Dice, most: number) => String(1 + chance.upTo(most));
 
 export const JOBS: Readonly<Record<string, Job>> = {
   'a load of concrete': ({ does }, chance, recordDate) => does('LoadRepository.confirmLoad', { ...LOAD, recordDate, directQuantity: amount(chance, 9), ...(chance.roll() < 0.4 && { projectId: 'road', destinationAddress: '' }) }),
+  'a quantity target': ({ does }, chance) => does('ContractQuantitiesRepository.createItem', 'road', { name: `Target ${chance.upTo(99)}`, unitId: 'unit_m3', quantity: amount(chance, 500), unitPriceUsd: chance.one(['', '80']), materialIds: ['concrete'] }),
+  'a load that counts toward a target': async (place, chance, recordDate) => {
+    const target = await anyOf(place, chance, "SELECT id FROM contract_items WHERE status = 'in_progress'");
+    return place.does('LoadRepository.confirmLoad', { ...LOAD, recordDate, projectId: 'road', destinationAddress: '', directQuantity: amount(chance, 9), contractItemId: target['id'] });
+  },
+  'a target that gets a load later': async (place, chance) => {
+    const load = await anyOf(place, chance, "SELECT id FROM loads WHERE status = 'Active' AND project_id = 'road' AND item_id = 'concrete' AND contract_item_id IS NULL");
+    const target = await anyOf(place, chance, "SELECT id FROM contract_items WHERE status = 'in_progress'");
+    return place.does('ContractQuantitiesRepository.linkLoads', target['id'], [{ source: 'company', loadId: load['id'] }], 'Made up');
+  },
+  'a target that loses a load': async (place, chance) => {
+    const load = await anyOf(place, chance, "SELECT id FROM loads WHERE status = 'Active' AND contract_item_id IS NOT NULL");
+    return place.does('ContractQuantitiesRepository.unlinkLoad', { source: 'company', loadId: load['id'] }, 'Made up');
+  },
   'a load of asphalt': ({ does }, chance, recordDate) => does('LoadRepository.confirmLoad', { ...LOAD, recordDate, itemId: 'asphalt', directUnitId: 'unit_ton', directQuantity: amount(chance, 20), unitPriceUsd: chance.roll() < 0.3 ? '' : '95' }),
   'a load with a truck of the list': async (place, chance, recordDate) => {
     const truck = await anyOf(place, chance, "SELECT id, plate FROM truck_profiles WHERE is_active = 1 AND id <> 'mixer'");
@@ -260,13 +274,19 @@ export async function trial(code: DeviceCode, world: World, seed: number, steps:
     const before = await saves(id);
     await (together ? devices.get(id)!.share() : on(id, () => devices.get(id)!.share()));
     const after = new Set((await saves(id)).map((save) => save.id));
-    // No save goes away by itself, except when two people cancelled the same thing.
+    // No save goes away by itself, except when two people cancelled the same thing, or typed exactly the same.
+    const typedTwice = async (table: string, row: Record<string, unknown>) => {
+      const [there] = await world.rows<Record<string, unknown>>(`SELECT * FROM ${table} WHERE id = '${String(row['id'])}'`);
+      return there !== undefined && Object.entries(row).every(([column, value]) => column === 'updated_at' || String(there[column]) === String(value));
+    };
     for (const save of before) {
       let { id: now } = save;
       while (sentAgain.has(now)) now = sentAgain.get(now)!;
       if (after.has(now) || atServer.has(now)) continue;
-      const rows = (JSON.parse(save.rows_json) as Array<{ added?: unknown[]; removed?: unknown[]; changed?: Array<{ status?: string }> }>);
-      if (rows.some((each) => (each.added ?? []).length + (each.removed ?? []).length > 0 || (each.changed ?? []).some((row) => row.status !== undefined && row.status !== 'Cancelled'))) throw new Error(`A save is gone, and nobody was asked: ${save.rows_json}`);
+      const rows = (JSON.parse(save.rows_json) as Array<{ table: string; added?: unknown[]; removed?: unknown[]; changed?: Array<Record<string, unknown>> }>);
+      const others: boolean[] = [];
+      for (const { table, changed = [] } of rows) for (const row of changed) if (row['status'] !== undefined && row['status'] !== 'Cancelled') others.push(await typedTwice(table, row));
+      if (rows.some((each) => (each.added ?? []).length + (each.removed ?? []).length > 0 || others.includes(false))) throw new Error(`A save is gone, and nobody was asked: ${save.rows_json}`);
     }
   };
   const loads = new Set<string>();

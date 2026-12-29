@@ -78,10 +78,10 @@ runMutants('sharing between devices', [
     ...doing('stay with a record'),
   },
   {
-    name: 'the count of the batches goes back',
+    name: 'a fill gets back the price from before the server worked it out',
     find: '  await keepFilledIn(copy, touches);\n',
     replace: '',
-    ...doing('count on for the next record'),
+    ...doing('worked out is no change by a person'),
   },
   {
     name: 'a load is paid twice',
@@ -115,7 +115,7 @@ runMutants('sharing between devices', [
   },
   {
     name: 'a new load has its number, and what speaks of it does not',
-    find: '  await speakOfLoads(copy, mentions);\n',
+    find: '  await speakOfLoads(copy, mentions, isLate);\n',
     replace: '',
     ...doing('says of a new load'),
   },
@@ -127,8 +127,8 @@ runMutants('sharing between devices', [
   },
   {
     name: 'the history of the diesel blames a fill whose price only followed',
-    find: " && !PRICE_OF_BATCHES.includes(column))) return String",
-    replace: ')) return String',
+    find: 'if (own === null || Object.entries(touch.row).some(([column, value]) => own[column] !== value)) return String(touch.key[0]);',
+    replace: 'return String(touch.key[0]);',
     ...doing('which entry made a fill take'),
   },
   {

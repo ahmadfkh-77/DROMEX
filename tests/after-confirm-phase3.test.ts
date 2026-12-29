@@ -6,6 +6,7 @@ import {SqliteDocumentSignerRepository} from '../src/data/repositories/SqliteDoc
 import {SqliteLoadRepository} from '../src/data/repositories/SqliteLoadRepository';
 import {applyHeaderCompany} from '../src/domain/companyHeaders';
 import {emptyLoadDraft,type LoadDraft} from '../src/domain/loads';
+import {NEW_RECEIPTS_FROM} from '../src/domain/receiptIdentity';
 import {buildLoadDocumentHtml} from '../src/services/documentTemplates';
 import {buildLoadEscPos} from '../src/services/escpos';
 import {SEED_TIME,migratedDatabaseWithProject,type SqliteTestDatabase} from './support/sqliteTestDatabase';
@@ -72,7 +73,10 @@ describe('what prints under each header',()=>{
     for(const kind of ['receipt','authorization'] as const){
       const html=buildLoadDocumentHtml(shown,kind,'58');
       expect(html).toContain('Road Co');expect(html).not.toContain('DROMEX Asphalt Co.');
-      expect(html).toContain(load.loadNumber!);expect(html).toContain(load.transactionNumber);
+      expect(html).toContain(load.loadNumber!);
+      // DEC-715. Papers of loads from before still have their Transaction line, new ones only the number.
+      expect(buildLoadDocumentHtml({...shown,enteredAt:'2026-08-20T09:00:00.000Z'},kind,'58')).toContain(load.transactionNumber);
+      expect(buildLoadDocumentHtml({...shown,enteredAt:`${NEW_RECEIPTS_FROM}T09:00:00.000Z`},kind,'58')).not.toContain(load.transactionNumber);
     }
     const receipt=buildLoadDocumentHtml(shown,'receipt','80');
     expect(receipt).toContain('Final total');

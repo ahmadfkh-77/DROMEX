@@ -10,6 +10,7 @@ import type {ConfirmedLoad} from '../../../../src/domain/loads';
 import type {Appearance} from '../../../../src/ui/appearanceStore';
 import {tileText} from '../../../../src/ui/components/CompanyDailyReportCard';
 import {HomeSkyline} from '../../../../src/ui/components/HomeSkyline';
+import {useNewsCount} from '../../../../src/ui/sharing';
 import {colors} from '../../../../src/ui/theme';
 import {useLaptopWide} from './LaptopSidebar';
 import {homeSlots,recentLoadRows} from './model';
@@ -17,10 +18,11 @@ import {homeSlots,recentLoadRows} from './model';
 type Actions={onMakeReceipt:()=>void;onAddSupplierLoad:()=>void;onOpenQuarry:()=>void;onOpenCompanyDailyReport:()=>void;loadTodayReport:()=>Promise<CompanyDailyReport>;listRecentLoads:()=>Promise<ConfirmedLoad[]>};
 const tileLabel:Record<DayTile['key'],string>={loadsOut:'Loads out',supplierLoads:'Supplier loads',fuel:'Fuel given',waste:'Waste trips'};
 
-/** Reads once when Home opens, as the phone's cards do. */
+/** Reads when Home opens, and again when records of another device arrived. What is shown stays until then. */
 function useRead<T>(read:()=>Promise<T>){
   const[state,setState]=useState<{value?:T;failed?:boolean}>({});
-  useEffect(()=>{let active=true;void read().then(value=>{if(active)setState({value});}).catch(()=>{if(active)setState({failed:true});});return()=>{active=false;};},[]);
+  const news=useNewsCount();
+  useEffect(()=>{let active=true;void read().then(value=>{if(active)setState({value});}).catch(()=>{if(active)setState(before=>before.value===undefined?{failed:true}:before);});return()=>{active=false;};},[news]);
   return state;
 }
 

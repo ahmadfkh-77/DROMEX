@@ -71,7 +71,7 @@ export const APP_CALLS = {
     'updateConversion', 'removeConversion', 'setConversionActive', 'createProject', 'createSubProject', 'listProjects', 'updateProjectStatus',
     'updateProjectStartDate', 'updateProjectInformation', 'listConsultingAgencyOptions', 'listPeople', 'createPerson', 'updatePerson',
     'setPersonActive', 'createTruck', 'updateTruck', 'createMachine', 'updateMachine', 'getDirectoryProfiles', 'setTruckActive', 'setMachineActive',
-    'getDraft', 'saveDraft', 'clearDraft', 'confirmLoad', 'listLoads', 'saveLoadSignature', 'saveLoadSupplierSignature', 'correctLoad',
+    'getDraft', 'saveDraft', 'clearDraft', 'confirmLoad', 'listLoads', 'getLoad', 'noteCopy', 'finalCopyNotNeeded', 'saveLoadSignature', 'saveLoadSupplierSignature', 'correctLoad',
     'getCorrectionContext', 'cancelLoad',
   ],
   PavementRepository: [

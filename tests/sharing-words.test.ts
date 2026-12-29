@@ -44,11 +44,16 @@ describe('records in words',()=>{
     // Also a table nobody thought of has a name a person can read.
     expect(kindOf('something_new_entries')).toBe('Something new entry');
     expect(detailsOf('loads',{item_name:'Asphalt, Base Course',billed_quantity:12,output_unit_symbol:'t'})).toEqual(['Asphalt, Base Course','12 t']);
+    expect(detailsOf('loads',{load_number:'ASP-00048',item_name:'Asphalt, Base Course',billed_quantity:12,output_unit_symbol:'t'})).toEqual(['ASP-00048','Asphalt, Base Course','12 t']);
     expect(detailsOf('truck_profiles',{plate:'G 512340'})).toEqual(['plate G 512340']);
   });
   it('shows what is different, and leaves out what nobody typed',()=>{
     expect(differencesOf({id:'1',end_date:'2026-03-30',updated_at:'a',customer_id:'x',customer_name:'X'},{id:'1',end_date:'2026-04-15',updated_at:'b',customer_id:'y',customer_name:'Y'}))
       .toEqual([{column:'end_date',label:'End date'},{column:'customer_name',label:'Customer name'}]);
+    // The app keeps some amounts more than once. A person reads each one once, unless they are really different.
+    const load=(quantity:number,billed:number,cents:number,vat:number)=>({converted_quantity:quantity,billed_quantity:billed,direct_quantity:quantity,subtotal_usd_cents:cents,vat_amount_usd_cents:vat,final_total_usd_cents:cents+vat});
+    expect(differencesOf(load(4,4,32000,0),load(5,5,40000,0)).map(each=>each.label)).toEqual(['Quantity','Total']);
+    expect(differencesOf(load(4,4,32000,3520),load(5,4.5,40000,4400)).map(each=>each.label)).toEqual(['Quantity','Quantity billed','Subtotal','VAT amount','Total']);
     expect(valueInWords('end_date','2026-04-15')).toBe('15 April 2026');
     expect(valueInWords('unit_price_usd_cents',8000)).toBe('$80.00');
     expect(valueInWords('price_per_litre_usd_cents',110.5)).toBe('$1.105');

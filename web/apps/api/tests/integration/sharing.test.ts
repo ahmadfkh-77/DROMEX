@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -82,7 +82,7 @@ async function newServer({ records = COMPANY as string | 'every table' | null, p
   const device = async (name: string): Promise<Device> => {
     const { rows } = await master.query<{ id: string }>(
       `INSERT INTO dromex_device (user_id, name, platform, credential_generation, current_credential_hash) VALUES ($1, $2, 'android', 1, $3) RETURNING id`,
-      [OWNER, name, createHash('sha256').update(name).digest()],
+      [OWNER, name, randomBytes(32)],
     );
     return { userId: OWNER, deviceId: rows[0]!.id };
   };
@@ -310,7 +310,9 @@ describe('a packet', () => {
       ['saved', null, 'theirs', false],
     ]);
     expect(JSON.parse(kept[1].content)).toEqual(packet);
-    await expect(sharing.packet(phone.who, { ...mine, id: randomUUID() })).rejects.toThrow(NoSuchQuestion);
+    // A question of nobody, or of another person.
+    await expect(sharing.packet(laptop.who, { ...mine, id: randomUUID(), answers: { packet: randomUUID(), choice: 'mine' } })).rejects.toThrow(NoSuchQuestion);
+    await expect(sharing.packet({ ...laptop.who, userId: 'somebody-else' }, { ...mine, id: randomUUID() })).rejects.toThrow(NoSuchQuestion);
   });
 
   it('from an app of another version waits for the update', async () => {

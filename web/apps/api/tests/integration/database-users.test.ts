@@ -162,8 +162,9 @@ describe('the server key', () => {
   });
 
   it('cannot change, delete or empty any history', async () => {
+    // How many photos a device has is no history: the device says it anew each time.
     const history = Object.keys(SERVER_ACCESS).filter(
-      (table) => SERVER_ACCESS[table]!.includes('INSERT') && !SERVER_ACCESS[table]!.includes('UPDATE'),
+      (table) => SERVER_ACCESS[table]!.includes('INSERT') && !SERVER_ACCESS[table]!.includes('UPDATE') && table !== 'dromex_photo_note',
     );
     expect(history).toEqual(expect.arrayContaining(['dromex_audit_event', 'business.load_versions', 'business.bitumen_fill_portions']));
     for (const table of history) {

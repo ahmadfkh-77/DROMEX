@@ -105,10 +105,14 @@ export async function applyPacket(copy: WorkingCopy, rules: AppRules, packet: Pa
 
   // A link may point to a row that comes later in the packet.
   await copy.phone.execAsync('PRAGMA defer_foreign_keys = ON');
-  await write(copy, touches);
+  // What speaks of a new load is written once the load has its number. A history can never be changed afterwards.
+  const speaking = new Set(mentions.filter(({ touch }) => touch.kind === 'added' && touch.table.name !== 'loads').map(({ touch }) => touch.table.name));
+  const isLate = ({ table, kind }: Touch) => kind === 'added' && speaking.has(table.name);
+  await write(copy, touches.filter((touch) => !isLate(touch)));
   await counting.keep();
   await numberLoads(copy, rules, touches, now);
-  await speakOfLoads(copy, mentions);
+  await speakOfLoads(copy, mentions, isLate);
+  await write(copy, touches.filter(isLate));
   for (const each of byHand.filter((one) => !one.automatic)) await placeByHand(copy, each);
   await refuseBrokenLinks(copy, touches);
   await refuseFullBatch(copy, rules, byHand, known);
@@ -381,12 +385,13 @@ const loadNumber = async (copy: WorkingCopy, id: string): Promise<string | null>
   (await copy.phone.getFirstAsync<{ load_number: string | null }>('SELECT load_number FROM loads WHERE id = ?', id))?.load_number ?? null;
 
 /** After {@link numberLoads}. */
-async function speakOfLoads(copy: WorkingCopy, mentions: readonly Mention[]): Promise<void> {
+async function speakOfLoads(copy: WorkingCopy, mentions: readonly Mention[], isLate: (touch: Touch) => boolean): Promise<void> {
   for (const { touch, column } of mentions) {
     const { table, key, row } = touch;
     let text = String(row[column]);
     for (const [all, id] of text.matchAll(WAITING_FOR)) text = text.replace(all, (await loadNumber(copy, id!))!);
-    await copy.phone.runAsync(`UPDATE "${table.name}" SET "${column}" = ? WHERE ${byKey(table)}`, text, ...key);
+    row[column] = text;
+    if (!isLate(touch)) await copy.phone.runAsync(`UPDATE "${table.name}" SET "${column}" = ? WHERE ${byKey(table)}`, text, ...key);
   }
 }
 
@@ -554,13 +559,13 @@ async function refuseBrokenLinks(copy: WorkingCopy, touches: readonly Touch[]): 
 
 /**
  * What a person did with the diesel, for the history of the batches. A packet also holds the fills whose price followed
- * from that, and those are not the cause. Asked before the packet is written.
+ * from that. Those are not the cause: {@link keepFilledIn} left nothing different in them. Asked before the packet is written.
  */
 async function dieselCause(copy: WorkingCopy, touches: readonly Touch[]): Promise<string | null> {
   const movements = touches.filter((touch) => touch.table.name === 'fuel_movements');
   for (const touch of [...movements.filter(({ kind }) => kind === 'added'), ...movements.filter(({ kind }) => kind !== 'added')]) {
     const own = await onCopy(copy, touch);
-    if (own === null || Object.entries(touch.row).some(([column, value]) => own[column] !== value && column !== 'updated_at' && !PRICE_OF_BATCHES.includes(column))) return String(touch.key[0]);
+    if (own === null || Object.entries(touch.row).some(([column, value]) => own[column] !== value)) return String(touch.key[0]);
   }
   return null;
 }

@@ -54,7 +54,7 @@ export async function describeRecords(raw:Raw,tables:Tables,records:ReadonlyArra
   const found:string[]=[];
   for(const {table,id} of records){
     const row=await raw.getFirstAsync<Row>(`SELECT * FROM "${table}" WHERE "${tables.get(table)!.keys[0]}"=?`,id),moment=row&&(row['confirmed_at']??row['delivered_at']??row['created_at']);
-    const details=row?[row['load_number']??row['purchase_number'],...detailsOf(table,row),/^\d{4}-\d\d-\d\dT/.test(String(moment))?dayInWords(localDay(new Date(String(moment)))):null].filter(value=>value!==null&&value!==undefined):[];
+    const details=row?[row['purchase_number'],...detailsOf(table,row),/^\d{4}-\d\d-\d\dT/.test(String(moment))?dayInWords(localDay(new Date(String(moment)))):null].filter(value=>value!==null&&value!==undefined):[];
     found.push(inWords([kindOf(table),...new Set(details)].join(' · ')));
   }
   return found;
@@ -184,7 +184,7 @@ const moneyFor=(rows:readonly TableRows[],about:readonly RecordVersion[])=>(rows
 export async function answerByItself(raw:Raw,tables:Tables,newId:()=>string,preferences?:BitumenPreferenceStore):Promise<boolean>{
   for(const packet of await raw.getAllAsync<Packet>(PACKETS)){
     if(packet.state!=='refused')continue;
-    const choice=await bothCancelled(raw,tables,packet)?'theirs':await isFreeNow(raw,tables,packet)?'mine':null;
+    const choice=await agree(raw,tables,packet)?'theirs':await isFreeNow(raw,tables,packet)?'mine':null;
     if(choice===null)continue;
     await answerQuestion(raw,tables,packet.id,{choice},newId,preferences);
     return true;
@@ -200,23 +200,26 @@ async function isFreeNow(raw:Raw,tables:Tables,packet:Packet):Promise<boolean>{
   return true;
 }
 /**
- * Two people cancelled the same thing. They agree, and what the server has stays. Only when the save is about nothing
- * else: whatever else is in it would be gone.
+ * Two people cancelled the same thing, whatever reason each gave, or both typed exactly the same. They agree, and what the
+ * server has stays. Only when the save is about nothing else: whatever else is in it would be gone.
  */
-async function bothCancelled(raw:Raw,tables:Tables,packet:Packet):Promise<boolean>{
+async function agree(raw:Raw,tables:Tables,packet:Packet):Promise<boolean>{
   if(packet.reason!=='changed_elsewhere')return false;
-  const about=new Set((JSON.parse(packet.about_json??'[]') as RecordVersion[]).map(([table,id])=>`${table} ${id}`)),cancelled=new Set<string>();
+  const about=new Set((JSON.parse(packet.about_json??'[]') as RecordVersion[]).map(([table,id])=>`${table} ${id}`)),agreed=new Set<string>();
   for(const {table:name,changed=[],added=[],removed=[]} of rowsOf(packet)){
     if(WORKED_OUT.has(name))continue;
     if(removed.length||added.length)return false;
     const table=tables.get(name)!;
     for(const row of changed){
       const server=await serverRow(raw,table,keyOf(table,row));
-      if(server?.['status']!=='Cancelled'||row['status']!=='Cancelled'||differencesOf(server as RecordRow,row as RecordRow).some(({column})=>column!=='cancellation_reason'&&column!=='cancelled_at'))return false;
-      cancelled.add(`${name} ${row['id']}`);
+      if(!server)return false;
+      const different=row['status']==='Cancelled'?differencesOf(server as RecordRow,row as RecordRow).map(({column})=>column).filter(column=>column!=='cancellation_reason'&&column!=='cancelled_at')
+        :Object.keys(row).filter(column=>column!=='updated_at'&&row[column]!==server[column]);
+      if(different.length)return false;
+      agreed.add(`${name} ${keyOf(table,row)[0]}`);
     }
   }
-  return cancelled.size>0&&cancelled.size===about.size&&[...cancelled].every(record=>about.has(record));
+  return agreed.size>0&&agreed.size===about.size&&[...agreed].every(record=>about.has(record));
 }
 
 /** These the server never heard of, or could not read, so it does not know the question either. */

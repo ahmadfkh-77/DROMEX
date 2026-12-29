@@ -35,6 +35,16 @@ describe('a report that was given away before everything had arrived',()=>{
   });
 });
 
+describe('Home, when records of another device arrive',()=>{
+  it('reads its lists again, on the phone and in a wide window',()=>{
+    const wide=readFileSync('desktop/src/app/layout/DesktopHome.tsx','utf8'),card=readFileSync('src/ui/components/CompanyDailyReportCard.tsx','utf8');
+    // One reader for the recent loads and for the figures of today.
+    expect(wide.match(/useRead\(read\)/g)).toHaveLength(2);
+    expect(wide).toMatch(/const news=useNewsCount\(\);[\s\S]*?useEffect\([\s\S]*?\},\[news\]\);/);
+    expect(card).toMatch(/useNews\(\(\)=>\{if\(open\)/);
+  });
+});
+
 describe('photos on another device',()=>{
   it('says how many and where',()=>{
     expect(photosElsewhereText([{count:3,place:'Owner phone'}])).toBe('3 photos on Owner phone');

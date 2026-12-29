@@ -10,7 +10,7 @@ import { FIRST_DAY, JOBS, plant, trial, type Report, type World } from '../helpe
  * more: DROMEX_TRIAL="first number,how many,steps".
  */
 
-const [FIRST, MANY, STEPS] = (process.env['DROMEX_TRIAL'] ?? '1,6,150').split(',').map(Number) as [number, number, number];
+const [FIRST, MANY, STEPS] = (process.env['DROMEX_TRIAL'] ?? '13,6,150').split(',').map(Number) as [number, number, number];
 let code: DeviceCode;
 const zone = process.env['TZ'];
 const reports: Report[] = [];

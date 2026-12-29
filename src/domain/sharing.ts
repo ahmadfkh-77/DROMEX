@@ -77,7 +77,7 @@ const word=(value:Cell|undefined,words:Readonly<Record<string,string>>)=>words[S
 
 /** What each kind of record is called in the app, and what tells one from another. */
 const KINDS:Readonly<Record<string,readonly [name:string,tells?:(row:RecordRow)=>Array<Cell|undefined>]>>={
-  loads:['Load',row=>[row.item_name,amount(row.billed_quantity??row.direct_quantity,row.output_unit_symbol??row.direct_unit_symbol)]],
+  loads:['Load',row=>[row.load_number,row.item_name,amount(row.billed_quantity??row.direct_quantity,row.output_unit_symbol??row.direct_unit_symbol)]],
   quarry_purchases:['Supplier Load',row=>[row.item_name,amount(row.quantity_cubic_metres,row.unit_symbol)]],
   fuel_movements:['Fuel',row=>[word(row.movement_type,{fill:'fill',delivery:'delivery',gauge:'reading'}),row.equipment_name??row.supplier_name,amount(row.litres,'L')]],
   fuel_batches:['Diesel batch',row=>[row.batch_number]],
@@ -112,7 +112,7 @@ const KINDS:Readonly<Record<string,readonly [name:string,tells?:(row:RecordRow)=
 const MAIN=Object.keys(KINDS);
 const PARTS:Readonly<Record<string,string>>={bitumen_use:'Bitumen moved',stock_use:'Stock used',wall_layers:'Wall layers',contract_item_materials:'Materials',daily_attendance_places:'Places',business_document_records:'Records in it',bitumen_fill_portions:'Batches it took from'};
 
-const spoken=(name:string)=>{const text=name.replace(/_(en|usd_cents|basis_points|kg_m2|t_m3|m3|m2|m|mm|kg|usd|json)$/g,'').replace(/_/g,' ').trim();return text.charAt(0).toUpperCase()+text.slice(1);};
+const spoken=(name:string)=>{const text=name.replace(/_(en|usd_cents|basis_points|kg_m2|t_m3|m3|m2|m|mm|kg|usd|json)$/g,'').replace(/_/g,' ').trim();return(text.charAt(0).toUpperCase()+text.slice(1)).replace(/\bvat\b/i,'VAT');};
 export const kindOf=(table:string)=>KINDS[table]?.[0]??PARTS[table]??spoken(table).replace(/ies$/,'y').replace(/s$/,'');
 
 export function detailsOf(table:string,row:RecordRow):string[]{
@@ -139,11 +139,14 @@ export function whenInWords(moment:string,now:Date):string{
 const UNSEEN=/^(id|created_at|updated_at|entered_at|sequence|next_number|payment_status|transaction_number|role_history_json|details_json|legacy_\w+|.*_key|.*history_json)$/;
 const LABELS:Readonly<Record<string,string>>={plate:'Plate',vat_rate_basis_points:'VAT rate',converted_quantity:'Quantity',billed_quantity:'Quantity billed',quantity_cubic_metres:'Quantity',unit_price_usd_cents:'Price',price_usd_cents:'Price',price_per_litre_usd_cents:'Price per litre',final_total_usd_cents:'Total',confirmed_at:'Date and time',is_active:'In use',is_archived:'Archived',workers_json:'Workers',photos_json:'Photos'};
 
+/** The app keeps these amounts more than once in a record. The first one is shown, and another one only when it says something else. */
+const SAME_AMOUNT:readonly(readonly string[])[]=[['converted_quantity','billed_quantity','direct_quantity'],['final_total_usd_cents','subtotal_usd_cents']];
 /** The columns in which two versions of a record are different, as a person would say it. */
 export function differencesOf(server:RecordRow,mine:RecordRow):Array<{column:string;label:string}>{
   const different=Object.keys(mine).filter(column=>!UNSEEN.test(column)&&(server[column]??null)!==(mine[column]??null));
+  const said=(column:string)=>{const group=SAME_AMOUNT.find(names=>names.includes(column)),first=group?.[0];return first!==undefined&&first!==column&&different.includes(first)&&server[first]===server[column]&&mine[first]===mine[column];};
   // A name next to an ID says the same thing twice.
-  return different.filter(column=>!(column.endsWith('_id')&&different.some(other=>other===column.replace(/(_profile)?_id$/,'_name'))))
+  return different.filter(column=>!said(column)).filter(column=>!(column.endsWith('_id')&&different.some(other=>other===column.replace(/(_profile)?_id$/,'_name'))))
     .map(column=>({column,label:LABELS[column]??spoken(column.replace(/_id$/,''))}));
 }
 /** Null: the value points to another record, whose name has to be looked up. */
