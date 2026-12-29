@@ -373,6 +373,25 @@ got="$(sign_in "$FIRST")"
 if owner_types create; then fail "a second Owner was made"; fi
 said "There is already an Owner account. Nothing was changed."
 
+begin "The same Owner signs in on a phone"
+# As the phone app does it: the name and the password, one code, then the key of this phone.
+phone() { visit --output "$OUT/phone.json" --write-out '%{http_code}' --request POST --header 'content-type: application/json' "${@:3}" --data "$2" "https://$APP/api/device/$1"; }
+of_phone() { jq -r ".$1 // empty" "$OUT/phone.json"; }
+got="$(phone sign-in "{\"name\":\"$NAME\",\"password\":\"$SECOND\"}")"
+[ "$got $(of_phone error)" = "401 invalid_credentials" ] || fail "a wrong password on a phone got $got $(of_phone error)"
+got="$(phone sign-in "{\"name\":\"$NAME\",\"password\":\"$FIRST\"}")"
+[ "$got" = 200 ] || fail "the name and password that work on the website are refused on a phone: $got $(of_phone error)"
+got="$(phone sign-in/code "{\"signIn\":\"$(of_phone signIn)\",\"code\":\"$(code_now)\",\"device\":{\"name\":\"Made-up phone\",\"platform\":\"android\",\"heldBy\":null,\"hasRecords\":false}}")"
+[ "$got" = 201 ] || fail "the code is refused on a phone: $got $(of_phone error)"
+key_of_phone="$(of_phone credential)"
+echo "$key_of_phone" >> "$OUT/look-for.txt"
+got="$(phone sharing/join '{}' --header "authorization: Device $key_of_phone")"
+[ "$got" = 200 ] || fail "a phone that is signed in cannot join: $got $(of_phone error)"
+got="$(phone sign-out "{\"credential\":\"$key_of_phone\"}")"
+[ "$got" = 200 ] || fail "a phone cannot sign out: $got $(of_phone error)"
+[ "$(phone sharing/join '{}' --header "authorization: Device $key_of_phone")" = 401 ] || fail "a phone that signed out can still share"
+rm -f "$OUT/phone.json"
+
 begin "The daily work in a real browser, on the real server"
 echo "127.0.0.1 $OWNER $APP" | sudo tee -a /etc/hosts > /dev/null
 works backup
