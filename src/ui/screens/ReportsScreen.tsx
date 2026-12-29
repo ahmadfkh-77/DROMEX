@@ -40,6 +40,9 @@ import { capturePersistentImage, pickPersistentImage } from '../../services/medi
 import { exportAndShareProjectCompletion, exportAndShareProjectReport } from '../../services/documentExport';
 import {exportBusinessWorkbook} from '../../services/businessWorkbookExport';
 import Storage from 'expo-sqlite/kv-store';
+import {useNewsCount,usePhotosElsewhere} from '../sharing';
+import {ArrivedAfterSharing} from '../components/ArrivedAfterSharing';
+import {rememberSharedReport} from '../sharedReport';
 import { colors } from '../theme';
 
 const HISTORY_PAGE=20;
@@ -121,7 +124,9 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
       });
     }).catch(()=>setBusinessFilterOptions({customers:[],suppliers:[],items:[]}));
   },[businessReportRepository]);
-  useEffect(() => { if (project) void repository.listReports(project.id).then(setReports); }, [project, repository]);
+  // The lists follow what arrives from other devices; the report that is being written stays as it is.
+  const news=useNewsCount(),[sharedTimes,setSharedTimes]=useState(0);
+  useEffect(() => { if (project) void repository.listReports(project.id).then(setReports); }, [project, repository, news]);
   const wholeProject = Boolean(project) && tree.hasSubProjects(project!.id);
   useEffect(() => { setPlaceFilter('all'); if (project && wholeProject) void repository.listReports(project.id, 'family').then(setFamilyReports); else setFamilyReports([]); }, [project, wholeProject, repository, reports]);
   useEffect(()=>{setHistoryVisible(HISTORY_PAGE);setPdfChoiceId(null);},[project?.id]);
@@ -129,15 +134,15 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
   useEffect(() => {
     if (draft?.projectId && draft.workDate) void repository.listLinkedLoads(draft.projectId, draft.workDate).then(setLinkedLoads);
     else setLinkedLoads([]);
-  }, [draft?.projectId, draft?.workDate, repository]);
-  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedQuarryLoads(draft.projectId,draft.workDate).then(setLinkedQuarryLoads);else setLinkedQuarryLoads([]);},[draft?.projectId,draft?.workDate,repository]);
+  }, [draft?.projectId,draft?.workDate,repository,news]);
+  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedQuarryLoads(draft.projectId,draft.workDate).then(setLinkedQuarryLoads);else setLinkedQuarryLoads([]);},[draft?.projectId,draft?.workDate,repository,news]);
   // DEC-500. Document status of each linked load, read from the shared links; shown in the editor only.
   useEffect(()=>{if(!documents)return;const keys=[...linkedLoads.map(load=>`company_load:${load.id}`),...linkedQuarryLoads.map(load=>`supplier_load:${load.id}`)];if(!keys.length){setLoadLinks({});return;}let active=true;documents.inclusionFor(keys).then(found=>{if(active)setLoadLinks(found);}).catch(()=>{});return()=>{active=false;};},[documents,linkedLoads,linkedQuarryLoads]);
-  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedFuelFills(draft.projectId,draft.workDate).then(setLinkedFuelFills);else setLinkedFuelFills([]);},[draft?.projectId,draft?.workDate,repository]);
-  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedWallWork(draft.projectId,draft.workDate).then(setLinkedWallWork);else setLinkedWallWork([]);},[draft?.projectId,draft?.workDate,repository]);
-  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedFoundationActivity(draft.projectId,draft.workDate).then(setLinkedFoundationActivity);else setLinkedFoundationActivity([]);},[draft?.projectId,draft?.workDate,repository]);
+  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedFuelFills(draft.projectId,draft.workDate).then(setLinkedFuelFills);else setLinkedFuelFills([]);},[draft?.projectId,draft?.workDate,repository,news]);
+  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedWallWork(draft.projectId,draft.workDate).then(setLinkedWallWork);else setLinkedWallWork([]);},[draft?.projectId,draft?.workDate,repository,news]);
+  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedFoundationActivity(draft.projectId,draft.workDate).then(setLinkedFoundationActivity);else setLinkedFoundationActivity([]);},[draft?.projectId,draft?.workDate,repository,news]);
   useEffect(()=>{void Storage.getItem(FOUNDATION_SECTION_PREFERENCE_KEY).then(value=>setIncludeFoundationSection(parseFoundationSectionPreference(value))).catch(()=>setIncludeFoundationSection(true));},[]);
-  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedContractProgress(draft.projectId,draft.workDate).then(setContractProgress).catch(()=>setContractProgress(null));else setContractProgress(null);},[draft?.projectId,draft?.workDate,repository]);
+  useEffect(()=>{if(draft?.projectId&&draft.workDate)void repository.listLinkedContractProgress(draft.projectId,draft.workDate).then(setContractProgress).catch(()=>setContractProgress(null));else setContractProgress(null);},[draft?.projectId,draft?.workDate,repository,news]);
   useEffect(()=>{
     void Storage.getItem(WALL_SECTION_PREFERENCE_KEY).then(value=>setIncludeWallSection(parseSectionPreference(value))).catch(()=>setIncludeWallSection(true));
     void Storage.getItem(CONTRACT_SECTION_PREFERENCE_KEY).then(value=>setIncludeContractSection(parseSectionPreference(value))).catch(()=>setIncludeContractSection(true));
@@ -146,7 +151,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
   useEffect(() => {
     if (draft?.projectId && draft.workDate) void repository.listLinkedWasteDumps(draft.projectId, draft.workDate).then(setLinkedWasteDumps);
     else setLinkedWasteDumps([]);
-  }, [draft?.projectId, draft?.workDate, repository]);
+  }, [draft?.projectId, draft?.workDate, repository, news]);
   useEffect(() => {
     if (!draft || draft.id) return;
     const timer = setTimeout(() => void Storage.setItem(`dromex.draft.daily-report.${draft.projectId}.v1`, JSON.stringify(draft)), 450);
@@ -208,12 +213,14 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     const [setter,key]=kind==='wall'?[setIncludeWallSection,WALL_SECTION_PREFERENCE_KEY]:kind==='contract'?[setIncludeContractSection,CONTRACT_SECTION_PREFERENCE_KEY]:[setIncludeContractWholeProject,CONTRACT_WHOLE_PROJECT_PREFERENCE_KEY];
     setter(value);void Storage.setItem(key,serializeSectionPreference(value));
   }
+  /** Every record a Daily Report is made of, in the order in which it is exported. */
+  const recordsOf=(report:Pick<DailyProjectReport,'projectId'|'workDate'>)=>Promise.all([repository.listLinkedLoads(report.projectId,report.workDate),repository.listLinkedQuarryLoads(report.projectId,report.workDate),repository.listLinkedWasteDumps(report.projectId,report.workDate),repository.listLinkedFuelFills(report.projectId,report.workDate),repository.listLinkedWallWork(report.projectId,report.workDate),repository.listLinkedFoundationActivity(report.projectId,report.workDate)]);
   async function shareReport(report: DailyProjectReport,includePrices=false) {
     if (!project) return;
     // Step D (D6). A report of another place exports with its own project, never the main project's.
     const owner = (setup?.projects.find((value) => value.id === report.projectId) ?? project)!;
     setBusy(true); setError(null); setMessage(null);
-    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareProjectReport(report, owner, loads, quarry, waste, fuel, await reportCompany(),includePrices,wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(includePrices?'PDF with prices created.':'PDF without prices created.'); setPdfChoiceId(null); }
+    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareProjectReport(report, owner, loads, quarry, waste, fuel, await reportCompany(),includePrices,wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); await rememberSharedReport(report.id,[loads,quarry,waste,fuel,wallWork,foundationActivity]); setSharedTimes(value=>value+1); setMessage(includePrices?'PDF with prices created.':'PDF without prices created.'); setPdfChoiceId(null); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not export project report.'); }
     finally { setBusy(false); }
   }
@@ -222,7 +229,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
     // Step D (D6). A report of another place exports with its own project, never the main project's.
     const owner = (setup?.projects.find((value) => value.id === report.projectId) ?? project)!;
     if(dailyExportingId){exportController.current?.abort();setExportProgress(current=>current?{...current,message:'Cancelling and removing incomplete output'}:current);return;}const controller=new AbortController();exportController.current=controller;setDailyExportingId(report.id);setExportProgress({stage:'preparing',completed:0,total:Math.max(1,report.photos.length),percent:1,message:'Preparing daily report'});setBusy(true); setError(null); setMessage(null);
-    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareDailyReportWorkbook(report, owner, loads, quarry, waste, fuel, setup.company,{locale:workbookLocale,signal:controller.signal,onProgress:setExportProgress},wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); setMessage(`Daily report Excel created in ${workbookLocale==='ar'?'Arabic RTL':'English LTR'}.`); }
+    try { const [loads,quarry,waste,fuel,wallWork,foundationActivity,progress] = await Promise.all([repository.listLinkedLoads(owner.id, report.workDate),repository.listLinkedQuarryLoads(owner.id,report.workDate),repository.listLinkedWasteDumps(owner.id, report.workDate),repository.listLinkedFuelFills(owner.id,report.workDate),repository.listLinkedWallWork(owner.id,report.workDate),repository.listLinkedFoundationActivity(owner.id,report.workDate),repository.listLinkedContractProgress(owner.id,report.workDate)]); await exportAndShareDailyReportWorkbook(report, owner, loads, quarry, waste, fuel, setup.company,{locale:workbookLocale,signal:controller.signal,onProgress:setExportProgress},wallWork,includeFoundationSection?foundationActivity:[],{includeWall:includeWallSection,contractProgress:includeContractSection?progress:null,includeWholeProject:includeContractWholeProject}); await rememberSharedReport(report.id,[loads,quarry,waste,fuel,wallWork,foundationActivity]); setSharedTimes(value=>value+1); setMessage(`Daily report Excel created in ${workbookLocale==='ar'?'Arabic RTL':'English LTR'}.`); }
     catch (cause) { if(cause instanceof Error&&cause.name==='AbortError')setMessage('Daily report Excel export cancelled. No incomplete workbook was kept.');else setError(cause instanceof Error ? cause.message : 'Could not export the daily report Excel workbook.'); }
     finally { if(exportController.current===controller)exportController.current=null;setDailyExportingId(null);setExportProgress(null);setBusy(false); }
   }
@@ -283,6 +290,7 @@ export function ReportsScreen({ repository,businessReportRepository,onBack,onOpe
             <View style={styles.reportCounts}><Text style={styles.reportCountText}>{report.workers.length} workers</Text><Text style={styles.reportCountText}>{report.drivers.length} drivers</Text><Text style={styles.reportCountText}>{(report.operators??[]).length} operators</Text><Text style={styles.reportCountText}>{report.materials.length} materials</Text><Text style={styles.reportCountText}>{report.photos.length} photos</Text></View>
             <Text style={styles.helper}>Saved {new Date(report.updatedAt).toLocaleString()}</Text>
           </TouchableOpacity>
+          <ArrivedAfterSharing report={report.id} again={[report.updatedAt,news,sharedTimes].join()} read={()=>recordsOf(report)}/>
           {exportingThis?<View style={styles.exportProgressTrack}><View style={[styles.exportProgressFill,{width:`${Math.max(2,exportProgress?.percent??2)}%`}]}/></View>:null}
           <View style={styles.reportActionRow}>
             <TouchableOpacity style={styles.generatePdfButton} disabled={busy} onPress={()=>{setPdfChoiceId(choosingPdf?null:report.id);setPdfChoicePrices(false);}} accessibilityRole="button" accessibilityState={{expanded:choosingPdf}}><Text style={styles.generatePdfButtonText}>Generate PDF</Text></TouchableOpacity>
@@ -393,6 +401,7 @@ function DailyReportEditor({ setup, project, draft, reports, loadLinks={}, linke
   const [materialItemId, setMaterialItemId] = useState(''); const [materialUnitId, setMaterialUnitId] = useState('');
   const [materialQuantity, setMaterialQuantity] = useState(''); const [materialMovement, setMaterialMovement] = useState<'used' | 'transported'>('used');
   const [mediaError,setMediaError]=useState<string|null>(null);
+  const photosElsewhere=usePhotosElsewhere(draft.id?[{table:'daily_project_reports',id:draft.id}]:[]);
   const [openSections,setOpenSections]=useState<Set<string>>(()=>new Set());
   const toggleSection=(key:string)=>{if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setOpenSections(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;});};
   const minutes = useMemo(() => netWorkMinutes(draft), [draft]);
@@ -564,6 +573,7 @@ function DailyReportEditor({ setup, project, draft, reports, loadLinks={}, linke
 
       <LedgerSection number="12" title="Photos" badge={draft.photos.length?`${draft.photos.length} photo${draft.photos.length===1?'':'s'}`:'No photos'} open={openSections.has('photos')} onToggle={()=>toggleSection('photos')} reducedMotion={reducedMotion}>
         <Text style={styles.sectionHint}>Optional camera or library photos. Maximum 20.</Text>
+        {photosElsewhere?<Text style={styles.sectionHint}>{photosElsewhere}</Text>:null}
         {mediaError?<Text style={styles.error}>{mediaError}</Text>:null}<View style={styles.photoActions}><TouchableOpacity style={styles.secondary} onPress={()=>void addPhoto('camera')} accessibilityRole="button"><Text style={styles.secondaryText}>Take photo</Text></TouchableOpacity><TouchableOpacity style={styles.secondary} onPress={()=>void addPhoto('library')} accessibilityRole="button"><Text style={styles.secondaryText}>Choose photo</Text></TouchableOpacity></View><View style={styles.photoGrid}>{draft.photos.map((uri,index)=><View key={uri} style={styles.photoItem}><Image source={{uri}} style={styles.photo}/><TouchableOpacity style={styles.removePhotoWrap} onPress={()=>update('photos',draft.photos.filter((_,photoIndex)=>photoIndex!==index))} accessibilityRole="button"><Text style={styles.remove}>Remove</Text></TouchableOpacity></View>)}</View>
       </LedgerSection>
 

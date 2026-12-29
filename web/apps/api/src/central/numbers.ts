@@ -188,13 +188,49 @@ async function setCounter(phone: PhoneDatabase, { kind, prefix, year, next }: Se
 }
 
 /**
- * The next number of a series, taken on a phone database: the server's copy,
- * for a record a device sent without a number. The copy is saved afterwards,
- * and the series in PostgreSQL with it.
+ * Counts on a phone database: the server's copy, for the records of one packet
+ * of a device. Some may come with a number, because the device counted by
+ * itself before it shared. The copy is saved afterwards, and the series in
+ * PostgreSQL with it.
  */
-export async function takeNumber(phone: PhoneDatabase, rules: AppRules, series: Omit<Series, 'next'>): Promise<{ number: number; printed: string }> {
-  const { kind, prefix, year } = series;
-  const number = (await seriesOf(phone)).find((each) => each.kind === kind && each.prefix === prefix && each.year === year)?.next ?? 1;
-  await setCounter(phone, { ...series, next: number + 1 });
-  return { number, printed: PRINTED[kind](rules, prefix, year, number) };
+export class Counting {
+  private readonly phone: PhoneDatabase;
+  private readonly rules: AppRules;
+  private readonly next = new Map<string, Series>();
+  constructor(phone: PhoneDatabase, rules: AppRules) {
+    this.phone = phone;
+    this.rules = rules;
+  }
+
+  /** This number was given already, elsewhere. One in another form, typed by hand, belongs to no series. */
+  pass(series: Omit<Series, 'next'>, printed: string): void {
+    const { kind, prefix, year } = series;
+    const number = Number(/(\d{1,12})$/.exec(printed)?.[1] ?? 0);
+    // The two that carried the code of a phone still do on that phone.
+    const known = kind === 'supplier_load' || kind === 'quick_text' ? printed.startsWith(`${prefix}-`) : printed.toUpperCase() === PRINTED[kind](this.rules, prefix, year, number).toUpperCase();
+    if (number > 0 && known) this.atLeast(series, number + 1);
+  }
+
+  async take(series: Omit<Series, 'next'>): Promise<{ number: number; printed: string }> {
+    const { kind, prefix, year } = series;
+    const own = (await seriesOf(this.phone)).find((each) => each.kind === kind && each.prefix === prefix && each.year === year);
+    const number = Math.max(own?.next ?? 1, this.next.get(`${kind} ${prefix} ${year}`)?.next ?? 1);
+    this.atLeast(series, number + 1);
+    return { number, printed: PRINTED[kind](this.rules, prefix, year, number) };
+  }
+
+  /** After the records are written: a stock item has its counter with it, and may have come with them. */
+  async keep(): Promise<void> {
+    if (this.next.size === 0) return;
+    const there = await seriesOf(this.phone);
+    for (const series of this.next.values()) {
+      const own = there.find((each) => each.kind === series.kind && each.prefix === series.prefix && each.year === series.year);
+      await setCounter(this.phone, own !== undefined && own.next > series.next ? own : series);
+    }
+  }
+
+  private atLeast(series: Omit<Series, 'next'>, next: number): void {
+    const key = `${series.kind} ${series.prefix} ${series.year}`;
+    if (next > (this.next.get(key)?.next ?? 0)) this.next.set(key, { ...series, next });
+  }
 }

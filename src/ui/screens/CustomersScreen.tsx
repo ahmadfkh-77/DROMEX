@@ -27,6 +27,7 @@ import {
   validateCustomerDraft,
 } from '../../domain/profiles';
 import { useReducedMotion } from '../components/ExpandableMenu';
+import {useNews} from '../sharing';
 import { colors } from '../theme';
 import {FinancialsScreen} from './FinancialsScreen';
 
@@ -102,6 +103,7 @@ export function CustomersScreen({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useNews(refresh);
 
   useEffect(() => { onFocusCustomer?.(selected?.id ?? null); }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

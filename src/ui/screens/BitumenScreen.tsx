@@ -5,7 +5,7 @@ import {Alert,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {BitumenRepository} from '../../data/repositories/BitumenRepository';
 import {
-  bitumenStatusLabels,emptyBitumenDelivery,formatKg,formatTons,formatUsd,isOpenBatch,previewBitumenPrice,priceBasisLabels,priceText,
+  bitumenStatusLabels,emptyBitumenDelivery,formatKg,formatTons,formatUsd,isOpenBatch,overusedBitumen,previewBitumenPrice,priceBasisLabels,priceText,
   type BitumenBatch,type BitumenDeliveryDraft,type BitumenOverview,type BitumenPriceBasis,type BitumenSetup,
 } from '../../domain/bitumen';
 import {localDateKey} from '../../domain/fuel';
@@ -22,6 +22,8 @@ import {CloseBatchCard,ClosureCard,ReopenBatchCard} from '../components/BatchClo
 import {loadsText,mixMadeForLines,useLinesForBatch,type AttentionItem,type BatchLoadUse} from '../../domain/bitumenUse';
 import {BatchFillSummary,FillFiguresCard,FillsByDayCard,RecordFillView} from '../components/BitumenFillPanels';
 import type {BitumenFillSetup} from '../../domain/bitumenFills';
+import {overuseText} from '../../domain/overuse';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 
 /**
@@ -51,6 +53,7 @@ export function BitumenScreen({repository,onBack,initialBatchId,onOpenLoad}:{rep
   // Loads are counted whenever this screen refreshes (and just before the batch in use is switched), so the figures follow the loads.
   const refresh=useCallback(async()=>{const synced=await repository.syncUse().catch(()=>null);const[nextSetup,nextOverview]=await Promise.all([repository.getSetup(),repository.getOverview()]);setSetup(nextSetup);setOverview(nextOverview);setAttention(synced?.attention??[]);setAutoPlace(await repository.getAutoPlaceToday());setFillSetup(await repository.getFillSetup());},[repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load bitumen tracking.'));},[refresh]);
+  useNews(refresh);
   const run=async(action:()=>Promise<void>,success:string|(()=>string))=>{setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(typeof success==='function'?success():success);}catch(cause){setError(cause instanceof Error?cause.message:'That could not be saved.');}finally{setBusy(false);}};
 
   if(!setup||!overview)return <AppPage><PageHeader eyebrow="Bitumen" title="Bitumen Tracking" onBack={onBack}/>{error?<Feedback kind="error">{error}</Feedback>:<Text style={styles.muted}>Loading bitumen batches…</Text>}</AppPage>;
@@ -110,6 +113,7 @@ export function BitumenScreen({repository,onBack,initialBatchId,onOpenLoad}:{rep
   return <AppPage><PageHeader eyebrow="Bitumen" title="Bitumen batches" onBack={onBack}/>
     {error?<Feedback kind="error">{error}</Feedback>:null}{message?<Feedback kind="success">{message}</Feedback>:null}
     <View style={styles.tank} accessibilityRole="summary"><Text style={styles.tankLabel}>BITUMEN IN STORAGE</Text><Text style={styles.tankValue}>{formatKg(overview.totalRemainingKg)}</Text><Text style={styles.tankSub}>{open.length} open batch{open.length===1?'':'es'} · {formatTons(overview.totalRemainingKg)}</Text></View>
+    {overusedBitumen(overview.batches).map(value=><Feedback key={value.batchNumber} kind="error">{overuseText(value.batchNumber,formatKg(value.amount))}</Feedback>)}
     <AppButton label="Record bitumen delivery" onPress={()=>{setError(null);setMessage(null);setMode({kind:'record'});}}/>
     <AppButton label="Record Fill" tone="secondary" onPress={()=>{setError(null);setMessage(null);setMode({kind:'fill',batchId:'',backTo:'list'});}}/>
     <AppButton label="Asphalt items and rules" tone="secondary" onPress={()=>{setError(null);setMessage(null);setMode({kind:'rules'});}}/>
@@ -157,6 +161,7 @@ function BatchDetail({onRecordFill,onCancelFill,repository,batch,overview,busy,e
   const mix=useMemo(()=>mixMadeForLines(useLinesForBatch(overview.useRows??[],batch.id)),[overview.useRows,batch.id]);
   return <AppPage keyboard><PageHeader eyebrow="Bitumen" title={batch.batchNumber} onBack={onBack}/>
     {error?<Feedback kind="error">{error}</Feedback>:null}{message?<Feedback kind="success">{message}</Feedback>:null}
+    {overusedBitumen([batch]).map(value=><Feedback key={value.batchNumber} kind="error">{overuseText(value.batchNumber,formatKg(value.amount))}</Feedback>)}
     <AppCard>
       <Text style={[styles.badge,batch.status==='in_use'&&styles.badgeInUse,batch.status==='waiting'&&styles.badgeWaiting,cancelled&&styles.badgeCancelled,{alignSelf:'flex-start'}]}>{chosen&&batch.status==='in_use'?'Open · Using now':bitumenStatusLabels[batch.status]}</Text>
       <Fact label="Supplier" value={batch.supplierName??'Not recorded'}/><Fact label="Grade" value={batch.gradeName}/>

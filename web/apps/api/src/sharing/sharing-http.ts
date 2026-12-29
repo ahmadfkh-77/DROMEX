@@ -9,10 +9,10 @@ import { BUSINESS_TABLES } from '../central/tables.ts';
 import type { DeviceRegistry } from '../devices/device-registry.ts';
 import { BadPacket } from './apply-packet.ts';
 import { readPacket } from './packet.ts';
-import { NoRecords, NoSuchQuestion, NotJoined, PacketChanged, UpdateNeeded, type Device, type Place, type Sharing } from './sharing.ts';
+import { MOST_PHOTO_NOTES, NoRecords, NoSuchQuestion, NotJoined, PacketChanged, UpdateNeeded, WITH_PHOTOS, type Device, type PhotoCount, type Place, type Sharing } from './sharing.ts';
 
 /**
- * Sharing over HTTP (DEC-734): six addresses for the phone and Windows apps.
+ * Sharing over HTTP (DEC-734): seven addresses for the phone and Windows apps.
  *
  * Every one asks for the credential of a device that is signed in, in the
  * header `Authorization: Device <credential>`, and checks it before anything of
@@ -28,6 +28,7 @@ export const SHARING_PREFIX = '/api/device/sharing/';
 const PACKET_LIMIT = 4_000_000;
 /** As text a picture is a third larger. */
 const LOGO_LIMIT = 3_000_000;
+const PHOTOS_LIMIT = 2_000_000;
 const QUESTION_LIMIT = 4096;
 
 const INVALID_REQUEST = { error: 'invalid_request' } as const;
@@ -41,6 +42,9 @@ function readPlace(value: unknown): Place | null {
   if (!isMarker(marker) || typeof table !== 'string' || !Object.hasOwn(BUSINESS_TABLES, table)) return null;
   return Array.isArray(after) && after.length < 10 && after.every(isKeyPart) ? { marker, table, after } : null;
 }
+
+const isPhotoCount = (value: unknown): value is PhotoCount =>
+  Array.isArray(value) && value.length === 3 && WITH_PHOTOS.has(value[0]) && typeof value[1] === 'string' && value[1].length > 0 && value[1].length <= 500 && Number.isInteger(value[2]) && value[2] > 0 && value[2] < 100_000;
 
 export interface SharingRoutesDependencies {
   sharing: Sharing;
@@ -132,5 +136,15 @@ export function registerSharingRoutes(app: FastifyInstance, { sharing, devices }
       const found = await sharing.logo(device, fingerprint);
       return { logo: found === null ? null : { extension: found.extension, picture: Buffer.from(found.bytes).toString('base64') } };
     },
+  );
+  route(
+    'photos',
+    PHOTOS_LIMIT,
+    (body) => {
+      const photos = read(body, ['photos'])?.['photos'];
+      if (!Array.isArray(photos) || photos.length > MOST_PHOTO_NOTES || !photos.every(isPhotoCount)) return null;
+      return new Set(photos.map(([table, id]) => `${table} ${id}`)).size === photos.length ? { photos } : null;
+    },
+    async (device, { photos }) => ({ photos: await sharing.photos(device, photos) }),
   );
 }

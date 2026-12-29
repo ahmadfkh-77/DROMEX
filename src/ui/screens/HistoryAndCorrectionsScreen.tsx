@@ -8,6 +8,7 @@ import type {ConstructionLiftParentType} from '../../domain/wallConstructionLift
 import type {WallCorrectionEntry} from '../../domain/walls';
 import {AppCard,EmptyState,Feedback,PageHeader} from '../components/AppPrimitives';
 import {ParentContextHeader} from '../components/ParentContextHeader';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 
 type Entry={source:string;entry:WallCorrectionEntry};
@@ -45,6 +46,7 @@ export function HistoryAndCorrectionsScreen({liftRepository,wallRepository,paren
   },[liftRepository,wallRepository,parentType,parentId]);
 
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load history.'));},[refresh]);
+  useNews(refresh);
 
   return <View style={styles.screen}>
     <PageHeader eyebrow="HISTORY AND CORRECTIONS" title={parentType==='foundation'?'Foundation History':'Wall History'} onBack={onBack}/>

@@ -4,7 +4,7 @@ import {readSavedAccount} from '../src/domain/account';
 import {AccountSession,type Reply} from '../src/services/account/AccountSession';
 
 /** DEC-717, section 28.4: what the device keeps, checking in, a lost reply, and what each answer does. */
-type Sent={path:string;body:Record<string,unknown>};
+type Sent={path:string;body:Record<string,unknown>;credential?:string};
 const day=24*60*60*1000,minute=60_000;
 const start=Date.parse('2026-12-24T14:05:00.000Z');
 const holder={id:'person-1',name:'Rami Haddad',isOwner:false};
@@ -19,7 +19,7 @@ const stopped=(reason?:string)=>reply(401,reason?{error:'unauthorized',reason}:{
 function open(patience=1000){
   return new AccountSession({
     store:{read:async()=>saved,write:async text=>{if(failWrites)throw new Error('storage');writes.push(text);saved=text;}},
-    post:async(path,body)=>{sent.push({path,body});const next=replies.shift();if(!next)throw new Error(`Nothing prepared for ${path}`);return typeof next==='function'?next():next;},
+    post:async(path,body,credential)=>{sent.push({path,body,...(credential!==undefined&&{credential})});const next=replies.shift();if(!next)throw new Error(`Nothing prepared for ${path}`);return typeof next==='function'?next():next;},
     platform:'android',holdsRecords:async()=>records,now:()=>clock,patience,
   });
 }
@@ -318,5 +318,54 @@ describe('starting the app',()=>{
     replies.push(stopped('removed'),swapped(2));
     await session.checkIn(true);expect(told).toBe(1);stop();
     await session.checkIn(true);expect(told).toBe(1);
+  });
+});
+
+describe('asking as this device (DEC-734)',()=>{
+  const owner={...holder,isOwner:true},path='/api/device/sharing/join';
+  it('sends the key of this device in the header, for its Owner only',async()=>{
+    const session=await device({holder:owner});
+    expect(session.sharingDevice).toBe('7');
+    replies.push(reply(200,{code:'K7M2'}));
+    expect(await session.askAsDevice(path,{})).toEqual(reply(200,{code:'K7M2'}));
+    expect(sent).toEqual([{path,body:{},credential:key(1)}]);
+  });
+  it('asks nothing for anybody else, and nothing when signed out, stopped or locked',async()=>{
+    for(const change of [{},{holder:owner,state:'out',key:null},{holder:owner,state:'again'},{holder:owner,state:'locked'}]){
+      const session=await device(change);
+      expect(session.sharingDevice).toBeNull();
+      expect(await session.askAsDevice(path,{})).toBeNull();
+    }
+    expect(sent).toEqual([]);
+  });
+  it('exchanges its key and asks once more when the server does not know it',async()=>{
+    const session=await device({holder:owner});
+    replies.push(stopped(),swapped(2),reply(200,{}));
+    expect(await session.askAsDevice(path,{})).toEqual(reply(200,{}));
+    expect(sent.map(each=>[each.path,each.credential??each.body.credential])).toEqual([[path,key(1)],['/api/device/credential',key(1)],[path,key(2)]]);
+  });
+  it('takes the new key when it was exchanged while the question was under way',async()=>{
+    const session=await device({holder:owner});
+    replies.push(async()=>{replies.unshift(swapped(2));await session.checkIn(true);return stopped();},reply(200,{}));
+    expect(await session.askAsDevice(path,{})).toEqual(reply(200,{}));
+    expect(sent.map(each=>each.path)).toEqual([path,'/api/device/credential',path]);
+  });
+  it('stops when this device was removed, and does not ask for ever',async()=>{
+    const session=await device({holder:owner});
+    replies.push(stopped(),stopped('removed'));
+    expect(await session.askAsDevice(path,{})).toBeNull();
+    expect(session.current).toMatchObject({state:'again',reason:'removed'});
+    const other=await device({holder:owner});sent=[];
+    replies.push(stopped(),swapped(2),stopped());
+    expect(await other.askAsDevice(path,{})).toEqual(stopped());
+    expect(sent).toHaveLength(3);
+  });
+  it('says that there is no connection when only the exchange fails',async()=>{
+    const session=await device({holder:owner});
+    replies.push(stopped(),{kind:'offline'});
+    expect(await session.askAsDevice(path,{})).toEqual({kind:'offline'});
+    replies.push(stopped(),{kind:'silent'},{kind:'silent'});
+    expect(await session.askAsDevice(path,{})).toEqual({kind:'unreachable'});
+    expect(session.current?.state).toBe('in');
   });
 });

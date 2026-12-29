@@ -21,6 +21,7 @@ import { SqliteConstructionLiftRepository } from './SqliteConstructionLiftReposi
 import { SqliteWallRepository, wallConsumptionFromRow, type WallConsumptionRow } from './SqliteWallRepository';
 import type { ProjectReportRepository } from './ProjectReportRepository';
 import { projectNameSql, resolveRecordProject } from './projectPlace';
+import { loadNumberSql } from '../sharing/waitingNumbers';
 
 type ReportRow = {
   id: string; project_id: string; work_date: string; work_description: string; workers_json: string;
@@ -178,7 +179,7 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
   }
 
   async listLinkedLoads(projectId: string, workDate: string): Promise<LinkedProjectLoad[]> {
-    const rows = await this.db.getAllAsync<{ id: string; transaction_number: string; load_number: string | null; item_name: string; converted_quantity: number; output_unit_symbol: string; driver_name: string; truck_plate: string;unit_price_usd_cents:number|null;subtotal_usd_cents:number|null;vat_amount_usd_cents:number|null;final_total_usd_cents:number|null }>(`SELECT id, transaction_number, load_number, item_name, converted_quantity, output_unit_symbol, driver_name, truck_plate,unit_price_usd_cents,subtotal_usd_cents,vat_amount_usd_cents,final_total_usd_cents FROM loads WHERE project_id = ? AND is_archived=0 AND status='Active' AND date(confirmed_at, 'localtime') = ? ORDER BY confirmed_at`, projectId, workDate);
+    const rows = await this.db.getAllAsync<{ id: string; transaction_number: string; load_number: string | null; item_name: string; converted_quantity: number; output_unit_symbol: string; driver_name: string; truck_plate: string;unit_price_usd_cents:number|null;subtotal_usd_cents:number|null;vat_amount_usd_cents:number|null;final_total_usd_cents:number|null }>(`SELECT id, transaction_number, ${loadNumberSql('loads')} load_number, item_name, converted_quantity, output_unit_symbol, driver_name, truck_plate,unit_price_usd_cents,subtotal_usd_cents,vat_amount_usd_cents,final_total_usd_cents FROM loads WHERE project_id = ? AND is_archived=0 AND status='Active' AND date(confirmed_at, 'localtime') = ? ORDER BY confirmed_at`, projectId, workDate);
     return rows.map((row) => ({ id: row.id, transactionNumber: row.transaction_number, loadNumber: row.load_number ?? null, itemName: row.item_name, quantity: row.converted_quantity, unitSymbol: row.output_unit_symbol, driverName: row.driver_name, truckPlate: row.truck_plate,unitPriceUsd:row.unit_price_usd_cents==null?null:row.unit_price_usd_cents/100,subtotalUsd:row.subtotal_usd_cents==null?null:row.subtotal_usd_cents/100,vatAmountUsd:row.vat_amount_usd_cents==null?null:row.vat_amount_usd_cents/100,finalTotalUsd:row.final_total_usd_cents==null?null:row.final_total_usd_cents/100 }));
   }
 
@@ -297,7 +298,7 @@ export class SqliteProjectReportRepository implements ProjectReportRepository {
 
   async listProjectLoads(projectId: string, scope: ProjectScope = 'own'): Promise<ProjectCompletionLoad[]> {
     const at = projectScopeSql('project_id', projectId, scope);
-    const rows = await this.db.getAllAsync<{ project_id:string;id:string;transaction_number:string;load_number:string|null;item_name:string;converted_quantity:number;output_unit_symbol:string;driver_name:string;truck_plate:string;work_date:string }>(`SELECT project_id,id,transaction_number,load_number,item_name,converted_quantity,output_unit_symbol,driver_name,truck_plate,date(confirmed_at, 'localtime') work_date FROM loads WHERE ${at.sql} AND is_archived=0 AND status='Active' ORDER BY confirmed_at`, ...at.params);
+    const rows = await this.db.getAllAsync<{ project_id:string;id:string;transaction_number:string;load_number:string|null;item_name:string;converted_quantity:number;output_unit_symbol:string;driver_name:string;truck_plate:string;work_date:string }>(`SELECT project_id,id,transaction_number,${loadNumberSql('loads')} load_number,item_name,converted_quantity,output_unit_symbol,driver_name,truck_plate,date(confirmed_at, 'localtime') work_date FROM loads WHERE ${at.sql} AND is_archived=0 AND status='Active' ORDER BY confirmed_at`, ...at.params);
     return rows.map((row) => ({ id:row.id, projectId:row.project_id, transactionNumber:row.transaction_number, loadNumber:row.load_number??null, itemName:row.item_name, quantity:row.converted_quantity, unitSymbol:row.output_unit_symbol, driverName:row.driver_name, truckPlate:row.truck_plate, workDate:row.work_date }));
   }
 

@@ -7,7 +7,7 @@ export const devicePlatform:'android'|'windows'='windows';
 export const deviceWord:DeviceWord='laptop';
 
 /** The address is fixed inside the program, so it is not handed over. */
-export const createPost=(_address:string):Post=>(path,body)=>call<Reply>('server.post',path,body);
+export const createPost=(_address:string):Post=>(path,body,credential)=>call<Reply>('server.post',path,body,credential);
 
 let computerName='';
 onBridge(next=>{computerName=next.computerName??'';});

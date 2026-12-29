@@ -7,6 +7,7 @@ import type {CatalogItem} from '../../domain/catalog';
 import {normalizeSeriesPrefix,validateSeriesDraft,type LoadNumberSeries,type LoadNumberSeriesDraft} from '../../domain/loadNumberSeries';
 import {AppButton,AppField,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
 import {FocusedSheet,SheetActions} from '../components/FocusedSheet';
+import {useNews,useShares} from '../sharing';
 import {colors} from '../theme';
 
 type Editing={id:string|null;draft:LoadNumberSeriesDraft;prefixLocked:boolean;isDefault:boolean};
@@ -25,6 +26,8 @@ export function LoadNumberSeriesScreen({repository,catalog,onBack}:{repository:L
   const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);const[busy,setBusy]=useState(false);
   const refresh=useCallback(async()=>{try{const [list,all]=await Promise.all([repository.listSeries(),catalog.listItems()]);setSeries(list);setItems(all.filter(item=>item.usageAreas.includes('loads')));}catch(cause){setError(cause instanceof Error?cause.message:'Series could not be loaded.');setSeries(current=>current??[]);}},[repository,catalog]);
   useEffect(()=>{void refresh();},[refresh]);
+  useNews(refresh);
+  const shares=useShares();
 
   const itemName=useMemo(()=>new Map(items.map(item=>[item.id,item.name])),[items]);
   const owner=useMemo(()=>{const map=new Map<string,LoadNumberSeries>();for(const value of series??[])for(const id of value.itemIds)map.set(id,value);return map;},[series]);
@@ -56,7 +59,7 @@ export function LoadNumberSeriesScreen({repository,catalog,onBack}:{repository:L
           <View style={styles.prefix}><Text style={styles.prefixText}>{value.prefix}</Text></View>
           <View style={styles.flex}><Text style={styles.name}>{value.displayName}</Text><Text style={styles.meta}>{value.isDefault?'Default series':value.isActive?'Active':'Inactive — its items use the default'} · {value.issuedCount} number{value.issuedCount===1?'':'s'} given</Text></View>
         </View>
-        <Text style={styles.next}>Next: <Text style={styles.nextValue}>{value.nextNumber}</Text></Text>
+        <Text style={styles.next}>Next: <Text style={styles.nextValue}>{shares?'given by the server':value.nextNumber}</Text></Text>
         <Text style={styles.items}>{value.isDefault?(unassigned.length?`Used by every item without its own series: ${unassigned.map(item=>item.name).join(', ')}`:'Every load item has its own series.')
           :value.itemIds.length?`Items: ${value.itemIds.map(id=>itemName.get(id)??'Inactive item').join(', ')}`:'No items assigned yet.'}</Text>
         <View style={styles.actions}>

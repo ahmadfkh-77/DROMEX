@@ -1,3 +1,4 @@
+import {overusedBatches} from './overuse';
 import {noVatChoice,resolveVatRate,type AccountVat,type VatChoice} from './accountVat';
 import {localDateKey} from './fuel';
 import type {BitumenAdjustment,BitumenUseRow} from './bitumenUse';
@@ -121,6 +122,8 @@ export function buildBitumenOverview(batches:Omit<BitumenBatch,'status'|'remaini
   const totalRemainingKg=round3(list.filter(batch=>batch.status==='in_use'||batch.status==='waiting').reduce((sum,batch)=>sum+batch.remainingKg,0));
   return {usingBatchId:effective,totalRemainingKg,batches:list};
 }
+
+export const overusedBitumen=(batches:readonly BitumenBatch[])=>overusedBatches(batches,batch=>batch.remainingKg,BIT_EPSILON);
 
 /** The line on the Home card: the batch in use and what is left. */
 export function bitumenHomeBadge(overview:BitumenOverview):string|null{

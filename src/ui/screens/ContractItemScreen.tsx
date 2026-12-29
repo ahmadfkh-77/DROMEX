@@ -13,6 +13,7 @@ import {ContractBar,ContractFigures,ContractModeBadge,ContractPill,ContractWorkA
 import {targetHistoryText} from '../components/contracts/historyText';
 import {AddToWholeSheet} from '../components/contracts/WholeLinkSheets';
 import {useProjectTree} from '../components/ProjectPicker';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 type Sheet=null|'entry'|'adjust'|'finish'|'reopen'|'link'|'load'|'move'|'remove'|'whole';
@@ -44,6 +45,7 @@ export function ContractItemScreen({project,contracts,contractItemId,onBack,onEd
   const[context,setContext]=useState<TargetLinkOffer|null>(null);const{nameOf}=useProjectTree();
   const load=useCallback(()=>{setError(null);Promise.all([contracts.getItem(contractItemId),wholeTargets.targetLinkOffer(contractItemId)]).then(([item,next])=>{setDetail(item);setContext(next);}).catch(cause=>setError(cause instanceof Error?cause.message:'Could not open the target.'));},[contracts,contractItemId,wholeTargets]);
   useEffect(load,[load]);
+  useNews(load);
   const done=(text:string)=>{setSheet(null);setSelected(null);setMessage(text);load();};
 
   const linked=useMemo(()=>detail?[...detail.loadsByDay.days.flatMap(day=>day.loads.map(entry=>entry.load)),...detail.loadsByDay.cancelled]:[],[detail]);

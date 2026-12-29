@@ -12,6 +12,7 @@ import {ConstructionLiftStackDiagramView} from '../components/ConstructionLiftSt
 import {LiftReconciliationPanel} from '../components/LiftReconciliationPanel';
 import {LiftStatusPill} from '../components/LiftStatusPill';
 import {ParentContextHeader} from '../components/ParentContextHeader';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 
 /** DEC-466. The dedicated reconciliation screen: every lift in order, every total, every discrepancy -- never hidden. */
@@ -34,6 +35,7 @@ export function FoundationSummaryScreen({repository,liftRepository,foundationId,
   },[repository,liftRepository,foundationId]);
 
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load this foundation.'));},[refresh]);
+  useNews(refresh);
 
   if(!foundation||!reconciliation)return <View style={styles.screen}><Text style={styles.detail} accessibilityLiveRegion="polite">{error??'Loading…'}</Text></View>;
 

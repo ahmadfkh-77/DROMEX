@@ -2,6 +2,7 @@ import {noVatChoice,validateAccountVat,type VatChoice} from './accountVat';
 import type { CompanySettings, Customer } from './profiles';
 import type { SignerDisplay, SignerSnapshot } from './documentSigners';
 import type { TruckCrewRole } from './people';
+import type { FirstCopy } from './receiptIdentity';
 
 export type MeasurementUnit = {
   id: string;
@@ -358,8 +359,13 @@ export type ConfirmedLoad = Omit<LoadCalculation, 'netWeightKg' | 'convertedQuan
   cancellationReason: string | null;
   cancelledAt: string | null;
   correctionHistory: LoadCorrectionEntry[];
-  /** DEC-500. The generated Company Load number, e.g. ASP-2026-004; null on a legacy load confirmed before series existed. */
+  /** DEC-500. The generated Company Load number, e.g. ASP-2026-004; null on a legacy load confirmed before series existed. On a device that
+   * shares it is "Waiting for number (K7Q4M)" until the server has given it (DEC-715). */
   loadNumber?: string | null;
+  /** When it was really entered, whatever its own date is. */
+  enteredAt?: string | null;
+  /** DEC-715. Copies this device gave away before the number came. */
+  firstCopies?: FirstCopy[];
   /** The series display name snapshotted when the number was generated. */
   loadNumberSeriesName?: string | null;
   /** DEC-522. The contract item this load counts toward, or null when it is not linked. Never printed on the receipt. */

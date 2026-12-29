@@ -9,6 +9,7 @@ import {
 import {reconcileStockUse,type RuleBatch,type RuleLoad,type RuleOverride,type StockRule,type StockRuleDraft,type StockRuleLine,type StockRulesSetup,type StockSyncResult} from '../../domain/stockRules';
 import type {StockRepository} from './StockRepository';
 import {activeClosure,insertClosure,loadClosures,reopenClosure} from './batchClosures';
+import {numbersWait,waitingNumber,waitingSequence} from '../sharing/waitingNumbers';
 
 type ItemRow={item_id:string;item_name:string;unit_symbol:string;unit_name:string;prefix:string;next_number:number};
 type BatchRow={
@@ -124,9 +125,7 @@ export class SqliteStockRepository implements StockRepository{
         const taken=new Set((await this.db.getAllAsync<{prefix:string}>('SELECT prefix FROM stock_items')).map(row=>row.prefix));
         await this.db.runAsync('INSERT INTO stock_items (item_id,item_name,unit_symbol,unit_name,prefix,next_number,is_active,created_at,updated_at) VALUES (?,?,?,?,?,1,1,?,?)',item.id,item.name,unit!.symbol,unit!.name,stockPrefix(item.name,taken),now,now);
       }
-      const counter=await this.db.getFirstAsync<{sequence:number;prefix:string}>('UPDATE stock_items SET next_number = next_number + 1,updated_at = ? WHERE item_id = ? RETURNING next_number - 1 AS sequence,prefix',now,item.id);
-      if(!counter)throw new Error('The batch number could not be generated.');
-      const sequence=Number(counter.sequence),batchNumber=formatStockBatchNumber(counter.prefix,sequence);
+      const {sequence,batchNumber}=await this.nextNumber(id,item.id,now);
       await this.db.runAsync(`INSERT INTO stock_batches (id,item_id,batch_number,sequence,arrived_at,quantity,supplier_id,supplier_name,invoice_number,price_basis,price_usd_cents,vat_basis_points,subtotal_usd_cents,total_usd_cents,notes,status,created_at,updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Active',?,?)`,
         id,item.id,batchNumber,sequence,arrivedAt,quantity,supplier?.id??null,supplier?.name??null,clean(draft.invoiceNumber),price.priceUsd==null?null:draft.priceBasis,
@@ -134,6 +133,14 @@ export class SqliteStockRepository implements StockRepository{
       await this.enqueue('stockBatch',id,{id,itemId:item.id,batchNumber,arrivedAt,quantity,supplierId:supplier?.id??null,invoiceNumber:clean(draft.invoiceNumber),priceUsd:price.priceUsd,totalUsd:price.totalUsd,status:'Active'});
     });
     return this.batch(id);
+  }
+
+  /** The next number of the item. On a device that shares the server counts, so the batch waits for it (DEC-734). */
+  private async nextNumber(batchId:string,itemId:string,now:string):Promise<{sequence:number;batchNumber:string}>{
+    if(await numbersWait(this.db))return{sequence:await waitingSequence(this.db,'stock_batches'),batchNumber:waitingNumber(batchId)};
+    const counter=await this.db.getFirstAsync<{sequence:number;prefix:string}>('UPDATE stock_items SET next_number = next_number + 1,updated_at = ? WHERE item_id = ? RETURNING next_number - 1 AS sequence,prefix',now,itemId);
+    if(!counter)throw new Error('The batch number could not be generated.');
+    return{sequence:Number(counter.sequence),batchNumber:formatStockBatchNumber(counter.prefix,Number(counter.sequence))};
   }
 
   async listLinkableLoads(itemId:string):Promise<StockLinkableLoad[]>{
@@ -181,9 +188,7 @@ export class SqliteStockRepository implements StockRepository{
         await this.db.runAsync('INSERT INTO stock_items (item_id,item_name,unit_symbol,unit_name,prefix,next_number,is_active,created_at,updated_at) VALUES (?,?,?,?,?,1,1,?,?)',item.id,item.name,first.unit_symbol,first.unit_name??first.unit_symbol,stockPrefix(item.name,taken),now,now);
       }
       for(const load of ordered){
-        const counter=await this.db.getFirstAsync<{sequence:number;prefix:string}>('UPDATE stock_items SET next_number = next_number + 1,updated_at = ? WHERE item_id = ? RETURNING next_number - 1 AS sequence,prefix',now,item.id);
-        if(!counter)throw new Error('The batch number could not be generated.');
-        const id=makeId(),sequence=Number(counter.sequence),batchNumber=formatStockBatchNumber(counter.prefix,sequence);
+        const id=makeId(),{sequence,batchNumber}=await this.nextNumber(id,item.id,now);
         const price=batchPriceFromLoad({quantity:load.quantity,priceBasis:load.price_basis,unitPriceCents:load.unit_price_usd_cents,subtotalCents:load.subtotal_usd_cents,vatBasisPoints:load.vat_rate_basis_points,totalCents:load.final_total_usd_cents});
         await this.db.runAsync(`INSERT INTO stock_batches (id,item_id,batch_number,sequence,arrived_at,quantity,supplier_id,supplier_name,invoice_number,price_basis,price_usd_cents,vat_basis_points,subtotal_usd_cents,total_usd_cents,notes,source_purchase_id,status,created_at,updated_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,'Active',?,?)`,

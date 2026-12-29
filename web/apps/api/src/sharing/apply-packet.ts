@@ -2,7 +2,7 @@ import type { KeyPart } from '../app-site/changeset.ts';
 import { nameOf, ORDER_COLUMNS, OUT_OF_THE_WAY, type OneRecord } from '../app-site/saving.ts';
 import type { CopiedTable, WorkingCopy } from '../app-site/working-copy.ts';
 import type { AppRules, MoneyTarget } from '../central/app-rules.ts';
-import { takeNumber, type Series } from '../central/numbers.ts';
+import { Counting, type Series } from '../central/numbers.ts';
 import type { Row } from '../central/records.ts';
 import { isRecord, LOGO_COLUMNS, PART_OF, rightsFor } from '../central/tables.ts';
 import type { Packet, RefusalReason } from './packet.ts';
@@ -68,16 +68,14 @@ const NEVER_TAKEN: ReadonlySet<string> = new Set(['fuel_batch_allocations', 'fue
  * Columns the server fills in by itself, in records a person also changes. If
  * nothing else is different, nobody else changed the record.
  */
-const FILLED_IN: Readonly<Record<string, { columns: readonly string[]; keeps: readonly string[]; when?: string }>> = {
-  // The price of a fill that takes from batches is the price of the batches.
-  fuel_movements: {
-    columns: ['price_per_litre_usd_cents', 'consumption_cost_usd_cents', 'fuel_price_history_id', 'price_override_reason'],
-    keeps: ['price_per_litre_usd_cents', 'consumption_cost_usd_cents', 'fuel_price_history_id', 'price_override_reason'],
-    when: 'SELECT 1 FROM fuel_batch_allocations WHERE movement_id = ?',
-  },
+const FILLED_IN: Readonly<Record<string, readonly string[]>> = {
   // Counts the batches of the item.
-  stock_items: { columns: ['next_number', 'updated_at'], keeps: ['next_number'] },
+  stock_items: ['next_number'],
 };
+/** Whether something is paid follows from the payments, and is worked out at the end: {@link settleMoney}. */
+const PAID = 'payment_status';
+/** The price of a fill that takes from batches is the price of the batches. */
+const PRICE_OF_BATCHES: readonly string[] = ['price_per_litre_usd_cents', 'consumption_cost_usd_cents', 'fuel_price_history_id', 'price_override_reason'];
 
 /**
  * The app adds a stock item by itself with the first batch of it, so two
@@ -98,19 +96,23 @@ export async function applyPacket(copy: WorkingCopy, rules: AppRules, packet: Pa
   await leaveOutKnown(copy, touches);
   await refuseOld(copy, touches, packet, known);
   await findLogos(touches, known);
-  await giveNumbers(copy, rules, touches);
+  const counting = new Counting(copy.phone, rules);
+  const mentions = await giveNumbers(copy, counting, touches);
   await keepFilledIn(copy, touches);
   const money = await moneyIn(copy, touches);
+  const cause = await dieselCause(copy, touches);
   await refuseOldMeasure(copy, rules, touches, known);
 
   // A link may point to a row that comes later in the packet.
   await copy.phone.execAsync('PRAGMA defer_foreign_keys = ON');
   await write(copy, touches);
+  await counting.keep();
   await numberLoads(copy, rules, touches, now);
+  await speakOfLoads(copy, mentions);
   for (const each of byHand.filter((one) => !one.automatic)) await placeByHand(copy, each);
   await refuseBrokenLinks(copy, touches);
   await refuseFullBatch(copy, rules, byHand, known);
-  await workOutAgain(copy, rules, touches, known);
+  await workOutAgain(copy, rules, touches, known, cause);
   for (const each of byHand.filter((one) => one.automatic)) {
     await placeByHand(copy, each).catch((cause: unknown) => {
       if (!(cause instanceof Refused)) throw cause;
@@ -223,22 +225,26 @@ async function refuseOld(copy: WorkingCopy, touches: readonly Touch[], packet: P
   if (changed.length > 0) throw new Refused('changed_elsewhere', changed);
 }
 
+async function filledIn(copy: WorkingCopy, { table, id }: OneRecord): Promise<readonly string[]> {
+  const takesFromBatches = table === 'fuel_movements' && (await copy.phone.getFirstAsync('SELECT 1 FROM fuel_batch_allocations WHERE movement_id = ?', id)) !== null;
+  return [...(FILLED_IN[table] ?? []), ...(takesFromBatches ? PRICE_OF_BATCHES : [])];
+}
+
 /** Whether nothing but the columns the server fills in is different since the version the device had. */
 async function onlyFilledIn(copy: WorkingCopy, record: OneRecord, version: number, known: KnownRecords): Promise<boolean> {
-  const rule = FILLED_IN[record.table];
-  if (rule === undefined || (rule.when !== undefined && (await copy.phone.getFirstAsync(rule.when, record.id)) === null)) return false;
+  const columns = await filledIn(copy, record);
+  if (columns.length === 0 && !copy.tables.get(record.table)!.columns.some(({ name }) => name === PAID)) return false;
   const { then, now } = await known.between(record, version);
   if (then === null || now === null) return false;
-  const rest = (text: string) => JSON.stringify(Object.entries(JSON.parse(text) as Row).filter(([column]) => !rule.columns.includes(column)));
+  const rest = (text: string) => JSON.stringify(Object.entries(JSON.parse(text) as Row).filter(([column]) => column !== 'updated_at' && column !== PAID && !columns.includes(column)));
   return rest(then) === rest(now);
 }
 
 async function keepFilledIn(copy: WorkingCopy, touches: readonly Touch[]): Promise<void> {
   for (const touch of touches) {
-    const rule = FILLED_IN[touch.table.name];
-    if (rule === undefined || touch.kind !== 'changed' || (rule.when !== undefined && (await copy.phone.getFirstAsync(rule.when, touch.key[0])) === null)) continue;
+    if (touch.kind !== 'changed') continue;
     const own = await onCopy(copy, touch);
-    for (const column of rule.keeps) if (own !== null) touch.row[column] = own[column]!;
+    if (own !== null) for (const column of await filledIn(copy, recordOf(touch))) touch.row[column] = own[column]!;
   }
 }
 
@@ -305,8 +311,25 @@ const NUMBERED: Readonly<Record<string, readonly Numbered[]>> = {
   ],
 };
 
+/** A place that speaks of a company load of the same packet, which gets its number only when it is there. */
+interface Mention {
+  touch: Touch;
+  column: string;
+}
+
 /** A number, and every other place in the packet that speaks of the record by it. */
-async function giveNumbers(copy: WorkingCopy, rules: AppRules, touches: readonly Touch[]): Promise<void> {
+async function giveNumbers(copy: WorkingCopy, counting: Counting, touches: readonly Touch[]): Promise<readonly Mention[]> {
+  // First the ones the device gave by itself before it shared, so that no other record gets the same.
+  for (const { table, kind, row } of touches) {
+    if (kind === 'removed') continue;
+    for (const { column, series } of NUMBERED[table.name] ?? []) {
+      const own = row[column];
+      if (typeof own === 'string' && !own.startsWith(WAITING)) counting.pass(await series(row, copy, touches), own);
+    }
+    const load = table.name === 'loads' ? /^([A-Z]+)-\d{5,12}$/.exec(String(row['load_number'])) : null;
+    if (load !== null) counting.pass({ kind: 'company_load', prefix: load[1]!, year: 0 }, load[0]);
+  }
+
   const numbers = new Map<string, string>();
   for (const touch of touches) {
     const { table, row } = touch;
@@ -319,7 +342,7 @@ async function giveNumbers(copy: WorkingCopy, rules: AppRules, touches: readonly
         row[column] = own[column]!;
         if (row['sequence'] !== undefined) row['sequence'] = own['sequence']!;
       } else {
-        const { number, printed } = await takeNumber(copy.phone, rules, await series(row, copy, touches));
+        const { number, printed } = await counting.take(await series(row, copy, touches));
         row[column] = printed;
         if (row['sequence'] !== undefined) row['sequence'] = number;
       }
@@ -332,18 +355,38 @@ async function giveNumbers(copy: WorkingCopy, rules: AppRules, touches: readonly
       const found = await copy.phone.getFirstAsync<{ number: string }>(`SELECT "${first!.column}" AS number FROM "${name}" WHERE id = ?`, id);
       if (found !== null) return found.number;
     }
-    return null;
+    return loadNumber(copy, id);
   };
-  for (const { row } of touches) {
+  const newLoads = new Set(touches.filter(({ table, kind, row }) => table.name === 'loads' && kind === 'added' && row['load_number'] === null).map((touch) => String(touch.key[0])));
+  const later: Mention[] = [];
+  for (const touch of touches) {
+    const { row } = touch;
     for (const [column, value] of Object.entries(row)) {
       if (typeof value !== 'string' || !value.includes(WAITING)) continue;
-      for (const [, id] of value.matchAll(WAITING_FOR)) {
-        const number = numbers.get(id!) ?? (await numberOf(id!));
+      const ids = [...value.matchAll(WAITING_FOR)].map(([, id]) => id!);
+      for (const id of ids) {
+        if (newLoads.has(id)) continue;
+        const number = numbers.get(id) ?? (await numberOf(id));
         if (number === null) throw new Refused('needs_another');
-        numbers.set(id!, number);
+        numbers.set(id, number);
       }
-      row[column] = value.replace(WAITING_FOR, (_all, id: string) => numbers.get(id)!);
+      row[column] = value.replace(WAITING_FOR, (all, id: string) => numbers.get(id) ?? all);
+      if (ids.some((id) => newLoads.has(id))) later.push({ touch, column });
     }
+  }
+  return later;
+}
+
+const loadNumber = async (copy: WorkingCopy, id: string): Promise<string | null> =>
+  (await copy.phone.getFirstAsync<{ load_number: string | null }>('SELECT load_number FROM loads WHERE id = ?', id))?.load_number ?? null;
+
+/** After {@link numberLoads}. */
+async function speakOfLoads(copy: WorkingCopy, mentions: readonly Mention[]): Promise<void> {
+  for (const { touch, column } of mentions) {
+    const { table, key, row } = touch;
+    let text = String(row[column]);
+    for (const [all, id] of text.matchAll(WAITING_FOR)) text = text.replace(all, (await loadNumber(copy, id!))!);
+    await copy.phone.runAsync(`UPDATE "${table.name}" SET "${column}" = ? WHERE ${byKey(table)}`, text, ...key);
   }
 }
 
@@ -509,13 +552,23 @@ async function refuseBrokenLinks(copy: WorkingCopy, touches: readonly Touch[]): 
 // What follows from it
 // ---------------------------------------------------------------------------
 
-async function workOutAgain(copy: WorkingCopy, rules: AppRules, touches: readonly Touch[], known: KnownRecords): Promise<void> {
+/**
+ * What a person did with the diesel, for the history of the batches. A packet also holds the fills whose price followed
+ * from that, and those are not the cause. Asked before the packet is written.
+ */
+async function dieselCause(copy: WorkingCopy, touches: readonly Touch[]): Promise<string | null> {
+  const movements = touches.filter((touch) => touch.table.name === 'fuel_movements');
+  for (const touch of [...movements.filter(({ kind }) => kind === 'added'), ...movements.filter(({ kind }) => kind !== 'added')]) {
+    const own = await onCopy(copy, touch);
+    if (own === null || Object.entries(touch.row).some(([column, value]) => own[column] !== value && column !== 'updated_at' && !PRICE_OF_BATCHES.includes(column))) return String(touch.key[0]);
+  }
+  return null;
+}
+
+async function workOutAgain(copy: WorkingCopy, rules: AppRules, touches: readonly Touch[], known: KnownRecords, dieselCause: string | null): Promise<void> {
   const { phone } = copy;
   const concerns = (tables: RegExp) => touches.some((touch) => tables.test(touch.table.name));
-  if (concerns(/^(fuel_movements|fuel_batches|fuel_batch_settings|batch_closures)$/)) {
-    const movement = touches.find((touch) => touch.table.name === 'fuel_movements');
-    await rules.recalculateDieselBatches(phone, movement === undefined ? null : String(movement.key[0]));
-  }
+  if (concerns(/^(fuel_movements|fuel_batches|fuel_batch_settings|batch_closures)$/)) await rules.recalculateDieselBatches(phone, dieselCause);
   if (concerns(/^(loads|bitumen_\w+|batch_closures)$/)) await new rules.SqliteBitumenRepository(phone, { getItem: (name) => known.setting(name) }).syncUse();
   if (concerns(/^(loads|stock_\w+|batch_closures)$/)) await new rules.SqliteStockRepository(phone).syncUse();
 }
@@ -523,8 +576,10 @@ async function workOutAgain(copy: WorkingCopy, rules: AppRules, touches: readonl
 interface Owed {
   type: MoneyTarget['type'];
   record: OneRecord;
-  /** Whether this packet can make it paid more than it costs. */
-  careful: boolean;
+  /** Money that comes in now. Together nobody pays more than it costs. */
+  paid: boolean;
+  /** Something the app does only when nothing is paid. A corrected quantity is not: that may cost less than was paid. */
+  notWhenPaid: boolean;
 }
 
 const OWED: Readonly<Record<MoneyTarget['type'], { table: string; column: string; total: string }>> = {
@@ -542,12 +597,13 @@ async function moneyIn(copy: WorkingCopy, touches: readonly Touch[]): Promise<Ow
     if (table.name === 'payment_entries') {
       const type = row['target_type'] as MoneyTarget['type'];
       if (!Object.hasOwn(OWED, type)) throw new Refused('not_allowed', [recordOf(touch)]);
-      found.push({ type, record: { table: OWED[type].table, id: String(row[OWED[type].column]) }, careful: kind === 'added' && row['status'] === 'Active' });
+      found.push({ type, record: { table: OWED[type].table, id: String(row[OWED[type].column]) }, paid: kind === 'added' && row['status'] === 'Active', notWhenPaid: false });
     }
     for (const [type, owed] of Object.entries(OWED) as Array<[MoneyTarget['type'], (typeof OWED)['load']]>) {
       if (owed.table !== table.name || kind !== 'changed') continue;
       const own = await onCopy(copy, touch);
-      found.push({ type, record: recordOf(touch), careful: own !== null && (own[owed.total] !== row[owed.total] || own['status'] !== row['status']) });
+      const other = (column: string) => own !== null && own[column] !== row[column];
+      found.push({ type, record: recordOf(touch), paid: false, notWhenPaid: other('status') || other('supplier_id') || (other(owed.total) && row[owed.total] === null) });
     }
   }
   return found;
@@ -561,11 +617,14 @@ async function settleMoney(copy: WorkingCopy, rules: AppRules, money: readonly O
   if (money.length === 0) return;
   const financial = new rules.SqliteFinancialRepository(copy.phone);
   const paid: Owed[] = [];
+  const tooLate: OneRecord[] = [];
   for (const owed of money) {
     if ((await copy.phone.getFirstAsync(`SELECT 1 FROM payment_entries WHERE "${OWED[owed.type].column}" = ? LIMIT 1`, owed.record.id)) === null) continue;
     await financial.updateTargetStatus(owed.type, owed.record.id);
-    if (owed.careful && (await copy.phone.getFirstAsync(`SELECT 1 FROM payment_entries WHERE "${OWED[owed.type].column}" = ? AND status = 'Active'`, owed.record.id)) !== null) paid.push(owed);
+    if (owed.paid) paid.push(owed);
+    if (owed.notWhenPaid && (await copy.phone.getFirstAsync(`SELECT 1 FROM payment_entries WHERE "${OWED[owed.type].column}" = ? AND status = 'Active'`, owed.record.id)) !== null) tooLate.push(owed.record);
   }
+  if (tooLate.length > 0) throw new Refused('paid_more', tooLate);
   if (paid.length === 0) return;
   // One that is cancelled is not in this list, and costs nothing.
   const { targets } = await financial.getOverview();

@@ -1,6 +1,7 @@
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 
 import type {DirectoryGroupRepository} from '../../data/repositories/DirectoryGroupRepository';
+import {useNewsCount} from '../sharing';
 import {buildGroupIndex,emptyGroupIndex,type GroupIndex} from '../../domain/groupedPicker';
 
 /** DEC-563. Gives every saved-record picker the directory groups without passing them through each screen. */
@@ -18,11 +19,12 @@ export function DirectoryGroupsProvider({repository,children}:{repository:Direct
 export function useGroupIndex():GroupIndex{
   const repository=useContext(GroupsContext);
   const[index,setIndex]=useState<GroupIndex>(emptyGroupIndex);
+  const news=useNewsCount();
   useEffect(()=>{
     if(!repository)return;
     let active=true;
     repository.listGroupedRecords({includeInactive:true}).then(grouped=>{if(active)setIndex(buildGroupIndex(grouped));}).catch(()=>{if(active)setIndex(emptyGroupIndex);});
     return()=>{active=false;};
-  },[repository]);
+  },[repository,news]);
   return index;
 }

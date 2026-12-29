@@ -3,6 +3,7 @@ import {Buffer} from 'buffer';
 
 import {directConversionLines,type ConfirmedLoad} from '../domain/loads';
 import {truckCrewRoleLabel} from '../domain/people';
+import {receiptIdentity} from '../domain/receiptIdentity';
 import {printedDateTime} from '../domain/recordFormat';
 import type {LoadDocumentKind,PaperWidth} from './documentTemplates';
 import {signatureRaster} from './escpos';
@@ -71,9 +72,12 @@ export function buildReceiptSlip(record:ConfirmedLoad,kind:LoadDocumentKind,pape
     center(`Cancelled ${record.cancelledAt?printedDateTime(record.cancelledAt):'—'}`);
     divider();
   }
+  const identity=receiptIdentity(record,kind);
+  if(identity.mark)blocks.push({type:'title',text:`*** ${identity.mark} ***`});
   blocks.push({type:'title',text:kind==='receipt'?'RECEIPT':'DELIVERY AUTHORIZATION'});
-  if(record.loadNumber)row('Load No.',record.loadNumber,{strong:true,oneLine:true});
-  row('Transaction',record.transactionNumber,{oneLine:true});
+  if(identity.loadNumber)row('Load No.',identity.loadNumber,{strong:true,oneLine:true});
+  if(identity.transaction)row('Transaction',identity.transaction,{oneLine:true});
+  if(identity.reference)row('Temporary ref.',identity.reference,{strong:identity.mark!==null,oneLine:true});
   row('Date',printedDateTime(record.confirmedAt),{oneLine:true});
   row('Customer',record.customerName);
   const place=printedProject(record);
@@ -126,12 +130,13 @@ export function buildReceiptSlip(record:ConfirmedLoad,kind:LoadDocumentKind,pape
     }
   }
   // DEC-541. The verification QR, only when asked for and never on a cancelled load.
-  if(qrPayload&&record.status!=='Cancelled'){
+  if(qrPayload&&!identity.mark&&record.status!=='Cancelled'){
     const qr=receiptQrRaster(qrPayload,paper);
     divider();
     bitmap({type:'bitmap',...centerRaster({widthBytes:qr.widthBytes,height:qr.height,pixels:Buffer.from(qr.pixels)},qr.height,dots)});
     center('Scan to read the load details');center('Verify in DROMEX');
   }
+  if(identity.replaces){divider();center('FINAL COPY',true);center(identity.replaces);}
   if(record.companyReceiptFooter){divider();center(record.companyReceiptFooter);}
   flush();
   return segments;

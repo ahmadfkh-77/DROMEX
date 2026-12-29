@@ -164,7 +164,7 @@ describe('the Header company picker is on every export that can have one',()=>{
   /** Issued documents and saved slips keep the header they were made with; the Pavement PDF has no company header at all. */
   const EXEMPT=['exportAndShareBusinessDocument','exportAndShareQuickText','printQuickText','exportPavementPdf'];
   it('finds the picker, or the hook that offers it, in every screen that exports a PDF',()=>{
-    const callers=sourceFiles('src/ui').filter(file=>/exportAndShare(Load|Totals|CompanyLoadTotals|ProjectReport|ProjectCompletion|DieselBatchReport|LoadHistory)/.test(read(file)));
+    const callers=sourceFiles('src/ui').filter(file=>/await giveCopy\(|exportAndShare(Load|Totals|CompanyLoadTotals|ProjectReport|ProjectCompletion|DieselBatchReport|LoadHistory)/.test(read(file)));
     expect(callers.length).toBeGreaterThanOrEqual(8);
     for(const file of callers){
       const source=read(file);

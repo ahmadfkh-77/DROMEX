@@ -1,5 +1,6 @@
 import type {CompanyTotalsRecord} from '../data/repositories/CompanyTotalsRepository';
-import {LEGACY_SERIES_KEY,type CompanyLoadGroupNode,type UnitQuantity} from '../domain/companyTotals';
+import {isWaiting} from '../domain/waitingNumber';
+import {LEGACY_SERIES_KEY,WAITING_SERIES_KEY,type CompanyLoadGroupNode,type UnitQuantity} from '../domain/companyTotals';
 import {groupByMainProject,sumLoadProjects} from '../domain/companyTotalsGroups';
 import {formatTotalQuantity} from '../domain/projectTotals';
 import {breakAfterHyphens,colgroup,columnWidths} from './pdfColumns';
@@ -26,6 +27,7 @@ const itemUnits=(items:CompanyLoadGroupNode[])=>items.filter(item=>item.units.le
 
 function groupKeyOf(record:CompanyTotalsRecord,groupBy:'series'|'item'){
   if(groupBy==='item')return record.snapshot.itemKey;
+  if(isWaiting(record.snapshot.loadNumber))return WAITING_SERIES_KEY;
   return record.snapshot.loadNumber?record.seriesId??LEGACY_SERIES_KEY:LEGACY_SERIES_KEY;
 }
 

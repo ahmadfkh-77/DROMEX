@@ -9,8 +9,13 @@ describe('the Account page',()=>{
   it('carries the approved wording',()=>{
     for(const text of ['You can use DROMEX without signing in. Loads, fuel, reports and backups work as always.','Email or sign-in name','The Owner types the email. Everyone else types the short name the Owner gave them.','Forgot your password? The Owner can make a new one for you.','Checking with the server…','Enter your code','They change every 30 seconds. Each code works once.','The Owner sees this name in the list of devices.','FIRST SIGN-IN','Connect your authenticator','Open my authenticator app','Copy key','Keep the authenticator app. You need it each time you sign in on a device. If you lose it, tell the Owner.','You are ready. Your account is now active.','You manage people and devices on the Owner dashboard.','At least 15 characters. Common passwords are refused.','Your other devices must sign in again. This one stays signed in.','This account was deactivated','Nothing was deleted: the records on it are still here.'])expect(screen).toContain(text);
   });
-  it('says plainly that signing in sends no records yet',()=>{
-    expect(screen).toContain('Sending records is not ready yet. Your records stay on this ${deviceWord}, as today.');
+  it('says plainly that signing in alone sends no records',()=>{
+    expect(screen).toContain('Only the Owner can share records with the server');
+    expect(screen).toContain('Share the records of this ${deviceWord}');
+  });
+  it('opens the Sharing page from the page of a signed-in Owner',()=>{
+    expect(screen.slice(screen.indexOf('<SignedIn '),screen.indexOf('/>',screen.indexOf('<SignedIn ')))).toContain('onOpenSharing={onOpenSharing}');
+    expect(app).toContain('onOpenSharing={openSharing}');
   });
   it('hides passwords, and does not let the keyboard learn them',()=>{
     const field=screen.slice(screen.indexOf('function PasswordField'),screen.indexOf('function CodeField'));

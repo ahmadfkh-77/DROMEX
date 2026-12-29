@@ -13,6 +13,7 @@ import {SegmentedChoice} from '../../components/SegmentedChoice';
 import {styles as parts} from '../../components/totals/TotalsParts';
 import type {DocumentStart} from '../../documentFlow';
 import {reviewSplit} from '../../documentFlow';
+import {useNewsCount} from '../../sharing';
 import {colors} from '../../theme';
 import {formatCents,formatDay} from '../../totalsPresentation';
 
@@ -45,11 +46,12 @@ export function DocumentsScreen({documents,totals,party,onBack,onOpenDocument,on
 
   const filter:DocumentListFilter=useMemo(()=>({partyType:party?.side,partyId:party?.partyId,kind:kind==='all'?undefined:kind,status:status==='all'?undefined:status,paymentStatus:payment==='all'?undefined:payment,
     fromDate:fromDate||undefined,toDate:toDate||undefined,projectId:projectId||undefined,itemKey:itemKey||undefined,search:search.trim()||undefined}),[party,kind,status,payment,fromDate,toDate,projectId,itemKey,search]);
+  const news=useNewsCount();
   useEffect(()=>{
     let active=true;setRows(null);setError(null);
     documents.listDocuments(filter).then(found=>{if(active)setRows(found);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Documents could not be loaded.');});
     return()=>{active=false;};
-  },[documents,filter]);
+  },[documents,filter,news]);
   useEffect(()=>{
     totals.getCompanyTotals(emptyCompanyTotalsFilters()).then(data=>{
       const unique=(values:{id:string;label:string}[])=>[...new Map(values.map(value=>[value.id,value])).values()].sort((a,b)=>a.label.localeCompare(b.label));

@@ -19,6 +19,7 @@ import {ExpandableMenuSection,MenuAction} from '../components/ExpandableMenu';
 import {ManageSubProjectSheet,NewSubProjectScreen,SubProjectList} from '../components/SubProjects';
 import {EditProjectInformationScreen} from './EditProjectInformationScreen';
 import {ProjectFinancialReview} from './FinancialsScreen';
+import {useNews,usePhotosElsewhere} from '../sharing';
 import {colors} from '../theme';
 
 type Routes={onSchedule:()=>void;onPavement:()=>void;onWalls:()=>void;onDailyReport:()=>void;onReceipt:()=>void;onWaste:()=>void;onFuel:()=>void;onQuarry:()=>void;onQuickText:()=>void;onLoads:()=>void;onReports:()=>void;onManageProject:()=>void;onTotals:()=>void;onContracts?:()=>void;onOpenSubProject:(project:Project)=>void};
@@ -66,7 +67,9 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
   useEffect(()=>{let active=true;loadRepository.listProjects().then(all=>{if(!active)return;setSubProjects(all.filter(value=>value.parentProjectId===project.id));setParentProject(all.find(value=>value.id===project.parentProjectId)??null);}).catch(()=>{if(active)setError('Could not load the sub-projects.');});return()=>{active=false;};},[loadRepository,project.id,project.parentProjectId,reloadToken]);
   // Step D (D2). A main project asks for the whole view (the family); with no sub-projects it is the same as before.
   const scope=isSubProject?'own':'family';
+  const photosElsewhere=usePhotosElsewhere([project,...(isSubProject?[]:subProjects)].map(value=>({table:'projects',id:value.id})));
   const refresh=useCallback(async()=>{const value=await repository.getProjectWorkspace(project.id,scope);setSnapshot(value);},[project.id,repository,scope]);
+  useNews(refresh);
   useEffect(()=>{let active=true;setStatus('loading');setLoadError(null);void refresh().then(()=>{if(active)setStatus('ready');}).catch(cause=>{if(active){setLoadError(cause instanceof Error?cause.message:'Could not load the project command center.');setStatus('error');}});return()=>{active=false;};},[refresh,reloadToken]);
   const toggle=(key:string)=>setOpen(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;});
   async function run(action:()=>Promise<void>,success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'The project action could not be completed.');}finally{setBusy(false);}}
@@ -152,7 +155,8 @@ export function ProjectCommandCenterScreen({project,repository,financialReposito
       {snapshot.photos.length?<>
         <View style={styles.photoGrid}>{visiblePhotos.map(value=><View key={value.id} style={styles.photoCard}><Image source={{uri:value.uri}} style={styles.photo}/>{value.locationName?<View style={styles.photoChip}><LocationChip label={value.locationName} index={chipIndex(value.projectId)}/></View>:null}<Text style={styles.photoCaption}>{value.caption??'Site photo'}</Text><Text style={styles.photoDate}>{new Date(value.createdAt).toLocaleString()}</Text></View>)}</View>
         {morePhotos>0?<AppButton label={`Show More Photos (${morePhotos} more)`} tone="secondary" onPress={()=>setPhotoLimit(value=>value+PHOTO_PAGE)}/>:null}
-      </>:<EmptyState title="No project photos" body="Add site evidence here or keep detailed daily-report photos in Daily Reports."/>}
+      </>:photosElsewhere?null:<EmptyState title="No project photos" body="Add site evidence here or keep detailed daily-report photos in Daily Reports."/>}
+      {photosElsewhere?<Text style={styles.photosElsewhere}>{photosElsewhere}</Text>:null}
     </ExpandableMenuSection>
 
     <ExpandableMenuSection title="All Activity Timeline" hint={timelineActivities?`${visibleTimeline.length}${visibleTimeline.length===500?' latest':''} matching records · ${timelineFrom||projectStart} to ${timelineTo||projectEnd}. Date filtering applies to this combined timeline only.`:`Latest ${visibleTimeline.length} records across all activity types · project period ${projectStart} to ${projectEnd}. Date filtering applies to this combined timeline only.`} marker="05" refined polished open={open.has('timeline')} onToggle={()=>toggle('timeline')}>
@@ -296,7 +300,7 @@ const styles=StyleSheet.create({
   photoGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},
   photoCard:{width:'47%',backgroundColor:colors.surface,borderRadius:13,overflow:'hidden',paddingBottom:9,shadowColor:'#17212B',shadowOpacity:.06,shadowRadius:4,shadowOffset:{width:0,height:2},elevation:1},
   photo:{width:'100%',height:125,backgroundColor:'#EEE'},
-  photoCaption:{color:colors.ink,fontSize:11,fontWeight:'700',paddingHorizontal:9,marginTop:7},
+  photosElsewhere:{color:colors.muted,fontSize:13,fontWeight:'700'},photoCaption:{color:colors.ink,fontSize:11,fontWeight:'700',paddingHorizontal:9,marginTop:7},
   photoDate:{color:colors.muted,fontSize:11,paddingHorizontal:9,marginTop:3,fontWeight:'500'},
   timelineDates:{flexDirection:'row',gap:10},
   timelineActions:{flexDirection:'row',gap:9},

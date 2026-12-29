@@ -12,6 +12,7 @@ import {DatePickerField,displayDate,todayIso} from '../components/DatePickerFiel
 import {useReducedMotion} from '../components/ExpandableMenu';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {SegmentedChoice} from '../components/SegmentedChoice';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 import {AddPaymentScreen} from './finance/AddPaymentScreen';
 import {ApplyUnallocatedScreen} from './finance/ApplyUnallocatedScreen';
@@ -42,6 +43,7 @@ export function FinancialsScreen({repository,onBack,customerId,initialFromDate='
   const[message,setMessage]=useState<string|null>(null);
   const[reload,setReload]=useState(0);
   const refresh=useCallback(async()=>{const next=await repository.getOverview();setLedger(next);},[repository]);
+  useNews(refresh);
   useEffect(()=>{let active=true;setStatus('loading');setLoadError(null);refresh().then(()=>{if(active)setStatus('ready');}).catch(cause=>{if(active){setLoadError(cause instanceof Error?cause.message:null);setStatus('error');}});return()=>{active=false;};},[refresh,reload]);
   const go=(next:Route)=>{setMessage(null);setRoute(next);};
   const done=async(next:Route,text:string)=>{await refresh();setRoute(next);setMessage(text);};

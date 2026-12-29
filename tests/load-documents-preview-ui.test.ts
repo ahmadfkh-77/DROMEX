@@ -11,7 +11,9 @@ describe('Load No. on the in-app receipt preview (DEC-504)',()=>{
 
   it('shows Load No. directly above Transaction, only when the load has a number',()=>{
     expect(documents).toContain('loadNumber?: string | null');
-    expect(documents).toContain('{data.loadNumber ?');
+    // DEC-715: which lines a paper has is decided in one place, for the preview as for the paper.
+    expect(documents).toContain('const loadNumber = identity ? identity.loadNumber : data.loadNumber;');
+    expect(documents).toContain('{loadNumber ?');
     expect(documents.indexOf('label="Load No."')).toBeGreaterThan(0);
     expect(documents.indexOf('label="Load No."')).toBeLessThan(documents.indexOf('label="Transaction"'));
   });

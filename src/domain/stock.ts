@@ -1,3 +1,4 @@
+import {overusedBatches} from './overuse';
 import {activeClosure,type BatchClosure} from './batchClosure';
 import {noVatChoice,resolveVatRate,validateAccountVat,type AccountVat,type VatChoice} from './accountVat';
 import {localDateKey} from './fuel';
@@ -143,6 +144,7 @@ export function previewStockPrice(draft:Pick<StockBatchDraft,'quantity'|'priceBa
 export const formatStockQuantity=(quantity:number,symbol:string)=>`${quantity.toLocaleString('en-US',{maximumFractionDigits:3})} ${symbol}`;
 export const formatUsd=(value:number)=>`$${value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 export const stockPriceText=(batch:Pick<StockBatch,'priceBasis'|'priceUsd'>,symbol:string)=>batch.priceUsd==null||!batch.priceBasis?'Unpriced':batch.priceBasis==='whole'?`${formatUsd(batch.priceUsd)} as a whole`:`${formatUsd(batch.priceUsd)} / ${symbol}`;
+export const overusedStock=(batches:readonly StockBatch[])=>overusedBatches(batches,batch=>batch.remainingQuantity,STOCK_EPSILON);
 export const isOpenStockBatch=(batch:Pick<StockBatch,'status'>)=>batch.status==='in_use'||batch.status==='waiting';
 
 export type StockBatchBase=Omit<StockBatch,'status'|'remainingQuantity'|'usedQuantity'|'closure'|'closureHistory'>;

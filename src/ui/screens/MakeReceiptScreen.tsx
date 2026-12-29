@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LoadNumberSeriesRepository } from '../../data/repositories/LoadNumberSeriesRepository';
 import type { LoadNumberPreview } from '../../domain/loadNumberSeries';
+import {receiptIdentity,waitsForNumber} from '../../domain/receiptIdentity';
+import {referenceOf} from '../../domain/waitingNumber';
+import {whenInWords} from '../../domain/sharing';
+import {printedDateTime} from '../../domain/recordFormat';
+import {documentName,giveCopy} from '../receiptCopies';
+import {useNews,useShares} from '../sharing';
+import {FinalCopyCard,WaitingNumberCard} from '../components/LoadNumberCards';
 import {loadNumberLabel} from '../../domain/loadNumberSeries';
 import { Alert, LayoutAnimation, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -13,9 +20,7 @@ import { ContractItemChoice } from '../components/ContractItemChoice';
 import { truckCrewRoleLabel, type TruckCrewRole } from '../../domain/people';
 import { calculateLoad, createAnotherItemDraft, directConversionLines, emptyLoadDraft, formatUsd, receiptEntrySteps, receiptIssueStep, receiptStepIssues, type ConfirmedLoad, type LoadDraft, type LoadSetupOptions, validateLoadDraft } from '../../domain/loads';
 import { fitSignatureToBox } from '../../domain/signatureFit';
-import { printLoadBluetooth } from '../../services/bluetoothPrinter';
-import { receiptQrPayloadFor } from '../../services/receiptQrKey';
-import { exportAndShareLoadDocument, type LoadDocumentKind, type PaperWidth } from '../../services/documentExport';
+import { type LoadDocumentKind, type PaperWidth } from '../../services/documentExport';
 import type { CompanyHeaderRepository } from '../../data/repositories/CompanyHeaderRepository';
 import { applyHeaderCompany, type HeaderCompany, type HeaderCompanyKind } from '../../domain/companyHeaders';
 import { HeaderCompanyPicker } from '../components/HeaderCompanyPicker';
@@ -87,6 +92,8 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   // DEC-562. One remembered choice, shared by the draft preview and the confirmed load.
   const [includeConversion, setIncludeConversion, readIncludeConversion] = useIncludeConversion();
   const [nextNumber, setNextNumber] = useState<LoadNumberPreview | null>(null);
+  // DEC-715. While this device shares, nobody can know the next number, so none is shown.
+  const shares = useShares();
   const [contractLabel, setContractLabel] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const [issues, setIssues] = useState<string[]>([]);
@@ -216,7 +223,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   async function doConfirm() {
     if (!options) return; const nextIssues = [...validateLoadDraft(draft, options), ...tree.subProjectIssues(draft.projectId), ...(contractIssue ? [contractIssue] : [])];
     if (nextIssues.length) { setIssues(nextIssues); const first = Math.min(...nextIssues.map(receiptIssueStep)); if (first < 4) goToStep(first); setIssues(nextIssues); return; }
-    Alert.alert('Confirm this load?', 'Confirmation assigns the permanent load number and transaction number. The record cannot return to Draft.', [
+    Alert.alert('Confirm this load?', shares ? 'The server gives this load its permanent number. The record cannot return to Draft.' : 'Confirmation assigns the permanent load number and transaction number. The record cannot return to Draft.', [
       { text: 'Review again', style: 'cancel' },
       { text: 'Confirm load', onPress: () => { setBusy(true); setError(null); const submittedDraft = fittedDraft; void repository.confirmLoad(fittedDraft).then((record) => { setConfirmed(record); setLastConfirmedDraft(submittedDraft); setContractRefresh((value) => value + 1); setHintsRefresh((value) => value + 1); setAutoDriverId(null); setDraft(emptyLoadDraft); setStep(1); setShowDocuments(false); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not confirm load.')).finally(() => setBusy(false)); } },
     ]);
@@ -224,7 +231,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
   function createAnotherItemForSameDelivery() { if (!lastConfirmedDraft) return; setIssues([]); setError(null); setMessage(null); setDraft(createAnotherItemDraft(lastConfirmedDraft)); setConfirmed(null); }
   if (setupStatus === 'error') return <ErrorView message={setupError} onBack={onBack} onRetry={loadSetup} />;
   if (!options) return <LoadingView onBack={onBack} />;
-  if (confirmed) return <ConfirmedView includeConversion={includeConversion} onIncludeConversion={setIncludeConversion} readIncludeConversion={readIncludeConversion} record={confirmed} headers={headers} projectId={lastConfirmedDraft?.projectId || null} canRepeatDelivery={Boolean(lastConfirmedDraft)} onBack={onBack} onOpenCompanySetups={onOpenCompanySetups} onCreateAnotherItem={createAnotherItemForSameDelivery} onStartAnotherLoad={() => { setConfirmed(null); setMessage(null); setError(null); }} />;
+  if (confirmed) return <ConfirmedView includeConversion={includeConversion} onIncludeConversion={setIncludeConversion} readIncludeConversion={readIncludeConversion} record={confirmed} repository={repository} headers={headers} projectId={lastConfirmedDraft?.projectId || null} canRepeatDelivery={Boolean(lastConfirmedDraft)} onBack={onBack} onOpenCompanySetups={onOpenCompanySetups} onCreateAnotherItem={createAnotherItemForSameDelivery} onStartAnotherLoad={() => { setConfirmed(null); setMessage(null); setError(null); }} />;
 
   // DEC-524. Every detail of the load on step 4, each line opening the step that holds it, like Review and save on New Supplier Load.
   const driverRole = options.drivers.find((value) => value.id === draft.driverId)?.role;
@@ -243,7 +250,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
     ...(contractLabel ? [['Target', contractLabel, 3] as [string, string, number]] : []),
     ['Price', priced ? `$${Number(draft.unitPriceUsd.trim().replace(',', '.')).toFixed(2)} per ${billedUnitSymbol || 'unit'}` : 'Unpriced', 3],
     ...(priced ? [['Subtotal', formatUsd(calculation.subtotalUsd), 3] as [string, string, number], ['VAT', vatRate > 0 ? `${vatRate}% · ${formatUsd(calculation.vatAmountUsd)}` : 'No VAT', 3] as [string, string, number]] : []),
-    ['Load No.', nextNumber ? `${nextNumber.loadNumber} (given on confirm)` : 'Given on confirm', null],
+    ['Load No.', shares ? 'Given by the server' : nextNumber ? `${nextNumber.loadNumber} (given on confirm)` : 'Given on confirm', null],
   ];
   const saveText = saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Draft saved' : saveStatus === 'error' ? "Couldn't save · Retry" : 'Autosave on';
 
@@ -370,7 +377,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
             <TouchableOpacity style={[styles.ruledRow, styles.ruledTotal]} onPress={() => goToStep(3)} accessibilityRole="button" accessibilityLabel={`Total: ${formatUsd(calculation.finalTotalUsd)}. Change`}><Text style={styles.ruledTotalLabel}>Total</Text><Text style={styles.ruledTotalValue}>{formatUsd(calculation.finalTotalUsd)}</Text></TouchableOpacity>
           </View>
           <TouchableOpacity style={styles.openLinkBox} onPress={() => setShowDocuments(!showDocuments)} accessibilityRole="button" accessibilityState={{ expanded: showDocuments }}><Text style={styles.openLink}>{showDocuments ? 'Hide documents' : 'Preview documents · Receipt and Authorization'}</Text></TouchableOpacity>
-          {showDocuments ? <LoadDocuments data={draftDocument(options, fittedDraft, calculation, nextNumber?.loadNumber ?? null, tree.subNameOf(draft.projectId))} isDraft includeConversion={includeConversion} /> : null}
+          {showDocuments ? <LoadDocuments data={draftDocument(options, fittedDraft, calculation, shares ? null : nextNumber?.loadNumber ?? null, tree.subNameOf(draft.projectId))} isDraft includeConversion={includeConversion} /> : null}
           <View style={styles.openGroup}><Text style={styles.openGroupLabel}>SUPPLIER SIGNATURE</Text>
             {options.deliverySignature ? (
               <View style={styles.sigOpen}>
@@ -444,7 +451,17 @@ function ErrorView({ message, onBack, onRetry }: { message: string | null; onBac
  * Phase 3. What happens after confirming: choose the document, choose the Header company, see a live preview,
  * print or share it, and only then start something new. Nothing here starts a new load by itself.
  */
-function ConfirmedView({ includeConversion, onIncludeConversion, readIncludeConversion, record, headers, projectId, canRepeatDelivery, onBack, onOpenCompanySetups, onCreateAnotherItem, onStartAnotherLoad }: { includeConversion: boolean; onIncludeConversion: (on: boolean) => void; readIncludeConversion: () => Promise<boolean>; record: ConfirmedLoad; headers?: CompanyHeaderRepository; projectId: string | null; canRepeatDelivery: boolean; onBack: () => void; onOpenCompanySetups?: () => void; onCreateAnotherItem: () => void; onStartAnotherLoad: () => void }) {
+function ConfirmedView({ includeConversion, onIncludeConversion, readIncludeConversion, record: confirmed, repository, headers, projectId, canRepeatDelivery, onBack, onOpenCompanySetups, onCreateAnotherItem, onStartAnotherLoad }: { includeConversion: boolean; onIncludeConversion: (on: boolean) => void; readIncludeConversion: () => Promise<boolean>; record: ConfirmedLoad; repository: LoadRepository; headers?: CompanyHeaderRepository; projectId: string | null; canRepeatDelivery: boolean; onBack: () => void; onOpenCompanySetups?: () => void; onCreateAnotherItem: () => void; onStartAnotherLoad: () => void }) {
+  // DEC-715. The page stays open while the official number arrives, and shows it by itself.
+  const [record, setRecord] = useState(confirmed);
+  const [arrivedAt, setArrivedAt] = useState<string | null>(null);
+  useNews(async () => {
+    const now = await repository.getLoad(record.id);
+    if (!now || !mounted.current) return;
+    if (waitsForNumber(record) && !waitsForNumber(now)) setArrivedAt(new Date().toISOString());
+    setRecord(now);
+  });
+  const waits = waitsForNumber(record), shares = useShares();
   const [kind, setKind] = useState<LoadDocumentKind>('receipt');
   const [paper, setPaper] = useState<PaperWidth>('58');
   // DEC-541. Off every time: the verification QR is chosen per document, never remembered.
@@ -472,29 +489,33 @@ function ConfirmedView({ includeConversion, onIncludeConversion, readIncludeConv
     return () => { active = false; };
   }, [headers, headerKind]);
   const shown = header ? applyHeaderCompany(record, header) : record;
-  const label = kind === 'receipt' ? 'Receipt' : 'Delivery Authorization';
+  const label = documentName(kind);
   async function rememberChoice() { if (headers && remember && projectId && header) await headers.setProjectHeaderDefault(projectId, header.kind); }
-  async function print() {
+  const choices = { header, paper, withQr, includeConversion: readIncludeConversion };
+  async function print(which: LoadDocumentKind = kind) {
     setBusy('print'); setError(null); setMessage(null); setPrintFailed(false);
-    try { await rememberChoice(); const printer = await printLoadBluetooth(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null, await readIncludeConversion()); if (mounted.current) setMessage(`${label} sent to ${printer.name}.${printer.plainText ? ' The picture layout could not be made, so the plain text layout was used.' : ''}`); }
+    try { await rememberChoice(); const given = await giveCopy(repository, record, which, 'printed', choices); if (mounted.current) { setRecord(given.load); setMessage(given.message); } }
     catch (cause) { if (mounted.current) { setPrintFailed(true); setError(`${cause instanceof Error ? cause.message : 'Could not print.'} The confirmed record is still saved.`); } }
     finally { if (mounted.current) setBusy(null); }
   }
-  async function share() {
+  async function share(which: LoadDocumentKind = kind) {
     setBusy('pdf'); setError(null); setMessage(null); setPrintFailed(false);
-    try { await rememberChoice(); await exportAndShareLoadDocument(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null, await readIncludeConversion()); if (mounted.current) setMessage(`${label} PDF created.`); }
+    try { await rememberChoice(); const given = await giveCopy(repository, record, which, 'shared', choices); if (mounted.current) { setRecord(given.load); setMessage(given.message); } }
     catch (cause) { if (mounted.current) setError(`${cause instanceof Error ? cause.message : 'Could not create the PDF.'} The confirmed record is still saved.`); }
     finally { if (mounted.current) setBusy(null); }
   }
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <PageHeader eyebrow="LOAD WORKFLOW" title="Load confirmed" onBack={onBack} />
-      <View style={styles.confirmedHero}>
-        <Text style={styles.confirmedKicker}>CONFIRMED OFFLINE</Text>
-        <Text style={styles.confirmedNumber}>{loadNumberLabel(record.loadNumber)}</Text>
-        <Text style={styles.confirmedHint}>Load number{record.loadNumberSeriesName?` · ${record.loadNumberSeriesName} series`:''} · Transaction {record.transactionNumber} (Receipt and Delivery Authorization)</Text>
+      {waits ? <WaitingNumberCard load={record} /> : <View style={styles.confirmedHero}>
+        <Text style={styles.confirmedKicker}>{shares ? 'OFFICIAL LOAD NUMBER' : 'CONFIRMED OFFLINE'}</Text>
+        <Text style={styles.confirmedNumber} accessibilityLiveRegion="polite">{loadNumberLabel(record.loadNumber)}</Text>
+        {arrivedAt && record.firstCopies?.length ? <Text style={styles.confirmedHint}>{`Temporary reference on the first copy ${referenceOf(record.id)} · ${printedDateTime(record.enteredAt ?? record.confirmedAt)}`}</Text> : null}
+        {arrivedAt ? <Text style={styles.confirmedHint}>{`The number arrived ${whenInWords(arrivedAt, new Date())}. It will not change.`}</Text> : null}
+        <Text style={styles.confirmedHint}>Load number{record.loadNumberSeriesName?` · ${record.loadNumberSeriesName} series`:''}</Text>
         <Text style={styles.confirmedHint}>The permanent record is saved even if printing fails. {record.signaturePaths.length ? 'The driver signed while the receipt was made.' : "Add the driver's signature in Load History before printing the Delivery Authorization."}</Text>
-      </View>
+      </View>}
+      <FinalCopyCard load={record} busy={busy !== null} onShare={(which) => void share(which)} onPrint={(which) => void print(which)} onNotNeeded={() => void repository.finalCopyNotNeeded(record.id).then(async () => { const now = await repository.getLoad(record.id); if (now && mounted.current) setRecord(now); })} />
       {error ? <Feedback kind="error">{error}</Feedback> : null}
       {message ? <Feedback kind="success">{message}</Feedback> : null}
       <View style={[styles.openGroup, styles.openGroupFirst]}>
@@ -506,13 +527,13 @@ function ConfirmedView({ includeConversion, onIncludeConversion, readIncludeConv
         <OpenSwitch label="Paper" options={[{ id: '58' as const, label: '58 mm' }, { id: '80' as const, label: '80 mm' }]} selectedId={paper} onSelect={setPaper} />
         <OpenSwitch label="Include conversion" options={[{ id: 'off' as const, label: 'Off' }, { id: 'on' as const, label: 'On' }]} selectedId={includeConversion ? 'on' : 'off'} onSelect={(value) => onIncludeConversion(value === 'on')} />
         <Text style={styles.openHelp}>Prints the Entered and Conversion lines. Quantity always prints. Your last choice is remembered.</Text>
-        <OpenSwitch label="Verification QR code" options={[{ id: 'off' as const, label: 'No QR' }, { id: 'on' as const, label: 'Print QR' }]} selectedId={withQr ? 'on' : 'off'} onSelect={(value) => setWithQr(value === 'on')} />
-        {withQr ? <Text style={styles.openHelp}>Adds a QR with the load number, date, material and quantity. Any phone camera reads it; DROMEX can check it is genuine.</Text> : null}
+        {waits ? <Text style={styles.openHelp}>A copy without an official number has no QR code.</Text> : <OpenSwitch label="Verification QR code" options={[{ id: 'off' as const, label: 'No QR' }, { id: 'on' as const, label: 'Print QR' }]} selectedId={withQr ? 'on' : 'off'} onSelect={(value) => setWithQr(value === 'on')} />}
+        {withQr && !waits ? <Text style={styles.openHelp}>Adds a QR with the load number, date, material and quantity. Any phone camera reads it; DROMEX can check it is genuine.</Text> : null}
       </View>
       {headers ? <HeaderCompanyPicker headers={headers} value={headerKind} onChange={setHeaderKind} remember={projectId ? { checked: remember, onChange: setRemember } : undefined} onOpenSetups={onOpenCompanySetups} /> : null}
       <LoadDocuments data={confirmedDocument(shown)} isDraft={false} kind={kind} paper={paper} includeConversion={includeConversion} />
-      <AppButton label={printFailed ? 'Retry Print' : `Bluetooth Print ${label}`} busy={busy === 'print'} disabled={busy !== null} onPress={() => void print()} />
-      <AppButton label={`Share ${label} PDF`} tone="navy" busy={busy === 'pdf'} disabled={busy !== null} onPress={() => void share()} />
+      <AppButton label={printFailed ? 'Retry Print' : waits ? `Print Provisional ${label}` : `Bluetooth Print ${label}`} busy={busy === 'print'} disabled={busy !== null} onPress={() => void print()} />
+      <AppButton label={`Share ${waits ? 'Provisional ' : ''}${label} PDF`} tone="navy" busy={busy === 'pdf'} disabled={busy !== null} onPress={() => void share()} />
       <View style={styles.nextRule}><View style={styles.nextLine} /><Text style={styles.nextText}>Done printing? Choose what is next.</Text><View style={styles.nextLine} /></View>
       <Text style={styles.nextHint}>Nothing starts until you tap.</Text>
       {canRepeatDelivery ? (
@@ -531,7 +552,7 @@ function MethodChoice({ title, hint, selected, onPress }: { title: string; hint:
 function IssueList({ issues }: { issues: string[] }) { if (!issues.length) return null; return <Feedback kind="error">{issues.map((issue) => `• ${issue}`).join('\n')}</Feedback>; }
 
 export function draftDocument(options: LoadSetupOptions, draft: LoadDraft, calculation: ReturnType<typeof calculateLoad>, loadNumber: string | null = null, subProjectName: string | null = null): DocumentViewData { const customer = options.customers.find((v) => v.id === draft.customerId); const project = options.projects.find((v) => v.id === draft.projectId); const item = options.items.find((v) => v.id === draft.itemId); const conversion = options.conversions.find((v) => v.id === draft.conversionId); const unit = options.units.find(v => v.id === draft.directUnitId); const direct = draft.quantityMethod === 'direct'; return { quantityMethod: draft.quantityMethod, companyName: options.companySettings.companyName, companyAddress: options.companySettings.address, companyPhone: options.companySettings.phone, companyEmail: options.companySettings.email, companyTaxVatNumber: options.companySettings.taxVatNumber, companyReceiptFooter: options.companySettings.receiptFooter, loadNumber, transactionNumber: '', dateTime: new Date(`${draft.recordDate}T12:00:00`).toISOString(), customerName: customer?.name ?? '', projectName: printedProject({ projectName: project?.name, subProjectName }).project, locationName: printedProject({ projectName: project?.name, subProjectName }).location, destinationAddress: project?.location ?? (draft.destinationAddress.trim() || null), itemName: item?.name ?? '', driverName: draft.driverName.trim(), driverRole: options.drivers.find((v) => v.id === draft.driverId)?.role ?? null, truckPlate: draft.truckPlate.trim(), requestedQuantityKg: !direct && draft.requestedQuantityKg ? Number(draft.requestedQuantityKg) : null, emptyWeightKg: !direct && draft.emptyWeightKg ? Number(draft.emptyWeightKg) : null, fullWeightKg: !direct && draft.fullWeightKg ? Number(draft.fullWeightKg) : null, netWeightKg: calculation.netWeightKg, convertedQuantity: calculation.billedQuantity, outputUnitSymbol: direct && !conversion ? (unit?.symbol ?? null) : (conversion?.outputUnitSymbol ?? null), unitPriceUsd: draft.unitPriceUsd.trim() ? Number(draft.unitPriceUsd.replace(',', '.')) : null, subtotalUsd: calculation.subtotalUsd, vatRatePercent: draft.unitPriceUsd.trim() ? options.companySettings.vatRatePercent : null, vatAmountUsd: calculation.vatAmountUsd, finalTotalUsd: calculation.finalTotalUsd, signaturePaths: draft.driverSignaturePaths, supplierSignature: options.deliverySignature ?? null, enteredQuantity: direct && conversion ? `${draft.directQuantity.trim().replace(',', '.')} ${unit?.symbol ?? ''}`.trim() : null, conversionRule: direct && conversion ? `${conversion.inputQuantity} ${conversion.inputUnitSymbol} = ${conversion.outputQuantity} ${conversion.outputUnitSymbol}` : null }; }
-export function confirmedDocument(record: ConfirmedLoad): DocumentViewData { return { quantityMethod: record.quantityMethod, companyName: record.companyName, companyAddress: record.companyAddress, companyPhone: record.companyPhone, companyEmail: record.companyEmail, companyTaxVatNumber: record.companyTaxVatNumber, companyReceiptFooter: record.companyReceiptFooter, loadNumber: record.loadNumber ?? null, transactionNumber: record.transactionNumber, dateTime: record.confirmedAt, customerName: record.customerName, projectName: printedProject(record).project, locationName: printedProject(record).location, destinationAddress: record.projectLocation ?? record.destinationAddress, itemName: record.itemName, driverName: record.driverName, driverRole: record.driverRole ?? null, truckPlate: record.truckPlate, requestedQuantityKg: record.requestedQuantityKg, emptyWeightKg: record.emptyWeightKg, fullWeightKg: record.fullWeightKg, netWeightKg: record.netWeightKg, convertedQuantity: record.billedQuantity, outputUnitSymbol: record.outputUnitSymbol, unitPriceUsd: record.unitPriceUsd, subtotalUsd: record.subtotalUsd, vatRatePercent: record.vatRatePercent, vatAmountUsd: record.vatAmountUsd, finalTotalUsd: record.finalTotalUsd, signaturePaths: record.signaturePaths, supplierSignature: record.supplierSignature ?? null, enteredQuantity: directConversionLines(record)?.entered ?? null, conversionRule: directConversionLines(record)?.rule ?? null }; }
+export function confirmedDocument(record: ConfirmedLoad): DocumentViewData { return { quantityMethod: record.quantityMethod, companyName: record.companyName, companyAddress: record.companyAddress, companyPhone: record.companyPhone, companyEmail: record.companyEmail, companyTaxVatNumber: record.companyTaxVatNumber, companyReceiptFooter: record.companyReceiptFooter, loadNumber: record.loadNumber ?? null, identityOf: (kind) => receiptIdentity(record, kind), transactionNumber: record.transactionNumber, dateTime: record.confirmedAt, customerName: record.customerName, projectName: printedProject(record).project, locationName: printedProject(record).location, destinationAddress: record.projectLocation ?? record.destinationAddress, itemName: record.itemName, driverName: record.driverName, driverRole: record.driverRole ?? null, truckPlate: record.truckPlate, requestedQuantityKg: record.requestedQuantityKg, emptyWeightKg: record.emptyWeightKg, fullWeightKg: record.fullWeightKg, netWeightKg: record.netWeightKg, convertedQuantity: record.billedQuantity, outputUnitSymbol: record.outputUnitSymbol, unitPriceUsd: record.unitPriceUsd, subtotalUsd: record.subtotalUsd, vatRatePercent: record.vatRatePercent, vatAmountUsd: record.vatAmountUsd, finalTotalUsd: record.finalTotalUsd, signaturePaths: record.signaturePaths, supplierSignature: record.supplierSignature ?? null, enteredQuantity: directConversionLines(record)?.entered ?? null, conversionRule: directConversionLines(record)?.rule ?? null }; }
 
 /** A calculated line in the Open form: a grey label and the result, large unless `plain`. */
 function OpenResult({ label, value, plain = false }: { label: string; value: string; plain?: boolean }) { return <View style={styles.resultRow}><Text style={plain ? styles.resultLabel : styles.resultStrongLabel}>{label}</Text><Text style={plain ? styles.resultValue : styles.resultStrongValue}>{value}</Text></View>; }

@@ -34,10 +34,11 @@ describe('the wide desktop layout',()=>{
 
 describe('the swap is made only when building the laptop program',()=>{
   it('applies to the phone screens without changing their files',()=>{
+    const files=()=>execSync('git status --porcelain -- src/ui && git diff -- src/ui',{encoding:'utf8',maxBuffer:64*1024*1024}),before=files();
     for(const path of ['src/ui/DromexApp.tsx','src/ui/screens/HomeScreen.tsx']){
       expect(Object.keys(laptopScreens)).toContain(path);
       expect(reword(readFileSync(path,'utf8'),path)).toContain('@laptop/layout/');
     }
-    expect(execSync('git status --porcelain -- src/ui',{encoding:'utf8'}).trim()).toBe('');
+    expect(files()).toBe(before);
   });
 });

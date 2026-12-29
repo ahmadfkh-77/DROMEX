@@ -14,6 +14,7 @@ import {batchPricePerKg,fillCost,fillIssueMessages,planFill,validateFillCancella
 import {AUTO_PLACE_TODAY_KEY,type BitumenPreferenceStore,type BitumenRepository} from './BitumenRepository';
 import {insertClosure,loadClosures,reopenClosure} from './batchClosures';
 import {projectNameSql,resolveRecordProject} from './projectPlace';
+import {numbersWait,waitingNumber,waitingSequence} from '../sharing/waitingNumbers';
 
 type UseDbRow={id:string;load_id:string;batch_id:string|null;kind:BitumenUseRow['kind'];kg:number;mix_kg:number;rule_aggregate_kg:number;rule_bitumen_kg:number;load_number:string|null;load_confirmed_at:string|null;item_name:string;note:string|null;created_at:string};
 const useFromRow=(row:UseDbRow):BitumenUseRow=>({id:row.id,loadId:row.load_id,batchId:row.batch_id,kind:row.kind,kg:row.kg,mixKg:row.mix_kg,ruleAggregateKg:row.rule_aggregate_kg,ruleBitumenKg:row.rule_bitumen_kg,loadNumber:row.load_number,loadConfirmedAt:row.load_confirmed_at??row.created_at,itemName:row.item_name,note:row.note,createdAt:row.created_at});
@@ -89,8 +90,9 @@ export class SqliteBitumenRepository implements BitumenRepository{
     return found;
   }
 
-  private async nextNumber(arrivedAt:string):Promise<{year:number;sequence:number;batchNumber:string}>{
+  private async nextNumber(batchId:string,arrivedAt:string):Promise<{year:number;sequence:number;batchNumber:string}>{
     const year=Number(localDateKey(new Date(arrivedAt)).slice(0,4));
+    if(await numbersWait(this.db))return {year,sequence:await waitingSequence(this.db,'bitumen_batches'),batchNumber:waitingNumber(batchId)};
     const counter=await this.db.getFirstAsync<{sequence:number}>(`INSERT INTO bitumen_batch_counters (year,next_number) VALUES (?,2)
       ON CONFLICT(year) DO UPDATE SET next_number = next_number + 1 RETURNING next_number - 1 AS sequence`,year);
     if(!counter)throw new Error('The batch number could not be generated.');
@@ -118,7 +120,7 @@ export class SqliteBitumenRepository implements BitumenRepository{
     const {kg,supplier,grade,price,vatPercent,arrivedAt}=await this.prepare(draft);
     const id=makeId(),now=new Date().toISOString();
     await this.db.withTransactionAsync(async()=>{
-      const number=await this.nextNumber(arrivedAt);
+      const number=await this.nextNumber(id,arrivedAt);
       await this.db.runAsync(`INSERT INTO bitumen_batches (id,batch_number,year,sequence,arrived_at,delivered_kg,grade_id,grade_name,supplier_id,supplier_name,invoice_number,ticket_number,price_basis,price_usd_cents,vat_basis_points,subtotal_usd_cents,total_usd_cents,notes,created_at,updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,number.batchNumber,number.year,number.sequence,arrivedAt,kg,grade.id,grade.name,supplier.id,supplier.name,clean(draft.invoiceNumber),clean(draft.ticketNumber),
         price.priceUsd==null?null:draft.priceBasis,price.priceUsd==null?null:cents(price.priceUsd),vatPercent==null?null:Math.round(vatPercent*100),price.subtotalUsd==null?null:cents(price.subtotalUsd),price.totalUsd==null?null:cents(price.totalUsd),clean(draft.notes),now,now);

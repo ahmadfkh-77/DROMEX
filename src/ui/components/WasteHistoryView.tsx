@@ -4,6 +4,7 @@ import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 import type {WasteRepository} from '../../data/repositories/WasteRepository';
 import {buildWasteHistory,dumpsText,wasteFamilyKey,wasteFileProjectPart,wasteRangeFor,wasteRangeLabel,type WasteDriverLine,type WasteHistoryRow,type WasteProjectBlock,type WastePreset} from '../../domain/wasteHistory';
 import {exportAndShareWasteHistory} from '../../services/documentExport';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 import {AppButton,AppCard,EmptyState,Feedback} from './AppPrimitives';
 import {DatePickerField,todayIso} from './DatePickerField';
@@ -49,6 +50,7 @@ export function WasteHistoryView({repository,locations,initialLocationKey}:{repo
   const range=useMemo(()=>wasteRangeFor(preset,todayIso(),{fromDate:customFrom,toDate:customTo}),[preset,customFrom,customTo]);
   const load=useCallback(async()=>{setLoading(true);setError(null);try{setRows(await repository.listWasteHistory(range.fromDate,range.toDate));}catch(cause){setError(cause instanceof Error?cause.message:'Could not load the waste history.');}finally{setLoading(false);}},[range.fromDate,range.toDate,repository]);
   useEffect(()=>{void load();},[load]);
+  useNews(load);
   const history=useMemo(()=>buildWasteHistory(rows,range,scopeKey||undefined,family),[rows,range,scopeKey,family]);
   // The newest day is open; every other day is closed until tapped. A tap on any day flips it from its default.
   const isOpen=(day:string,index:number)=>index===0?!closedDays[day]:!!openDays[day];

@@ -3,7 +3,8 @@ import {ActivityIndicator,Pressable,StyleSheet,Text,View} from 'react-native';
 
 import type {BusinessDocumentRepository} from '../../../data/repositories/BusinessDocumentRepository';
 import {documentKindInfo,kindsForSide,type DocumentKind,type DocumentSide,type EligibleRecord,type EligibleRecordQuery,type SelectionMethod} from '../../../domain/businessDocuments';
-import {LEGACY_SERIES_KEY,type CompanyTotalsFilters} from '../../../domain/companyTotals';
+import {LEGACY_SERIES_KEY,WAITING_SERIES_KEY,type CompanyTotalsFilters} from '../../../domain/companyTotals';
+import {isWaiting} from '../../../domain/waitingNumber';
 import {queriesFor} from '../../../domain/documentStartQuery';
 export {queriesFor};
 import {candidateParties,type CandidateParty,type DocumentStart} from '../../documentFlow';
@@ -39,7 +40,7 @@ export function DocumentStartSheet({visible,documents,query,onClose,onStart}:{vi
     if(!visible||!query)return;
     let active=true;setRecords(null);setError(null);setMethod(query.presetKeys?'manual':'filtered');setPartyId('');setKind(null);
     Promise.all(queriesFor(query.filters,query.presetKeys).map(value=>documents.listEligibleRecords(value)))
-      .then(found=>{if(!active)return;const legacyOnly=query.filters.seriesId===LEGACY_SERIES_KEY;setRecords(found.flat().filter(record=>!legacyOnly||!record.snapshot.loadNumber));})
+      .then(found=>{if(!active)return;const {seriesId}=query.filters;setRecords(found.flat().filter(({snapshot})=>seriesId===LEGACY_SERIES_KEY?!snapshot.loadNumber:seriesId!==WAITING_SERIES_KEY||isWaiting(snapshot.loadNumber)));})
       .catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Records could not be loaded.');});
     return()=>{active=false;};
   },[visible,query,documents]);

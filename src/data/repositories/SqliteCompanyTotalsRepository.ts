@@ -2,13 +2,16 @@ import type {SQLiteDatabase} from 'expo-sqlite';
 
 import {deriveInclusion,type DocumentLink,type InclusionFilter,type InclusionState,type RecordSnapshot} from '../../domain/businessDocuments';
 import {
-  COMPANY_SUPPLIER_KEY,COMPANY_SUPPLIER_LABEL,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_CUSTOMER_KEY,NO_CUSTOMER_LABEL,NO_PROJECT_KEY,NO_PROJECT_LABEL,
+  COMPANY_SUPPLIER_KEY,COMPANY_SUPPLIER_LABEL,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_CUSTOMER_KEY,NO_CUSTOMER_LABEL,NO_PROJECT_KEY,NO_PROJECT_LABEL,WAITING_SERIES_KEY,WAITING_SERIES_LABEL,
   type CompanyDeliveryRow,type CompanyLoadTotalRow,type CustomerChoice,type CompanyTotalsData,type CompanyTotalsFilters,type CompanyUsageRow,type InclusionCounts,type ProjectPlace,
 } from '../../domain/companyTotals';
 import type {CompanyTotalsRecord,CompanyTotalsRepository,UsageRecord} from './CompanyTotalsRepository';
 import {COMPANY_LOAD_RECORDS,customerMatchSql,SUPPLIER_LOAD_RECORDS,snapshotFromRow,type RecordRow} from './recordSnapshotSql';
 import {readDocumentLinks} from './SqliteBusinessDocumentRepository';
 import {projectKeyCondition,projectNameSql} from './projectPlace';
+import {WAITING} from '../../domain/waitingNumber';
+
+const WAITS=`recs.load_number LIKE '${WAITING}%'`;
 
 type Row=Record<string,unknown>;
 const text=(value:unknown)=>typeof value==='string'?value:value==null?'':String(value);
@@ -61,7 +64,7 @@ function recordConditions(filters:Partial<CompanyTotalsFilters>,status:'active'|
   if(filters.unitKey){where.push('recs.unit_key = ?');params.push(filters.unitKey);}
   if(filters.projectKey){if(filters.projectKey===NO_PROJECT_KEY)where.push('recs.project_id IS NULL AND recs.site_id IS NULL');else if(filters.projectKey.startsWith('site:')){where.push('recs.site_id = ?');params.push(filters.projectKey.slice(5));}else where.push(projectKeyCondition('recs.project_id',filters.projectKey,params));}
   if(filters.supplierKey){if(filters.supplierKey===COMPANY_SUPPLIER_KEY)where.push("recs.record_type = 'company_load'");else{where.push("recs.record_type = 'supplier_load' AND 'id:' || recs.party_id = ?");params.push(filters.supplierKey);}}
-  if(filters.seriesId){where.push("recs.record_type = 'company_load'");if(filters.seriesId===LEGACY_SERIES_KEY)where.push('recs.load_number IS NULL');else{where.push('recs.series_id = ?');params.push(filters.seriesId);}}
+  if(filters.seriesId){where.push("recs.record_type = 'company_load'");if(filters.seriesId===LEGACY_SERIES_KEY)where.push('recs.load_number IS NULL');else if(filters.seriesId===WAITING_SERIES_KEY)where.push(WAITS);else{where.push('recs.series_id = ?');params.push(filters.seriesId);}}
   if(filters.customerKeys?.length)where.push(customerCondition(filters.customerKeys,params));
   if(filters.driverKeys?.length){where.push("recs.record_type = 'company_load' AND lower(trim(recs.driver_name)) IN ("+filters.driverKeys.map(()=>'?').join(',')+')');params.push(...filters.driverKeys);}
   if(filters.inclusion&&filters.inclusion!=='all')where.push(inclusionSql[filters.inclusion]);
@@ -203,7 +206,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
   async getCompanyLoadTotals(filters:CompanyTotalsFilters):Promise<CompanyLoadTotalRow[]>{
     const [where,params]=recordConditions({...filters,supplierKey:COMPANY_SUPPLIER_KEY},'all');
     const rows=await this.db.getAllAsync<Row>(`${RECORDS}
-      SELECT CASE WHEN recs.load_number IS NULL THEN '${LEGACY_SERIES_KEY}' ELSE COALESCE(recs.series_id,'${LEGACY_SERIES_KEY}') END series_key,
+      SELECT CASE WHEN recs.load_number IS NULL THEN '${LEGACY_SERIES_KEY}' WHEN ${WAITS} THEN '${WAITING_SERIES_KEY}' ELSE COALESCE(recs.series_id,'${LEGACY_SERIES_KEY}') END series_key,
         MAX(ls.prefix) series_prefix, COALESCE(MAX(ls.display_name), MAX(recs.load_number_series_name)) series_name,
         recs.item_key, COALESCE(MAX(ci.name), MAX(recs.item_name)) item_name, ${PROJECT_KEY} project_key, COALESCE(MAX(${projectNameSql('p')}), MAX(recs.project_name)) project_name,
         recs.unit_key, MAX(recs.unit_symbol) unit_symbol, recs.record_status, SUM(recs.quantity) quantity, COUNT(*) load_count, ${PLACE_COLUMNS}
@@ -212,7 +215,7 @@ export class SqliteCompanyTotalsRepository implements CompanyTotalsRepository{
       GROUP BY series_key, recs.item_key, project_key, recs.unit_key, recs.record_status`,...params as never[]);
     return rows.map(row=>{
       const seriesKey=text(row.series_key);const projectKey=text(row.project_key);
-      return withPlace({seriesKey,seriesLabel:seriesKey===LEGACY_SERIES_KEY?LEGACY_SERIES_LABEL:`${text(row.series_prefix)} · ${text(row.series_name)}`,itemKey:text(row.item_key),itemName:text(row.item_name),
+      return withPlace({seriesKey,seriesLabel:seriesKey===LEGACY_SERIES_KEY?LEGACY_SERIES_LABEL:seriesKey===WAITING_SERIES_KEY?WAITING_SERIES_LABEL:`${text(row.series_prefix)} · ${text(row.series_name)}`,itemKey:text(row.item_key),itemName:text(row.item_name),
         projectKey,projectName:projectKey===NO_PROJECT_KEY?NO_PROJECT_LABEL:text(row.project_name),unitKey:text(row.unit_key),unitSymbol:text(row.unit_symbol),
         status:(text(row.record_status)==='Cancelled'?'Cancelled':'Active') as CompanyLoadTotalRow['status'],quantity:number(row.quantity),loadCount:Number(row.load_count)},placeOf(row,projectKey));
     });

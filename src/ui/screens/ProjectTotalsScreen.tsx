@@ -21,6 +21,7 @@ import {AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
 import type {CompanyHeaderRepository} from '../../data/repositories/CompanyHeaderRepository';
 import {TotalsExplorer,type ExplorerLevel} from '../components/totals/TotalsExplorer';
 import type {DocumentStart} from '../documentFlow';
+import {useNewsCount} from '../sharing';
 import {colors} from '../theme';
 
 const records=(count:number)=>`${count} record${count===1?'':'s'}`;
@@ -57,12 +58,13 @@ export function ProjectTotalsScreen({project,family,repository,totals,documents,
   const[open,setOpen]=useState<Set<string>>(()=>new Set());
   const toggle=(key:string)=>setOpen(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;});
   const onFilters=useCallback((next:CompanyTotalsFilters)=>setFilters(next),[]);
+  const news=useNewsCount();
   useEffect(()=>{
     if(!filters)return;
     let active=true;setError(null);
     repository.getProjectTotals(project.id,{fromDate:filters.fromDate,toDate:filters.toDate},scope).then(next=>{if(active)setData(next);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Fuel and construction totals could not be calculated.');});
     return()=>{active=false;};
-  },[repository,project.id,scope,filters?.fromDate,filters?.toDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[repository,project.id,scope,filters?.fromDate,filters?.toDate,news]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const top=!level.material;
   const showSite=top&&filters&&filters.view!=='delivered'&&!filters.itemKey&&!filters.supplierKey&&!filters.seriesId&&filters.inclusion==='all';

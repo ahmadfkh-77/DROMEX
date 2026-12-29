@@ -78,7 +78,8 @@ export const SERVER_ACCESS: Readonly<Record<string, readonly Right[]>> = {
   dromex_person_permission_change: HISTORY,
   dromex_person_permission_set: RECORD,
   dromex_person_sign_out: HISTORY,
-  dromex_photo_note: READ,
+  // Only how many photos a device has of which record. The device says it anew each time.
+  dromex_photo_note: ['SELECT', 'INSERT', 'DELETE'],
   dromex_principal: RECORD,
   dromex_rate_limit: PASSING,
   dromex_record: RECORD,

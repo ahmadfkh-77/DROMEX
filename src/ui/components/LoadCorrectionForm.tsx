@@ -6,6 +6,7 @@ import type {ContractQuantitiesRepository} from '../../data/repositories/Contrac
 import type {DocumentSignerRepository} from '../../data/repositories/DocumentSignerRepository';
 import type {LoadRepository} from '../../data/repositories/LoadRepository';
 import {contractLinkFieldLabel,contractLinkHelp,contractLinkOptionDetail,contractLinkRemovedInfo,contractTrackingMode,type ContractItem} from '../../domain/contractQuantities';
+import {isWaiting} from '../../domain/waitingNumber';
 import type {DocumentSigner} from '../../domain/documentSigners';
 import {correctionBaseline,correctionChanges,correctionLocks,correctionToLoadDraft,correctionVatRate,loadLocalDate,validateLoadCorrection,type LoadCorrectionContext} from '../../domain/loadCorrection';
 import {changedLoadCorrectionLines,correctedTargetKept,loadCorrectionLines,loadCorrectionTotals} from '../../domain/loadCorrectionPage';
@@ -184,7 +185,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
       </>;
       case 'item':return <>
         <GroupedSearchableSelect variant="open" label="Load-enabled item *" groups={itemGroups} selectedId={form.itemId??''} onSelect={selectItem} placeholder="Choose category, then item"/>
-        {help(`The load number stays ${selected.loadNumber??selected.transactionNumber} even if the item changes.`)}
+        {help(selected.loadNumber&&isWaiting(selected.loadNumber)?'The load keeps the number it will get, even if the item changes.':`The load number stays ${selected.loadNumber??selected.transactionNumber} even if the item changes.`)}
         {selected.contractItemId?<Text style={styles.info}>{contractLinkRemovedInfo({trackingMode:savedMode})}</Text>:null}
       </>;
       case 'target':return <>

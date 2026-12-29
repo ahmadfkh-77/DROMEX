@@ -5,7 +5,7 @@ import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {StockRepository} from '../../data/repositories/StockRepository';
 import {
-  emptyStockBatch,emptyStockUse,formatStockQuantity,formatUsd,isOpenStockBatch,previewStockPrice,priceBasisLabels,stockPriceText,stockStatusLabels,
+  emptyStockBatch,emptyStockUse,formatStockQuantity,formatUsd,isOpenStockBatch,overusedStock,previewStockPrice,priceBasisLabels,stockPriceText,stockStatusLabels,
   type StockBatch,type StockBatchDraft,type StockLinkableLoad,type StockItemOverview,type StockOverview,type StockPriceBasis,type StockSetup,type StockUseDraft,type StockUseRecord,
 } from '../../domain/stock';
 import {localDateKey} from '../../domain/fuel';
@@ -17,6 +17,8 @@ import {StockExportPanel} from '../components/StockExportPanel';
 import {CloseBatchCard,ClosureCard,ReopenBatchCard} from '../components/BatchClosureCards';
 import {itemRuleTexts,StockRuleForm,StockRulesList} from '../components/StockRulesView';
 import type {StockAttention,StockRule,StockRuleDraft,StockRulesSetup} from '../../domain/stockRules';
+import {overuseText} from '../../domain/overuse';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 
 /**
@@ -41,6 +43,7 @@ export function StockScreen({repository,onBack,onOpenFuel,onOpenBitumen,onOpenCa
   // Loads are counted whenever this screen refreshes, so the figures follow the loads (a failure here never hides Stock).
   const refresh=useCallback(async()=>{const synced=await repository.syncUse().catch(()=>null);const[nextSetup,nextOverview,nextRules]=await Promise.all([repository.getSetup(),repository.getOverview(),repository.getRulesSetup()]);setSetup(nextSetup);setOverview(nextOverview);setRulesSetup(nextRules);setAttention(synced?.attention??[]);},[repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load Stock.'));},[refresh]);
+  useNews(refresh);
   const run=async(action:()=>Promise<void>,success:string):Promise<boolean>=>{setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);return true;}catch(cause){setError(cause instanceof Error?cause.message:'That could not be saved.');return false;}finally{setBusy(false);}};
   const go=(next:Mode)=>{setError(null);setMessage(null);setMode(next);};
 
@@ -103,6 +106,7 @@ export function StockScreen({repository,onBack,onOpenFuel,onOpenBitumen,onOpenCa
 
   return <AppPage><PageHeader eyebrow="Stock" title="Stock" onBack={onBack}/>
     {error?<Feedback kind="error">{error}</Feedback>:null}{message?<Feedback kind="success">{message}</Feedback>:null}
+    {overview.items.flatMap(item=>overusedStock(item.batches).map(value=><Feedback key={value.batchNumber} kind="error">{`${item.itemName}: ${overuseText(value.batchNumber,formatStockQuantity(value.amount,item.unitSymbol))}`}</Feedback>))}
     {attention.length?<AppCard title={`Needs attention · ${attention.length}`} hint="These loads were made. Nothing was blocked.">{attention.map((value,index)=><View key={`${value.loadId}-${value.stockItemId}-${index}`} style={styles.attention}><Text style={styles.batchNumber}>{materialOf(value.stockItemId)?.itemName??'Material'} · Load {value.loadNumber??''}</Text><Text style={styles.sub}>{value.kind==='short'?`Short by ${formatStockQuantity(value.quantity,materialOf(value.stockItemId)?.unitSymbol??'')}. ${value.note}`:value.note}</Text></View>)}</AppCard>:null}
     <AppCard>
       <StockRow title="Bitumen" sub={bitumenBadge??'Batches in kg'} value={null} onPress={onOpenBitumen}/>
@@ -130,6 +134,7 @@ function ItemPage({repository,overview,item,ruleTexts,attention,onOpenRules,onAd
   return <AppPage keyboard><PageHeader eyebrow="Stock" title={item.itemName} onBack={onBack}/>
     {error?<Feedback kind="error">{error}</Feedback>:null}{message?<Feedback kind="success">{message}</Feedback>:null}
     <View style={styles.tank} accessibilityRole="summary"><Text style={styles.tankLabel}>ON HAND</Text><Text style={styles.tankValue}>{formatStockQuantity(item.totalRemaining,item.unitSymbol)}</Text><Text style={styles.tankSub}>{open.length} open batch{open.length===1?'':'es'} · inventory only</Text></View>
+    {overusedStock(item.batches).map(value=><Feedback key={value.batchNumber} kind="error">{overuseText(value.batchNumber,formatStockQuantity(value.amount,item.unitSymbol))}</Feedback>)}
     {attention.map((value,index)=><Feedback key={`${value.loadId}-${index}`} kind="warning">Load {value.loadNumber??''}: {value.kind==='short'?`short by ${formatStockQuantity(value.quantity,item.unitSymbol)}. ${value.note}`:value.note}</Feedback>)}
     <AppButton label="Add batch" onPress={onAddBatch}/>
     <AppCard title="Usage rule">{ruleTexts.length?ruleTexts.map(text=><Text key={text} style={styles.body}>{text}</Text>):<Text style={styles.muted}>Inventory only. You record its use by hand.</Text>}<AppButton label="Usage rules" tone="secondary" onPress={onOpenRules}/></AppCard>

@@ -49,9 +49,15 @@ runMutants('sharing between devices', [
   },
   {
     name: 'a price the server worked out counts as a change by a person',
-    find: 'if (rule === undefined || (rule.when !== undefined &&',
-    replace: 'if (true || (rule!.when !== undefined &&',
+    find: 'const takesFromBatches = table ===',
+    replace: 'const takesFromBatches = false && table ===',
     ...doing('is no change by a person'),
+  },
+  {
+    name: 'whether something is paid counts as a change by a person',
+    find: 'column !== PAID && ',
+    replace: '',
+    ...doing('may take money'),
   },
   {
     name: 'what a device worked out for itself is taken',
@@ -108,14 +114,38 @@ runMutants('sharing between devices', [
     ...doing('point to something'),
   },
   {
+    name: 'a new load has its number, and what speaks of it does not',
+    find: '  await speakOfLoads(copy, mentions);\n',
+    replace: '',
+    ...doing('says of a new load'),
+  },
+  {
+    name: 'the history of the diesel names no cause',
+    find: 'await rules.recalculateDieselBatches(phone, dieselCause);',
+    replace: 'await rules.recalculateDieselBatches(phone, null);',
+    ...doing('which entry made a fill take'),
+  },
+  {
+    name: 'the history of the diesel blames a fill whose price only followed',
+    find: " && !PRICE_OF_BATCHES.includes(column))) return String",
+    replace: ')) return String',
+    ...doing('which entry made a fill take'),
+  },
+  {
+    name: 'something paid is cancelled',
+    find: "if (tooLate.length > 0) throw new Refused('paid_more', tooLate);",
+    replace: '',
+    ...doing('is not cancelled, and does not lose its price'),
+  },
+  {
     name: 'a packet that comes twice is not known any more',
     find: 'if (before[0] !== undefined) {',
     replace: 'if (false) {',
     ...sharing('that comes twice'),
   },
   {
-    name: 'one device gets the answer of another',
-    find: 'before[0].device_id !== device.deviceId || ',
+    name: 'one person gets the answer of another',
+    find: 'before[0].user_id !== device.userId || ',
     replace: '',
     ...sharing('that comes twice'),
   },

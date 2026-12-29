@@ -6,6 +6,7 @@ import {AppButton,AppCard,AppField,AppPage,EmptyState,Feedback,MetricCard,PageHe
 import {DatePickerField} from '../components/DatePickerField';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 export function ScheduleScreen({repository,onBack,initialProjectId}:{repository:ScheduleRepository;onBack:()=>void;initialProjectId?:string|null}){
@@ -15,6 +16,7 @@ export function ScheduleScreen({repository,onBack,initialProjectId}:{repository:
   const[busy,setBusy]=useState(false);const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);
   const refresh=useCallback(async()=>{const[nextSetup,nextTasks]=await Promise.all([repository.getSetup(),repository.listTasks()]);setSetup(nextSetup);setTasks(nextTasks);},[repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load the schedule.'));},[refresh]);
+  useNews(refresh);
   const tree=useProjectTree();
   const range=useMemo(()=>resolveScheduleRange(view,anchorDate),[anchorDate,view]);
   const visible=useMemo(()=>tasks.filter(task=>(!projectFilter||task.projectId===projectFilter)&&taskOverlapsRange(task,range)),[projectFilter,range,tasks]);

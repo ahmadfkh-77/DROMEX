@@ -4,6 +4,7 @@ import {bytesToHex,utf8ToBytes} from '@noble/hashes/utils';
 
 import {localDateKey} from './fuel';
 import type {ConfirmedLoad} from './loads';
+import {waitsForNumber} from './receiptIdentity';
 
 /**
  * DEC-541. The verification QR printed on a receipt or Delivery Authorization. It holds the load's facts as plain readable lines, so any
@@ -20,7 +21,7 @@ const clean=(value:string|null|undefined)=>(value??'').replace(/\s+/g,' ').trim(
 
 /** The facts a receipt or authorization prints, in the one form that is signed. A cancelled load has none: it is not an active delivery. */
 export function receiptQrFacts(record:Pick<ConfirmedLoad,'status'|'loadNumber'|'transactionNumber'|'confirmedAt'|'itemName'|'billedQuantity'|'outputUnitSymbol'|'projectName'>):ReceiptQrFacts|null{
-  if(record.status==='Cancelled')return null;
+  if(record.status==='Cancelled'||waitsForNumber(record))return null;
   return{
     load:clean(record.loadNumber)||'-',receipt:clean(record.transactionNumber),date:localDateKey(new Date(record.confirmedAt)),
     item:clean(record.itemName),quantity:`${record.billedQuantity.toFixed(3)} ${clean(record.outputUnitSymbol)}`.trim(),project:clean(record.projectName)||'-',

@@ -9,6 +9,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { DatePickerField, displayDate, todayIso } from '../components/DatePickerField';
 import { useReducedMotion } from '../components/ExpandableMenu';
 import { FocusedSheet } from '../components/FocusedSheet';
+import {useNews} from '../sharing';
 import { colors } from '../theme';
 import { EditProjectInformationScreen } from './EditProjectInformationScreen';
 
@@ -29,6 +30,7 @@ export function ProjectsScreen({repository,activityRepository,onBack,onOpenProje
     const [nextSetup,nextProjects,nextActivity]=await Promise.all([repository.getSetupOptions(),repository.listProjects(),activityRepository?activityRepository.getLastRecordedActivityDates().catch(()=>({})):Promise.resolve({})]);
     setSetup(nextSetup);setProjects(nextProjects);setLastActivity(nextActivity);
   },[repository,activityRepository]);
+  useNews(refresh);
   useEffect(()=>{let active=true;setLoadStatus('loading');setLoadError(null);refresh().then(()=>{if(active)setLoadStatus('ready');}).catch(cause=>{if(active){setLoadError(cause instanceof Error?cause.message:null);setLoadStatus('error');}});return()=>{active=false;};},[refresh,reloadToken]);
   async function create(){setBusy(true);setError(null);setMessage(null);try{await repository.createProject({customerId,name,location,notes});await refresh();setCustomerId('');setName('');setLocation('');setNotes('');setShowForm(false);setMessage('Project created and available in Reports.');}catch(cause){setError(cause instanceof Error?cause.message:'Could not create project.');}finally{setBusy(false);}}
   async function applyStatusChange(project:Project,next:Project['status']){setBusy(true);setError(null);try{await repository.updateProjectStatus(project.id,next);onProjectStatusChange?.(project,next);await refresh();setMessage(next==='completed'?'Project marked completed.':'Project reactivated and available for new reports.');}catch(cause){setError(cause instanceof Error?cause.message:'Could not update project.');}finally{setBusy(false);}}

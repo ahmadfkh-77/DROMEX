@@ -8,6 +8,7 @@ import {AppButton,AppField,AppPage,EmptyState,Feedback,PageHeader} from '../comp
 import {useReducedMotion} from '../components/ExpandableMenu';
 import {FocusedSheet,SheetActions} from '../components/FocusedSheet';
 import {SignaturePad} from '../components/SignaturePad';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 type DetailsSheet={id:string|null;draft:Required<SupervisorDraft>};
@@ -29,6 +30,7 @@ export function SupervisorsScreen({repository,onBack}:{repository:SupervisorRepo
 
   const refresh=useCallback(async()=>{try{setSupervisors(await repository.listSupervisors());}catch(cause){setError(cause instanceof Error?cause.message:'Supervisors could not be loaded.');setSupervisors(current=>current??[]);}},[repository]);
   useEffect(()=>{void refresh();},[refresh]);
+  useNews(refresh);
 
   async function run(action:()=>Promise<unknown>,success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'The change could not be saved.');}finally{setBusy(false);}}
   async function saveSheet(action:()=>Promise<unknown>,success:string,close:()=>void){setBusy(true);setSheetError(null);try{await action();close();await refresh();setMessage(success);}catch(cause){setSheetError(cause instanceof Error?cause.message:'The change could not be saved.');}finally{setBusy(false);}}

@@ -22,6 +22,9 @@ export const NO_PROJECT_LABEL = 'No project — direct customer deliveries';
 export const COMPANY_SUPPLIER_KEY = 'company';
 export const COMPANY_SUPPLIER_LABEL = 'Company loads — own deliveries';
 export const LEGACY_SERIES_KEY = 'legacy';
+/** DEC-715. Loads whose number the server still has to give: neither in a series yet, nor from before there were numbers. */
+export const WAITING_SERIES_KEY = 'waiting';
+export const WAITING_SERIES_LABEL = 'Waiting for number';
 /** Customer filter: loads of the own company, the customer on the owner's own projects (DEC-006). Always offered, so those loads never disappear. */
 export const NO_CUSTOMER_KEY = '__no_customer__';
 export const NO_CUSTOMER_LABEL = 'No customer / Internal';
@@ -43,7 +46,7 @@ export type CompanyTotalsFilters = {
   /** 'id:<supplier>', COMPANY_SUPPLIER_KEY, or '' for all. */
   supplierKey: string;
   unitKey: string; view: TotalsView;
-  /** A series id, LEGACY_SERIES_KEY, or ''. Narrows to company loads. */
+  /** A series id, LEGACY_SERIES_KEY, WAITING_SERIES_KEY, or ''. Narrows to company loads. */
   seriesId: string;
   inclusion: InclusionFilter;
   /** Customer ids and/or NO_CUSTOMER_KEY. Empty means every customer. A non-empty list narrows to company loads: a Supplier Load is not delivered to a customer. */

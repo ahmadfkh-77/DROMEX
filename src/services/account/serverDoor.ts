@@ -8,12 +8,13 @@ export const devicePlatform:'android'|'windows'='android';
 export const deviceWord:DeviceWord='phone';
 
 const LONGEST_MS=60_000;
+const LONGEST_WITH_RECORDS_MS=180_000;
 
 export function createPost(address:string):Post{
-  return async(path,body)=>{
-    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),LONGEST_MS);
+  return async(path,body,credential)=>{
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),credential===undefined?LONGEST_MS:LONGEST_WITH_RECORDS_MS);
     try{
-      const response=await fetch(address+path,{method:'POST',headers:{accept:'application/json','content-type':'application/json'},body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store',signal:stop.signal});
+      const response=await fetch(address+path,{method:'POST',headers:{accept:'application/json','content-type':'application/json',...(credential!==undefined&&{authorization:`Device ${credential}`})},body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store',signal:stop.signal});
       const text=await response.text();
       let read:unknown=null;try{read=JSON.parse(text);}catch{/* Not from this server; the caller sees an answer without content. */}
       return{kind:'answer',status:response.status,body:read};

@@ -276,10 +276,13 @@ describe('a packet', () => {
     expect((await master.query('SELECT count(*)::int AS n FROM business.loads')).rows).toEqual([{ n: 1 }]);
     expect((await master.query('SELECT revision FROM dromex_app_state')).rows).toEqual([{ revision: '2' }]);
 
-    // Something else under the same ID, or from another device, is not the same packet.
+    // Something else under the same ID, or from another person, is not the same packet.
     await expect(sharing.packet(phone.who, { ...packet, madeAt: '2026-10-16T09:00:00.000Z' })).rejects.toThrow(PacketChanged);
-    const laptop = await Together.join(sharing, await device('Laptop'));
-    await expect(sharing.packet(laptop.who, packet)).rejects.toThrow(PacketChanged);
+    await expect(sharing.packet({ ...phone.who, userId: 'somebody-else' }, packet)).rejects.toThrow(PacketChanged);
+    // The same phone after signing in again is a new device here, and still asks for its answer.
+    const again = await Together.join(sharing, await device('Phone'));
+    expect(await sharing.packet(again.who, packet)).toEqual(answer);
+    expect((await master.query('SELECT count(*)::int AS n FROM business.loads')).rows).toEqual([{ n: 1 }]);
   });
 
   it('that is refused is kept, and so is what the person chose', async () => {
@@ -374,7 +377,7 @@ describe('what happened since', () => {
     expect(sizes.length).toBeGreaterThan(1);
     await phone.ask();
     expect(await phone.own.phone.getAllAsync("SELECT name FROM suppliers WHERE id = 'quarry'")).toEqual([{ name: 'Name 4' }]);
-    expect(await sharing.changes(phone.who, phone.marker)).toEqual({ startAgain: false, changes: [], marker: phone.marker, more: false });
+    expect(await sharing.changes(phone.who, phone.marker)).toEqual({ startAgain: false, databaseVersion: rules.DATABASE_VERSION, changes: [], marker: phone.marker, more: false });
 
     // Somebody took a line out of the list by hand.
     await byForce(master, 'DELETE FROM dromex_save WHERE revision = 4');
@@ -408,5 +411,33 @@ describe('a logo', () => {
     expect(await phone.own.phone.getAllAsync('SELECT logo_uri AS logo FROM company_settings')).toEqual([{ logo: fingerprint }]);
     expect((await sharing.logo(phone.who, fingerprint))!.bytes).toEqual(LOGO);
     expect(await sharing.logo(phone.who, 'cd'.repeat(32))).toBeNull();
+  });
+});
+
+describe('photos', () => {
+  it('stay on their device; the others learn how many and where, and never of a device that was taken away', async () => {
+    const { sharing, device, master } = await newServer({ records: 'every table' });
+    const [phone, laptop, stranger] = [await device('Owner phone'), await device('Office laptop'), await device('Not joined')];
+    for (const each of [phone, laptop]) await sharing.join(each);
+    // Until a device speaks for itself, what the backup said is all there is.
+    const fromBackup = await sharing.photos(laptop, []);
+    expect(fromBackup.map(([table, id, , place]) => [table, id, place])).toEqual([
+      ['daily_project_reports', 'daily_project_reports-0', null],
+      ['projects', 'projects-0', null],
+      ['quarry_purchases', 'quarry_purchases-0', null],
+    ]);
+
+    expect(await sharing.photos(phone, [['projects', 'projects-0', 3], ['quarry_purchases', 'quarry_purchases-0', 1], ['projects', 'not-here-yet', 5]])).toEqual([]);
+    expect(await sharing.photos(laptop, [['projects', 'projects-0', 2]])).toEqual([
+      ['projects', 'projects-0', 3, 'Owner phone'],
+      ['quarry_purchases', 'quarry_purchases-0', 1, 'Owner phone'],
+    ]);
+    // One photo more, and the ticket was thrown away.
+    expect(await sharing.photos(phone, [['projects', 'projects-0', 4]])).toEqual([['projects', 'projects-0', 2, 'Office laptop']]);
+    expect(await sharing.photos(laptop, [['projects', 'projects-0', 2]])).toEqual([['projects', 'projects-0', 4, 'Owner phone']]);
+
+    await expect(sharing.photos(stranger, [])).rejects.toThrow(NotJoined);
+    await master.query("UPDATE dromex_device SET revoked_at = now(), revoked_reason = 'owner_revoked' WHERE id = $1", [phone.deviceId]);
+    expect(await sharing.photos(laptop, [['projects', 'projects-0', 2]])).toEqual([]);
   });
 });

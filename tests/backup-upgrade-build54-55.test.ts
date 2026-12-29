@@ -27,8 +27,9 @@ const columns=(db:SqliteTestDatabase,table:string)=>db.raw.prepare(`PRAGMA table
 const tables=(db:SqliteTestDatabase)=>db.raw.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row=>(row as {name:string}).name);
 const snapshot=(db:SqliteTestDatabase)=>Object.fromEntries(tables(db).map(name=>[name,db.raw.prepare(`SELECT * FROM "${name}" ORDER BY rowid`).all()]));
 
-/** What migrations 72 to 74 add; removed to give the version-71 shape build 55 shipped. */
+/** What migrations 72 to 75 add; removed to give the version-71 shape build 55 shipped. */
 const TO_71=`PRAGMA foreign_keys = OFF;
+  DROP TABLE sharing_state;DROP TABLE sharing_notes;DROP TABLE sharing_base;DROP TABLE sharing_packets;DROP TABLE sharing_versions;DROP TABLE sharing_logos;DROP TABLE sharing_photos;DROP TABLE sharing_waited_loads;DROP TABLE sharing_photo_notes;
   DROP TABLE contract_whole_target_history;DROP TABLE contract_whole_targets;DROP INDEX idx_contract_items_whole;ALTER TABLE contract_items DROP COLUMN whole_target_id;
   ALTER TABLE loads DROP COLUMN sub_project_name;
   DROP INDEX idx_projects_parent;ALTER TABLE projects DROP COLUMN parent_project_id;
@@ -88,7 +89,7 @@ for(const shipped of [{build:55,version:71,downgrade:TO_71,added:ADDED_AFTER_71}
       try{
         restored=await restoreAndUpgrade(db,folder);
         expect(version(restored)).toBe(DATABASE_VERSION);
-        expect(DATABASE_VERSION).toBe(74);
+        expect(DATABASE_VERSION).toBe(75);
         // The General tables and columns of the removed feature are never created.
         expect(tables(restored)).not.toContain('contract_general_moves');
         expect(columns(restored,'contract_items')).not.toEqual(expect.arrayContaining(['general_project_id']));

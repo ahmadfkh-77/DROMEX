@@ -45,6 +45,8 @@ import type { SignerDisplay, SignerSnapshot } from '../../domain/documentSigners
 import { parseStoredSignature } from '../../domain/supervisors';
 import { applyCompanyContractLink, linkAtConfirmation, planCompanyContractLink } from './contractLinks';
 import { projectNameSql, resolveRecordProject } from './projectPlace';
+import {loadNumberSql,numbersWait} from '../sharing/waitingNumbers';
+import type {CopyKind,FirstCopy} from '../../domain/receiptIdentity';
 
 type UnitRow = { id: string; name: string; symbol: string; is_active: number };
 type ConversionRow = {
@@ -99,7 +101,7 @@ type LoadRow = {
   status: 'Active' | 'Cancelled'; cancellation_reason: string | null; cancelled_at: string | null;
   correction_history_json: string | null;
   driver_profile_id: string | null; driver_role: TruckCrewRole | null;
-  load_number?: string | null; load_number_series_name?: string | null; contract_item_id?: string | null;
+  shown_number?: string | null; copies_json?: string | null; entered_at?: string | null; load_number_series_name?: string | null; contract_item_id?: string | null;
   supplier_signature_json?: string | null;
 };
 
@@ -156,6 +158,11 @@ function parseSupplierSignature(json: string | null | undefined): SignerSnapshot
 function projectFromRow(row: ProjectRow): Project {
   return { id: row.id, customerId: row.customer_id, customerName: row.customer_name, name: row.name, location: row.location, status: row.status, notes: row.notes,startDate:row.start_date??row.created_at.slice(0,10),endDate:row.end_date??(row.status==='completed'?row.updated_at.slice(0,10):null),consultingAgencyId:row.consulting_agency_id,parentProjectId:row.parent_project_id??null };
 }
+/** DEC-715. Every load with the number it has, or the one it waits for, and the copies given away before that. */
+const LOADS = `SELECT loads.*, ${loadNumberSql('loads')} shown_number, (SELECT copies_json FROM sharing_waited_loads WHERE load_id = loads.id) copies_json FROM loads`;
+function firstCopies(value: string | null | undefined): FirstCopy[] {
+  try { return JSON.parse(value ?? '[]') as FirstCopy[]; } catch { return []; }
+}
 function loadFromRow(row: LoadRow): ConfirmedLoad {
   const quantityMethod = row.quantity_method ?? 'weighbridge';
   const directConverted = quantityMethod === 'direct' && (row.conversion_rule ?? ENTERED_DIRECTLY) !== ENTERED_DIRECTLY;
@@ -187,7 +194,7 @@ function loadFromRow(row: LoadRow): ConfirmedLoad {
     companyReceiptFooter: row.company_receipt_footer, companyLogoUri: row.company_logo_uri,
     status: row.status ?? 'Active', cancellationReason: row.cancellation_reason, cancelledAt: row.cancelled_at,
     correctionHistory: safeCorrectionHistory(row.correction_history_json),
-    loadNumber: row.load_number ?? null, loadNumberSeriesName: row.load_number_series_name ?? null, contractItemId: row.contract_item_id ?? null,
+    loadNumber: row.shown_number ?? null, enteredAt: row.entered_at ?? null, firstCopies: firstCopies(row.copies_json), loadNumberSeriesName: row.load_number_series_name ?? null, contractItemId: row.contract_item_id ?? null,
     supplierSignature: parseSupplierSignature(row.supplier_signature_json),
   };
 }
@@ -597,7 +604,10 @@ export class SqliteLoadRepository implements LoadRepository {
         await this.enqueue('loadSignature', id, { loadId: id, signaturePaths: draft.driverSignaturePaths, signatureStatus: 'Signed' });
       }
       // DEC-500. The Company Load number is generated in this same transaction, so the load and its number are saved together or not at all.
-      const issued = await issueLoadNumber(this.db, { loadId: id, itemId: item.id, recordDate: draft.recordDate, issuedAt: enteredAt });
+      // DEC-734. On a device that shares the server gives it, so until then the load has none.
+      const waits = await numbersWait(this.db);
+      if (waits) await this.db.runAsync('INSERT INTO sharing_waited_loads (load_id) VALUES (?)', id);
+      const issued = waits ? null : await issueLoadNumber(this.db, { loadId: id, itemId: item.id, recordDate: draft.recordDate, issuedAt: enteredAt });
       // DEC-503. The default supplier signature is copied onto the load in the same transaction.
       const supplierSignature = (await supplierSignatureForNewLoad(this.db)).signature;
       if (supplierSignature) {
@@ -610,29 +620,51 @@ export class SqliteLoadRepository implements LoadRepository {
       await this.db.runAsync('DELETE FROM load_drafts WHERE id = ?', 'current');
       await this.db.runAsync("DELETE FROM sync_outbox WHERE entity_type='loadDraft' AND entity_id='current'");
       await this.db.runAsync("INSERT INTO sync_outbox (entity_type,entity_id,operation,payload_json,created_at) VALUES ('loadDraft','current','delete','{}',?)",confirmedAt);
-      await this.enqueue('load', id, { id, transactionNumber, confirmedAt,enteredAt, loadNumber: issued.loadNumber });
+      await this.enqueue('load', id, { id, transactionNumber, confirmedAt,enteredAt, loadNumber: issued?.loadNumber ?? null });
     });
-    const row = await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id = ?', id);
+    const row = await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id = ?`, id);
     if (!row) throw new Error('Confirmed load was not found.'); return loadFromRow(row);
   }
 
   async listLoads(): Promise<ConfirmedLoad[]> {
-    const rows = await this.db.getAllAsync<LoadRow>('SELECT * FROM loads WHERE is_archived = 0 ORDER BY confirmed_at DESC'); return rows.map(loadFromRow);
+    const rows = await this.db.getAllAsync<LoadRow>(`${LOADS} WHERE is_archived = 0 ORDER BY confirmed_at DESC`); return rows.map(loadFromRow);
+  }
+  async getLoad(loadId: string): Promise<ConfirmedLoad | null> {
+    const row = await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id = ?`, loadId);
+    return row ? loadFromRow(row) : null;
+  }
+  /** DEC-715. A provisional copy is remembered until a final one takes its place, or the person says that it need not. */
+  async noteCopy(loadId: string, copy: { kind: CopyKind; how: FirstCopy['how']; provisional: boolean }): Promise<void> {
+    await this.changeCopies(loadId, (copies) => {
+      const others = copies.filter((each) => each.kind !== copy.kind), had = copies.find((each) => each.kind === copy.kind);
+      if (copy.provisional) return [...others, { kind: copy.kind, how: copy.how, madeAt: new Date().toISOString(), answer: null }];
+      return had ? [...others, { ...had, answer: 'final' }] : copies;
+    });
+  }
+  async finalCopyNotNeeded(loadId: string): Promise<void> {
+    await this.changeCopies(loadId, (copies) => copies.map((each) => ({ ...each, answer: each.answer ?? 'not_needed' })));
+  }
+  private async changeCopies(loadId: string, change: (copies: FirstCopy[]) => FirstCopy[]): Promise<void> {
+    await this.db.withTransactionAsync(async () => {
+      const row = await this.db.getFirstAsync<{ copies_json: string }>('SELECT copies_json FROM sharing_waited_loads WHERE load_id = ?', loadId);
+      // Only a load that waited here can have had a copy without a number.
+      if (row) await this.db.runAsync('UPDATE sharing_waited_loads SET copies_json = ? WHERE load_id = ?', JSON.stringify(change(firstCopies(row.copies_json))), loadId);
+    });
   }
   async saveLoadSignature(loadId: string, signaturePaths: string[]): Promise<ConfirmedLoad> {
-    const row = await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id = ?', loadId);
+    const row = await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id = ?`, loadId);
     if (!row) throw new Error('Load was not found.');
     const paths = signaturePaths.filter((value) => value.trim());
     await this.db.withTransactionAsync(async () => {
       await this.db.runAsync("UPDATE loads SET signature_json = ?, signature_status = ? WHERE id = ?", paths.length ? JSON.stringify(paths) : null, paths.length ? 'Signed' : 'Unsigned', loadId);
       await this.enqueue('loadSignature', loadId, { loadId, signaturePaths: paths, signatureStatus: paths.length ? 'Signed' : 'Unsigned' });
     });
-    const updated = await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id = ?', loadId);
+    const updated = await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id = ?`, loadId);
     if (!updated) throw new Error('Updated load was not found.'); return loadFromRow(updated);
   }
   /** DEC-503. Adds, replaces or removes the supplier signature a load's Delivery Authorization carries. */
   async saveLoadSupplierSignature(loadId: string, selection: { signerId: string; display: SignerDisplay } | null): Promise<ConfirmedLoad> {
-    const row = await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id = ?', loadId);
+    const row = await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id = ?`, loadId);
     if (!row) throw new Error('Load was not found.');
     if ((row.status ?? 'Active') === 'Cancelled') throw new Error('A cancelled load cannot be signed.');
     const snapshot = selection ? await deliverySignatureFor(this.db, selection) : null;
@@ -642,12 +674,12 @@ export class SqliteLoadRepository implements LoadRepository {
       if (snapshot) await recordSignerEvent(this.db, snapshot.signerId, 'used', now, null, `Delivery Authorization ${row.transaction_number}`);
       await this.enqueue('loadSupplierSignature', loadId, { loadId, signerId: snapshot?.signerId ?? null, display: snapshot?.display ?? null, updatedAt: now });
     });
-    const updated = await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id = ?', loadId);
+    const updated = await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id = ?`, loadId);
     if (!updated) throw new Error('Updated load was not found.'); return loadFromRow(updated);
   }
 
   async correctLoad(loadId:string,draft:LoadCorrectionDraft):Promise<ConfirmedLoad>{
-    const row=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!row)throw new Error('Load was not found.');
+    const row=await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id=?`,loadId);if(!row)throw new Error('Load was not found.');
     if((row.status??'Active')==='Cancelled')throw new Error('A cancelled load cannot be corrected.');
     const reason=(draft.correctionReason??'').trim();if(!reason)throw new Error('Correction reason is required.');
     if(isFullCorrection(draft))return this.correctLoadFull(row,draft,reason);
@@ -702,10 +734,10 @@ export class SqliteLoadRepository implements LoadRepository {
       if(crewChanged)await this.db.runAsync('UPDATE loads SET driver_profile_id=?,driver_name=?,driver_role=? WHERE id=?',crew.id,crew.name,crew.role,loadId);
       await this.enqueue('load',loadId,{id:loadId,correctedAt:now,reason,changes,paymentStatus:paymentStatusValue,updatedAt:now});
     });
-    const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
+    const updated=await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id=?`,loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
   }
   /** Saves the load exactly as it is now, before a correction changes it. Append-only: version n is the load before correction n. */
-  private async saveVersion(row:LoadRow,reason:string,changes:unknown,correctedAt:string):Promise<void>{
+  private async saveVersion({shown_number:_number,copies_json:_copies,...row}:LoadRow,reason:string,changes:unknown,correctedAt:string):Promise<void>{
     const next=await this.db.getFirstAsync<{next:number}>('SELECT COALESCE(MAX(version),0)+1 next FROM load_versions WHERE load_id=?',row.id);
     const version=next?.next??1;
     await this.db.runAsync('INSERT INTO load_versions (id,load_id,version,snapshot_json,reason,changes_json,corrected_at) VALUES (?,?,?,?,?,?,?)',makeId('loadver'),row.id,version,JSON.stringify(row),reason,JSON.stringify(changes),correctedAt);
@@ -713,7 +745,7 @@ export class SqliteLoadRepository implements LoadRepository {
   }
 
   async getCorrectionContext(loadId:string):Promise<LoadCorrectionContext>{
-    const row=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!row)throw new Error('Load was not found.');
+    const row=await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id=?`,loadId);if(!row)throw new Error('Load was not found.');
     const options=await this.getSetupOptions();
     const customers=[...options.customers];
     if(!customers.some(value=>value.id===row.customer_id)){const found=(await this.profiles.listCustomers()).find(value=>value.id===row.customer_id);if(found)customers.push(found);}
@@ -800,11 +832,11 @@ export class SqliteLoadRepository implements LoadRepository {
       }
       await this.enqueue('load',loadId,{id:loadId,correctedAt:now,reason,changes,paymentStatus:paymentStatusValue,updatedAt:now});
     });
-    const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
+    const updated=await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id=?`,loadId);if(!updated)throw new Error('Corrected load was not found.');return loadFromRow(updated);
   }
   async cancelLoad(loadId:string,reason:string):Promise<ConfirmedLoad>{
     const value=reason.trim();if(!value)throw new Error('Cancellation reason is required.');
-    const row=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!row)throw new Error('Load was not found.');
+    const row=await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id=?`,loadId);if(!row)throw new Error('Load was not found.');
     if((row.status??'Active')==='Cancelled')throw new Error('This load is already cancelled.');
     const paid=await this.activePaymentCents(loadId);
     if(paid>0)throw new Error('Cancel all active payments for this load first.');
@@ -813,7 +845,7 @@ export class SqliteLoadRepository implements LoadRepository {
       await this.db.runAsync("UPDATE loads SET status='Cancelled',cancellation_reason=?,cancelled_at=?,updated_at=? WHERE id=?",value,now,now,loadId);
       await this.enqueue('load',loadId,{id:loadId,status:'Cancelled',cancellationReason:value,cancelledAt:now,updatedAt:now});
     });
-    const updated=await this.db.getFirstAsync<LoadRow>('SELECT * FROM loads WHERE id=?',loadId);if(!updated)throw new Error('Cancelled load was not found.');return loadFromRow(updated);
+    const updated=await this.db.getFirstAsync<LoadRow>(`${LOADS} WHERE id=?`,loadId);if(!updated)throw new Error('Cancelled load was not found.');return loadFromRow(updated);
   }
   private async activePaymentCents(loadId:string):Promise<number>{
     const row=await this.db.getFirstAsync<{total:number}>("SELECT COALESCE(SUM(amount_usd_cents),0) total FROM payment_entries WHERE load_id=? AND status='Active'",loadId);

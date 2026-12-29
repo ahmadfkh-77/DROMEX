@@ -11,6 +11,7 @@ import {AppButton,AppCard,Feedback,PageHeader} from '../components/AppPrimitives
 import {ConstructionLiftStackDiagramView} from '../components/ConstructionLiftStackDiagramView';
 import {LiftReconciliationPanel} from '../components/LiftReconciliationPanel';
 import {ParentContextHeader} from '../components/ParentContextHeader';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 /** DEC-466. The wall workspace home, organized the same way as the Foundation Overview: summaries and navigation only. */
@@ -40,6 +41,7 @@ export function WallOverviewScreen({repository,liftRepository,wallId,trail,onBac
   },[repository,liftRepository,wallId]);
 
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load this wall.'));},[refresh]);
+  useNews(refresh);
 
   if(!detail||!reconciliation)return <View style={styles.screen}><Text style={styles.detail} accessibilityLiveRegion="polite">{error??'Loading…'}</Text></View>;
   const{wall,foundation,stage}=detail;

@@ -1,6 +1,7 @@
 import {printedProject} from '../domain/projectPlace';
 import {Buffer} from 'buffer';
 import {truckCrewRoleLabel} from '../domain/people';
+import {receiptIdentity} from '../domain/receiptIdentity';
 
 import {directConversionLines,type ConfirmedLoad} from '../domain/loads';
 import type {QuickTextDocument} from '../domain/quickText';
@@ -95,12 +96,15 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
     doc.wrapped(`Cancelled ${record.cancelledAt?printedDateTime(record.cancelledAt):'—'}`);
     doc.line('').line(divider(columns)).align(0);
   }
+  const identity=receiptIdentity(record,kind);
   doc.align(0).bold(true);
+  if(identity.mark)for(const line of centeredLines(`*** ${identity.mark} ***`,columns))doc.line(line);
   for(const line of centeredLines(kind==='receipt'?'RECEIPT':'DELIVERY AUTHORIZATION',columns))doc.line(line);
   doc.bold(false).line('');
   // DEC-504. The load number sits first and bold; a load that never had one (before build 23) prints no line.
-  if(record.loadNumber)labelled(doc,'Load No.',record.loadNumber,true);
-  labelled(doc,'Transaction',record.transactionNumber);
+  if(identity.loadNumber)labelled(doc,'Load No.',identity.loadNumber,true);
+  if(identity.transaction)labelled(doc,'Transaction',identity.transaction);
+  if(identity.reference)labelled(doc,'Temporary ref.',identity.reference,identity.mark!==null);
   labelled(doc,'Date',printedDateTime(record.confirmedAt));
   labelled(doc,'Customer',record.customerName);
   const place=printedProject(record);
@@ -154,10 +158,11 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
     }
   }
   // DEC-541. The verification QR, only when asked for and never on a cancelled load.
-  if(qrPayload&&record.status!=='Cancelled'){
+  if(qrPayload&&!identity.mark&&record.status!=='Cancelled'){
     const qr=receiptQrRaster(qrPayload,paper);
     doc.line('').line(divider(columns)).line('').align(1).raster(Buffer.concat([command(GS,0x76,0x30,0x00,qr.widthBytes&0xff,(qr.widthBytes>>8)&0xff,qr.height&0xff,(qr.height>>8)&0xff),Buffer.from(qr.pixels),text('\n')])).wrapped('Scan to read the load details').wrapped('Verify in DROMEX').align(0);
   }
+  if(identity.replaces)doc.line('').line(divider(columns)).line('').align(1).bold(true).wrapped('FINAL COPY').bold(false).wrapped(identity.replaces).align(0);
   if(record.companyReceiptFooter)doc.line('').line(divider(columns)).line('').align(1).wrapped(record.companyReceiptFooter).align(0);
   return doc.finish();
 }

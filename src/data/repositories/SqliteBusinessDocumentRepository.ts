@@ -12,6 +12,7 @@ import type {BusinessDocumentRepository} from './BusinessDocumentRepository';
 import {recordSignerEvent,signerFromRow} from './SqliteDocumentSignerRepository';
 import {COMPANY_LOAD_RECORDS,customerMatchSql,SUPPLIER_LOAD_RECORDS,snapshotFromRow,type RecordRow} from './recordSnapshotSql';
 import {projectKeyCondition} from './projectPlace';
+import {numbersWait,waitingNumber} from '../sharing/waitingNumbers';
 
 type DocumentRow={
   id:string;kind:DocumentKind;party_type:DocumentSide;customer_id:string|null;supplier_id:string|null;party_name:string;status:DocumentStatus;draft_number:string;document_number:string|null;
@@ -106,6 +107,7 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
     const prefix=String((await this.settingsRow())[prefixColumn[kind]]);
     const current=await this.nextNumber(prefix,year);
     if(next<current)throw new Error(`The next number cannot be lower than ${current}, or numbers would repeat.`);
+    if(await numbersWait(this.db))throw new Error('The server gives these numbers now. Set the next number on the website.');
     const now=new Date().toISOString();
     await this.db.withTransactionAsync(async()=>{
       await this.db.runAsync('INSERT INTO business_document_counters (prefix_key,year,next_number) VALUES (?,?,?) ON CONFLICT(prefix_key,year) DO UPDATE SET next_number=excluded.next_number',prefix,year,next);
@@ -175,9 +177,7 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
     }
     const id=makeId(),now=new Date().toISOString();
     await this.db.withTransactionAsync(async()=>{
-      const sequence=await this.db.getFirstAsync<{sequence:number}>(`INSERT INTO business_document_counters (prefix_key,year,next_number) VALUES ('DRAFT',0,2)
-        ON CONFLICT(prefix_key,year) DO UPDATE SET next_number=next_number+1 RETURNING next_number-1 AS sequence`);
-      const draftNumber=`DRAFT-${sequence?.sequence??1}`;
+      const draftNumber=await this.nextDraftNumber(id);
       await this.db.runAsync(`INSERT INTO business_documents (id,kind,party_type,customer_id,supplier_id,party_name,status,draft_number,period_from,period_to,selection_method,status_history_json,created_at,updated_at)
         VALUES (?,?,?,?,?,?,'Draft',?,?,?,?,?,?,?)`,id,input.kind,info.side,info.side==='customer'?input.partyId:null,info.side==='supplier'?input.partyId:null,party.name,draftNumber,
         input.periodFrom??null,input.periodTo??null,input.selectionMethod,JSON.stringify([{status:'Draft',at:now}] satisfies DocumentHistoryEntry[]),now,now);
@@ -185,6 +185,13 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
       await this.enqueue('businessDocument',id,{action:'created',id,kind:input.kind,draftNumber,partyId:input.partyId,recordKeys:keys,at:now});
     });
     return this.getDocument(id);
+  }
+
+  private async nextDraftNumber(documentId:string):Promise<string>{
+    if(await numbersWait(this.db))return waitingNumber(documentId);
+    const sequence=await this.db.getFirstAsync<{sequence:number}>(`INSERT INTO business_document_counters (prefix_key,year,next_number) VALUES ('DRAFT',0,2)
+      ON CONFLICT(prefix_key,year) DO UPDATE SET next_number=next_number+1 RETURNING next_number-1 AS sequence`);
+    return `DRAFT-${sequence?.sequence??1}`;
   }
 
   async removeRecordsFromDraft(documentId:string,keys:readonly string[]):Promise<BusinessDocument>{
@@ -250,7 +257,7 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
         signer=signerSnapshot(await this.activeSigner(stored.selection.signerId),stored.selection.display);
         await recordSignerEvent(this.db,signer.signerId,'used',now,documentId,`${info.label} issued`);
       }
-      const documentNumber=await this.assignNumber(row.kind,input.issueDate,override);
+      const documentNumber=await this.assignNumber(documentId,row.kind,input.issueDate,override);
       const logo=await this.db.getFirstAsync<{logo_uri:string|null}>("SELECT logo_uri FROM company_settings WHERE id='company'");
       const snapshots=keys.map(key=>snapshotFromRow(rows.get(key)!));
       for(const [index,key] of keys.entries())await this.db.runAsync("UPDATE business_document_records SET snapshot_json=?,document_status='Issued',issue_date=? WHERE document_id=? AND record_key=?",JSON.stringify(snapshots[index]),input.issueDate,documentId,key);
@@ -354,7 +361,7 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
     return Number(row?.next_number??1);
   }
 
-  private async assignNumber(kind:DocumentKind,issueDate:string,override:string|null):Promise<string>{
+  private async assignNumber(documentId:string,kind:DocumentKind,issueDate:string,override:string|null):Promise<string>{
     const prefix=String((await this.settingsRow())[prefixColumn[kind]]);const year=Number(issueDate.slice(0,4));
     if(override){
       const clash=await this.db.getFirstAsync<{id:string}>('SELECT id FROM business_documents WHERE lower(document_number)=lower(?)',override);
@@ -364,6 +371,8 @@ export class SqliteBusinessDocumentRepository implements BusinessDocumentReposit
       if(match)await this.db.runAsync('INSERT INTO business_document_counters (prefix_key,year,next_number) VALUES (?,?,?) ON CONFLICT(prefix_key,year) DO UPDATE SET next_number=MAX(next_number,excluded.next_number)',prefix,Number(match[1]),Number(match[2])+1);
       return override;
     }
+    // DEC-569 (4). Only the server gives an official number, so a device that shares issues only with internet.
+    if(await numbersWait(this.db))return waitingNumber(documentId);
     for(;;){
       const counter=await this.db.getFirstAsync<{sequence:number}>(`INSERT INTO business_document_counters (prefix_key,year,next_number) VALUES (?,?,2)
         ON CONFLICT(prefix_key,year) DO UPDATE SET next_number=next_number+1 RETURNING next_number-1 AS sequence`,prefix,year);

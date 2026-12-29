@@ -8,6 +8,7 @@ import type {BusinessReportData} from '../../domain/businessReports';
 import {otherUnitsText} from '../../domain/deliveredWeight';
 import {DatePickerField} from './DatePickerField';
 import {useProjectTree} from './ProjectPicker';
+import {useNewsCount} from '../sharing';
 import {colors} from '../theme';
 
 type DashboardWidget='loads'|'projects'|'fuel'|'quarry'|'missing'|'unpriced'|'sales'|'received'|'receivable'|'payable'|'balances';
@@ -22,10 +23,10 @@ const money=(value:number)=>`$${value.toLocaleString(undefined,{maximumFractionD
 export function DashboardOverview({repository,onOpenLoads,onOpenReports,onOpenFinancials,onOpenFuel,onOpenQuarry}:{repository:BusinessReportRepository;onOpenLoads:(range:DashboardRange)=>void;onOpenReports:(range:DashboardRange)=>void;onOpenFinancials:(range:DashboardRange)=>void;onOpenFuel:()=>void;onOpenQuarry:()=>void}){
   const{nameOf}=useProjectTree();
   const today=localToday(),{width}=useWindowDimensions(),[measuredWidth,setMeasuredWidth]=useState<number|null>(null),pageWidth=measuredWidth&&measuredWidth>0?Math.max(240,Math.floor(measuredWidth)):Math.max(280,width-40);const slider=useRef<ScrollView>(null);
-  const[data,setData]=useState<BusinessReportData|null>(null),[error,setError]=useState<string|null>(null),[loading,setLoading]=useState(true),[refreshToken,setRefreshToken]=useState(0);
+  const news=useNewsCount();const[data,setData]=useState<BusinessReportData|null>(null),[error,setError]=useState<string|null>(null),[loading,setLoading]=useState(true),[refreshToken,setRefreshToken]=useState(0);
   const[period,setPeriod]=useState<DashboardPeriod>('today'),[customFrom,setCustomFrom]=useState(today),[customTo,setCustomTo]=useState(today),[page,setPage]=useState<0|1>(0),[customizing,setCustomizing]=useState(false),[visibility,setVisibility]=useState<Visibility>(defaultVisibility),[collapsed,setCollapsed]=useState(true);
   useEffect(()=>{let active=true;void Storage.getItem(visibilityKey).then(visibleValue=>{if(!active)return;if(visibleValue)try{setVisibility({...defaultVisibility,...JSON.parse(visibleValue)});}catch{}});return()=>{active=false;};},[]);
-  useEffect(()=>{let active=true;setLoading(true);setError(null);void repository.getReportData().then(value=>{if(active)setData(value);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Dashboard data could not be loaded.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[repository,refreshToken]);
+  useEffect(()=>{let active=true;setLoading(true);setError(null);void repository.getReportData().then(value=>{if(active)setData(value);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Dashboard data could not be loaded.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[repository,refreshToken,news]);
   const range=useMemo(()=>resolveDashboardRange(period,today,customFrom,customTo),[customFrom,customTo,period,today]);
   const snapshot=useMemo(()=>data?buildDashboardSnapshot(data,range):null,[data,range]);
   const showPage=(next:0|1)=>{setPage(next);slider.current?.scrollTo({x:next*pageWidth,animated:true});};

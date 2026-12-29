@@ -6,6 +6,7 @@ import {attentionGroups,attentionSectionFor,attentionSections,attentionSummary} 
 import type {AttentionSnapshot,GlobalSearchRoute} from '../../domain/workspace';
 import {AppPage,EmptyState,Feedback,PageHeader} from '../components/AppPrimitives';
 import {countMeaningfulStoredDrafts} from '../draftRecognition';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 type Item={key:keyof AttentionSnapshot|'otherDrafts';title:string;hint:string;route:GlobalSearchRoute|'drafts'|'attention';tone:'danger'|'warning'|'navy'};
@@ -16,6 +17,7 @@ export function AttentionScreen({repository,onBack,onOpen}:{repository:Workspace
   const[snapshot,setSnapshot]=useState<AttentionSnapshot|null>(null);const[otherDrafts,setOtherDrafts]=useState(0);const[error,setError]=useState<string|null>(null);
   const refresh=useCallback(async()=>{const[next,keys]=await Promise.all([repository.getAttentionSnapshot(),Storage.getAllKeys()]);const draftKeys=keys.filter(key=>key.startsWith('dromex.draft.'));const values=await Promise.all(draftKeys.map(key=>Storage.getItem(key)));setSnapshot(next);setOtherDrafts(countMeaningfulStoredDrafts(draftKeys.map((key,index)=>[key,values[index]??null])));},[repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Needs Attention could not be loaded.'));},[refresh]);
+  useNews(refresh);
   if(!snapshot)return <View style={styles.loading}><Text style={styles.helper}>Checking records that need attention…</Text></View>;
   const active=items.map(item=>({...item,count:item.key==='otherDrafts'?otherDrafts:snapshot[item.key]})).filter(item=>item.count>0);
   const groups=attentionGroups(snapshot,otherDrafts);

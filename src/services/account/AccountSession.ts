@@ -2,7 +2,8 @@ import {checkInDue,readHolder,readRecovery,readSavedAccount,readStopReason,retry
 
 /** What came back: an answer, a device that knows it has no internet, a server that could not be reached, or silence. */
 export type Reply={kind:'answer';status:number;body:unknown}|{kind:'offline'|'unreachable'|'silent'};
-export type Post=(path:string,body:Record<string,unknown>)=>Promise<Reply>;
+/** With a credential the server is asked as this device. It goes in a header, so that it can be checked before the rest is read. */
+export type Post=(path:string,body:Record<string,unknown>,credential?:string)=>Promise<Reply>;
 /** The device's locked storage. It holds one text. */
 export type AccountStore={read():Promise<string|null>;write(text:string):Promise<void>};
 export type AuthenticatorSetup={uri:string;key:string};
@@ -11,6 +12,8 @@ export type CheckInResult='connected'|'stopped'|'not_due'|'nobody'|'offline'|'un
 
 const TICKET_MS=10*60_000;
 const PATIENCE_MS=20_000;
+/** Records are more than a sign-in, and a connection on a site can be slow. */
+const PATIENCE_WITH_RECORDS_MS=180_000;
 const DEVICE_KEY=/^dxc1\.\d+\.\d+\.[\w-]{43}\.[\w-]{43}$/;
 const SIX_NUMBERS=/^\d{6}$/;
 const START_REFUSALS=['invalid_credentials','password_expired','busy','too_many_requests'] as const;
@@ -107,6 +110,26 @@ export class AccountSession{
    */
   checkIn(asked=false):Promise<CheckInResult>{return this.inTurn(()=>this.exchange(asked));}
 
+  /** DEC-734. The server's number of this device while its Owner is signed in; until there are permissions nobody else shares (DEC-707). */
+  get sharingDevice():string|null{
+    const account=this.account;
+    return account?.state==='in'&&account.holder.isOwner?account.key!.split('.')[1]??null:null;
+  }
+
+  /** Asks the server as this device. Null: nobody who may share is signed in here, or not any more. */
+  async askAsDevice(path:string,body:Record<string,unknown>):Promise<Reply|null>{
+    for(let again=false;;again=true){
+      const key=this.sharingDevice===null?null:this.account!.key!;
+      if(key===null)return null;
+      const reply=await this.within(this.deps.post(path,body,key),PATIENCE_WITH_RECORDS_MS);
+      if(again||reply.kind!=='answer'||reply.status!==401)return reply;
+      // Exchanged for the next key while this was under way, or this device was ended. The exchange tells which.
+      if(this.account?.key!==key)continue;
+      const found=await this.checkIn(true);
+      if(found!=='connected'&&found!=='stopped')return{kind:found==='offline'?'offline':'unreachable'};
+    }
+  }
+
   async signOut():Promise<{told:boolean}>{
     return this.inTurn(async()=>{
       const account=this.account;if(!account?.key)return{told:false};
@@ -159,9 +182,9 @@ export class AccountSession{
   /** One thing at a time, so that two exchanges never use the same key. */
   private inTurn<T>(work:()=>Promise<T>):Promise<T>{const mine=this.turn.then(work);this.turn=mine.catch(()=>{});return mine;}
   private ask(path:string,body:Record<string,unknown>){return this.within(this.deps.post(path,body));}
-  private within(asked:Promise<Reply>):Promise<Reply>{
+  private within(asked:Promise<Reply>,patience=PATIENCE_MS):Promise<Reply>{
     return new Promise(done=>{
-      const timer=setTimeout(()=>done({kind:'silent'}),this.deps.patience??PATIENCE_MS);
+      const timer=setTimeout(()=>done({kind:'silent'}),this.deps.patience??patience);
       asked.catch(():Reply=>({kind:'unreachable'})).then(reply=>{clearTimeout(timer);done(reply);});
     });
   }

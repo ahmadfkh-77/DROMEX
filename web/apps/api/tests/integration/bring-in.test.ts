@@ -307,6 +307,11 @@ describe('what is refused', () => {
       })), [{ what: 'logo that is not in the backup', where: 'loads.company_logo_uri', count: 1 }]);
   });
 
+  it('a device that shared and still has something to send', async () => {
+    const packet = (id: string, state: string) => `INSERT INTO sharing_packets (id, made_at, time_zone, rows_json, records_json, state) VALUES ('${id}', 'x', 'Asia/Beirut', '[]', '[]', '${state}')`;
+    await refused(spoiled(packet('one', 'waiting'), packet('two', 'refused'), packet('three', 'saved')), [{ what: 'save that this device has not sent to the server yet', where: 'sharing_packets', count: 2 }]);
+  });
+
   it('two records with one number, although the phone would never allow it', async () => {
     const against = await phone.getAllAsync<{ drop: string }>(
       `SELECT 'DROP ' || type || ' ' || name AS "drop" FROM sqlite_schema WHERE tbl_name = 'loads' AND (type = 'trigger' OR (type = 'index' AND sql LIKE '%UNIQUE%load_number%'))`,

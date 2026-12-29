@@ -13,6 +13,7 @@ import {AppButton,AppCard,Feedback,PageHeader} from '../components/AppPrimitives
 import {ConstructionLiftStackDiagramView} from '../components/ConstructionLiftStackDiagramView';
 import {LiftReconciliationPanel} from '../components/LiftReconciliationPanel';
 import {ParentContextHeader} from '../components/ParentContextHeader';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 /**
@@ -42,6 +43,7 @@ export function FoundationOverviewScreen({repository,liftRepository,foundationId
   },[repository,liftRepository,foundationId]);
 
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load this foundation.'));},[refresh]);
+  useNews(refresh);
 
   if(!foundation||!reconciliation)return <View style={styles.screen}><Text style={styles.detail} accessibilityLiveRegion="polite">{error??'Loading…'}</Text></View>;
 

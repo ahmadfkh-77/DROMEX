@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from 'react';
+import {useCallback,useEffect,useMemo,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {Animated,AppState,Platform,SafeAreaView,StatusBar,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 import {topInset} from './statusBarInset';
 import {useSQLiteContext} from 'expo-sqlite';
@@ -62,6 +62,10 @@ import {AttentionScreen} from './screens/AttentionScreen';
 import {AccountCloudScreen} from './screens/AccountCloudScreen';
 import {AccountScreen,LockedAccount} from './screens/AccountScreen';
 import {useAccount} from './useAccount';
+import {spoken} from '../data/sharing/spoken';
+import {SharingContext,useSharing} from './sharing';
+import {SharingBar} from './components/SharingSign';
+import {SharingScreen} from './screens/SharingScreen';
 import {deviceWord} from '../services/account/serverDoor';
 import {accountMenu} from '../domain/account';
 import {BackupRestoreScreen} from './screens/BackupRestoreScreen';
@@ -110,13 +114,16 @@ import {familyFromProjects,placeName} from '../domain/projectPlace';
 import {wholeFamily} from '../domain/projectLoadRecords';
 import {colors} from './theme';
 
-type Screen='home'|'projects'|'recordsHub'|'moreHub'|'projectCommand'|'projectTotals'|'contractQuantities'|'contractItem'|'contractItemForm'|'wholeTarget'|'wholeTargetForm'|'search'|'drafts'|'attention'|'backup'|'cloud'|'printer'|'makeReceipt'|'loads'|'loadCorrections'|'receiptSetup'|'pdfSettings'|'supervisors'|'directory'|'customDirectories'|'customers'|'catalog'|'schedule'|'pavement'|'walls'|'reports'|'quarry'|'waste'|'fuel'|'bitumen'|'stock'|'quickText'|'financials'|'settings'|'companySetups'|'projectCompany'|'companyTotals'|'companyLoadTotals'|'documents'|'documentReview'|'document'|'documentSettings'|'signers'|'loadSeries'|'appearance'|'companyDailyReport'|'dailyAttendance';
+type Screen='home'|'projects'|'recordsHub'|'moreHub'|'projectCommand'|'projectTotals'|'contractQuantities'|'contractItem'|'contractItemForm'|'wholeTarget'|'wholeTargetForm'|'search'|'drafts'|'attention'|'backup'|'cloud'|'sharing'|'printer'|'makeReceipt'|'loads'|'loadCorrections'|'receiptSetup'|'pdfSettings'|'supervisors'|'directory'|'customDirectories'|'customers'|'catalog'|'schedule'|'pavement'|'walls'|'reports'|'quarry'|'waste'|'fuel'|'bitumen'|'stock'|'quickText'|'financials'|'settings'|'companySetups'|'projectCompany'|'companyTotals'|'companyLoadTotals'|'documents'|'documentReview'|'document'|'documentSettings'|'signers'|'loadSeries'|'appearance'|'companyDailyReport'|'dailyAttendance';
 type EntryIntent=CreateAction|null;
+const noNews=()=>()=>{};
 const activeProjectKey='dromex.active-project.v1';
 
 export function DromexApp(){
-  const db=useSQLiteContext();
-  const backupRepository=useMemo(()=>new SqliteBackupRepository(db),[db]);
+  const database=useSQLiteContext();
+  /** DEC-715. What the pages read says "Waiting for number (K7Q4M)" where the server still has to give one. */
+  const db=useMemo(()=>spoken(database),[database]);
+  const backupRepository=useMemo(()=>new SqliteBackupRepository(database),[database]);
   const catalogRepository=useMemo(()=>new SqliteCatalogRepository(db),[db]);
   const cloudRepository=useMemo(()=>new SqliteCloudRepository(db),[db]);
   const businessReportRepository=useMemo(()=>new SqliteBusinessReportRepository(db),[db]);
@@ -176,13 +183,19 @@ export function DromexApp(){
   // DEC-505. The compact diesel figure on Home, refreshed whenever Home is shown.
   const[fuelBadge,setFuelBadge]=useState<string|null>(null);const[bitumenBadge,setBitumenBadge]=useState<string|null>(null);const[bitumenBatchId,setBitumenBatchId]=useState<string|null>(null);const[stockBatchId,setStockBatchId]=useState<string|null>(null);
   useEffect(()=>{if(screen!=='customers')return;let live=true;void companyHeaderRepository.getProjectCompany().then(value=>{if(live)setProjectCompanyCustomerId(value?.customerId??null);}).catch(()=>{if(live)setProjectCompanyCustomerId(null);});return()=>{live=false;};},[screen,companyHeaderRepository]);
-  useEffect(()=>{if(screen!=='home')return;let live=true;void fuelRepository.getBatchOverview().then(value=>{if(live)setFuelBadge(fuelHomeBadge(value));}).catch(()=>{if(live)setFuelBadge(null);});return()=>{live=false;};},[screen,fuelRepository]);
-  useEffect(()=>{if(screen!=='home')return;let live=true;void bitumenRepository.syncUse().catch(()=>null).then(()=>bitumenRepository.getOverview()).then(value=>{if(live)setBitumenBadge(bitumenHomeBadge(value));}).catch(()=>{if(live)setBitumenBadge(null);});return()=>{live=false;};},[screen,bitumenRepository]);
+  /** DEC-717. No session in a build without a server: the menus and the app are then exactly as before. */
+  const{session,account,known}=useAccount(db);
+  /** DEC-734. None in a build without a server, and nothing happens on a device that does not share. */
+  const sharing=useSharing(database,session,known);
+  const news=useSyncExternalStore(sharing?.subscribe??noNews,()=>sharing?.current.news??0);
+  useEffect(()=>{if(screen!=='home')return;let live=true;void fuelRepository.getBatchOverview().then(value=>{if(live)setFuelBadge(fuelHomeBadge(value));}).catch(()=>{if(live)setFuelBadge(null);});return()=>{live=false;};},[screen,fuelRepository,news]);
+  useEffect(()=>{if(screen!=='home')return;let live=true;void bitumenRepository.syncUse().catch(()=>null).then(()=>bitumenRepository.getOverview()).then(value=>{if(live)setBitumenBadge(bitumenHomeBadge(value));}).catch(()=>{if(live)setBitumenBadge(null);});return()=>{live=false;};},[screen,bitumenRepository,news]);
   const[dashboardRange,setDashboardRange]=useState<DashboardRange|null>(null);
   const[correctionLoadId,setCorrectionLoadId]=useState<string|null>(null);
   const[cloudSnapshot,setCloudSnapshot]=useState<CloudAccountSnapshot|null>(null);
-  /** DEC-717. No session in a build without a server: the menus and the app are then exactly as before. */
-  const{session,account}=useAccount(db);
+  // What was brought in from elsewhere stands on the page that opens now.
+  useEffect(()=>{sharing?.looked();},[sharing,screen,history.length]);
+  const openSharing=()=>{if(screen!=='sharing')navigate('sharing');};
   const accountLine=session?accountMenu(account,deviceWord):null;
   const[documentStart,setDocumentStart]=useState<DocumentStart|null>(null);
   const[documentId,setDocumentId]=useState<string|null>(null);
@@ -223,7 +236,8 @@ export function DromexApp(){
   else if(screen==='drafts')content=<DraftCenterScreen repository={loadRepository} onBack={()=>goBack('moreHub')} onContinue={continueDraft}/>;
   else if(screen==='attention')content=<AttentionScreen repository={workspaceRepository} onBack={()=>goBack('home')} onOpen={openAttentionRoute}/>;
   else if(screen==='backup')content=<BackupRestoreScreen repository={backupRepository} onBack={()=>goBack('moreHub')} onRestored={()=>{setActiveProject(null);setCommandProject(null);setHistory([]);setScreen('home');}}/>;
-  else if(screen==='cloud')content=session?<AccountScreen session={session} account={account} onBack={()=>goBack('moreHub')}/>:<AccountCloudScreen repository={cloudRepository} onBack={()=>goBack('moreHub')} onChanged={setCloudSnapshot}/>;
+  else if(screen==='cloud')content=session?<AccountScreen session={session} account={account} onOpenSharing={openSharing} onBack={()=>goBack('moreHub')}/>:<AccountCloudScreen repository={cloudRepository} onBack={()=>goBack('moreHub')} onChanged={setCloudSnapshot}/>;
+  else if(screen==='sharing'&&sharing)content=<SharingScreen engine={sharing} backups={backupRepository} onBack={()=>goBack('moreHub')} onOpenAccount={()=>navigate('cloud')}/>;
   else if(screen==='printer')content=<BluetoothPrinterScreen onBack={()=>goBack('moreHub')}/>;
   else if(screen==='projectCommand'&&commandProject){const project=commandProject;content=<ProjectCommandCenterScreen key={project.id} project={project} repository={workspaceRepository} financialRepository={financialRepository} loadRepository={loadRepository} contracts={contractRepository} onProjectUpdated={updated=>{setProjectsVersion(value=>value+1);setCommandProject(updated);if(activeProject?.id===updated.id)chooseActiveProject(updated);}} initialPanel={projectPanel} onBack={()=>{
     // DEC-585. A sub-project opened from its main project returns to it; both pages are the same screen with a different project.
@@ -276,10 +290,10 @@ export function DromexApp(){
   else content=<ProjectsScreen repository={loadRepository} activityRepository={workspaceRepository} onBack={()=>goRoot('home')} onOpenProject={openProject}/>;
 
   const recordsActive=(['recordsHub','companyTotals','companyLoadTotals','documents','documentReview','document','loads','loadCorrections','customers','directory','customDirectories','schedule','pavement','walls','quarry','waste','fuel','quickText','financials'] as Screen[]).includes(screen);
-  const moreActive=(['moreHub','reports','catalog','documentSettings','signers','loadSeries','receiptSetup','pdfSettings','supervisors','printer','settings','appearance','companySetups','projectCompany','search','drafts','attention','backup','cloud'] as Screen[]).includes(screen);
+  const moreActive=(['moreHub','reports','catalog','documentSettings','signers','loadSeries','receiptSetup','pdfSettings','supervisors','printer','settings','appearance','companySetups','projectCompany','search','drafts','attention','backup','cloud','sharing'] as Screen[]).includes(screen);
   if(session&&account?.state==='locked')return <LockedAccount session={session}/>;
   if(cloudSnapshot?.configured&&!cloudSnapshot.signedIn)return <SafeAreaView style={styles.safeArea}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><CloudAutoSync repository={cloudRepository} onSnapshot={setCloudSnapshot}/><AccountCloudScreen repository={cloudRepository} onChanged={setCloudSnapshot}/></SafeAreaView>;
-  return <SafeAreaView style={styles.safeArea}><ProjectTreeProvider load={loadTree} reloadKey={`${screen}:${history.length}:${commandProject?.id??''}:${projectsVersion}`}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><CloudAutoSync repository={cloudRepository} onSnapshot={setCloudSnapshot}/>{activeProject?<ProjectContextBar project={activeProject} onOpen={()=>{setCommandProject(activeProject);setProjectPanel(null);navigate('projectCommand');}} onChange={()=>goRoot('projects')} onClear={()=>chooseActiveProject(null)}/>:null}<View style={styles.shell}><HeaderCompaniesProvider headers={companyHeaderRepository} openSetups={()=>navigate('companySetups')}><DirectoryGroupsProvider repository={directoryGroupRepository}>{content}</DirectoryGroupsProvider></HeaderCompaniesProvider></View><View style={styles.nav}><NavButton mark="⌂" label="Home" active={screen==='home'} onPress={()=>goRoot('home')}/><NavButton mark="P" label="Projects" active={screen==='projects'||screen==='projectCommand'} onPress={()=>goRoot('projects')}/><CreateNavButton onPress={()=>setCreateOpen(true)}/><NavButton mark="R" label="Records" active={recordsActive} onPress={()=>goRoot('recordsHub')}/><NavButton mark="•••" label="More" active={moreActive} onPress={()=>goRoot('moreHub')}/></View><CreateActionSheet visible={createOpen} activeProject={activeProject} onClose={()=>setCreateOpen(false)} onSelectProject={chooseActiveProject} onOpenProjects={()=>{setCreateOpen(false);goRoot('projects');}} loadProjects={loadProjects} onSelect={openCreateAction}/></ProjectTreeProvider></SafeAreaView>;
+  return <SafeAreaView style={styles.safeArea}><SharingContext.Provider value={sharing}><ProjectTreeProvider load={loadTree} reloadKey={`${screen}:${history.length}:${commandProject?.id??''}:${projectsVersion}`}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><CloudAutoSync repository={cloudRepository} onSnapshot={setCloudSnapshot}/><SharingBar onOpen={openSharing}/>{activeProject?<ProjectContextBar project={activeProject} onOpen={()=>{setCommandProject(activeProject);setProjectPanel(null);navigate('projectCommand');}} onChange={()=>goRoot('projects')} onClear={()=>chooseActiveProject(null)}/>:null}<View style={styles.shell}><HeaderCompaniesProvider headers={companyHeaderRepository} openSetups={()=>navigate('companySetups')}><DirectoryGroupsProvider repository={directoryGroupRepository}>{content}</DirectoryGroupsProvider></HeaderCompaniesProvider></View><View style={styles.nav}><NavButton mark="⌂" label="Home" active={screen==='home'} onPress={()=>goRoot('home')}/><NavButton mark="P" label="Projects" active={screen==='projects'||screen==='projectCommand'} onPress={()=>goRoot('projects')}/><CreateNavButton onPress={()=>setCreateOpen(true)}/><NavButton mark="R" label="Records" active={recordsActive} onPress={()=>goRoot('recordsHub')}/><NavButton mark="•••" label="More" active={moreActive} onPress={()=>goRoot('moreHub')}/></View><CreateActionSheet visible={createOpen} activeProject={activeProject} onClose={()=>setCreateOpen(false)} onSelectProject={chooseActiveProject} onOpenProjects={()=>{setCreateOpen(false);goRoot('projects');}} loadProjects={loadProjects} onSelect={openCreateAction}/></ProjectTreeProvider></SharingContext.Provider></SafeAreaView>;
 }
 
 function CloudAutoSync({repository,onSnapshot}:{repository:SqliteCloudRepository;onSnapshot:(snapshot:CloudAccountSnapshot)=>void}){useEffect(()=>{let active=true;let running=false;const check=async(sync:boolean)=>{if(running)return;running=true;try{let snapshot=await repository.getSnapshot();if(sync&&snapshot.configured&&snapshot.signedIn&&snapshot.emailVerified)snapshot=await repository.synchronize();if(active)onSnapshot(snapshot);}catch{if(active)onSnapshot(await repository.getSnapshot());}finally{running=false;}};void check(true);const interval=setInterval(()=>void check(true),60_000);const subscription=AppState.addEventListener('change',state=>{if(state==='active')void check(true);});return()=>{active=false;clearInterval(interval);subscription.remove();};},[onSnapshot,repository]);return null;}

@@ -9,6 +9,7 @@ import {useReducedMotion} from '../../components/ExpandableMenu';
 import {FocusedSheet,SheetActions} from '../../components/FocusedSheet';
 import {SignaturePad} from '../../components/SignaturePad';
 import {SupplierSignatureChooser,type SupplierSignatureSelection} from '../../components/SupplierSignatureChooser';
+import {useNews} from '../../sharing';
 import {colors} from '../../theme';
 import {formatRecordedAt} from '../../totalsPresentation';
 
@@ -34,6 +35,7 @@ export function SignersScreen({repository,onBack}:{repository:DocumentSignerRepo
 
   const refresh=useCallback(async()=>{try{setSigners(await repository.listSigners());setDeliverySigner(await repository.getDeliverySigner());}catch(cause){setError(cause instanceof Error?cause.message:'Signers could not be loaded.');setSigners(current=>current??[]);}},[repository]);
   useEffect(()=>{void refresh();},[refresh]);
+  useNews(refresh);
   const run=async(action:()=>Promise<unknown>,done:string)=>{setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(done);}catch(cause){setError(cause instanceof Error?cause.message:'The change could not be saved.');}finally{setBusy(false);}};
   const saveSheet=async(action:()=>Promise<unknown>,done:string,close:()=>void)=>{setBusy(true);setSheetError(null);try{await action();close();await refresh();setMessage(done);}catch(cause){setSheetError(cause instanceof Error?cause.message:'The change could not be saved.');}finally{setBusy(false);}};
   const openHistory=(signer:DocumentSigner)=>{setHistoryFor({signer,events:null});repository.listEvents(signer.id).then(events=>setHistoryFor({signer,events})).catch(()=>setHistoryFor({signer,events:[]}));};

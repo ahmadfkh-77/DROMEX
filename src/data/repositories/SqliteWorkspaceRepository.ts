@@ -5,6 +5,12 @@ import {locationLabel,type ProjectFamily} from '../../domain/projectPlace';
 import {emptyWorkspaceMetrics,hasWorkspaceRecords,sumWorkspaceMetrics,type AttentionSnapshot,type GlobalSearchResult,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft,type WorkspaceLocationMetrics,type WorkspaceMetrics,type WorkspacePhoto} from '../../domain/workspace';
 import type {WorkspaceRepository} from './WorkspaceRepository';
 import {projectFamily,projectNameSql,projectScopeSql,resolveRecordProject,type ProjectScope} from './projectPlace';
+import {NEW_RECEIPTS_FROM} from '../../domain/receiptIdentity';
+import {REFERENCE,referenceOf} from '../../domain/waitingNumber';
+import {loadNumberSql} from '../sharing/waitingNumbers';
+
+/** The number a load's papers carry: titleOf in the domain. */
+const LOAD_TITLE=`CASE WHEN COALESCE(loads.entered_at,loads.confirmed_at)>='${NEW_RECEIPTS_FROM}' THEN COALESCE(${loadNumberSql('loads')},transaction_number) ELSE transaction_number END`;
 
 type CountRow={count:number;value?:number|null};
 type IssueRow={id:string;project_id:string;title:string;description:string|null;priority:WorkspaceIssue['priority'];status:WorkspaceIssue['status'];due_date:string|null;resolved_at:string|null;created_at:string;updated_at:string};
@@ -23,7 +29,7 @@ const familyActivity=(row:ActivityRow,whole:ProjectFamily):WorkspaceActivity=>ta
  * appears once per kind, so bind `activityProjectParams` (its parameters repeated for the 10 kinds).
  */
 const activityUnionSql=(scope:string)=>`
-  SELECT id,'Load' type,confirmed_at occurred_at,transaction_number title,item_name||' · '||printf('%.3f',billed_quantity)||' '||output_unit_symbol detail,project_id FROM loads WHERE ${scope} AND is_archived=0 AND status='Active'
+  SELECT id,'Load' type,confirmed_at occurred_at,${LOAD_TITLE} title,item_name||' · '||printf('%.3f',billed_quantity)||' '||output_unit_symbol detail,project_id FROM loads WHERE ${scope} AND is_archived=0 AND status='Active'
   UNION ALL SELECT id,'Daily Report',work_date||'T12:00:00',work_description,'Daily project report',project_id FROM daily_project_reports WHERE ${scope}
   UNION ALL SELECT id,'Waste Dump',dumped_at,COALESCE(material_type,'Waste dump'),COALESCE(driver_name,'')||CASE WHEN truck_plate IS NULL THEN '' ELSE ' · '||truck_plate END,project_id FROM waste_dumps WHERE ${scope} AND status='Active'
   UNION ALL SELECT id,'Fuel',confirmed_at,COALESCE(equipment_name,'Equipment fill'),printf('%.2f L',litres)||CASE WHEN odometer_reading IS NULL THEN '' ELSE ' · Odometer '||odometer_reading END,project_id FROM fuel_movements WHERE ${scope} AND movement_type='fill' AND status='Active'
@@ -156,8 +162,15 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
 
   async addProjectPhoto(projectId:string,uri:string,caption:string):Promise<WorkspacePhoto>{if(!uri)throw new Error('Choose or capture a photo.');const project=await this.db.getFirstAsync<{id:string}>(`SELECT id FROM projects WHERE id=? AND status='active' AND is_archived=0`,projectId);if(!project)throw new Error('Reactivate the project before adding a photo.');await resolveRecordProject(this.db,projectId);const photoId=id('project_photo'),now=new Date().toISOString();await this.db.withTransactionAsync(async()=>{await this.db.runAsync('INSERT INTO project_media (id,project_id,uri,caption,created_at) VALUES (?,?,?,?,?)',photoId,projectId,uri,clean(caption),now);await this.enqueue('projectPhoto',photoId,{id:photoId,projectId,uri,caption:clean(caption),createdAt:now});});const row=await this.db.getFirstAsync<PhotoRow>('SELECT * FROM project_media WHERE id=?',photoId);if(!row)throw new Error('Project photo was not found after saving.');return photo(row);}
 
+  /** DEC-715. Which loads carry this temporary reference on a paper from before their number. */
+  private async loadsOfReference(typed:string):Promise<string[]>{
+    const reference=typed.toUpperCase();
+    if(!REFERENCE.test(reference))return[];
+    return(await this.db.getAllAsync<{id:string}>('SELECT id FROM loads WHERE COALESCE(entered_at,confirmed_at)>=?',NEW_RECEIPTS_FROM)).map(row=>row.id).filter(id=>referenceOf(id)===reference);
+  }
+
   async search(query:string):Promise<GlobalSearchResult[]>{const value=query.trim();if(value.length<2)return[];const like=`%${value.replace(/[\\%_]/g,character=>`\\${character}`)}%`;const rows=await this.db.getAllAsync<SearchRow>(`SELECT * FROM (
-      SELECT id,'Load' kind,transaction_number title,(CASE WHEN status='Cancelled' THEN 'CANCELLED · ' ELSE '' END)||customer_name||' · '||COALESCE(project_name,'No project')||' · '||item_name||' · '||driver_name||' · '||truck_plate subtitle,confirmed_at date,'loads' route,project_id FROM loads WHERE is_archived=0 AND (transaction_number LIKE ? ESCAPE '\\' OR customer_name LIKE ? ESCAPE '\\' OR COALESCE(project_name,'') LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR driver_name LIKE ? ESCAPE '\\' OR truck_plate LIKE ? ESCAPE '\\')
+      SELECT id,'Load' kind,${LOAD_TITLE} title,(CASE WHEN status='Cancelled' THEN 'CANCELLED · ' ELSE '' END)||customer_name||' · '||COALESCE(project_name,'No project')||' · '||item_name||' · '||driver_name||' · '||truck_plate subtitle,confirmed_at date,'loads' route,project_id FROM loads WHERE is_archived=0 AND (id IN (SELECT value FROM json_each(?)) OR COALESCE(load_number,'') LIKE ? ESCAPE '\\' OR transaction_number LIKE ? ESCAPE '\\' OR customer_name LIKE ? ESCAPE '\\' OR COALESCE(project_name,'') LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR driver_name LIKE ? ESCAPE '\\' OR truck_plate LIKE ? ESCAPE '\\')
       UNION ALL SELECT id,'Customer',name,COALESCE(phone,'')||CASE WHEN email IS NULL THEN '' ELSE ' · '||email END,created_at,'customers',NULL FROM customers WHERE name LIKE ? ESCAPE '\\' OR COALESCE(phone,'') LIKE ? ESCAPE '\\' OR COALESCE(email,'') LIKE ? ESCAPE '\\'
       UNION ALL SELECT id,'Project',${projectNameSql('projects')},location||' · '||status,updated_at,'projects',id FROM projects WHERE is_archived=0 AND (${projectNameSql('projects')} LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\')
       UNION ALL SELECT id,CASE person_role WHEN 'worker' THEN 'Worker' WHEN 'operator' THEN 'Operator' ELSE 'Driver' END,name,COALESCE(job_title||' · ','')||COALESCE(phone,''),created_at,'directory',NULL FROM driver_profiles WHERE substr(id,1,7) <> 'system_' AND (name LIKE ? ESCAPE '\\' OR COALESCE(phone,'') LIKE ? ESCAPE '\\')
@@ -173,7 +186,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
       UNION ALL SELECT w.id,'Wall',w.name,${projectNameSql('p')}||' · '||printf('%.2f m³ planned',w.planned_volume_m3),w.updated_at,'walls',w.project_id FROM walls w JOIN projects p ON p.id=w.project_id WHERE w.name LIKE ? ESCAPE '\\' OR COALESCE(w.notes,'') LIKE ? ESCAPE '\\' OR ${projectNameSql('p')} LIKE ? ESCAPE '\\'
       UNION ALL SELECT id,'Payment','Payment · $'||printf('%.2f',amount_usd_cents/100.0),target_type||' · '||payment_date,payment_date,'financials',NULL FROM payment_entries WHERE payment_date LIKE ? ESCAPE '\\' OR target_type LIKE ? ESCAPE '\\'
       UNION ALL SELECT i.id,'Project Issue',i.title,${projectNameSql('p')}||' · '||i.status||' · '||i.priority,i.created_at,'projects',i.project_id FROM project_issues i JOIN projects p ON p.id=i.project_id WHERE i.title LIKE ? ESCAPE '\\' OR COALESCE(i.description,'') LIKE ? ESCAPE '\\' OR ${projectNameSql('p')} LIKE ? ESCAPE '\\'
-    ) ORDER BY date DESC,title COLLATE NOCASE LIMIT 80`,...Array(49).fill(like));
+    ) ORDER BY date DESC,title COLLATE NOCASE LIMIT 80`,JSON.stringify(await this.loadsOfReference(value)),...Array(50).fill(like));
     return rows.map(row=>({id:row.id,kind:row.kind,title:row.title,subtitle:row.subtitle??'',date:row.date,route:row.route,projectId:row.project_id}));
   }
 

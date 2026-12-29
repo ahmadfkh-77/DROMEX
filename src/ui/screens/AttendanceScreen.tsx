@@ -10,6 +10,7 @@ import {useGroupIndex} from '../components/DirectoryGroupsContext';
 import {useProjectTree} from '../components/ProjectPicker';
 import {sectionRecords} from '../../domain/groupedPicker';
 import type {GroupRecordKind} from '../../domain/directoryGroups';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 import {todayKey} from '../../domain/companyDailyReport';
 import {Fold} from './CompanyDailyReportScreen';
@@ -40,6 +41,8 @@ export function AttendanceScreen({repository,day,onDayChange,onBack}:{repository
 
   const diff=useMemo(()=>setup?diffEditor(setup.entries,editor):{save:[],remove:[]},[setup,editor]);
   const dirty=diff.save.length>0||diff.remove.length>0||missingPlaces(editor).length>0;
+  // What is typed and not saved yet stays.
+  useNews(()=>dirty?undefined:load());
   const names=useMemo(()=>new Map([...(setup?.people??[]),...(setup?.trucks??[]),...(setup?.machines??[])].map(c=>[editorKey(subjectOf(c)),c.name])),[setup]);
 
   /** Asks before throwing away changes that were not saved. */

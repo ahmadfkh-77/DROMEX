@@ -34,6 +34,7 @@ import {FuelHistoryView} from '../components/fuel/FuelHistoryView';
 import {FuelUsageView} from '../components/fuel/FuelUsageView';
 import {RecordSelect} from '../components/RecordSelect';
 import {SearchableSelect} from '../components/SearchableSelect';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 type Tab='batches'|'dashboard'|'history'|'usage'|'delivery'|'fill'|'gauge'|'price'|'sites'|'stations';
 const money=(value:number)=>`$${value.toFixed(2)}`;
@@ -65,6 +66,7 @@ export function FuelTrackingScreen({repository,onBack,initialProjectId,lockedPro
   const[openedOnBatches,setOpenedOnBatches]=useState(false);
   useEffect(()=>{if(openedOnBatches||!batchOverview)return;setOpenedOnBatches(true);if(batchOverview.started&&!initialTab&&!lockedProjectId)setTab(current=>current==='dashboard'?'batches':current);},[batchOverview,initialTab,lockedProjectId,openedOnBatches]);
   useEffect(()=>{void refresh().catch(c=>setError(c instanceof Error?c.message:'Could not load fuel tracking.'));},[refresh]);
+  useNews(refresh);
   useEffect(()=>{void Storage.getItem('dromex.draft.fuel.v2').then(value=>{if(!value)return;try{const saved=JSON.parse(value) as {delivery?:Partial<FuelDeliveryDraft>;fill?:Partial<FuelFillDraft>;gauge?:Partial<FuelGaugeDraft>;tab?:Tab};setDelivery(current=>({...current,...saved.delivery}));setFill(current=>{const merged={...current,...saved.fill,projectId:String(lockedProjectId?(saved.fill?.projectId&&tree.mainIdOf(saved.fill.projectId)===lockedProjectId?saved.fill.projectId:lockedProjectId):saved.fill?.projectId||current.projectId||initialProjectId||'')};return cleanFillDestination(lockedProjectId?{...merged,destinationType:'project'}:{...merged,destinationType:saved.fill?.destinationType??(saved.fill?.projectId?'project':current.destinationType)});});setGauge({...emptyFuelGauge,...saved.gauge});if(!initialTab&&saved.tab&&saved.tab!=='history'&&saved.tab!=='dashboard'&&saved.tab!=='usage'&&saved.tab!=='sites'&&saved.tab!=='stations'&&saved.tab!=='batches')setTab(saved.tab);}catch{}});},[initialProjectId,initialTab,lockedProjectId]);
   useEffect(()=>{const timer=setTimeout(()=>void Storage.setItem('dromex.draft.fuel.v2',JSON.stringify({delivery,fill,gauge,tab})),450);return()=>clearTimeout(timer);},[delivery,fill,gauge,tab]);
   const run=async(action:()=>Promise<unknown>,success:string,clearDraft=true)=>{setBusy(true);setError(null);setMessage(null);try{await action();if(clearDraft)await Storage.removeItem('dromex.draft.fuel.v2');await refresh();setMessage(success);setTab(lockedProjectId?'history':batchOverview?.started?'batches':'dashboard');setSelected(null);}catch(c){setError(c instanceof Error?c.message:'The fuel record could not be saved.');}finally{setBusy(false);}};

@@ -123,7 +123,7 @@ describe('Company Load Number Series',()=>{
     expect(receipt).toContain('previewNextLoadNumber(');
     expect(receipt).toContain('loadNumberLabel(record.loadNumber)');
     expect(history).toContain('loadNumberLabel(load.loadNumber)');
-    expect(history).toContain('${load.loadNumber??\'\'}');
+    expect(history).toContain('${numbersOf(load)}');
     expect(corrections).toContain('LoadCorrectionForm');
     expect(read('src/ui/components/LoadCorrectionPage.tsx')).toContain('The load number and the time of day never change.');
   });

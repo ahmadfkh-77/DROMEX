@@ -1,5 +1,6 @@
 import type {DocumentRecordType,RecordSnapshot} from '../../domain/businessDocuments';
 import {NO_CUSTOMER_KEY} from '../../domain/companyTotals';
+import {loadNumberSql} from '../sharing/waitingNumbers';
 
 /**
  * DEC-500. The one way company loads and Supplier Loads are read as document-eligible records, shared
@@ -15,7 +16,7 @@ export const LOAD_UNIT_SQL="CASE WHEN l.quantity_method = 'direct' AND COALESCE(
 
 /** Company loads (customer side). `record_day` is the local calendar date of the load. */
 export const COMPANY_LOAD_RECORDS=`SELECT 'company_load' record_type, l.id record_id, 'company_load:' || l.id record_key, l.transaction_number reference,
-    l.load_number, l.load_number_series_name, l.load_number_series_id series_id,
+    ${loadNumberSql('l')} load_number, l.load_number_series_name, l.load_number_series_id series_id,
     ${keyOf('l.item_id','l.item_name')} item_key, l.item_name, COALESCE(${LOAD_UNIT_SQL}, 'symbol:' || l.output_unit_symbol) unit_key, l.output_unit_symbol unit_symbol,
     l.billed_quantity quantity, l.project_id, l.project_name, NULL site_id, l.customer_id party_id, l.customer_name party_name,
     l.confirmed_at recorded_at, l.entered_at, l.unit_price_usd_cents unit_price_cents, 'per_unit' price_basis,

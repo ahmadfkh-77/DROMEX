@@ -4,6 +4,7 @@ import {ActivityIndicator,StyleSheet,Text,View} from 'react-native';
 import type {BusinessDocumentRepository} from '../../../data/repositories/BusinessDocumentRepository';
 import {documentKindInfo,documentKinds,formatDocumentNumber,type DocumentKind,type DocumentSettings} from '../../../domain/businessDocuments';
 import {AppButton,AppField,AppPage,Feedback,PageHeader} from '../../components/AppPrimitives';
+import {useShares} from '../../sharing';
 import {colors} from '../../theme';
 
 type TextKey='legalName'|'tradingName'|'address'|'phone'|'email'|'website'|'taxRegistrationNumber'|'companyRegistrationNumber'|'bankDetails'|'paymentTerms'|'footerNote';
@@ -17,6 +18,8 @@ const termsFields:[TextKey,string,boolean?][]=[['paymentTerms','Payment terms (f
  */
 export function BusinessDocumentSettingsScreen({documents,onBack,onOpenSigners}:{documents:BusinessDocumentRepository;onBack:()=>void;onOpenSigners:()=>void}){
   const year=new Date().getFullYear();
+  // DEC-734. While this device shares, the server counts.
+  const shares=useShares();
   const[settings,setSettings]=useState<DocumentSettings|null>(null);
   const[values,setValues]=useState<Record<TextKey,string>>({} as Record<TextKey,string>);
   const[prefixes,setPrefixes]=useState<Record<DocumentKind,string>>({} as Record<DocumentKind,string>);
@@ -34,7 +37,7 @@ export function BusinessDocumentSettingsScreen({documents,onBack,onOpenSigners}:
     if(!settings)return;setBusy(true);setError(null);setMessage(null);
     try{
       const saved=await documents.saveSettings({...settings,...values,prefixes:Object.fromEntries(documentKinds.map(kind=>[kind,prefixes[kind].trim().toUpperCase()])) as Record<DocumentKind,string>});
-      for(const kind of documentKinds){const wanted=Number(next[kind]);if(wanted!==saved.nextNumbers[kind])await documents.setNextDocumentNumber(kind,year,wanted);}
+      if(!shares)for(const kind of documentKinds){const wanted=Number(next[kind]);if(wanted!==saved.nextNumbers[kind])await documents.setNextDocumentNumber(kind,year,wanted);}
       apply(await documents.getSettings(year));setMessage('Business document settings saved. Issued documents keep the details they were issued with.');
     }catch(cause){setError(cause instanceof Error?cause.message:'Settings could not be saved.');}finally{setBusy(false);}
   };
@@ -68,14 +71,14 @@ export function BusinessDocumentSettingsScreen({documents,onBack,onOpenSigners}:
 
     <View style={styles.panel}>
       <Text style={styles.panelTitle}>Numbering in {year}</Text>
-      <Text style={styles.helper}>Numbers are given when a document is issued, never reused, and the next number can only move forward.</Text>
+      <Text style={styles.helper}>Numbers are given when a document is issued, never reused, and {shares?'the server counts for all your devices.':'the next number can only move forward.'}</Text>
       {documentKinds.map(kind=><View key={kind} style={styles.numbering}>
         <Text style={styles.kindLabel}>{documentKindInfo[kind].mode==='internal'?`Internal ${documentKindInfo[kind].label.toLocaleLowerCase('en-US')}`:`Official ${documentKindInfo[kind].label}`}</Text>
         <View style={styles.numberRow}>
           <View style={styles.prefix}><AppField label="Prefix" value={prefixes[kind]} onChangeText={value=>setPrefixes(current=>({...current,[kind]:value.toUpperCase()}))} autoCapitalize="characters" maxLength={6}/></View>
-          <View style={styles.prefix}><AppField label="Next number" value={next[kind]} onChangeText={value=>setNext(current=>({...current,[kind]:value.replace(/\D/g,'')}))} keyboardType="number-pad" maxLength={6}/></View>
+          {shares?null:<View style={styles.prefix}><AppField label="Next number" value={next[kind]} onChangeText={value=>setNext(current=>({...current,[kind]:value.replace(/\D/g,'')}))} keyboardType="number-pad" maxLength={6}/></View>}
         </View>
-        <Text style={styles.preview}>Next: {formatDocumentNumber(prefixes[kind]||'—',year,Number(next[kind])||1)}</Text>
+        {shares?null:<Text style={styles.preview}>Next: {formatDocumentNumber(prefixes[kind]||'—',year,Number(next[kind])||1)}</Text>}
       </View>)}
     </View>
 

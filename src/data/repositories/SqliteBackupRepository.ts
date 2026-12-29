@@ -8,6 +8,8 @@ import {Platform} from 'react-native';
 import type {BackupExportResult,BackupPreview,BackupProgressListener,RestoreResult,SelectedBackup} from '../../domain/backup';
 import {DATABASE_VERSION,migrateDatabase} from '../database/migrations';
 import type {BackupRepository} from './BackupRepository';
+import {leaveSharing} from '../sharing/leave';
+import {stopNotes} from '../sharing/notes';
 import {createBackupArchive,decodeBackupArchive,materializeArchiveMedia,openableImage,previewFromManifest,type DecodedArchive} from '../../services/backup/BackupArchive';
 import {decryptBackupBytes,encryptBackupBytes,pause,validateNewBackupPassword,type BackupProgress} from '../../services/backup/BackupCrypto';
 import {readBytes,saveToSafDirectory,writeBytes} from '../../services/backup/BackupFiles';
@@ -53,13 +55,16 @@ export class SqliteBackupRepository implements BackupRepository{
     let safety:BuiltPackage|null=null;
     // Set only just before the data is replaced: a failure before that has changed nothing, so nothing is put back.
     let rollbackTo:{database:Uint8Array;preferences:Array<[string,string]>}|null=null;
+    let noteAgain=async()=>{};
     try{
       safety=await this.buildPackage(safetyPassword,'Safety-Before-Restore',report);
       report('save');await pause();
       const safetyDestinationUri=safetyDirectory?await saveToSafDirectory(safetyDirectory,safety.filename,safety.localUri):await shareToAppleFiles(safety.localUri);
       report('unpack');await pause();
       await materializeArchiveMedia(validated.database,validated.decoded);
+      await leaveSharing(validated.database);
       await assertDatabaseValid(validated.database);
+      noteAgain=await stopNotes(this.db);
       rollbackTo={database:await this.db.serializeAsync(),preferences:await readPreferences()};
       await backupDatabaseAsync({sourceDatabase:validated.database,destDatabase:this.db});
       await replacePreferences(validated.decoded.preferences);
@@ -68,6 +73,7 @@ export class SqliteBackupRepository implements BackupRepository{
       return{preview:validated.preview,safetyBackupFilename:safety.filename,safetyBackupLocalUri:safety.localUri,safetyBackupDestinationUri:safetyDestinationUri};
     }catch(cause){
       if(rollbackTo)try{const rollback=await deserializeDatabaseAsync(openableImage(rollbackTo.database));try{await backupDatabaseAsync({sourceDatabase:rollback,destDatabase:this.db});await replacePreferences(rollbackTo.preferences);}finally{await rollback.closeAsync();}}catch{}
+      await noteAgain();
       throw cause;
     }finally{await validated.database.closeAsync();}
   }

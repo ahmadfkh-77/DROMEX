@@ -12,6 +12,7 @@ import {ContractItemCard,contractUsd} from '../components/contracts/ContractPart
 import {Fold,Note} from '../components/contracts/WholeParts';
 import {WholeTargetsView} from '../components/contracts/WholeTargetsView';
 import {useProjectTree} from '../components/ProjectPicker';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 const plural=(count:number,word:string)=>`${count} ${word}${count===1?'':'s'}`;
@@ -33,6 +34,7 @@ export function ContractQuantitiesScreen({project,contracts,onBack,onAdd,onOpenI
   const[openOwn,setOpenOwn]=useState(false);
   const load=useCallback(()=>{setState({status:'loading'});Promise.all([contracts.listProject(project.id),grouped?wholeTargets.getWholeView(project.id):Promise.resolve(null)]).then(([view,whole])=>setState({status:'ready',...view,whole})).catch(cause=>setState({status:'error',message:cause instanceof Error?cause.message:'Could not open the targets.'}));},[contracts,project.id,grouped,wholeTargets]);
   useEffect(load,[load]);
+  useNews(load);
 
   // DEC-590 (A). The project's own targets are always shown; with sub-projects they sit in a fold above the whole-project section.
   const sections=quantityTargetSections(Boolean(state.status==='ready'&&state.whole));

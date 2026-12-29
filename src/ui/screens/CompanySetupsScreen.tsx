@@ -6,6 +6,7 @@ import type {ProfileRepository} from '../../data/repositories/ProfileRepository'
 import {projectCompanyState,type ProjectCompanyProfile} from '../../domain/companyHeaders';
 import {AppButton,AppCard,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
 import {LoadCompanyNameCard} from '../components/LoadCompanyNameCard';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 /**
@@ -23,6 +24,7 @@ export function CompanySetupsScreen({profiles,headers,onBack,onOpenPlant,onOpenP
       .catch(()=>setStatus('error'));
   },[profiles,headers]);
   useEffect(()=>{load();},[load]);
+  useNews(load);
   const state=projectCompanyState(project);
   return <AppPage>
     <PageHeader eyebrow="SETTINGS" title="Company setups" onBack={onBack}/>

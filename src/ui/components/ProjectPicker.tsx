@@ -2,6 +2,7 @@ import {createContext,useContext,useEffect,useState,type ReactNode} from 'react'
 import {Text,View} from 'react-native';
 
 import {placeName} from '../../domain/projectPlace';
+import {useNewsCount} from '../sharing';
 import {colors,typography} from '../theme';
 import {SearchableSelect,type SelectOption} from './SearchableSelect';
 
@@ -12,7 +13,8 @@ const ProjectTreeContext=createContext<ProjectNode[]>([]);
 /** DEC-585. Which projects are sub-projects, read once per screen visit so every picker agrees. */
 export function ProjectTreeProvider({load,reloadKey,children}:{load:()=>Promise<ProjectNode[]>;reloadKey:string;children:ReactNode}){
   const[projects,setProjects]=useState<ProjectNode[]>([]);
-  useEffect(()=>{let active=true;load().then(all=>{if(active)setProjects(all);}).catch(()=>{});return()=>{active=false;};},[load,reloadKey]);
+  const news=useNewsCount();
+  useEffect(()=>{let active=true;load().then(all=>{if(active)setProjects(all);}).catch(()=>{});return()=>{active=false;};},[load,reloadKey,news]);
   return <ProjectTreeContext.Provider value={projects}>{children}</ProjectTreeContext.Provider>;
 }
 

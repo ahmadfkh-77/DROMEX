@@ -7,6 +7,7 @@ import type {AccountSession,AuthenticatorSetup} from '../../services/account/Acc
 import {devicePlatform,deviceWord,suggestedDeviceName} from '../../services/account/serverDoor';
 import {receiptQrMatrix} from '../../services/receiptQrCode';
 import {AppButton,AppCard,AppPage,PageHeader} from '../components/AppPrimitives';
+import {useShares} from '../sharing';
 import {topInset} from '../statusBarInset';
 import {colors} from '../theme';
 
@@ -17,7 +18,7 @@ type Notice={kind:Kind;text:string};
 
 const eyebrow='YOUR ACCOUNT';
 
-export function AccountScreen({session,account,onBack}:{session:AccountSession;account:SavedAccount|null;onBack:()=>void}){
+export function AccountScreen({session,account,onBack,onOpenSharing}:{session:AccountSession;account:SavedAccount|null;onBack:()=>void;onOpenSharing?:()=>void}){
   const[view,setView]=useState<View_>('account');
   const[notice,setNotice]=useState<Notice|null>(null);
   const[setup,setSetup]=useState<AuthenticatorSetup|null>(null);
@@ -80,7 +81,7 @@ export function AccountScreen({session,account,onBack}:{session:AccountSession;a
     else failed('password',result.error);
   },false)}/>;
 
-  if(account?.state==='in')return <SignedIn account={account} notice={notice} onBack={onBack} onCheck={()=>void check()} onPassword={()=>show('password')} onSignOut={signOut}/>;
+  if(account?.state==='in')return <SignedIn account={account} notice={notice} onBack={onBack} onCheck={()=>void check()} onPassword={()=>show('password')} onSignOut={signOut} onOpenSharing={onOpenSharing}/>;
 
   return <Page keyboard><PageHeader eyebrow={eyebrow} title="Sign in" onBack={onBack}/>
     {account?.state==='again'?<Said notice={{kind:'warn',text:`${stopReasonText(account.reason,account.holder)} Your records are still here and you can keep working.`}} title={`Sign in again on this ${deviceWord}.`}/>:<Said notice={{kind:'info',text:'You can use DROMEX without signing in. Loads, fuel, reports and backups work as always.'}}/>}
@@ -94,15 +95,17 @@ export function AccountScreen({session,account,onBack}:{session:AccountSession;a
   </Page>;
 }
 
-function SignedIn({account,notice,onBack,onCheck,onPassword,onSignOut}:{account:SavedAccount;notice:Notice|null;onBack:()=>void;onCheck:()=>void;onPassword:()=>void;onSignOut:()=>void}){
+function SignedIn({account,notice,onBack,onCheck,onPassword,onSignOut,onOpenSharing}:{onOpenSharing?:()=>void;account:SavedAccount;notice:Notice|null;onBack:()=>void;onCheck:()=>void;onPassword:()=>void;onSignOut:()=>void}){
+  const shares=useShares();
   const owner=account.holder.isOwner,now=new Date(),recovery=account.recovery;
   const line=(label:string,value:string)=><View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
   return <Page><PageHeader eyebrow={eyebrow} title="Account" onBack={onBack}/>
     <Said notice={notice}/>
     {recovery?<Said title={`Owner recovery was started on the server: ${accountTime(recovery.startedAt,now)}.`} notice={{kind:'error',text:`If it was not you, open the dashboard and cancel it before ${accountTime(recovery.notBefore,now)}.`}}/>:null}
     <AppCard tone="navy">{line('Signed in as',account.holder.name)}{line(`This ${deviceWord}`,account.deviceName)}{line('Since',accountTime(account.signedInAt,now))}{line('Last connected',accountTime(account.lastConnectedAt,now))}</AppCard>
-    <Said notice={{kind:'warn',text:`Sending records is not ready yet. Your records stay on this ${deviceWord}, as today.`}}/>
+    {owner?null:<Said notice={{kind:'warn',text:`Only the Owner can share records with the server. Your records stay on this ${deviceWord}, as today.`}}/>}
     <View style={styles.actions}>
+      {owner&&onOpenSharing?<View style={styles.action}><AppButton label={shares?'Sharing':`Share the records of this ${deviceWord}`} onPress={onOpenSharing}/></View>:null}
       <View style={styles.action}><AppButton label="Check connection now" tone="navy" onPress={onCheck}/></View>
       {owner?null:<View style={styles.action}><AppButton label="Change my password" tone="secondary" onPress={onPassword}/></View>}
       <View style={styles.action}><AppButton label={`Sign out on this ${deviceWord}`} tone="danger" onPress={onSignOut}/></View>

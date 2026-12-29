@@ -11,6 +11,7 @@ import {contractAmount,contractDay} from '../components/contracts/ContractParts'
 import {historyDay,wholeHistoryText} from '../components/contracts/historyText';
 import {Bar,Figures,Fold,MemberLine,MoneyBlock,needsLook,Note,Row,styles,targetFigures,wholePill} from '../components/contracts/WholeParts';
 import {CancelWholeSheet,errorText,FinishWholeSheet,ReopenWholeSheet,TotalModeSheet} from '../components/contracts/WholeTargetSheets';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 type Sheet=null|'finish'|'reopen'|'mode'|'cancel';
@@ -24,6 +25,7 @@ export function WholeTargetScreen({repository,contracts,wholeTargetId,onBack,onE
   // DEC-590 (B). Every sub-project not in this total is listed each time the page opens, so one added later shows at once.
   const load=useCallback(()=>{setError(null);Promise.all([repository.getWholeTarget(wholeTargetId),repository.listUnlinkedSubProjects(wholeTargetId)]).then(([value,subs])=>{setDetail(value);setUnlinked(subs);}).catch(cause=>setError(errorText(cause,'Could not open the target.')));},[repository,wholeTargetId]);
   useEffect(load,[load]);
+  useNews(load);
   const done=(text:string)=>{setSheet(null);setLinking(null);setMessage(text);load();};
   const today=localDateKey(new Date());
 

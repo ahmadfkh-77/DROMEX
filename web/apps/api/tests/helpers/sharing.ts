@@ -46,16 +46,23 @@ export async function copiedTables(phone: PhoneDatabase): Promise<Map<string, Co
 }
 
 /** The rows a change left behind, as a packet and an answer carry them. */
-async function rowsNow(phone: PhoneDatabase, tables: ReadonlyMap<string, CopiedTable>, touched: readonly TouchedRow[]): Promise<TableRows[]> {
+export async function rowsNow(phone: PhoneDatabase, tables: ReadonlyMap<string, CopiedTable>, touched: readonly TouchedRow[]): Promise<TableRows[]> {
   const found = new Map<string, { table: string; removed: KeyPart[][]; changed: Row[]; added: Row[] }>();
+  const places = new Map<Row, number>();
   for (const { table: name, kind, key } of touched) {
     const table = tables.get(name);
     if (table === undefined) continue;
     const entry = found.get(name) ?? { table: name, removed: [], changed: [], added: [] };
     found.set(name, entry);
     if (kind === 'removed') entry.removed.push(key);
-    else entry[kind].push((await phone.getFirstAsync<Row>(`SELECT ${table.columns.map((column) => `"${column.name}"`).join(', ')} FROM "${name}" WHERE ${table.keys.map((each) => `"${each}" = ?`).join(' AND ')}`, ...key))!);
+    else {
+      const { 'row place': place, ...row } = (await phone.getFirstAsync<Row>(`SELECT rowid AS "row place", ${table.columns.map((column) => `"${column.name}"`).join(', ')} FROM "${name}" WHERE ${table.keys.map((each) => `"${each}" = ?`).join(' AND ')}`, ...key))!;
+      entry[kind].push(row as Row);
+      places.set(row as Row, Number(place));
+    }
   }
+  // As the real server does: in the order in which they were saved.
+  for (const { added } of found.values()) added.sort((one, other) => places.get(one)! - places.get(other)!);
   return [...found.values()];
 }
 
@@ -66,7 +73,8 @@ const recordOf = (table: CopiedTable, row: Row): OneRecord | null => {
 };
 
 /** The columns a number waits in, and the tables only the server fills. */
-const WAITS: Readonly<Record<string, readonly string[]>> = {
+/** The columns with a number that only the server gives. */
+export const NUMBERS: Readonly<Record<string, readonly string[]>> = {
   quarry_purchases: ['purchase_number'], quick_text_documents: ['document_number'], fuel_batches: ['batch_number'], bitumen_batches: ['batch_number'],
   stock_batches: ['batch_number'], business_documents: ['draft_number', 'document_number'],
 };
@@ -135,6 +143,18 @@ export class MadeUpDevice {
     return work!;
   }
 
+  /** As the app wrote them and in that order, with the numbers it gave by itself. */
+  async withOwnNumbers(rows: readonly TableRows[]): Promise<TableRows[]> {
+    return Promise.all(
+      rows.map(async (each) => {
+        const about = this.tables.get(each.table)!;
+        const added = await Promise.all((each.added ?? []).map(async (row) => ({ ...(await this.local!.getFirstAsync<Row>(`SELECT rowid AS "row place", ${about.columns.map((column) => `"${column.name}"`).join(', ')} FROM "${each.table}" WHERE ${about.keys.map((key) => `"${key}" = ?`).join(' AND ')}`, ...about.keys.map((key) => row[key])))! })));
+        added.sort((one, other) => Number(one['row place']) - Number(other['row place']));
+        return { ...each, ...(added.length > 0 && { added: added.map(({ 'row place': _, ...row }) => row as Row) }) };
+      }),
+    );
+  }
+
   packet(work: Work, others: Partial<Packet> = {}): Packet {
     const records = work.records.flatMap((record): RecordVersion[] => (this.versions.has(nameOf(record)) ? [[record.table, record.id, this.versions.get(nameOf(record))!]] : []));
     return { id: work.id, databaseVersion: this.rules.DATABASE_VERSION, madeAt: work.madeAt, timeZone: ZONE, rows: structuredClone(work.rows), records, answers: null, ...others };
@@ -175,10 +195,10 @@ async function throughTriggers(phone: PhoneDatabase, table: string, action: () =
 }
 
 /** Before a device sends a number that nobody gave it, it says which record waits for one. */
-function waiting(rows: readonly TableRows[]): TableRows[] {
+export function waiting(rows: readonly TableRows[]): TableRows[] {
   const numbers = new Map<string, string>();
   for (const { table, added = [] } of rows) {
-    for (const row of added) for (const column of WAITS[table] ?? []) if (row[column] !== null) numbers.set(String(row[column]), `${WAITING}${String(row['id'])}`);
+    for (const row of added) for (const column of NUMBERS[table] ?? []) if (row[column] !== null) numbers.set(String(row[column]), `${WAITING}${String(row['id'])}`);
   }
   const replaced = (row: Row): Row => {
     const found = { ...row };
@@ -221,6 +241,11 @@ export class MadeUpServer {
     await phone.execAsync('PRAGMA foreign_keys = ON');
     await phone.runAsync("UPDATE device_state SET device_code = 'WEB1'");
     await fill(calls(rules, phone), phone);
+    return MadeUpServer.with(rules, phone);
+  }
+
+  /** One that has the records of this database. */
+  static async with(rules: AppRules, phone: PhoneDatabase): Promise<MadeUpServer> {
     const tables = await copiedTables(phone);
     const server = new MadeUpServer(rules, { phone, tables, revision: '1/0', empty: false, series: new Map(), draftOf: null, logoAt: () => null });
     for (const table of tables.values()) {

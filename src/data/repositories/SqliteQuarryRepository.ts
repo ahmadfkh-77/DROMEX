@@ -19,6 +19,7 @@ import {DEFAULT_STEEL_DIAMETERS,defaultSteelSettings,validateSteelSettings,type 
 import type { QuarryRepository } from './QuarryRepository';
 import {linkAtConfirmation,reconcileContractLink} from './contractLinks';
 import {projectNameSql,resolveRecordProject} from './projectPlace';
+import {numbersWait,waitingNumber} from '../sharing/waitingNumbers';
 
 type PurchaseRow = {
   id:string;purchase_number:string;confirmed_at:string;supplier_id:string;supplier_name:string;
@@ -142,7 +143,7 @@ export class SqliteQuarryRepository implements QuarryRepository {
     const enteredAt=new Date().toISOString(),confirmedAt=timestampForDate(draft.recordDate),id=makeId('supplier_load');let purchaseNumber='';
     {
       if(project)await resolveRecordProject(this.db,project.id);
-      purchaseNumber=await this.nextPurchaseNumber(confirmedAt);
+      purchaseNumber=await this.nextPurchaseNumber(id,confirmedAt);
       const status:QuarryPurchase['paymentStatus']=price==null?'Unpriced':calculation.finalTotalUsd===0?'No Payment Due':'Unpaid';
       await this.db.runAsync(
         'INSERT INTO quarry_purchases (id,purchase_number,confirmed_at,supplier_id,supplier_name,project_id,project_name,item_id,item_name,item_code,category_name,unit_id,unit_name,unit_symbol,quantity_cubic_metres,delivery_method,driver_profile_id,driver_name,truck_profile_id,truck_plate,supplier_ticket_number,price_basis,unit_price_usd_cents,subtotal_usd_cents,vat_mode,vat_inclusive,vat_rate_basis_points,vat_amount_usd_cents,final_total_usd_cents,payment_status,notes,photos_json,correction_history_json,updated_at,entered_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -171,7 +172,7 @@ export class SqliteQuarryRepository implements QuarryRepository {
     await this.db.withTransactionAsync(async()=>{
       // DEC-585. A +1 Trip is a new record: a General trip cannot be repeated once the project has sub-projects.
       if(source.projectId)await resolveRecordProject(this.db,source.projectId);
-      purchaseNumber=await this.nextPurchaseNumber(confirmedAt);
+      purchaseNumber=await this.nextPurchaseNumber(id,confirmedAt);
       const status:QuarryPurchase['paymentStatus']=price===null?'Unpriced':calculation.finalTotalUsd===0?'No Payment Due':'Unpaid';
       await this.db.runAsync(
         'INSERT INTO quarry_purchases (id,purchase_number,confirmed_at,supplier_id,supplier_name,project_id,project_name,item_id,item_name,item_code,category_name,unit_id,unit_name,unit_symbol,quantity_cubic_metres,delivery_method,driver_profile_id,driver_name,truck_profile_id,truck_plate,supplier_ticket_number,price_basis,unit_price_usd_cents,subtotal_usd_cents,vat_mode,vat_inclusive,vat_rate_basis_points,vat_amount_usd_cents,final_total_usd_cents,payment_status,notes,photos_json,correction_history_json,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -294,7 +295,8 @@ export class SqliteQuarryRepository implements QuarryRepository {
       supplierTicketNumber:p.supplierTicketNumber??'',priceBasis:p.priceBasis,unitPriceUsd:p.unitPriceUsd===null?'':String(p.unitPriceUsd),
       vatMode:p.vatMode,customVatRatePercent:p.vatMode==='custom'?String(p.vatRatePercent??0):'',vatInclusive:p.vatInclusive,notes:p.notes??'',photos:[]};
   }
-  private async nextPurchaseNumber(confirmedAt:string){
+  private async nextPurchaseNumber(id:string,confirmedAt:string){
+    if(await numbersWait(this.db))return waitingNumber(id);
     const state=await this.db.getFirstAsync<{device_code:string;next_quarry_sequence:number}>('SELECT device_code,next_quarry_sequence FROM device_state WHERE id=?','local');
     if(!state)throw new Error('Device numbering is not configured.');
     const d=new Date(confirmedAt),day=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;

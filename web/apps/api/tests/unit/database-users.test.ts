@@ -93,8 +93,8 @@ describe("what the server's own database user may do", () => {
     expect(SERVER_ACCESS['dromex_terminal_recovery_session']).toEqual(['SELECT']);
   });
 
-  it('only reads which backups were brought in and where photos are', () => {
-    for (const table of ['dromex_import', 'dromex_photo_note']) expect(SERVER_ACCESS[table], table).toEqual(['SELECT']);
+  it('only reads which backups were brought in', () => {
+    expect(SERVER_ACCESS['dromex_import']).toEqual(['SELECT']);
   });
 
   it('writes down every change of the website, and can never take a line back', () => {

@@ -11,6 +11,7 @@ import { BulkMoveView } from '../components/BulkMoveView';
 import { GroupField, LinkButton } from '../components/DirectoryParts';
 import { useReducedMotion } from '../components/ExpandableMenu';
 import { PeopleDirectory } from '../components/PeopleDirectory';
+import {useNews} from '../sharing';
 import { colors } from '../theme';
 
 // DEC-476. People is one tab; Workers, Drivers and Operators are filters inside it (PeopleDirectory).
@@ -47,6 +48,7 @@ export function PeopleEquipmentScreen({ repository, groups, onBack, onOpenCustom
     setOptions(profiles);setGroupIndex(buildGroupIndex(grouped));
   },[repository,groups]); useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'The lists could not be loaded.'));},[refresh]);
   useEffect(()=>{setSearch('');if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);setInactiveOpen(false);},[tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useNews(refresh);
   async function execute(action:()=>Promise<void>, success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'Could not save the record.');}finally{setBusy(false);}}
   /** The person sheet keeps its own error, so this rethrows instead of writing to the page banner. */
   async function savePerson(draft:PersonDraft&GroupChoice,id:string|null){

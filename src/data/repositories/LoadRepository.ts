@@ -5,6 +5,7 @@ import type {
 } from '../../domain/loads';
 import type { PersonDraft, PersonProfile } from '../../domain/people';
 import type { GroupChoice } from '../../domain/directoryGroups';
+import type { CopyKind, FirstCopy } from '../../domain/receiptIdentity';
 import type { ConsultingAgencyOption } from '../../domain/profiles';
 
 export type DirectoryProfiles = {
@@ -58,6 +59,12 @@ export interface LoadRepository {
   clearDraft(): Promise<void>;
   confirmLoad(draft: LoadDraft): Promise<ConfirmedLoad>;
   listLoads(): Promise<ConfirmedLoad[]>;
+  /** The load as it is saved now. */
+  getLoad(loadId: string): Promise<ConfirmedLoad | null>;
+  /** DEC-715. A receipt or Delivery Authorization was printed or shared, before or after the load got its official number. */
+  noteCopy(loadId: string, copy: { kind: CopyKind; how: FirstCopy['how']; provisional: boolean }): Promise<void>;
+  /** The person says that nobody needs a final copy of this load. */
+  finalCopyNotNeeded(loadId: string): Promise<void>;
   saveLoadSignature(loadId: string, signaturePaths: string[]): Promise<ConfirmedLoad>;
   /** DEC-503. Adds, replaces (from a saved signer) or removes the load's supplier signature. */
   saveLoadSupplierSignature(loadId: string, selection: { signerId: string; display: 'name_only' | 'name_with_signature' } | null): Promise<ConfirmedLoad>;

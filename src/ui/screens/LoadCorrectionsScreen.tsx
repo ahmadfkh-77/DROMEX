@@ -10,6 +10,8 @@ import {LoadCorrectionForm} from '../components/LoadCorrectionForm';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {CollapsibleFilterCard} from '../components/CollapsibleFilterCard';
 import {useReducedMotion} from '../components/ExpandableMenu';
+import {numbersOf,titleOf} from '../../domain/receiptIdentity';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 type GroupMode='project'|'customer';
@@ -29,10 +31,11 @@ export function LoadCorrectionsScreen({repository,onBack,initialLoadId,signers,c
   const[message,setMessage]=useState<string|null>(null);
   const refresh=useCallback(async()=>{setLoads(await repository.listLoads());},[repository]);
   useEffect(()=>{void refresh();},[refresh]);
+  useNews(refresh);
   useEffect(()=>{if(initialLoadId&&loads.length&&!selected){const match=loads.find(load=>load.id===initialLoadId);if(match)choose(match);}},[initialLoadId,loads]); // eslint-disable-line react-hooks/exhaustive-deps
   const projectOptions=useMemo(()=>unique(loads.map(load=>load.projectName??'No project')).map(value=>({id:value,label:value})),[loads]);
   const customerOptions=useMemo(()=>unique(loads.map(load=>load.customerName)).map(value=>({id:value,label:value})),[loads]);
-  const filtered=useMemo(()=>{const query=search.trim().toLocaleLowerCase('en-US');return loads.filter(load=>{const date=localDate(load.confirmedAt);if(projectFilter&&(load.projectName??'No project')!==projectFilter)return false;if(customerFilter&&load.customerName!==customerFilter)return false;if(fromDate&&date<fromDate)return false;if(toDate&&date>toDate)return false;if(query&&!`${load.loadNumber??''} ${load.transactionNumber} ${load.customerName} ${load.projectName??''} ${load.itemName} ${load.driverName} ${load.truckPlate}`.toLocaleLowerCase('en-US').includes(query))return false;return true;});},[customerFilter,fromDate,loads,projectFilter,search,toDate]);
+  const filtered=useMemo(()=>{const query=search.trim().toLocaleLowerCase('en-US');return loads.filter(load=>{const date=localDate(load.confirmedAt);if(projectFilter&&(load.projectName??'No project')!==projectFilter)return false;if(customerFilter&&load.customerName!==customerFilter)return false;if(fromDate&&date<fromDate)return false;if(toDate&&date>toDate)return false;if(query&&!`${numbersOf(load)} ${load.customerName} ${load.projectName??''} ${load.itemName} ${load.driverName} ${load.truckPlate}`.toLocaleLowerCase('en-US').includes(query))return false;return true;});},[customerFilter,fromDate,loads,projectFilter,search,toDate]);
   const groups=useMemo(()=>{const map=new Map<string,ConfirmedLoad[]>();for(const load of filtered){const key=groupMode==='project'?(load.projectName??'No project'):load.customerName;map.set(key,[...(map.get(key)??[]),load]);}return [...map].sort(([a],[b])=>a.localeCompare(b));},[filtered,groupMode]);
 
   function animateLayout(){if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);}
@@ -69,7 +72,7 @@ export function LoadCorrectionsScreen({repository,onBack,initialLoadId,signers,c
       </View>)}</View>:<View style={styles.empty}><Text style={styles.cardTitle}>No matching loads</Text><Text style={styles.helper}>Change or clear one of the filters.</Text></View>}
     </>:null}
 
-    {stage==='blocked'&&selected?<AppCard title={selected.transactionNumber} hint="A cancelled load cannot be corrected.">
+    {stage==='blocked'&&selected?<AppCard title={titleOf(selected)} hint="A cancelled load cannot be corrected.">
       <Feedback kind="warning">This load was cancelled{selected.cancelledAt?` on ${new Date(selected.cancelledAt).toLocaleString()}`:''}. Reason: {selected.cancellationReason??'—'}.</Feedback>
       <AppButton label="Choose Another Load" tone="secondary" onPress={chooseAnother}/>
     </AppCard>:null}

@@ -627,13 +627,69 @@ jobs:
           node --experimental-strip-types tests/mutation/app-site-mutants.ts unit
           node --experimental-strip-types tests/mutation/app-site-mutants.ts db
 
+  # A phone, a laptop and the website with the same records (DEC-734). Every
+  # device is made up, and works with the app's own code.
+  sharing:
+    name: Sharing between devices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.24.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+
+      - name: Install the packages of the app and the server (npm ci)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix web
+
+      - name: Build the app's rules for the server
+        run: npm run build:rules --prefix web --workspace @dromex/api
+
+      - name: Weeks of work on two devices and the website, with the real server
+        working-directory: web/apps/api
+        run: |
+          set -o pipefail
+          npx vitest run --project integration tests/integration/sharing-trial.test.ts 2>&1 | tee "$RUNNER_TEMP/trial.log" && exit 0
+          echo "::error title=Weeks of work::$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/trial.log" | grep -E 'TRIAL|Error|FAIL|expected|❯' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-3900)"
+          exit 1
+
+      - name: Every save of the app, sent to a server and on to another device
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          npx vitest run --config web/apps/api/tests/replay/sharing.config.ts 2>&1 | tee "$RUNNER_TEMP/replay.log"
+
+      - name: What the replay did
+        if: ${{ !cancelled() }}
+        run: |
+          line() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-3900; }
+          echo "::notice title=Sharing replay::$(grep -E '^(Replay|Left out|Calls that never saved)' "$RUNNER_TEMP/replay.log" | line)"
+          reasons="$(grep -E 'REPLAY: ' "$RUNNER_TEMP/replay.log" | sed -E 's/.*REPLAY: //' | cut -c1-280 | sort | uniq -c | sort -rn | head -25)"
+          [ -z "$reasons" ] || echo "::error title=Sharing replay reasons::$(printf '%s\n' "$reasons" | line)"
+
+      # Each protection is taken away on purpose, one at a time, and the tests
+      # must notice.
       - name: Sharing mutation check (tests must catch deliberate breakage)
         if: ${{ !cancelled() }}
         working-directory: web/apps/api
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
-          node --experimental-strip-types tests/mutation/sharing-mutants.ts unit
-          node --experimental-strip-types tests/mutation/sharing-mutants.ts db
+          failed=0
+          node --experimental-strip-types tests/mutation/sharing-device-mutants.ts unit || failed=1
+          node --experimental-strip-types tests/mutation/sharing-mutants.ts unit || failed=1
+          node --experimental-strip-types tests/mutation/sharing-mutants.ts db || failed=1
+          exit $failed
 
   # The laptop's part: the daily copy, a damaged or missing copy, the alarm.
   laptop:

@@ -3,12 +3,15 @@ import {ActivityIndicator,Alert,Modal,Platform,StyleSheet,Text,View} from 'react
 import {backupProgressText,type BackupPreview,type BackupProgressUpdate,type SelectedBackup} from '../../domain/backup';
 import type {BackupRepository} from '../../data/repositories/BackupRepository';
 import {AppButton,AppCard,AppField,AppPage,Feedback,MetricCard,PageHeader} from '../components/AppPrimitives';
+import {deviceWord} from '../../services/account/serverDoor';
+import {useShares} from '../sharing';
 import {colors} from '../theme';
 
 export function BackupRestoreScreen({repository,onBack,onRestored}:{repository:BackupRepository;onBack:()=>void;onRestored:()=>void}){
   const[exportPassword,setExportPassword]=useState(''),[exportConfirmation,setExportConfirmation]=useState('');
   const[selected,setSelected]=useState<SelectedBackup|null>(null),[restorePassword,setRestorePassword]=useState(''),[preview,setPreview]=useState<BackupPreview|null>(null);
   const[safetyPassword,setSafetyPassword]=useState(''),[safetyConfirmation,setSafetyConfirmation]=useState('');
+  const shares=useShares();
   const[busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null),[message,setMessage]=useState<string|null>(null);
   const progress=(update:BackupProgressUpdate)=>setBusy(backupProgressText(update));
   // The unlocked backup is only kept while this screen is open.
@@ -30,7 +33,7 @@ export function BackupRestoreScreen({repository,onBack,onRestored}:{repository:B
       <AppButton label={selected?`Selected: ${selected.name}`:'Select Backup File'} tone="navy" disabled={busy!==null} onPress={choose}/>
       {selected?<><AppField label="Backup password *" value={restorePassword} onChangeText={value=>{setRestorePassword(value);setPreview(null);repository.forgetCheckedBackup();}} secureTextEntry autoCapitalize="none"/><AppButton label="Unlock & Preview" tone="secondary" busy={busy!==null} disabled={!restorePassword} onPress={inspect}/></>:null}
     </AppCard>
-    {preview?<><BackupPreviewCard preview={preview}/><AppCard title="04 · Protect current data before restore" hint={Platform.OS==='ios'?'Choose a new password for the current phone’s safety copy. Apple Files will open first: save the file before returning to DROMEX.':'Choose a new password for the automatic safety copy of what is currently on this phone. Do not use the public demo password for real data.'}><AppField label="Safety-backup password *" value={safetyPassword} onChangeText={setSafetyPassword} secureTextEntry autoCapitalize="none" placeholder="At least 12 characters"/><AppField label="Confirm safety password *" value={safetyConfirmation} onChangeText={setSafetyConfirmation} secureTextEntry autoCapitalize="none"/><AppButton label={Platform.OS==='ios'?'Confirm, Save Safety File & Replace':'Confirm, Choose Safety Folder & Replace'} tone="danger" disabled={busy!==null||!safetyPassword||!safetyConfirmation} onPress={()=>void restore()}/></AppCard></>:null}
+    {preview?<><BackupPreviewCard preview={preview}/>{shares?<Feedback kind="warning">{`This ${deviceWord} shares its records with the server. Restoring stops that first, so old records can never replace newer ones on the server. Afterwards open Account, Sharing, and join again.`}</Feedback>:null}<AppCard title="04 · Protect current data before restore" hint={Platform.OS==='ios'?'Choose a new password for the current phone’s safety copy. Apple Files will open first: save the file before returning to DROMEX.':'Choose a new password for the automatic safety copy of what is currently on this phone. Do not use the public demo password for real data.'}><AppField label="Safety-backup password *" value={safetyPassword} onChangeText={setSafetyPassword} secureTextEntry autoCapitalize="none" placeholder="At least 12 characters"/><AppField label="Confirm safety password *" value={safetyConfirmation} onChangeText={setSafetyConfirmation} secureTextEntry autoCapitalize="none"/><AppButton label={Platform.OS==='ios'?'Confirm, Save Safety File & Replace':'Confirm, Choose Safety Folder & Replace'} tone="danger" disabled={busy!==null||!safetyPassword||!safetyConfirmation} onPress={()=>void restore()}/></AppCard></>:null}
     <Feedback kind="warning">Keep at least two copies of important backups. If the backup password is forgotten, DROMEX cannot decrypt the file.</Feedback>
   </AppPage>;
 }

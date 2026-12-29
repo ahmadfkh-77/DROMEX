@@ -8,6 +8,7 @@ import {AppButton,AppCard,AppField,EmptyState,Feedback,PageHeader} from '../comp
 import {emptyLiftVolumeForm,LiftVolumeCalculator,liftVolumeDimensionsFrom,type LiftVolumeForm} from '../components/LiftVolumeCalculator';
 import {LiftStatusPill} from '../components/LiftStatusPill';
 import {ParentContextHeader} from '../components/ParentContextHeader';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 
 /**
@@ -35,6 +36,7 @@ export function ConstructionLiftsListScreen({repository,parentType,parentId,trai
   },[repository,parentType,parentId]);
 
   useEffect(()=>{void refresh();},[refresh]);
+  useNews(refresh);
 
   const nextSequence=(lifts?.length??0)+1;
 

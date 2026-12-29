@@ -85,6 +85,25 @@ describe('the one door to the server',()=>{
     for(const body of [null,'text',[1],{a:'x'.repeat(20_000)}])await expect(post(paths[0]!,body as never)).rejects.toThrow('Unknown request');
     expect(asked).toEqual([]);
   });
+  it('opens for the seven addresses of sharing only with the key of this device, which goes in the header (DEC-734)',async()=>{
+    const key=`dxc1.7.3.${'a'.repeat(43)}.${'b'.repeat(43)}`;
+    for(const name of ['join','records','changes','packets','logos','logo','photos']){
+      const path=`/api/device/sharing/${name}`,{asked,post}=door(async()=>new Response('{}'));
+      expect(await post(path,{a:1},key)).toEqual({kind:'answer',status:200,body:{}});
+      expect(asked[0]![0]).toBe(address+path);
+      expect(asked[0]![1]).toMatchObject({body:'{"a":1}',credentials:'omit',headers:{authorization:`Device ${key}`}});
+      for(const wrong of [undefined,null,'',`${key}\r\nx: y`,'dxc1',{toString:()=>key}])await expect(post(path,{},wrong as never)).rejects.toThrow('Unknown request');
+      expect(mayAskServer(address+path,address)).toBe(true);
+    }
+    const{asked,post}=door(async()=>new Response('{}'));
+    await expect(post(paths[0]!,{},key)).rejects.toThrow('Unknown request');
+    await expect(post('/api/device/sharing/other',{},key)).rejects.toThrow('Unknown request');
+    expect(asked).toEqual([]);
+    // A save can hold a drawing, and a company has a logo. A question is small.
+    await post('/api/device/sharing/packets',{a:'x'.repeat(3_900_000)},key);await post('/api/device/sharing/logos',{a:'x'.repeat(2_900_000)},key);
+    await expect(post('/api/device/sharing/packets',{a:'x'.repeat(4_000_000)},key)).rejects.toThrow('Unknown request');
+    await expect(post('/api/device/sharing/changes',{a:'x'.repeat(20_000)},key)).rejects.toThrow('Unknown request');
+  });
   it('does not exist in a build without a server',async()=>{
     const fetch=vi.fn();
     await expect(createServerDoor(null,{online:()=>true,fetch}).post(paths[0]!,{})).rejects.toThrow('Unknown request');
@@ -116,7 +135,9 @@ describe('what the screens get on the laptop',()=>{
   it('asks through the program, never by itself, and never says where',async()=>{
     bridge('PLANT-PC');calls.length=0;
     expect(await createPost('https://app.example.com')('/api/device/credential',{credential:'x'})).toEqual({kind:'offline'});
-    expect(calls).toEqual([['server.post',['/api/device/credential',{credential:'x'}]]]);
+    expect(calls).toEqual([['server.post',['/api/device/credential',{credential:'x'},undefined]]]);
+    calls.length=0;await createPost('https://app.example.com')('/api/device/sharing/join',{},'key');
+    expect(calls).toEqual([['server.post',['/api/device/sharing/join',{},'key']]]);
   });
   it('is a laptop, named after the computer',()=>{
     bridge('PLANT-PC');

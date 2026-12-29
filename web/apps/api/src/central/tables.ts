@@ -64,6 +64,16 @@ export const STAYS_ON_THE_DEVICE: Readonly<Record<string, string>> = {
   cloud_sync_records: 'the earlier cloud, which is switched off',
   cloud_sync_state: 'the earlier cloud, which is switched off',
 
+  sharing_state: 'where this device is in the changes of the server (DEC-734)',
+  sharing_notes: 'the rows of the save that is under way',
+  sharing_base: 'what the server has, of rows a waiting save changed',
+  sharing_packets: 'the saves that are not on the server yet',
+  sharing_versions: 'which version of each record this device has',
+  sharing_logos: 'which file on this device is which logo',
+  sharing_photos: 'photos of a project that is not there for the moment',
+  sharing_waited_loads: 'loads made here before their number came, and the copies given away until then',
+  sharing_photo_notes: 'how many photos the other devices have of a record, never the photos',
+
   bitumen_batch_counters: 'the server counts in dromex_number_series',
   business_document_counters: 'the server counts in dromex_number_series',
   fuel_batch_counters: 'the server counts in dromex_number_series',

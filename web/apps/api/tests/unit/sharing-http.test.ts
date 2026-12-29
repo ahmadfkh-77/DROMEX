@@ -33,10 +33,11 @@ function build(holder: DeviceHolder | null = OWNER) {
   const sharing = {
     join: vi.fn<Sharing['join']>(async () => ({ code: 'K7M2', receiptKey: 'cd'.repeat(32), databaseVersion: 74 })),
     records: vi.fn<Sharing['records']>(async () => ({ rows: [], records: [], next: null, marker: '4/s1' })),
-    changes: vi.fn<Sharing['changes']>(async () => ({ startAgain: false, changes: [], marker: '4/s1', more: false })),
+    changes: vi.fn<Sharing['changes']>(async () => ({ startAgain: false, databaseVersion: 74, changes: [], marker: '4/s1', more: false })),
     packet: vi.fn<Sharing['packet']>(async () => ({ result: 'saved', revision: 5, records: [['suppliers', 'one', 1]] })),
     addLogo: vi.fn<Sharing['addLogo']>(async () => ({ fingerprint: FINGERPRINT })),
     logo: vi.fn<Sharing['logo']>(async () => ({ extension: 'png', bytes: new Uint8Array([1, 2, 3]) })),
+    photos: vi.fn<Sharing['photos']>(async () => [['projects', 'road', 3, 'Owner phone']]),
   } satisfies Sharing;
   const devices = { holder: vi.fn(async (_credential: string) => holder) };
   registerSharingRoutes(app, { sharing, devices });
@@ -51,6 +52,7 @@ const ASKED = {
   packets: PACKET,
   logos: { picture: Buffer.from([1, 2, 3]).toString('base64') },
   logo: { fingerprint: FINGERPRINT },
+  photos: { photos: [['quarry_purchases', 'one', 2]] },
 };
 
 describe('who may ask', () => {
@@ -104,6 +106,9 @@ describe('what is asked', () => {
     expect((await ask('logo', ASKED.logo)).json()).toEqual({ logo: { extension: 'png', picture: 'AQID' } });
     sharing.logo.mockResolvedValueOnce(null);
     expect((await ask('logo', ASKED.logo)).json()).toEqual({ logo: null });
+    expect((await ask('photos', ASKED.photos)).json()).toEqual({ photos: [['projects', 'road', 3, 'Owner phone']] });
+    expect(sharing.photos).toHaveBeenCalledExactlyOnceWith(DEVICE, [['quarry_purchases', 'one', 2]]);
+    expect((await ask('photos', { photos: [] })).statusCode).toBe(200);
   });
 
   it.each([
@@ -117,6 +122,13 @@ describe('what is asked', () => {
     ['packets', { ...PACKET, rows: [] }],
     ['logos', { picture: 'not base64!' }],
     ['logo', { fingerprint: '../../etc/passwd' }],
+    ['photos', {}],
+    ['photos', { photos: [['loads', 'one', 2]] }],
+    ['photos', { photos: [['projects', '', 2]] }],
+    ['photos', { photos: [['projects', 'road', 0]] }],
+    ['photos', { photos: [['projects', 'road', 1.5]] }],
+    ['photos', { photos: [['projects', 'road', 2, 'file:///photo.jpg']] }],
+    ['photos', { photos: [['projects', 'road', 2], ['projects', 'road', 3]] }],
   ])('%s refuses another form', async (name, body) => {
     const { ask, sharing } = build();
     const answer = await ask(name, body);

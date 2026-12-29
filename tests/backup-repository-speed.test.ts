@@ -17,7 +17,7 @@ vi.mock('expo-crypto',()=>({randomUUID:()=>'backup-id',getRandomBytes:(size:numb
 vi.mock('expo-document-picker',()=>({getDocumentAsync:async()=>({canceled:true,assets:[]})}));
 vi.mock('expo-sharing',()=>({isAvailableAsync:async()=>true,shareAsync:async()=>undefined}));
 vi.mock('expo-sqlite/kv-store',()=>({default:{getAllKeys:async()=>[],multiGet:async()=>[],multiRemove:async()=>undefined,multiSet:async()=>undefined}}));
-const emptyDatabase={getFirstAsync:async(sql:string)=>sql.includes('integrity')?{integrity_check:'ok'}:{user_version:9999,count:0},getAllAsync:async()=>[],runAsync:async()=>undefined,execAsync:async()=>undefined,closeAsync:async()=>undefined,serializeAsync:async()=>header()};
+const emptyDatabase={getFirstAsync:async(sql:string)=>sql.includes('integrity')?{integrity_check:'ok'}:sql.includes('sharing_state')?null:{user_version:9999,count:0},withTransactionAsync:async(work:()=>Promise<void>)=>work(),getAllAsync:async()=>[],runAsync:async()=>undefined,execAsync:async()=>undefined,closeAsync:async()=>undefined,serializeAsync:async()=>header()};
 vi.mock('expo-sqlite',()=>({deserializeDatabaseAsync:async()=>emptyDatabase,backupDatabaseAsync:replaced}));
 vi.mock('../src/data/database/migrations',()=>({DATABASE_VERSION:1,migrateDatabase:async()=>undefined}));
 vi.mock('expo-file-system/legacy',()=>({

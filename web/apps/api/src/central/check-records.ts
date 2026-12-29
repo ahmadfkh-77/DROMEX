@@ -7,7 +7,7 @@ import { LOGO_COLUMNS } from './tables.ts';
 
 /** Something that is wrong with the records of a backup: what, in which column, and how often. Never the value. */
 export interface Problem {
-  what: 'link to a record that is not there' | 'value the server cannot read' | 'logo that is not in the backup';
+  what: 'link to a record that is not there' | 'value the server cannot read' | 'logo that is not in the backup' | 'save that this device has not sent to the server yet';
   /** table.column */
   where: string;
   count: number;
@@ -20,6 +20,9 @@ export interface Problem {
  */
 export async function findProblems(client: ClientBase, backup: OpenedBackup, tables: readonly Table[]): Promise<Problem[]> {
   const problems: Problem[] = [];
+  // Its numbers would be missing for good: the device goes on waiting for them, from a server that no longer knows it.
+  const { count } = (await backup.phone.getFirstAsync<{ count: number }>("SELECT count(*) AS count FROM sharing_packets WHERE state <> 'saved'"))!;
+  if (count > 0) problems.push({ what: 'save that this device has not sent to the server yet', where: 'sharing_packets', count });
   for (const table of tables) {
     problems.push(...(await unreadable(client, backup.phone, table)));
     problems.push(...(await brokenLinks(backup.phone, table)));

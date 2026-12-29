@@ -38,6 +38,19 @@ describe('asking the server from the phone',()=>{
     expect(init).toMatchObject({method:'POST',credentials:'omit',redirect:'error',cache:'no-store',body:'{"credential":"secret"}'});
     expect(init.headers).toEqual({accept:'application/json','content-type':'application/json'});
   });
+  it('puts the key of this device in the header, never in the address or the form, and waits longer (DEC-734)',async()=>{
+    answering(async()=>new Response('{}',{status:200}));
+    await post('/api/device/sharing/changes',{after:'1/s1'},'dxc1.key');
+    const[url,init]=asked[0]!;
+    expect(url).toBe('https://app.example.com/api/device/sharing/changes');
+    expect(init.headers).toEqual({accept:'application/json','content-type':'application/json',authorization:'Device dxc1.key'});
+    expect(init.body).toBe('{"after":"1/s1"}');
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch',(_url:string,request:RequestInit)=>new Promise((_done,fail)=>request.signal!.addEventListener('abort',()=>fail(new Error('aborted')))));
+    let silent=false;void post('/api/device/sharing/packets',{},'dxc1.key').then(()=>{silent=true;});
+    await vi.advanceTimersByTimeAsync(179_000);expect(silent).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);expect(silent).toBe(true);
+  });
   it('hands on an answer that is not JSON as an answer without content',async()=>{
     answering(async()=>new Response('<html>',{status:502}));
     expect(await post('/x',{})).toEqual({kind:'answer',status:502,body:null});

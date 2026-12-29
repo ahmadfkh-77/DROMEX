@@ -104,7 +104,7 @@ describe('migration 74',()=>{
         restored.raw.exec('PRAGMA user_version = 73');
         await migrateDatabase(restored as never);
         expect((restored.raw.prepare('PRAGMA user_version').get() as {user_version:number}).user_version).toBe(DATABASE_VERSION);
-        expect(DATABASE_VERSION).toBe(74);
+        expect(DATABASE_VERSION).toBe(75);
         expect(columns(restored)).toEqual(expect.arrayContaining(COLUMNS));
         // DEC-589. The General link columns are never created.
         expect(columns(restored)).not.toEqual(expect.arrayContaining(['general_project_id']));

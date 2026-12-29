@@ -14,6 +14,7 @@ import {FocusedSheet,SheetActions} from '../../components/FocusedSheet';
 import {SegmentedChoice} from '../../components/SegmentedChoice';
 import {Ledger,RecordRow,styles as parts} from '../../components/totals/TotalsParts';
 import {colors} from '../../theme';
+import {useNews,useShares,useWithServer} from '../../sharing';
 import {formatCents,formatDay,formatRecordedAt} from '../../totalsPresentation';
 
 const localToday=()=>{const value=new Date();return`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;};
@@ -56,7 +57,10 @@ export function DocumentScreen({documents,signers,documentId,onBack,onOpenRecord
     if(next.status==='Draft'){const [values,list]=await Promise.all([documents.getSettings(Number(localToday().slice(0,4))),signers.listSigners()]);setSettings(values);setSignerList(list.filter(value=>value.isActive));}
   },[documents,signers,documentId]);
   useEffect(()=>{load().catch(cause=>setError(cause instanceof Error?cause.message:'The document could not be opened.'));},[load]);
+  // What is typed below stays; only the document itself is read again.
+  useNews(async()=>setDoc(await documents.getDocument(documentId)));
 
+  const shares=useShares(),withServer=useWithServer();
   const run=async(action:()=>Promise<unknown>,done:string)=>{
     setBusy(true);setError(null);setMessage(null);
     try{await action();await load();setMessage(done);onChanged?.();}catch(cause){setError(cause instanceof Error?cause.message:'That did not work.');}finally{setBusy(false);}
@@ -68,7 +72,7 @@ export function DocumentScreen({documents,signers,documentId,onBack,onOpenRecord
   const draft=doc.status==='Draft';
   const official=info.mode==='official';
   const number=doc.documentNumber??doc.draftNumber;
-  const nextNumber=settings?`${settings.prefixes[doc.kind]}-${issueDate.slice(0,4)}-${String(issueDate.slice(0,4)===String(settings.year)?settings.nextNumbers[doc.kind]:1).padStart(3,'0')}`:null;
+  const nextNumber=settings&&!shares?`${settings.prefixes[doc.kind]}-${issueDate.slice(0,4)}-${String(issueDate.slice(0,4)===String(settings.year)?settings.nextNumbers[doc.kind]:1).padStart(3,'0')}`:null;
   const issuerMissing=official?missingOfficialFields(doc.issuer):[];
   const recipientMissing=official?missingOfficialFields(doc.recipient).filter(field=>field!=='Business name'):[];
   const money=doc.groups.money;
@@ -78,7 +82,7 @@ export function DocumentScreen({documents,signers,documentId,onBack,onOpenRecord
   const chooseSigner=(selection:SignerSelection|null)=>run(()=>documents.updateDraft(doc.id,{signer:selection}),selection?'Signer saved on the draft.':'Signer removed from the draft.');
   const issue=()=>Alert.alert(`Issue ${official&&numberOverride.trim()?numberOverride.trim():nextNumber??'this document'}?`,
     `Issued documents are permanent snapshots. Later corrections to these ${doc.records.length} records, your settings or the signer will not change it. To change it later you cancel it with a reason and issue a new one.`,
-    [{text:'Review again',style:'cancel'},{text:'Issue document',onPress:()=>void run(()=>documents.issueDocument(doc.id,{issueDate,documentNumber:official?numberOverride:null}),'Issued. Its records now show as included everywhere.')}]);
+    [{text:'Review again',style:'cancel'},{text:'Issue document',onPress:()=>void run(()=>withServer(()=>documents.issueDocument(doc.id,{issueDate,documentNumber:official?numberOverride:null})),'Issued. Its records now show as included everywhere.')}]);
   const remove=(key:string,title:string)=>Alert.alert(`Remove ${title} from this draft?`,'The record itself is not changed.',[{text:'Keep',style:'cancel'},{text:'Remove',style:'destructive',onPress:()=>void run(()=>documents.removeRecordsFromDraft(doc.id,[key]),'Record removed from the draft.')}]);
   const exportPdf=()=>run(()=>exportAndShareBusinessDocument(doc),'PDF ready to share.');
 
@@ -170,7 +174,7 @@ export function DocumentScreen({documents,signers,documentId,onBack,onOpenRecord
       <Text style={styles.panelTitle}>Issue</Text>
       <DatePickerField label="Issue date" value={issueDate} onChange={value=>setIssueDate(value||localToday())}/>
       {official?<AppField label="Document number (leave empty for the next number)" value={numberOverride} onChangeText={setNumberOverride} autoCapitalize="characters" maxLength={40} placeholder={nextNumber??''}/>:null}
-      <Text style={styles.helper}>{official&&numberOverride.trim()?`Will be numbered ${numberOverride.trim()}.`:`Will be numbered ${nextNumber??'automatically'}.`} Only an issued document counts as including its records.</Text>
+      <Text style={styles.helper}>{official&&numberOverride.trim()?`Will be numbered ${numberOverride.trim()}.`:shares?'The server gives the number, so issuing needs internet.':`Will be numbered ${nextNumber??'automatically'}.`} Only an issued document counts as including its records.</Text>
       <AppButton label="Issue document" onPress={issue} busy={busy} disabled={!!doc.problems.length||!doc.records.length}/>
       <AppButton label="Preview PDF" tone="secondary" onPress={()=>void exportPdf()} hint="Marked DRAFT — NOT ISSUED"/>
     </View>:<AppButton label="Export PDF" onPress={()=>void exportPdf()} busy={busy} hint={doc.status==='Cancelled'?'Marked CANCELLED':'Exactly as issued'}/>}

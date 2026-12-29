@@ -17,6 +17,7 @@ import {LocationFilter} from '../components/LocationFilter';
 import {familyFromProjects} from '../../domain/projectPlace';
 import {inLoadRecordsScope,loadLocationChip,locationFilterLabel,locationFilterOptions,wholeFamily} from '../../domain/projectLoadRecords';
 import {exportPavementExcel,exportPavementPdf} from '../../services/pavementExport';
+import {useNews} from '../sharing';
 import {colors,radius} from '../theme';
 
 /**
@@ -40,6 +41,7 @@ export function PavementCalculatorScreen({repository,onBack,initialProjectId}:{r
   const tools=usePavementTools();
   const refresh=useCallback(async()=>{const next=await repository.getSetup();setSetup(next);setRecords(await repository.listCalculations(lockedFamily?null:initialProjectId??null));},[initialProjectId,lockedFamily,repository]);
   useEffect(()=>{void refresh().catch(cause=>setError(cause instanceof Error?cause.message:'Could not load pavement calculations.'));},[refresh]);
+  useNews(refresh);
 
   const area=useMemo(()=>areaOfPavementForm(form),[form]);
   const density=formNumber(form.density),rate=rateOfPavementForm(form),looseFactor=looseFactorOfPavementForm(form),allowance=formNumber(form.allowance);

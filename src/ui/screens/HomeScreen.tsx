@@ -15,6 +15,7 @@ import type {CompanyDailyReport} from '../../domain/companyDailyReport';
 import {ExpandableMenuSection,MenuAction,useReducedMotion} from '../components/ExpandableMenu';
 import {HomeSkyline} from '../components/HomeSkyline';
 import {countMeaningfulStoredDrafts} from '../draftRecognition';
+import {useNewsCount} from '../sharing';
 import {colors} from '../theme';
 
 type HomeProps={/** DEC-505. Diesel in the tank and the batch in use, once diesel batches have started. */fuelBadge?:string|null;/** The batch of bitumen in use, once a bitumen delivery has been recorded. */bitumenBadge?:string|null;onOpenBitumen:()=>void;onOpenStock:()=>void;businessReportRepository:BusinessReportRepository;workspaceRepository:WorkspaceRepository;onMakeReceipt:()=>void;/** DEC-561. Opens the New Supplier Load form from the green button. */onAddSupplierLoad:()=>void;onOpenAttention:()=>void;onOpenDrafts:()=>void;onOpenBackup:()=>void;onOpenCloud:()=>void;/** The sign-in line of a build that has a server (DEC-717). */account?:{body:string;again:boolean}|null;onOpenLoads:(range?:DashboardRange)=>void;onOpenReceiptSetup:()=>void;onOpenDirectory:()=>void;onOpenCustomers:()=>void;onOpenCatalog:()=>void;onOpenReports:(range?:DashboardRange)=>void;onOpenQuarry:()=>void;onOpenProjects:()=>void;onOpenSchedule:()=>void;onOpenFinancials:(range?:DashboardRange)=>void;onOpenWaste:()=>void;onOpenFuel:()=>void;onOpenQuickText:()=>void;onOpenLoadCorrections:()=>void;onOpenSettings:()=>void;onOpenAppearance:()=>void;onOpenTotals:()=>void;onOpenCompanyLoadTotals:()=>void;onOpenDocuments:()=>void;onOpenDocumentSettings:()=>void;onOpenLoadSeries:()=>void;/** Company Daily Report: reads today's records when the Home card is opened. */loadTodayReport:()=>Promise<CompanyDailyReport>;onOpenCompanyDailyReport:()=>void};
@@ -67,9 +68,9 @@ type AttentionStatus='loading'|'error'|'ready';
 function HomeAttention({repository,onOpen,onDrafts}:{repository:WorkspaceRepository;onOpen:()=>void;onDrafts:()=>void}){
   const[status,setStatus]=useState<AttentionStatus>('loading');
   const[snapshot,setSnapshot]=useState<AttentionSnapshot|null>(null);
-  const[otherDrafts,setOtherDrafts]=useState(0);
+  const[otherDrafts,setOtherDrafts]=useState(0);const news=useNewsCount();
   const[refreshToken,setRefreshToken]=useState(0);
-  useEffect(()=>{let active=true;setStatus('loading');void Promise.all([repository.getAttentionSnapshot(),Storage.getAllKeys()]).then(async([value,keys])=>{const draftKeys=keys.filter(key=>key.startsWith('dromex.draft.'));const stored=await Promise.all(draftKeys.map(key=>Storage.getItem(key)));if(!active)return;setSnapshot(value);setOtherDrafts(countMeaningfulStoredDrafts(draftKeys.map((key,index)=>[key,stored[index]??null])));setStatus('ready');}).catch(()=>{if(active)setStatus('error');});return()=>{active=false;};},[repository,refreshToken]);
+  useEffect(()=>{let active=true;setStatus(status=>status==='ready'?status:'loading');void Promise.all([repository.getAttentionSnapshot(),Storage.getAllKeys()]).then(async([value,keys])=>{const draftKeys=keys.filter(key=>key.startsWith('dromex.draft.'));const stored=await Promise.all(draftKeys.map(key=>Storage.getItem(key)));if(!active)return;setSnapshot(value);setOtherDrafts(countMeaningfulStoredDrafts(draftKeys.map((key,index)=>[key,stored[index]??null])));setStatus('ready');}).catch(()=>{if(active)setStatus('error');});return()=>{active=false;};},[repository,refreshToken,news]);
   const groups=snapshot?attentionGroups(snapshot,otherDrafts):null;
   const total=groups?groups.total:0;
   const drafts=groups?groups.drafts:0;

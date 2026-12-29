@@ -13,6 +13,7 @@ import {useReducedMotion} from '../components/ExpandableMenu';
 import {InlineSelect} from '../components/DirectoryParts';
 import {FocusedSheet,SheetActions} from '../components/FocusedSheet';
 import {GroupDirectoryView,type GroupDirectoryLoads} from '../components/GroupDirectoryView';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 type DirectorySheet={id:string|null;draft:Required<CustomDirectoryDraft>&Required<DirectoryKindChoice>};
@@ -50,6 +51,7 @@ export function CustomDirectoriesScreen({repository,loads,groups,onBack}:{reposi
     catch(cause){setError(cause instanceof Error?cause.message:'Directories could not be loaded.');setDirectories(current=>current??[]);}
   },[openId,repository,groups]);
   useEffect(()=>{void refresh();},[refresh]);
+  useNews(refresh);
 
   const animate=()=>{if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);};
   async function run(action:()=>Promise<unknown>,success:string){setBusy(true);setError(null);setMessage(null);try{await action();await refresh();setMessage(success);}catch(cause){setError(cause instanceof Error?cause.message:'The change could not be saved.');}finally{setBusy(false);}}

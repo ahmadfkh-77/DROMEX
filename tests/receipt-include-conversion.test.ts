@@ -55,15 +55,19 @@ describe('screens and capture host',()=>{
     const view=makeReceipt.slice(makeReceipt.indexOf('function ConfirmedView('),makeReceipt.indexOf('function MethodChoice('));
     expect(view.indexOf('label="Include conversion"')).toBeGreaterThan(view.indexOf('label="Paper"'));
     expect(view.indexOf('label="Include conversion"')).toBeLessThan(view.indexOf('label="Verification QR code"'));
-    expect(view).toContain('printLoadBluetooth(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null, await readIncludeConversion())');
-    expect(view).toContain('exportAndShareLoadDocument(shown, kind, paper, withQr ? await receiptQrPayloadFor(shown) : null, await readIncludeConversion())');
+    expect(view).toContain('includeConversion: readIncludeConversion');
+    expect(view.match(/giveCopy\(repository, record, which, '(printed|shared)', choices\)/g)).toHaveLength(2);
     expect(view).toContain('kind={kind} paper={paper} includeConversion={includeConversion}');
   });
   it('offers it in Load History too and says when the plain text layout was used',()=>{
     expect(history).toContain('Include conversion');
     expect(history).toContain('<LoadDocuments data={confirmedDocument(shown)} isDraft={false} includeConversion={includeConversion}/>');
-    for(const screen of [makeReceipt,history])expect(screen).toContain('printer.plainText');
-    expect(history.match(/await readIncludeConversion()/g)).toHaveLength(2);
+    // DEC-715: both pages give their papers away through one place.
+    const copies=source('src/ui/receiptCopies.ts');
+    expect(copies).toContain('printer.plainText');
+    expect(copies.match(/await includeConversion\(\)/g)).toHaveLength(1);
+    expect(history).toContain('includeConversion:readIncludeConversion');
+    for(const screen of [makeReceipt,history])expect(screen).not.toMatch(/printLoadBluetooth|exportAndShareLoadDocument/);
   });
   it('hides the conversion rows in the preview when off',()=>{
     expect(source('src/ui/components/LoadDocuments.tsx')).toContain('const entered = includeConversion ? data.enteredQuantity : null;');

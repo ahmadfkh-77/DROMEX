@@ -52,7 +52,7 @@ const MUTANTS: Mutant[] = [
   giving('outside a transaction', 'a number is given outside a transaction', NUMBERS, "  await client.query('SAVEPOINT dromex_number');\n  await client.query('RELEASE SAVEPOINT dromex_number');\n", ''),
   giving('already on a document', 'a number typed by hand is given again', NUMBERS, 'if (typed.rows.length > 0) continue;', ''),
   giving('moves it on', 'a number typed by hand does not move the series', NUMBERS, 'Number(parts[3]) + 1]', 'Number(parts[3])]'),
-  giving('where the phone was', 'the counter of a stock item stays behind', NUMBERS, "if (kind === 'stock_batch')", 'if (false)'),
+  giving('where the phone was', 'the counter of a stock item stays behind', NUMBERS, "if (kind === 'stock_batch') await client", 'if (false) await client'),
   giving('never to another', 'the server may delete a number that was given', 'src/db/database-users.ts', 'dromex_number_issue: HISTORY', 'dromex_number_issue: PASSING'),
 
   series('when a counter is behind', 'a counter that is behind repeats a load number', NUMBERS, `atLeast('company_load', prefix!, 0, Number(n) + 1)`, 'undefined'),

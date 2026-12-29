@@ -11,6 +11,7 @@ import type {
   ContractFormSetup,ContractHistoryLine,ContractItemDetail,ContractLoadDetail,ContractLoadRef,ContractMaterial,ContractQuantitiesRepository,ContractRowView,
 } from './ContractQuantitiesRepository';
 import {contractLoadTable,insertContractHistory} from './contractLinks';
+import {loadNumberSql} from '../sharing/waitingNumbers';
 
 type ItemRow={tracking_mode:ContractItem['trackingMode'];entries_segment:number;id:string;project_id:string;name:string;unit_id:string;unit_symbol:string;quantity:number;unit_price_usd_cents:number|null;status:'in_progress'|'complete';completed_on:string|null;cancelled_at:string|null;whole_target_id?:string|null};
 type LoadRow={id:string;source:'company'|'supplier';reference:string;confirmed_at:string;item_id:string;item_name:string;unit_id:string|null;unit_symbol:string|null;quantity:number|null;status:string|null;contract_item_id:string|null;truck_plate:string|null;driver_name:string|null;party_name:string|null;ticket:string|null};
@@ -21,7 +22,7 @@ const alreadyHere=(item:ContractItem)=>contractTrackingMode(item)==='linked_manu
 
 /** The unit a company load is billed in, as Project Totals reads it (DEC-481): the direct unit, or the conversion's output unit. */
 const COMPANY_UNIT="CASE WHEN l.quantity_method = 'direct' AND COALESCE(l.conversion_rule,'Entered directly') = 'Entered directly' THEN l.direct_unit_id ELSE c.output_unit_id END";
-const COMPANY_LOADS=`SELECT l.id,'company' source,COALESCE(l.load_number,l.transaction_number) reference,l.confirmed_at,l.item_id,l.item_name,${COMPANY_UNIT} unit_id,l.output_unit_symbol unit_symbol,
+const COMPANY_LOADS=`SELECT l.id,'company' source,COALESCE(${loadNumberSql('l')},l.transaction_number) reference,l.confirmed_at,l.item_id,l.item_name,${COMPANY_UNIT} unit_id,l.output_unit_symbol unit_symbol,
   l.billed_quantity quantity,COALESCE(l.status,'Active') status,l.contract_item_id,l.truck_plate,l.driver_name,l.customer_name party_name,NULL ticket
   FROM loads l LEFT JOIN conversion_options c ON c.id=l.conversion_id`;
 const SUPPLIER_LOADS=`SELECT q.id,'supplier' source,q.purchase_number reference,q.confirmed_at,q.item_id,q.item_name,q.unit_id,COALESCE(q.unit_symbol,'m³') unit_symbol,

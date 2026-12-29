@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_VERSION = 74;
+export const DATABASE_VERSION = 75;
 
 type TableColumn = { name: string };
 
@@ -2689,6 +2689,80 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_contract_items_whole ON contract_items(whole_target_id) WHERE whole_target_id IS NOT NULL;
     `);
     currentVersion = 74;
+  }
+
+  if (currentVersion === 74) {
+    // DEC-734. Sharing between the phone, the laptop and the website. Only new tables, all empty and all of this device
+    // alone: they are never sent. No table that was there gets a column, a rule or a trigger, and a device that does not
+    // share never writes in them.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS sharing_state (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'this_device'),
+        device TEXT NOT NULL,
+        code TEXT NOT NULL,
+        marker TEXT NOT NULL,
+        must_compare INTEGER NOT NULL DEFAULT 0 CHECK (must_compare IN (0, 1)),
+        joined_at TEXT NOT NULL,
+        last_shared_at TEXT
+      );
+      CREATE TABLE IF NOT EXISTS sharing_notes (
+        place INTEGER PRIMARY KEY,
+        table_name TEXT NOT NULL,
+        row_key TEXT NOT NULL,
+        record_id TEXT,
+        row_before TEXT,
+        UNIQUE (table_name, row_key)
+      );
+      CREATE TABLE IF NOT EXISTS sharing_base (
+        table_name TEXT NOT NULL,
+        row_key TEXT NOT NULL,
+        row_before TEXT,
+        PRIMARY KEY (table_name, row_key)
+      );
+      CREATE TABLE IF NOT EXISTS sharing_packets (
+        place INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        time_zone TEXT NOT NULL,
+        rows_json TEXT NOT NULL,
+        records_json TEXT NOT NULL,
+        answers_json TEXT,
+        sent_json TEXT,
+        state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'saved', 'refused')),
+        revision INTEGER,
+        reason TEXT,
+        about_json TEXT,
+        is_hidden INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1))
+      );
+      CREATE TABLE IF NOT EXISTS sharing_versions (
+        table_name TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        PRIMARY KEY (table_name, record_id)
+      );
+      CREATE TABLE IF NOT EXISTS sharing_logos (
+        uri TEXT PRIMARY KEY NOT NULL,
+        fingerprint TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS sharing_photos (
+        table_name TEXT NOT NULL,
+        row_key TEXT NOT NULL,
+        photos_json TEXT NOT NULL,
+        PRIMARY KEY (table_name, row_key)
+      );
+      CREATE TABLE IF NOT EXISTS sharing_waited_loads (
+        load_id TEXT PRIMARY KEY NOT NULL,
+        copies_json TEXT NOT NULL DEFAULT '[]'
+      );
+      CREATE TABLE IF NOT EXISTS sharing_photo_notes (
+        table_name TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        photo_count INTEGER NOT NULL,
+        place TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_sharing_photo_notes ON sharing_photo_notes(table_name, record_id);
+    `);
+    currentVersion = 75;
   }
 
   await db.execAsync(`PRAGMA user_version = ${currentVersion}`);

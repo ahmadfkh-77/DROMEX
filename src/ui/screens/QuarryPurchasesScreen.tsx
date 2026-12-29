@@ -44,6 +44,7 @@ import {SupplierDeliveriesExport} from '../components/SupplierDeliveriesExport';
 import {exportAndShareSupplierDeliveries} from '../../services/documentExport';
 import type {SupplierDeliverySummary} from '../../domain/quarry';
 import { colors } from '../theme';
+import {useNews} from '../sharing';
 import { capturePersistentImage, pickPersistentImage } from '../../services/media';
 
 const localDate=(value:string)=>{const date=new Date(value);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
@@ -124,6 +125,8 @@ export function QuarryPurchasesScreen({ repository, onBack,initialProjectId,star
   const animatedToggle=useCallback((action:()=>void)=>{if(!reducedMotion)LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);action();},[reducedMotion]);
   const refresh=useCallback(async()=>{ const [nextSetup,nextPurchases,nextSteel]=await Promise.all([repository.getSetup(),repository.listPurchases(),repository.getSteelSettings().catch(()=>defaultSteelSettings())]); setSetup(nextSetup); setPurchases(nextPurchases); setSteelSettings(nextSteel); if(fuel){const overview=await fuel.getBatchOverview().catch(()=>null);setBatches(overview&&overview.started?overview.batches:[]);} if(bitumen){const overview=await bitumen.getOverview().catch(()=>null);setBitumenBatches(overview?overview.batches:[]);} if(stock){const overview=await stock.getOverview().catch(()=>null);setStockBatches(overview?flattenStockBatches(overview):[]);} },[repository,fuel,bitumen,stock]);
   useEffect(()=>{void refresh();void Storage.getItem(quarryDraftKey).then(value=>{try{const restored=value?{...emptyQuarryPurchaseDraft,...JSON.parse(value) as Partial<QuarryPurchaseDraft>}:{...emptyQuarryPurchaseDraft};draftRead.current=true;setDraft(initialProjectId&&!restored.projectId?{...restored,projectId:initialProjectId}:restored);if(startEntry||(startFromHome&&!openedFromHome.current)){returnsHome.current=startFromHome;if(startFromHome)openedFromHome.current=true;setEntryStep(1);setShowEntry(true);}}catch{draftRead.current=true;setDraft({...emptyQuarryPurchaseDraft,projectId:initialProjectId??''});}});},[initialProjectId,refresh,startEntry,startFromHome]);
+  // The open load too, unless something was typed on it: its official number can have come.
+  useNews(async()=>{await refresh();if(!selected||JSON.stringify(correction)!==JSON.stringify(quarryCorrectionDraft(selected)))return;const now=(await repository.listPurchases()).find(value=>value.id===selected.id);if(now){setSelected(now);setCorrection(quarryCorrectionDraft(now));}});
   useEffect(()=>{if(initialPurchaseId&&purchases.length&&!openedDirectly.current){const match=purchases.find(value=>value.id===initialPurchaseId);if(match)openedDirectly.current=true;if(match)openPurchase(match);}},[initialPurchaseId,purchases]);
   useEffect(()=>{if(!draftRead.current)return;const timer=setTimeout(()=>void Storage.setItem(quarryDraftKey,JSON.stringify(draft)),450);return()=>clearTimeout(timer);},[draft]);const calculation=useMemo(()=>setup?calculateQuarryPurchase(draft,setup.vatRatePercent):null,[draft,setup]);
   const correctionCalculation=useMemo(()=>setup&&correction?calculateQuarryPurchase({...correction,photos:[]},setup.vatRatePercent):null,[correction,setup]);

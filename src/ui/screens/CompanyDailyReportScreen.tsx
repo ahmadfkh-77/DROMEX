@@ -14,6 +14,8 @@ import {useExportHeader} from '../components/useExportHeader';
 import {loadDailySwitches,saveAttendanceSwitch,saveContractSwitch,savePricesSwitch} from '../companyDailyReportStore';
 import {tileLabel,tileText} from '../components/CompanyDailyReportCard';
 import {DatePickerField} from '../components/DatePickerField';
+import {rememberSharedReport,useArrivedAfterSharing} from '../sharedReport';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 export type DayRecordRef={kind:'company_load'|'supplier_load';id:string;title:string;subtitle:string;date:string;projectId:string|null};
@@ -132,12 +134,15 @@ export function CompanyDailyReportScreen({onOpenIssue,onOpenReport,onEditAttenda
   const[attempt,setAttempt]=useState(0);
   const exportHeader=useExportHeader(null);
   const[exporting,setExporting]=useState(false);const[exportError,setExportError]=useState<string|null>(null);
+  const[times,setTimes]=useState(0),given=async(value:CompanyDailyReport)=>{await rememberSharedReport(`company:${value.day}`,value);setTimes(current=>current+1);};
+  const madeOf=useMemo(()=>state.report?{places:state.report,times}:null,[state.report,times]),arrived=useArrivedAfterSharing(`company:${day}`,madeOf);
   /** The PDF always prints everything, open: it is built from the report, never from what is folded on screen. */
-  const exportExcel=async()=>{if(!report)return;setExporting(true);setExportError(null);try{await exportAndShareCompanyDailyReportWorkbook(report,{prices:switches.prices,attendance:switches.attendance});}catch(error){setExportError(error instanceof Error?error.message:'The Excel file could not be created.');}finally{setExporting(false);}};
-  const exportPdf=async()=>{if(!report)return;setExporting(true);setExportError(null);try{const[company,chosen]=await Promise.all([profiles.getCompanySettings(),exportHeader.resolve()]);await exportAndShareCompanyDailyReport({report,prices:switches.prices,attendance:switches.attendance,companyName:company.companyName,logoUri:chosen?chosen.list.logoUri:company.logoUri});}catch(error){setExportError(error instanceof Error?error.message:'The PDF could not be created.');}finally{setExporting(false);}};
+  const exportExcel=async()=>{if(!report)return;setExporting(true);setExportError(null);try{await exportAndShareCompanyDailyReportWorkbook(report,{prices:switches.prices,attendance:switches.attendance});await given(report);}catch(error){setExportError(error instanceof Error?error.message:'The Excel file could not be created.');}finally{setExporting(false);}};
+  const exportPdf=async()=>{if(!report)return;setExporting(true);setExportError(null);try{const[company,chosen]=await Promise.all([profiles.getCompanySettings(),exportHeader.resolve()]);await exportAndShareCompanyDailyReport({report,prices:switches.prices,attendance:switches.attendance,companyName:company.companyName,logoUri:chosen?chosen.list.logoUri:company.logoUri});await given(report);}catch(error){setExportError(error instanceof Error?error.message:'The PDF could not be created.');}finally{setExporting(false);}};
   useEffect(()=>{let active=true;setState({status:'loading'});setOverride({});setMaterial(null);
     void loadDay(day).then(report=>{if(active)setState({status:'ready',report});}).catch(()=>{if(active)setState({status:'error'});});
     return()=>{active=false;};},[day,attempt,loadDay]);
+  useNews(async()=>{const report=await loadDay(day);setState(current=>current.status==='ready'&&current.report?.day===report.day?{status:'ready',report}:current);});
 
   const[switches,setSwitches]=useState<{prices:boolean;attendance:boolean;contract:Record<string,boolean>}>({prices:false,attendance:true,contract:{}});
   useEffect(()=>{const ids=(state.report?.places??[]).filter(p=>p.kind==='project').map(p=>p.key.slice('project:'.length));let active=true;void loadDailySwitches(ids).then(value=>{if(active)setSwitches(current=>({...current,prices:value.prices,attendance:value.attendance,contract:value.contract}));});return()=>{active=false;};},[state.report]);
@@ -157,6 +162,7 @@ export function CompanyDailyReportScreen({onOpenIssue,onOpenReport,onEditAttenda
     <PageHeader eyebrow="REPORTS" title={view?`${view.itemName} (${view.unitSymbol})`:'Company Daily Report'} onBack={view?()=>setMaterial(null):onBack}/>
     <DatePickerField label="Day" value={day} onChange={onDayChange} maxDate={todayKey()}/>
     {state.status==='loading'?<Feedback kind="warning">Reading the records of this day…</Feedback>:null}
+    {arrived&&state.status==='ready'?<Feedback kind="warning">{arrived}</Feedback>:null}
     {state.status==='error'?<><Feedback kind="error">The records of this day could not be read.</Feedback><AppButton label="Try again" onPress={()=>setAttempt(v=>v+1)} tone="secondary"/></>:null}
     {report&&empty?<EmptyState title="Nothing recorded on this day" body="Loads, supplier loads, fuel and waste dumps recorded for this day appear here. Cancelled records are not shown."/>:null}
 

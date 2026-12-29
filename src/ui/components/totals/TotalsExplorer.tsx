@@ -12,7 +12,7 @@ import {HeaderCompanyPicker} from '../HeaderCompanyPicker';
 import {exportAndShareTotals} from '../../../services/documentExport';
 import {inclusionFilterLabels,type InclusionFilter,type RecordSnapshot} from '../../../domain/businessDocuments';
 import {
-  buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,familyProjectKey,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,
+  buildMaterialTree,COMPANY_SUPPLIER_KEY,countCompanyFilters,customerFilterLabel,customerFilterWorthShowing,familyProjectKey,treeTotals,unitDifferences,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,NO_PROJECT_KEY,WAITING_SERIES_KEY,WAITING_SERIES_LABEL,
   type CompanyTotalsData,type CompanyTotalsFilters,type CustomerChoice,type MaterialNode,type ProjectNode,type SupplierNode,type TotalsView,type UnitMeasures,
 } from '../../../domain/companyTotals';
 import {groupByMainProject,lineName,projectFilterChoices,sumProjectNodes} from '../../../domain/companyTotalsGroups';
@@ -24,6 +24,7 @@ import {wholeFamily} from '../../../domain/projectLoadRecords';
 import {fileSafeName,wholeProjectTitle,type ProjectFamily} from '../../../domain/projectPlace';
 import {locationPlaceName,materialByLocation,projectTotalsWhole} from '../../../domain/projectTotalsWhole';
 import type {DocumentStart} from '../../documentFlow';
+import {useNewsCount,useShares} from '../../sharing';
 import {colors} from '../../theme';
 import {formatDay} from '../../totalsPresentation';
 import {AppButton,EmptyState,Feedback} from '../AppPrimitives';
@@ -125,25 +126,26 @@ export function TotalsExplorer({scope,totals,documents,series,profiles,headers,o
   const atRecords=Boolean(level.supplier);
   useEffect(()=>{onFilters?.(filters);},[filters,onFilters]);
 
+  const news=useNewsCount(),shares=useShares();
   useEffect(()=>{
     if(issues.length)return;
     let active=true;setStatus('loading');setError(null);
     totals.getCompanyTotals(filters).then(next=>{if(active){setData(next);setStatus('ready');}}).catch(cause=>{if(active){setError(cause instanceof Error?cause.message:'Totals could not be calculated.');setStatus('error');}});
     return()=>{active=false;};
-  },[totals,filters,attempt,refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[totals,filters,attempt,refreshToken,news]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     let active=true;
     totals.getCompanyTotals({...emptyCompanyTotalsFilters(),fromDate:filters.fromDate,toDate:filters.toDate,projectKey:fixedProject}).then(next=>{if(active)setChoiceData(next);}).catch(()=>{});
     totals.listCustomerChoices({fromDate:filters.fromDate,toDate:filters.toDate,projectKey:fixedProject}).then(list=>{if(active)setCustomerChoices(list);}).catch(()=>{});
-    series.listSeries().then(list=>{if(active)setSeriesChoices([...list.map(value=>({id:value.id,label:`${value.prefix} · ${value.displayName}${value.isActive?'':' (inactive)'}`})),{id:LEGACY_SERIES_KEY,label:LEGACY_SERIES_LABEL}]);}).catch(()=>{});
+    series.listSeries().then(list=>{if(active)setSeriesChoices([...list.map(value=>({id:value.id,label:`${value.prefix} · ${value.displayName}${value.isActive?'':' (inactive)'}`})),...(shares?[{id:WAITING_SERIES_KEY,label:WAITING_SERIES_LABEL}]:[]),{id:LEGACY_SERIES_KEY,label:LEGACY_SERIES_LABEL}]);}).catch(()=>{});
     return()=>{active=false;};
-  },[totals,series,filters.fromDate,filters.toDate,fixedProject,refreshToken]);
+  },[totals,series,shares,filters.fromDate,filters.toDate,fixedProject,refreshToken]);
   useEffect(()=>{
     if(!atRecords){setRecords(null);setSelecting(false);setSelected(new Set());return;}
     let active=true;setRecords(null);
     totals.listRecords(nodeFilters).then(found=>{if(active)setRecords(found);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Records could not be loaded.');});
     return()=>{active=false;};
-  },[atRecords,totals,nodeFilters,attempt,refreshToken]);
+  },[atRecords,totals,nodeFilters,attempt,refreshToken,news]);
 
   const tree=useMemo(()=>data?buildMaterialTree(data):[],[data]);
   const material:MaterialNode|undefined=level.material?tree.find(value=>value.itemKey===level.material!.key):undefined;

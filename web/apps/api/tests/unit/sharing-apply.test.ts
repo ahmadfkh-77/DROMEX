@@ -16,7 +16,7 @@ const zone = process.env['TZ'];
 
 beforeAll(async () => {
   rules = await freshAppRules();
-});
+}, 60_000);
 beforeEach(() => {
   process.env['TZ'] = 'Asia/Beirut';
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-16T12:00:00+03:00') });
@@ -153,6 +153,67 @@ describe('numbers', () => {
     expect(await rows('SELECT purchase_number AS number, status FROM quarry_purchases')).toEqual([{ number: 'SUP-00001', status: 'Cancelled' }]);
   });
 
+  it('count on after those a device gave by itself before it shared', async () => {
+    const { server, phone, laptop, rows } = await twoDevices(async (does) => {
+      await withDiesel(does);
+      await does('LoadRepository.confirmLoad', LOAD);
+    });
+    // Everything this phone did on its own goes in one packet, with the numbers that stand on the paper.
+    const alone = await phone.work(async (does) => {
+      await does('LoadRepository.confirmLoad', LOAD);
+      await does('LoadRepository.confirmLoad', LOAD);
+      await does('QuarryRepository.confirmPurchase', DELIVERY);
+      await does('FuelRepository.recordDelivery', { ...FUEL_DELIVERY, recordDate: '2026-10-16' });
+      await does('StockRepository.recordBatch', STOCK_BATCH);
+      await does('StockRepository.recordBatch', STOCK_BATCH);
+    }).then(async (work) => ({ ...work, rows: await phone.withOwnNumbers(work.rows) }));
+    saved(await server.take(phone.packet(alone)));
+    expect(await rows('SELECT load_number AS number FROM loads ORDER BY rowid')).toEqual([{ number: 'LOAD-00001' }, { number: 'LOAD-00002' }, { number: 'LOAD-00003' }]);
+
+    for (const action of [
+      (does: Do) => does('LoadRepository.confirmLoad', LOAD),
+      (does: Do) => does('QuarryRepository.confirmPurchase', DELIVERY),
+      (does: Do) => does('FuelRepository.recordDelivery', { ...FUEL_DELIVERY, recordDate: '2026-10-16' }),
+      (does: Do) => does('StockRepository.recordBatch', STOCK_BATCH),
+    ]) saved(await server.take(laptop.packet(await laptop.work(action))));
+    const last = async (column: string, table: string) => String((await rows(`SELECT "${column}" AS number FROM "${table}" ORDER BY rowid DESC LIMIT 1`))[0]!['number']);
+    expect(await last('load_number', 'loads')).toBe('LOAD-00004');
+    expect(await last('purchase_number', 'quarry_purchases')).toBe('SUP-00002');
+    expect(await last('batch_number', 'fuel_batches')).toBe('DSL-2026-00003');
+    expect(await last('batch_number', 'stock_batches')).toMatch(/-0*3$/);
+    // Somebody on the website counts on from there too.
+    await server.website((does) => does('LoadRepository.confirmLoad', LOAD));
+    expect(await last('load_number', 'loads')).toBe('LOAD-00005');
+  });
+
+  it('fit in between when some records of one packet have a number and some wait', async () => {
+    const { server, phone, rows } = await twoDevices();
+    const work = await phone.work(async (does) => {
+      for (const quantity of ['1', '2', '3']) await does('StockRepository.recordBatch', { ...STOCK_BATCH, quantity });
+      for (const cubicMetres of ['1', '2', '3']) await does('QuarryRepository.confirmPurchase', { ...DELIVERY, quantityCubicMetres: cubicMetres });
+    });
+    const own = await phone.withOwnNumbers(work.rows);
+    for (const table of ['stock_batches', 'quarry_purchases']) {
+      const [withNumbers, without] = [own, work.rows].map((all) => all.find((each) => each.table === table)!.added!);
+      for (const at of [0, 2]) withNumbers![at] = without!.find((row) => row['id'] === withNumbers![at]!['id'])!;
+    }
+    saved(await server.take(phone.packet({ ...work, rows: own })));
+    expect((await rows('SELECT batch_number AS number, sequence FROM stock_batches ORDER BY rowid')).map((row) => [String(row['number']).slice(-3), row['sequence']])).toEqual([['003', 3], ['002', 2], ['004', 4]]);
+    expect((await rows('SELECT purchase_number AS number FROM quarry_purchases ORDER BY rowid')).map((row) => String(row['number']).slice(-5))).toEqual(['00003', '00002', '00004']);
+    expect(await rows('SELECT next_number AS next FROM stock_items')).toEqual([{ next: 5 }]);
+  });
+
+  it('are in everything the same save says of a new load', async () => {
+    const { server, phone, rows } = await twoDevices((does) =>
+      does('ContractQuantitiesRepository.createItem', 'road', { name: 'Slabs', unitId: 'unit_m3', quantity: '100', unitPriceUsd: '', materialIds: [LOAD.itemId] }),
+    );
+    const [target] = await rows<{ id: string }>('SELECT id FROM contract_items');
+    saved(await server.take(phone.packet(await phone.work((does) => does('LoadRepository.confirmLoad', { ...LOAD, projectId: 'road', contractItemId: target!.id })))));
+    const [load] = await rows<{ number: string }>('SELECT load_number AS number FROM loads');
+    expect(load!.number).toMatch(/^[A-Z]+-\d+$/);
+    expect(await rows("SELECT json_extract(details_json, '$.reference') AS reference FROM contract_item_history WHERE kind = 'load_linked'")).toEqual([{ reference: load!.number }]);
+  });
+
   it('wait for the record they belong to', async () => {
     const { server, phone } = await twoDevices();
     const work = await phone.work((does) => does('ProfileRepository.createCustomer', { type: 'individual', name: 'Made-up' }));
@@ -222,15 +283,65 @@ describe('two people with the same record', () => {
     const first = phone.packet(await phone.work(pay('500')));
     const second = laptop.packet(await laptop.work(pay('300')));
     const third = laptop.packet(await laptop.work(pay('100')));
-    phone.knows(saved(await server.take(first)).records);
-    // Also the load itself is different now: it is partly paid.
-    expect(await server.take(second)).toMatchObject({ result: 'refused', reason: 'changed_elsewhere' });
-    const looked = () => ({ records: [['loads', load!.id, server.versions.get(`loads ${load!.id}`)!]] as Array<[string, string, number]> });
-    saved(await server.take({ ...second, ...looked() }));
+    saved(await server.take(first));
+    // The load itself is only different because it is partly paid now, and that follows from the payments.
+    saved(await server.take(second));
     // The laptop thought it was partly paid. It is paid: 800 of 800.
     expect(await rows('SELECT payment_status AS status FROM loads')).toEqual([{ status: 'Paid' }]);
-    expect(await server.take({ ...third, ...looked() })).toEqual({ result: 'refused', reason: 'paid_more', records: [{ table: 'loads', id: load!.id }] });
+    expect(await server.take(third)).toEqual({ result: 'refused', reason: 'paid_more', records: [{ table: 'loads', id: load!.id }] });
     expect(await rows('SELECT sum(amount_usd_cents) AS paid FROM payment_entries')).toEqual([{ paid: 80_000 }]);
+  });
+});
+
+describe('the history of the diesel batches', () => {
+  it('says which entry made a fill take from other batches', async () => {
+    const { server, phone, rows } = await twoDevices(async (does) => {
+      await withDiesel(does, '100');
+      await does('FuelRepository.recordFill', { ...FILL, recordDate: '2026-10-12', litres: '150' });
+      await does('FuelRepository.recordFill', { ...FILL, recordDate: '2026-10-13', litres: '20' });
+    });
+    const [first, second] = await rows<{ id: string }>("SELECT id FROM fuel_movements WHERE movement_type = 'fill' ORDER BY rowid");
+    const history = () => rows<{ fill: string; cause: string }>('SELECT movement_id AS fill, caused_by_movement_id AS cause FROM fuel_allocation_events ORDER BY id');
+    // A delivery that was forgotten.
+    const late = await phone.work((does) => does('FuelRepository.recordDelivery', { ...FUEL_DELIVERY, recordDate: '2026-10-10' }));
+    const answer = saved(await server.take(phone.packet(late)));
+    const [delivery] = await rows<{ id: string }>("SELECT id FROM fuel_movements WHERE movement_type = 'delivery' ORDER BY rowid DESC LIMIT 1");
+    expect(await history()).toEqual([{ fill: first!.id, cause: delivery!.id }, { fill: second!.id, cause: delivery!.id }]);
+    // A fill that is taken back: the other one moved because of it.
+    await phone.receive(answer.rows, answer.records);
+    saved(await server.take(phone.packet(await phone.work((does) => does('FuelRepository.cancelMovement', first!.id, 'Typed twice')))));
+    expect((await history()).slice(2)).toEqual([{ fill: second!.id, cause: first!.id }]);
+  });
+});
+
+describe('something that is already paid', () => {
+  const CHANGE = { requestedQuantityKg: '', emptyWeightKg: '', fullWeightKg: '', directQuantity: '10', unitPriceUsd: '80', destinationAddress: 'Beirut site', notes: '', correctionReason: 'Made up', driverId: 'omar' };
+  /** 300 of 800 are paid, and then 200 more, which changes nothing of the load itself. */
+  async function partlyPaid() {
+    const devices = await twoDevices((does) => does('LoadRepository.confirmLoad', LOAD));
+    const [load] = await devices.rows<{ id: string }>('SELECT id FROM loads');
+    const pay = (amountUsd: string) => (does: Do) => does('FinancialRepository.recordPayment', { targetType: 'load', targetId: load!.id, amountUsd, paymentDate: '2026-10-16' });
+    saved(await devices.server.take(devices.laptop.packet(await devices.laptop.work(pay('300')))));
+    const refused = { result: 'refused', reason: 'paid_more', records: [{ table: 'loads', id: load!.id }] };
+    /** As a person who knows that somebody else changed the load. */
+    const anyway = async (action: (does: Do) => Promise<unknown>) => {
+      const work = await devices.phone.work(action);
+      return devices.server.take(devices.phone.packet(work, { records: [['loads', load!.id, 2]] }));
+    };
+    return { ...devices, id: load!.id, pay, refused, anyway };
+  }
+
+  it('can still be corrected, also to less than was paid, as on one phone', async () => {
+    const { rows, id, anyway } = await partlyPaid();
+    saved(await anyway((does) => does('LoadRepository.correctLoad', id, { ...CHANGE, directQuantity: '2' })));
+    expect(await rows('SELECT final_total_usd_cents AS cents, payment_status AS status FROM loads')).toEqual([{ cents: 16_000, status: 'Overpaid' }]);
+  });
+
+  it('is not cancelled, and does not lose its price', async () => {
+    for (const action of [(id: string) => (does: Do) => does('LoadRepository.cancelLoad', id, 'Made up'), (id: string) => (does: Do) => does('LoadRepository.correctLoad', id, { ...CHANGE, unitPriceUsd: '' })]) {
+      const { id, refused, anyway } = await partlyPaid();
+      expect(await anyway(action(id))).toEqual(refused);
+    }
   });
 });
 

@@ -7,6 +7,7 @@ import {printQuickTextBluetooth} from '../../services/bluetoothPrinter';
 import {exportAndShareQuickText,printQuickText} from '../../services/documentExport';
 import {SearchableSelect} from '../components/SearchableSelect';
 import {ProjectPicker,SUB_PROJECT_ISSUE,useProjectTree} from '../components/ProjectPicker';
+import {useNews} from '../sharing';
 import {colors} from '../theme';
 
 export function QuickTextScreen({repository,onBack,initialProjectId,initialDocumentId}:{repository:QuickTextRepository;onBack:()=>void;initialProjectId?:string|null;initialDocumentId?:string|null}){
@@ -14,6 +15,7 @@ export function QuickTextScreen({repository,onBack,initialProjectId,initialDocum
   const tree=useProjectTree(),needsSub=tree.needsSubProject(draft.projectId);
   const refresh=useCallback(async()=>{const[s,r]=await Promise.all([repository.getSetup(),repository.list()]);setSetup(s);setRecords(r);},[repository]);useEffect(()=>{void Promise.all([repository.getSetup(),repository.list(),Storage.getItem('dromex.draft.quick-text.v1')]).then(([s,r,value])=>{setSetup(s);setRecords(r);if(initialDocumentId){const record=r.find(item=>item.id===initialDocumentId);if(record){setSelected(record);return;}}const restored=value?{...emptyQuickTextDraft,...JSON.parse(value) as Partial<QuickTextDraft>}:{...emptyQuickTextDraft};if(initialProjectId&&!restored.projectId){const project=s.projects.find(item=>item.id===initialProjectId);setDraft({...restored,projectId:project?.id??'',customerId:project?.customerId??restored.customerId});}else setDraft(restored);}).catch(c=>setError(c instanceof Error?c.message:'Could not load Quick Text.'));},[initialDocumentId,initialProjectId,repository]);
   useEffect(()=>{const timer=setTimeout(()=>void Storage.setItem('dromex.draft.quick-text.v1',JSON.stringify(draft)),450);return()=>clearTimeout(timer);},[draft]);
+  useNews(async()=>{await refresh();if(selected){const now=(await repository.list()).find(item=>item.id===selected.id);if(now)setSelected(now);}});
   const visible=useMemo(()=>{const q=search.trim().toLowerCase();return q?records.filter(r=>`${r.documentNumber} ${r.title} ${r.reference??''} ${r.customerName??''} ${r.projectName??''} ${r.message} ${r.preparedBy??''}`.toLowerCase().includes(q)):records;},[records,search]);
   function patch(next:Partial<QuickTextDraft>){setDraft(current=>({...current,...next}));}
   function chooseProject(id:string){const project=setup?.projects.find(v=>v.id===id);patch({projectId:id,customerId:project?.customerId??draft.customerId});}

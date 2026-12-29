@@ -23,6 +23,7 @@ import {
 } from '../../domain/catalog';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { useReducedMotion } from '../components/ExpandableMenu';
+import {useNews,useShares} from '../sharing';
 import { colors } from '../theme';
 import type { LoadNumberSeriesRepository } from '../../data/repositories/LoadNumberSeriesRepository';
 import { DEFAULT_SERIES_ID, type LoadNumberSeries } from '../../domain/loadNumberSeries';
@@ -82,6 +83,8 @@ export function CatalogScreen({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useNews(refresh);
+  const shares=useShares();
 
   const unitById = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
   const categoryGroups=useMemo(()=>categories.map(category=>({category,items:items.filter(item=>item.categoryId===category.id)})).filter(group=>group.items.length>0),[categories,items]);
@@ -271,7 +274,7 @@ export function CatalogScreen({
                 <Chip key={series.id} label={`${series.prefix} · ${series.displayName}`} selected={selectedSeriesId === series.id} onPress={() => setSelectedSeriesId(series.id)} />
               ))}
             </View>
-            <Text style={styles.helper}>Future loads of this item are numbered in this series, e.g. {seriesOptions.find((series) => series.id === selectedSeriesId)?.nextNumber ?? 'LOAD-2026-001'}. Loads already numbered keep their number.</Text>
+            <Text style={styles.helper}>Future loads of this item are numbered in this series{shares ? '. The server gives the numbers' : `, e.g. ${seriesOptions.find((series) => series.id === selectedSeriesId)?.nextNumber ?? 'LOAD-2026-001'}`}. Loads already numbered keep their number.</Text>
           </>
         ) : null}
         <TouchableOpacity style={styles.primaryButton} onPress={() => void addItem()} disabled={busy} accessibilityRole="button" accessibilityLabel={editingItemId ? 'Save item changes' : 'Create item'} accessibilityState={{ disabled: busy, busy }}>

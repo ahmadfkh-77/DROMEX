@@ -1,5 +1,5 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
-import {useEffect,useMemo,useSyncExternalStore} from 'react';
+import {useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {AppState} from 'react-native';
 
 import {serverAddress} from '../config/server';
@@ -17,13 +17,15 @@ const LOOK_AGAIN_MS=60_000;
  */
 export function useAccount(db:SQLiteDatabase){
   const session=useMemo(()=>serverAddress?new AccountSession({store:accountStore,post:createPost(serverAddress),platform:devicePlatform,holdsRecords:()=>holdsRecords(db)}):null,[db]);
+  /** Whether it was read who is signed in here. */
+  const[known,setKnown]=useState(false);
   const account=useSyncExternalStore(session?.subscribe??nothing,()=>session?.current??null);
   useEffect(()=>{
     if(!session)return;
     const look=()=>{void session.checkIn().catch(()=>{});};
-    void session.load().then(look);
+    void session.load().then(look).finally(()=>setKnown(true));
     const timer=setInterval(look,LOOK_AGAIN_MS),watching=AppState.addEventListener('change',state=>{if(state==='active')look();});
     return()=>{clearInterval(timer);watching.remove();};
   },[session]);
-  return{session,account};
+  return{session,account,known};
 }

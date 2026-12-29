@@ -62,7 +62,8 @@ export interface Place {
 }
 
 export interface RecordsPage {
-  rows: TableRows[];
+  /** With the place of each row among the others of its table: the app lists what was saved at the same moment in that order. */
+  rows: Array<{ table: string; added: Row[]; places: number[] }>;
   records: RecordVersion[];
   /** Where the next page begins. Null: that was all, and the device goes on with the changes since the marker. */
   next: Place | null;
@@ -77,7 +78,15 @@ export interface SavedElsewhere {
   records: RecordVersion[];
 }
 
-export type ChangesPage = { startAgain: true } | { startAgain: false; changes: SavedElsewhere[]; marker: Marker; more: boolean };
+export type ChangesPage = { startAgain: true } | { startAgain: false; databaseVersion: number; changes: SavedElsewhere[]; marker: Marker; more: boolean };
+
+/** Table, record, how many photos. */
+export type PhotoCount = [table: string, id: string, count: number];
+/** And the name of the device they are on. Null: the phone whose backup was brought in, before it joined. */
+export type PhotosElsewhere = [table: string, id: string, count: number, place: string | null];
+/** Which records of the app can have photos. */
+export const WITH_PHOTOS: ReadonlySet<string> = new Set(['daily_project_reports', 'projects', 'quarry_purchases']);
+export const MOST_PHOTO_NOTES = 10_000;
 
 export interface Sharing {
   join(device: Device): Promise<Joined>;
@@ -86,6 +95,8 @@ export interface Sharing {
   packet(device: Device, packet: Packet): Promise<PacketAnswer>;
   addLogo(device: Device, bytes: Uint8Array): Promise<{ fingerprint: string }>;
   logo(device: Device, fingerprint: string): Promise<{ bytes: Uint8Array; extension: string } | null>;
+  /** Photos stay on the device where they were added (DEC-719). The others only learn how many there are, and where. */
+  photos(device: Device, own: readonly PhotoCount[]): Promise<PhotosElsewhere[]>;
 }
 
 export interface SharingOptions {
@@ -174,15 +185,16 @@ export function createSharing({ pool, desk, logos }: SharingOptions): Sharing {
   async function take(copy: WorkingCopy, device: Device, packet: Packet): Promise<PacketAnswer> {
     await refuseStranger(device);
     const fingerprint = sha256(Buffer.from(JSON.stringify(packet)));
-    const { rows: before } = await pool.query<{ device_id: string; fingerprint: string; answer_json: string }>('SELECT device_id, fingerprint, answer_json FROM dromex_packet WHERE id = $1', [packet.id]);
+    const { rows: before } = await pool.query<{ user_id: string; fingerprint: string; answer_json: string }>('SELECT user_id, fingerprint, answer_json FROM dromex_packet WHERE id = $1', [packet.id]);
     if (before[0] !== undefined) {
-      if (before[0].device_id !== device.deviceId || before[0].fingerprint !== fingerprint) throw new PacketChanged();
+      // A device that signs in again is a new one here, but it still asks for its last answer.
+      if (before[0].user_id !== device.userId || before[0].fingerprint !== fingerprint) throw new PacketChanged();
       return JSON.parse(before[0].answer_json) as PacketAnswer;
     }
     const rules = await desk.rules();
     if (packet.databaseVersion !== rules.DATABASE_VERSION) throw new UpdateNeeded(rules.DATABASE_VERSION);
     if (packet.answers !== null) {
-      const { rowCount } = await pool.query("SELECT 1 FROM dromex_packet WHERE id = $1 AND device_id = $2 AND result = 'refused'", [packet.answers.packet, device.deviceId]);
+      const { rowCount } = await pool.query("SELECT 1 FROM dromex_packet WHERE id = $1 AND user_id = $2 AND result = 'refused'", [packet.answers.packet, device.userId]);
       if (rowCount !== 1) throw new NoSuchQuestion();
     }
 
@@ -236,19 +248,20 @@ export function createSharing({ pool, desk, logos }: SharingOptions): Sharing {
         const tables = [...copy.tables.values()];
         let index = from === null ? 0 : tables.findIndex((table) => table.name === from.table);
         let after = from?.after ?? [];
-        const byTable = new Map<string, Row[]>();
+        const byTable = new Map<string, { added: Row[]; places: number[] }>();
         const records: OneRecord[] = [];
         let size = 0;
         while (index < tables.length && size <= LARGEST_ANSWER) {
           const table = tables[index]!;
           const found = await rowsAfter(copy, table, after);
-          for (const row of found) {
+          for (const { place, row } of found) {
             size += JSON.stringify(row).length;
             // One that is too large by itself still has to go.
             if (size > LARGEST_ANSWER && byTable.size > 0) break;
-            const added = byTable.get(table.name);
-            if (added === undefined) byTable.set(table.name, [row]);
-            else added.push(row);
+            const own = byTable.get(table.name) ?? { added: [], places: [] };
+            byTable.set(table.name, own);
+            own.added.push(row);
+            own.places.push(place);
             if (isRecord(table.name)) records.push({ table: table.name, id: String(row[table.key]) });
             after = table.keys.map((key) => row[key]!);
           }
@@ -258,7 +271,7 @@ export function createSharing({ pool, desk, logos }: SharingOptions): Sharing {
         }
         const versions = await versionsOf(records);
         return {
-          rows: [...byTable].map(([table, added]) => ({ table, added })),
+          rows: [...byTable].map(([table, own]) => ({ table, ...own })),
           records: records.map((record) => [record.table, record.id, versions.get(nameOf(record)) ?? 0]),
           marker,
           next: index < tables.length ? { marker, table: tables[index]!.name, after } : null,
@@ -267,6 +280,7 @@ export function createSharing({ pool, desk, logos }: SharingOptions): Sharing {
 
     async changes(device, after) {
       await refuseStranger(device);
+      const { DATABASE_VERSION: databaseVersion } = await desk.rules();
       return desk.inTransaction('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', async (client): Promise<ChangesPage> => {
         const from = Number(MARKER.exec(after)?.[1] ?? 0);
         const { rows: state } = await client.query<{ revision: string }>('SELECT revision FROM dromex_app_state');
@@ -285,6 +299,7 @@ export function createSharing({ pool, desk, logos }: SharingOptions): Sharing {
         const until = from + rows.length;
         return {
           startAgain: false,
+          databaseVersion,
           changes: rows.map((row) => ({
             own: row.device_id === device.deviceId,
             madeAt: row.made_at.toISOString(),
@@ -309,16 +324,39 @@ export function createSharing({ pool, desk, logos }: SharingOptions): Sharing {
       await refuseStranger(device);
       return logos.read(fingerprint);
     },
+
+    async photos(device, own) {
+      await refuseStranger(device);
+      return desk.inTransaction('BEGIN', async (client) => {
+        const mine = [device.deviceId, own.map(([table]) => table), own.map(([, id]) => id), own.map(([, , count]) => count)];
+        const MINE = 'unnest($2::text[], $3::text[], $4::int[]) AS mine (table_name, record_id, photo_count)';
+        await client.query(`DELETE FROM dromex_photo_note AS note WHERE device_id = $1 AND NOT EXISTS (SELECT 1 FROM ${MINE} WHERE mine.table_name = note.table_name AND mine.record_id = note.record_id AND mine.photo_count = note.photo_count)`, mine);
+        // A record that has not come here yet is told of the next time.
+        await client.query(`INSERT INTO dromex_photo_note (table_name, record_id, device_id, photo_count) SELECT table_name, record_id, $1::bigint, photo_count FROM ${MINE} JOIN dromex_record USING (table_name, record_id) ON CONFLICT ON CONSTRAINT dromex_photo_note_once DO NOTHING`, mine);
+        const { rows } = await client.query<{ table: string; id: string; count: number; place: string | null }>(
+          `SELECT note.table_name AS "table", note.record_id AS id, note.photo_count AS count, device.name AS place
+             FROM dromex_photo_note AS note LEFT JOIN dromex_device AS device ON device.id = note.device_id
+            WHERE note.device_id IS DISTINCT FROM $1 AND note.photo_count > 0
+              AND CASE WHEN note.device_id IS NULL
+                -- What the backup said is true until the devices speak for themselves.
+                THEN note.import_id = (SELECT max(id) FROM dromex_import) AND NOT EXISTS (SELECT 1 FROM dromex_photo_note WHERE device_id IS NOT NULL)
+                ELSE device.user_id = $2 AND device.revoked_at IS NULL END
+            ORDER BY note.table_name, note.record_id, note.id LIMIT ${MOST_PHOTO_NOTES}`,
+          [device.deviceId, device.userId],
+        );
+        return rows.map((row) => [row.table, row.id, row.count, row.place]);
+      });
+    },
   };
 }
 
 /** The next rows of a table, in the order of their key, as PostgreSQL keeps them. */
-async function rowsAfter(copy: WorkingCopy, table: CopiedTable, after: readonly KeyPart[]): Promise<Row[]> {
+async function rowsAfter(copy: WorkingCopy, table: CopiedTable, after: readonly KeyPart[]): Promise<Array<{ place: number; row: Row }>> {
   const keys = quoted(table.keys);
   const where = after.length === 0 ? '' : `WHERE (${keys}) > (${table.keys.map(() => '?').join(', ')})`;
-  const rows = await copy.phone.getAllAsync<Row>(`SELECT ${quoted(table.columns.map((column) => column.name))} FROM "${table.name}" ${where} ORDER BY ${keys} LIMIT ${ROWS_AT_ONCE}`, ...after);
+  const rows = await copy.phone.getAllAsync<Row>(`SELECT rowid AS "row place", ${quoted(table.columns.map((column) => column.name))} FROM "${table.name}" ${where} ORDER BY ${keys} LIMIT ${ROWS_AT_ONCE}`, ...after);
   for (const row of rows) for (const column of LOGO_COLUMNS[table.name] ?? []) if (row[column] !== null) row[column] = copy.logoAt(String(row[column]));
-  return rows;
+  return rows.map(({ 'row place': place, ...row }) => ({ place: Number(place), row }));
 }
 
 /**

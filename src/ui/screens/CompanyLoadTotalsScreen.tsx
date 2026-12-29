@@ -6,7 +6,7 @@ import type {CompanyTotalsRecord,CompanyTotalsRepository} from '../../data/repos
 import type {LoadNumberSeriesRepository} from '../../data/repositories/LoadNumberSeriesRepository';
 import type {ProfileRepository} from '../../data/repositories/ProfileRepository';
 import type {RecordSnapshot} from '../../domain/businessDocuments';
-import {buildCompanyLoadTree,customerFilterLabel,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,type CompanyLoadGroupNode,type CustomerChoice,type CompanyLoadTotalRow,type CompanyTotalsFilters,type UnitQuantity} from '../../domain/companyTotals';
+import {buildCompanyLoadTree,customerFilterLabel,emptyCompanyTotalsFilters,LEGACY_SERIES_KEY,LEGACY_SERIES_LABEL,WAITING_SERIES_KEY,WAITING_SERIES_LABEL,type CompanyLoadGroupNode,type CustomerChoice,type CompanyLoadTotalRow,type CompanyTotalsFilters,type UnitQuantity} from '../../domain/companyTotals';
 import {groupByMainProject,lineName,projectFilterChoices,sumLoadProjects} from '../../domain/companyTotalsGroups';
 import {describeTotalsRange,formatTotalQuantity,validateTotalsFilters} from '../../domain/projectTotals';
 import {companyContactLine} from '../../domain/projectTotalsPdf';
@@ -18,6 +18,7 @@ import {SearchableSelect} from '../components/SearchableSelect';
 import {SegmentedChoice} from '../components/SegmentedChoice';
 import {CustomerFilter} from '../components/totals/CustomerFilter';
 import {Ledger,RecordRow,styles as parts} from '../components/totals/TotalsParts';
+import {useNewsCount,useShares} from '../sharing';
 import {colors} from '../theme';
 
 type Status='active'|'cancelled'|'all';
@@ -47,13 +48,14 @@ export function CompanyLoadTotalsScreen({totals,series,profiles,onBack,onOpenRec
   const issues=validateTotalsFilters({fromDate:filters.fromDate,toDate:filters.toDate,itemKey:'',supplierKey:'',unitKey:'',view:'all'});
   const set=(patch:Partial<CompanyTotalsFilters>)=>{setFilters(current=>({...current,...patch}));setGroup(null);setProject(null);};
 
+  const news=useNewsCount(),shares=useShares();
   useEffect(()=>{
     if(issues.length)return;let active=true;setRows(null);setError(null);
     totals.getCompanyLoadTotals(filters).then(found=>{if(active)setRows(found);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Totals could not be calculated.');});
     return()=>{active=false;};
-  },[totals,filters]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[totals,filters,news]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{let active=true;totals.listCustomerChoices({fromDate:filters.fromDate,toDate:filters.toDate,projectKey:filters.projectKey}).then(list=>{if(active)setCustomerChoices(list);}).catch(()=>{});return()=>{active=false;};},[totals,filters.fromDate,filters.toDate,filters.projectKey]);
-  useEffect(()=>{series.listSeries().then(list=>setSeriesChoices([...list.map(value=>({id:value.id,label:`${value.prefix} · ${value.displayName}`})),{id:LEGACY_SERIES_KEY,label:LEGACY_SERIES_LABEL}])).catch(()=>{});},[series]);
+  useEffect(()=>{series.listSeries().then(list=>setSeriesChoices([...list.map(value=>({id:value.id,label:`${value.prefix} · ${value.displayName}`})),...(shares?[{id:WAITING_SERIES_KEY,label:WAITING_SERIES_LABEL}]:[]),{id:LEGACY_SERIES_KEY,label:LEGACY_SERIES_LABEL}])).catch(()=>{});},[series,shares]);
 
   const visibleRows=useMemo(()=>rows?.filter(row=>status==='all'||(status==='active'?row.status==='Active':row.status==='Cancelled'))??[],[rows,status]);
   const tree=useMemo(()=>buildCompanyLoadTree(visibleRows,groupBy),[visibleRows,groupBy]);
@@ -66,7 +68,7 @@ export function CompanyLoadTotalsScreen({totals,series,profiles,onBack,onOpenRec
     let active=true;setLoads(null);
     totals.listCompanyLoads({...groupFilters(currentGroup),projectKey:project.key,...(project.itemKey?{itemKey:project.itemKey}:{})},status).then(found=>{if(active)setLoads(found);}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Loads could not be loaded.');});
     return()=>{active=false;};
-  },[currentGroup?.key,project?.key,project?.itemKey,status,filters,groupBy]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[currentGroup?.key,project?.key,project?.itemKey,status,filters,groupBy,news]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const back=()=>{if(project){setProject(null);return;}if(group){setGroup(null);return;}onBack();};
   // Phase 5. The Header company for this PDF; the PDF always lists Active loads only, whatever the Status filter on screen.

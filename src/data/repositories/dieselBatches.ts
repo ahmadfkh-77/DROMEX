@@ -7,6 +7,7 @@ import {
 } from '../../domain/fuelBatches';
 import {activeClosure,type BatchClosure} from '../../domain/batchClosure';
 import {loadClosures} from './batchClosures';
+import {numbersWait,waitingNumber,waitingSequence} from '../sharing/waitingNumbers';
 
 /**
  * DEC-505. The SQLite side of diesel batches: which records feed the allocation, the persisted copy of
@@ -143,8 +144,9 @@ export async function loadBatchOverview(db:SQLiteDatabase):Promise<DieselBatchOv
 }
 
 /** The next DSL number of the arrival date's year; the counter only ever advances, so a number is never reused. */
-async function nextBatchNumber(db:SQLiteDatabase,arrivedAt:string):Promise<{year:number;sequence:number;batchNumber:string}>{
+async function nextBatchNumber(db:SQLiteDatabase,batchId:string,arrivedAt:string):Promise<{year:number;sequence:number;batchNumber:string}>{
   const year=Number(localDateKey(arrivedAt).slice(0,4));
+  if(await numbersWait(db))return {year,sequence:await waitingSequence(db,'fuel_batches'),batchNumber:waitingNumber(batchId)};
   const counter=await db.getFirstAsync<{sequence:number}>(`INSERT INTO fuel_batch_counters (year,next_number) VALUES (?,2)
     ON CONFLICT(year) DO UPDATE SET next_number = next_number + 1 RETURNING next_number - 1 AS sequence`,year);
   if(!counter)throw new Error('The batch number could not be generated.');
@@ -155,9 +157,9 @@ async function nextBatchNumber(db:SQLiteDatabase,arrivedAt:string):Promise<{year
 export async function createDeliveryBatch(db:SQLiteDatabase,delivery:{movementId:string;confirmedAt:string;litres:number;priceCents:number|null;invoiceNumber:string|null;supplierId:string|null;supplierName:string|null}):Promise<void>{
   const startedAt=await batchTrackingStart(db);
   if(!startedAt||delivery.confirmedAt<startedAt)return;
-  const number=await nextBatchNumber(db,delivery.confirmedAt);
+  const id=`fuel_batch_${delivery.movementId}`,number=await nextBatchNumber(db,id,delivery.confirmedAt);
   await db.runAsync(`INSERT INTO fuel_batches (id,batch_number,year,sequence,kind,delivery_movement_id,arrived_at,delivered_litres,price_per_litre_usd_cents,invoice_number,supplier_id,supplier_name,created_at)
-    VALUES (?,?,?,?,'delivery',?,?,?,?,?,?,?,?)`,`fuel_batch_${delivery.movementId}`,number.batchNumber,number.year,number.sequence,delivery.movementId,delivery.confirmedAt,delivery.litres,delivery.priceCents,delivery.invoiceNumber,delivery.supplierId,delivery.supplierName,new Date().toISOString());
+    VALUES (?,?,?,?,'delivery',?,?,?,?,?,?,?,?)`,id,number.batchNumber,number.year,number.sequence,delivery.movementId,delivery.confirmedAt,delivery.litres,delivery.priceCents,delivery.invoiceNumber,delivery.supplierId,delivery.supplierName,new Date().toISOString());
 }
 
 /** Keeps a delivery's batch in step with a corrected delivery. The batch number never changes. */
@@ -181,8 +183,8 @@ export async function cancelBatchOfDelivery(db:SQLiteDatabase,movementId:string,
 export async function startTracking(db:SQLiteDatabase,input:{startedAt:string;litres:number;basis:'dip'|'calculated';gaugeMovementId:string|null;priceCents:number|null}):Promise<string|null>{
   await db.runAsync("INSERT INTO fuel_batch_settings (id,started_at,created_at) VALUES ('batches',?,?)",input.startedAt,new Date().toISOString());
   if(roundLitres(input.litres)<=0)return null;
-  const number=await nextBatchNumber(db,input.startedAt);
   const id=`fuel_batch_opening_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,8)}`;
+  const number=await nextBatchNumber(db,id,input.startedAt);
   await db.runAsync(`INSERT INTO fuel_batches (id,batch_number,year,sequence,kind,opening_basis,opening_gauge_movement_id,arrived_at,delivered_litres,price_per_litre_usd_cents,created_at)
     VALUES (?,?,?,?,'opening',?,?,?,?,?,?)`,id,number.batchNumber,number.year,number.sequence,input.basis,input.gaugeMovementId,input.startedAt,roundLitres(input.litres),input.priceCents,new Date().toISOString());
   return id;
