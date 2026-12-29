@@ -30,3 +30,6 @@ skills-lock.json
 
 # Windows installer output (desktop/)
 desktop/release/
+
+# The laptop file of DROMEX Test, kept like the APKs above.
+output/*.exe

@@ -4,7 +4,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 
 import {programOf} from '../desktop/src/host/program';
 import {laptopScreens,reword} from '../desktop/src/app/laptop-screens.mjs';
-import {eas,laptopPackage,PARTS,phoneConfig,TEST_VERSION,versionFile} from '../scripts/make-test-app.mjs';
+import {eas,laptopPackage,PARTS,phoneBuild,phoneConfig,TEST_VERSION,versionFile} from '../scripts/make-test-app.mjs';
 
 /**
  * DEC-737. The app for trying stands beside the real one, on the phone and on the laptop. It must never open, replace or
@@ -63,6 +63,10 @@ describe('the test app on the phone',()=>{
       }
     }
     expect([...new Set(missing)]).toEqual([]);
+  });
+  it('sends Expo its own folder and nothing above it',()=>{
+    expect(phoneBuild('made/here')).toEqual({EAS_NO_VCS:'1',EAS_PROJECT_ROOT:resolve('made/here')});
+    expect(read('scripts/make-test-app.mjs')).toContain("execFileSync('git',['init','--quiet'],{cwd:target})");
   });
   it('shows its own version',()=>{
     const made=versionFile(read('src/appVersion.ts'));

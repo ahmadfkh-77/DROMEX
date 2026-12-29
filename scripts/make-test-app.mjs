@@ -3,9 +3,8 @@
  *
  *   node scripts/make-test-app.mjs <new folder> <address of the server>
  *
- * The phone app is built in that folder (EAS_NO_VCS=1 eas build --platform android --profile preview), the laptop program
- * in its desktop/ (npm run dist, with the two EXPO_PUBLIC_ settings this script prints). The files of the real app are not
- * touched, and the address of the server never gets into Git.
+ * It prints how both are built there. The files of the real app are not touched, and the address of the server never gets
+ * into Git.
  */
 import {execFileSync} from 'node:child_process';
 import {cpSync,existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -45,6 +44,12 @@ export function laptopPackage(own){
 
 export const versionFile=source=>source.replace(/APP_VERSION='[^']+'/,`APP_VERSION='${TEST_VERSION}'`).replace(/ANDROID_VERSION_CODE=\d+/,`ANDROID_VERSION_CODE=${ANDROID_BUILD}`);
 
+/**
+ * What Expo's tool must be told. Without the root it asks Git for one, and Git may name a folder far above this one: on the
+ * Owner's laptop the whole user folder, which it would then send. `eas build:inspect` shows what goes out before it does.
+ */
+export const phoneBuild=folder=>({EAS_NO_VCS:'1',EAS_PROJECT_ROOT:resolve(folder)});
+
 export const PARTS=['App.tsx','app.json','babel.config.js','eas.json','package.json','package-lock.json','tsconfig.json','.easignore','assets','output/imagegen','src','desktop'];
 
 function make(folder,server){
@@ -65,7 +70,11 @@ function make(folder,server){
   // The same names, so that both builds take them as they take the real ones.
   cpSync(join(target,'assets/test-app'),join(target,'assets'),{recursive:true,force:true});rmSync(join(target,'assets/test-app'),{recursive:true});
   console.log(`DROMEX Test ${TEST_VERSION}, made from ${git('rev-parse','--short','HEAD')} in ${target}`);
-  for(const[key,value]of Object.entries(settings.build.preview.env))console.log(`${key}=${value}`);
+  // A second guard: Git names this folder as the root when it is asked.
+  execFileSync('git',['init','--quiet'],{cwd:target});
+  const say=(title,env,command)=>console.log([`\n${title}`,...Object.entries(env).map(([key,value])=>`  ${key}=${value}`),`  ${command}`].join('\n'));
+  say('Phone, in that folder:',phoneBuild(target),'eas build --platform android --profile preview --non-interactive');
+  say('Laptop, in its desktop/, after npm ci in both:',settings.build.preview.env,'npm run dist');
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
