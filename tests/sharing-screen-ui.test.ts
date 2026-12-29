@@ -29,6 +29,8 @@ describe('what the app asks',()=>{
   it('asks whether a name twice is one or two',()=>{
     const truck=asked('added_twice',['same','corrected'],{correct:{label:'plate',value:'G 512340'}} as Partial<SharingQuestion>);
     expect(labels(truck,'Truck')).toEqual([['same','It is the same truck'],['corrected','It is another truck']]);
+    // The other details from here are not used, and the field to type in may stand above or below the sentence.
+    expect(words(truck,'Truck').buttons.map(each=>each.result)).toEqual(['The truck on the server stays, with its details. What you saved here with this one now belongs to it.','Type the right plate first. Then both are kept.']);
     expect(labels(asked('added_twice',['same','mine']))).toEqual([['same','Keep the one on the server'],['mine','Use the one from this phone']]);
     const taken=asked('name_taken',['theirs','corrected'],{correct:{label:'name',value:'Beirut Road'}} as Partial<SharingQuestion>);
     expect(words(taken).text).toBe('"Beirut Road" is already used by another project on the server.');

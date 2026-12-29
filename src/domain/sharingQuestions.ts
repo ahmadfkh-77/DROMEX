@@ -1,7 +1,7 @@
 import {timeInWords} from './sharing';
 import type {SharingChoice,SharingQuestion} from './sharing';
 
-/** DEC-734. What the app asks when the server cannot decide alone, in words. The approved design is output/sharing-mockup.html. */
+/** DEC-734. What the app asks when the server cannot decide alone, in words. The design is output/sharing-mockup.html. */
 export type AnswerButton={choice:SharingChoice;label:string;/** What it does, said before and after the press. */result:string};
 export type QuestionWords={text:string;buttons:AnswerButton[]};
 
@@ -29,12 +29,12 @@ export function questionWords(question:SharingQuestion,kind:string,device:string
         button('mine',fits?`Use ${mine}`:`Use the one from this ${device}`,`All devices show what this ${device} has. The other one stays in the history.`)]};
     }
     case'added_twice':return{text:`This was added on this ${device} (${at}) and on another device. It can be there only once.`,buttons:only([
-      correct?button('same',`It is the same ${thing}`,`One ${thing} stays. What you saved here with it now belongs to it.`):button('same','Keep the one on the server',`The one from this ${device} is not used. What you saved here with it now belongs to the one on the server.`),
-      button('corrected',`It is another ${thing}`,`Type the right ${correct?.label??'name'} below. Then both are kept.`),
+      correct?button('same',`It is the same ${thing}`,`The ${thing} on the server stays, with its details. What you saved here with this one now belongs to it.`):button('same','Keep the one on the server',`The one from this ${device} is not used. What you saved here with it now belongs to the one on the server.`),
+      button('corrected',`It is another ${thing}`,`Type the right ${correct?.label??'name'} first. Then both are kept.`),
       button('mine',`Use the one from this ${device}`,`It takes the place of the one on the server, which stays in the history.`)])};
     case'name_taken':return{text:`${correct?`"${correct.value}" is`:'This is'} already used by another ${thing} on the server.`,buttons:only([
       button('theirs','Leave my change out',`The ${thing} stays as it is on the server.`),
-      button('corrected',`Use another ${correct?.label??'name'}`,`Type the right ${correct?.label??'name'} below.`)])};
+      button('corrected',`Use another ${correct?.label??'name'}`,`Type the right ${correct?.label??'name'} first.`)])};
     case'paid_twice':return{text:`${other??'This record'} was already paid in full on another device, or this payment is more than what is still to pay.`,buttons:only([
       button('theirs','Remove this payment',`The payment from this ${device} is not counted. ${HISTORY}`),
       button('in_advance','It is a second payment','It is saved as money paid in advance.'),

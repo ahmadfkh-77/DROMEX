@@ -15,7 +15,7 @@ import {colors} from '../theme';
 
 /**
  * DEC-734. Where this device stands with the server, the questions only a person can answer, and the first time a device
- * joins. The approved design is output/sharing-mockup.html.
+ * joins. The design is output/sharing-mockup.html.
  */
 type Props={engine:SharingEngine;backups:Pick<BackupRepository,'exportToSelectedFolder'>;onBack:()=>void;onOpenAccount:()=>void};
 const said=(cause:unknown,otherwise:string)=>cause instanceof Error&&cause.message?cause.message:otherwise;

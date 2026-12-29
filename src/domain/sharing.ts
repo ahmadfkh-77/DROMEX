@@ -1,4 +1,4 @@
-/** DEC-734: the words of sharing. No screen, storage or network here. The approved design is output/sharing-mockup.html. */
+/** DEC-734: the words of sharing. No screen, storage or network here. The design is output/sharing-mockup.html. */
 
 /** What of the sharing engine the sign and the page look at. */
 export type SharingState={
@@ -112,7 +112,7 @@ const KINDS:Readonly<Record<string,readonly [name:string,tells?:(row:RecordRow)=
 const MAIN=Object.keys(KINDS);
 const PARTS:Readonly<Record<string,string>>={bitumen_use:'Bitumen moved',stock_use:'Stock used',wall_layers:'Wall layers',contract_item_materials:'Materials',daily_attendance_places:'Places',business_document_records:'Records in it',bitumen_fill_portions:'Batches it took from'};
 
-const spoken=(name:string)=>{const text=name.replace(/_(en|usd_cents|basis_points|kg_m2|t_m3|m3|m2|m|mm|kg|usd|json)$/g,'').replace(/_/g,' ').trim();return(text.charAt(0).toUpperCase()+text.slice(1)).replace(/\bvat\b/i,'VAT');};
+const spoken=(name:string)=>{const text=name.replace(/_(en|usd_cents|basis_points|kg_m2|kg_m3|t_m3|m3|m2|m|mm|kg|usd|json|uri|profile)$/g,'').replace(/^is_/,'').replace(/^contract_item/,'Quantity_Target').replace(/_ar$/,'_(Arabic)').replace(/_/g,' ').trim();return(text.charAt(0).toUpperCase()+text.slice(1)).replace(/\bvat\b/i,'VAT');};
 export const kindOf=(table:string)=>KINDS[table]?.[0]??PARTS[table]??spoken(table).replace(/ies$/,'y').replace(/s$/,'');
 
 export function detailsOf(table:string,row:RecordRow):string[]{
@@ -137,7 +137,7 @@ export function whenInWords(moment:string,now:Date):string{
 
 /** What nobody typed and nobody misses in a comparison. */
 const UNSEEN=/^(id|created_at|updated_at|entered_at|sequence|next_number|payment_status|transaction_number|role_history_json|details_json|legacy_\w+|.*_key|.*history_json)$/;
-const LABELS:Readonly<Record<string,string>>={plate:'Plate',vat_rate_basis_points:'VAT rate',converted_quantity:'Quantity',billed_quantity:'Quantity billed',quantity_cubic_metres:'Quantity',unit_price_usd_cents:'Price',price_usd_cents:'Price',price_per_litre_usd_cents:'Price per litre',final_total_usd_cents:'Total',confirmed_at:'Date and time',is_active:'In use',is_archived:'Archived',workers_json:'Workers',photos_json:'Photos'};
+const LABELS:Readonly<Record<string,string>>={plate:'Plate',make_model:'Make / model',owner_name:'Owner / company',tax_vat_number:'Tax / VAT number',kg:'Kilograms',vat_rate_basis_points:'VAT rate',converted_quantity:'Quantity',billed_quantity:'Quantity billed',quantity_cubic_metres:'Quantity',unit_price_usd_cents:'Price',price_usd_cents:'Price',price_per_litre_usd_cents:'Price per litre',final_total_usd_cents:'Total',confirmed_at:'Date and time',is_active:'In use',is_archived:'Archived',workers_json:'Workers',photos_json:'Photos'};
 
 /** The app keeps these amounts more than once in a record. The first one is shown, and another one only when it says something else. */
 const SAME_AMOUNT:readonly(readonly string[])[]=[['converted_quantity','billed_quantity','direct_quantity'],['final_total_usd_cents','subtotal_usd_cents']];

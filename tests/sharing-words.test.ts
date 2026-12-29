@@ -27,7 +27,7 @@ describe('the sign at the top (DEC-734)',()=>{
 
 describe('the Sharing page',()=>{
   const says=(change:Partial<SharingState>,word='phone')=>sharingMessage(state(change),word,NOW).text;
-  it('uses the approved sentences',()=>{
+  it('uses the sentences of the mockup',()=>{
     expect(says({})).toBe('Everything on this phone is on the server, and everything new is here.');
     expect(says({waiting:3,trouble:'offline',waitingSince:NOW.toISOString()})).toBe('No internet. 3 records are safe on this phone. They go by themselves when the internet is back.');
     expect(says({waiting:1,trouble:'offline',waitingSince:NOW.toISOString()})).toBe('No internet. 1 record is safe on this phone. It goes by itself when the internet is back.');
@@ -54,6 +54,10 @@ describe('records in words',()=>{
     const load=(quantity:number,billed:number,cents:number,vat:number)=>({converted_quantity:quantity,billed_quantity:billed,direct_quantity:quantity,subtotal_usd_cents:cents,vat_amount_usd_cents:vat,final_total_usd_cents:cents+vat});
     expect(differencesOf(load(4,4,32000,0),load(5,5,40000,0)).map(each=>each.label)).toEqual(['Quantity','Total']);
     expect(differencesOf(load(4,4,32000,3520),load(5,4.5,40000,4400)).map(each=>each.label)).toEqual(['Quantity','Quantity billed','Subtotal','VAT amount','Total']);
+    // And each field has the name the app has for it, not the one of the programmer.
+    const label=(column:string)=>differencesOf({[column]:'a'},{[column]:'b'}).map(each=>each.label).join();
+    for(const [column,name] of [['make_model','Make / model'],['owner_name','Owner / company'],['tax_vat_number','Tax / VAT number'],['logo_uri','Logo'],['ministry_logo_uri','Ministry logo'],['name_ar','Name (Arabic)'],
+      ['is_own_company','Own company'],['is_enabled','Enabled'],['contract_item_id','Quantity Target'],['truck_profile_id','Truck'],['driver_profile_id','Driver'],['density_kg_m3','Density'],['kg','Kilograms'],['vat_amount_usd_cents','VAT amount']] as const)expect(label(column),column).toBe(name);
     expect(valueInWords('end_date','2026-04-15')).toBe('15 April 2026');
     expect(valueInWords('unit_price_usd_cents',8000)).toBe('$80.00');
     expect(valueInWords('price_per_litre_usd_cents',110.5)).toBe('$1.105');
