@@ -115,7 +115,7 @@ const result = await build({
   // One React for everything, and not the one of the dashboard next door.
   alias: { react: join(phonePackages, 'react'), 'react-dom': join(windowsPackages, 'react-dom'), 'react-native-web': join(windowsPackages, 'react-native-web') },
   loader: { '.js': 'jsx', '.png': 'dataurl', '.jpg': 'dataurl', '.ttf': 'dataurl' },
-  define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"', 'process.env.EXPO_OS': '"web"', 'process.env.EXPO_PUBLIC_DROMEX_SERVER': '""', global: 'window' },
+  define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"', 'process.env.EXPO_OS': '"web"', 'process.env.EXPO_PUBLIC_DROMEX_SERVER': '""', 'process.env.EXPO_PUBLIC_DROMEX_TEST_APP': '""', global: 'window' },
   banner: { js: 'var process=globalThis.process||{env:{}};' },
   plugins: [website],
 });

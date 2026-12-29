@@ -2,7 +2,7 @@
  * Builds the laptop program from the phone app's source. Phone-only modules are swapped for the laptop ones in
  * src/app/shims; nothing in ../src is changed or copied.
  */
-import {cpSync,mkdirSync,readFileSync,rmSync} from 'node:fs';
+import {cpSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
@@ -23,7 +23,9 @@ const server=(process.env.EXPO_PUBLIC_DROMEX_SERVER??'').trim();
 const rules=await build({entryPoints:[join(root,'src/config/server.ts')],bundle:true,write:false,format:'esm',define:{'process.env.EXPO_PUBLIC_DROMEX_SERVER':'""'}});
 const{readServerAddress}=await import(`data:text/javascript;base64,${Buffer.from(rules.outputFiles[0].contents).toString('base64')}`);
 if(server&&!readServerAddress(server))throw new Error(`"${server}" is not a server address this program accepts. Use https://…`);
-const address={'process.env.EXPO_PUBLIC_DROMEX_SERVER':JSON.stringify(server)};
+/** DEC-737. Set only while "DROMEX Test" is built, in the folder of scripts/make-test-app.mjs. */
+const testApp=process.env.EXPO_PUBLIC_DROMEX_TEST_APP??'';
+const address={'process.env.EXPO_PUBLIC_DROMEX_SERVER':JSON.stringify(server),'process.env.EXPO_PUBLIC_DROMEX_TEST_APP':JSON.stringify(testApp)};
 const appFiles=[join(root,'src')+sep,join(root,'App.tsx')];
 
 const phoneModules={
@@ -64,6 +66,7 @@ await build({
   banner:{js:'var process=globalThis.process||{env:{}};'},
   plugins:[phoneModules],
 });
-cpSync(join(here,'src/app/index.html'),join(out,'index.html'));
+const page=readFileSync(join(here,'src/app/index.html'),'utf8');
+writeFileSync(join(out,'index.html'),testApp==='yes'?page.replace('<title>DROMEX</title>','<title>DROMEX Test</title>'):page);
 cpSync(join(root,'assets','dromex-icon.png'),join(out,'icon.png'),{force:true});
 console.log('Built desktop/dist');

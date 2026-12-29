@@ -6,6 +6,7 @@ import {backupDatabaseAsync,deserializeDatabaseAsync,type SQLiteDatabase} from '
 import Storage from 'expo-sqlite/kv-store';
 import {Platform} from 'react-native';
 import type {BackupExportResult,BackupPreview,BackupProgressListener,RestoreResult,SelectedBackup} from '../../domain/backup';
+import {isTestApp,NO_BACKUPS_HERE} from '../../config/testApp';
 import {DATABASE_VERSION,migrateDatabase} from '../database/migrations';
 import type {BackupRepository} from './BackupRepository';
 import {leaveSharing} from '../sharing/leave';
@@ -38,14 +39,16 @@ export class SqliteBackupRepository implements BackupRepository{
   forgetCheckedBackup(){this.checked=null;}
 
   async selectBackup():Promise<SelectedBackup|null>{
+    onlyInTheRealApp();
     const result=await DocumentPicker.getDocumentAsync({type:['application/octet-stream','application/zip','*/*'],copyToCacheDirectory:true,multiple:false});
     if(result.canceled||!result.assets[0])return null;
     const asset=result.assets[0];return{uri:asset.uri,name:asset.name};
   }
 
-  async inspectBackup(source:SelectedBackup,password:string,onProgress?:BackupProgressListener):Promise<BackupPreview>{const validated=await this.loadValidated(source,password,reporter(onProgress));try{return validated.preview;}finally{await validated.database.closeAsync();}}
+  async inspectBackup(source:SelectedBackup,password:string,onProgress?:BackupProgressListener):Promise<BackupPreview>{onlyInTheRealApp();const validated=await this.loadValidated(source,password,reporter(onProgress));try{return validated.preview;}finally{await validated.database.closeAsync();}}
 
   async restoreBackup(source:SelectedBackup,password:string,safetyPassword:string,onProgress?:BackupProgressListener):Promise<RestoreResult>{
+    onlyInTheRealApp();
     validateNewBackupPassword(safetyPassword);
     const report=reporter(onProgress);
     const safetyDirectory=Platform.OS==='android'?await chooseDestination():null;
@@ -99,13 +102,16 @@ export class SqliteBackupRepository implements BackupRepository{
     const bytes=await encryptBackupBytes(archive.bytes,password,{randomBytes:size=>Crypto.getRandomBytes(size),onProgress:report});
     if(!FileSystem.documentDirectory)throw new Error('Permanent app storage is unavailable.');
     const directory=`${FileSystem.documentDirectory}backups/`;await FileSystem.makeDirectoryAsync(directory,{intermediates:true});
-    const stamp=createdAt.replace(/[:.]/g,'-'),filename=`DROMEX-${label}-${stamp}.dromexbackup`,localUri=`${directory}${filename}`;
+    const stamp=createdAt.replace(/[:.]/g,'-'),filename=`DROMEX-${isTestApp?'TEST-':''}${label}-${stamp}.dromexbackup`,localUri=`${directory}${filename}`;
     // The finished file is written as raw bytes (no base64 text), then renamed into place.
     await writeBytes(`${localUri}.partial`,bytes);
     await FileSystem.deleteAsync(localUri,{idempotent:true});await FileSystem.moveAsync({from:`${localUri}.partial`,to:localUri});
     return{filename,localUri,preview:previewFromManifest(archive.manifest,bytes.length)};
   }
 }
+
+/** DEC-737. Here and not only on the page, so that no other way leads around it. */
+function onlyInTheRealApp(){if(isTestApp)throw new Error(NO_BACKUPS_HERE);}
 
 const reporter=(listener?:BackupProgressListener):BackupProgress=>(step,fraction)=>listener?.({step,fraction});
 

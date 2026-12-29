@@ -7,6 +7,7 @@ import type {AccountSession,AuthenticatorSetup} from '../../services/account/Acc
 import {devicePlatform,deviceWord,suggestedDeviceName} from '../../services/account/serverDoor';
 import {receiptQrMatrix} from '../../services/receiptQrCode';
 import {AppButton,AppCard,AppPage,PageHeader} from '../components/AppPrimitives';
+import {TestAppLine} from '../components/TestAppLine';
 import {useShares} from '../sharing';
 import {topInset} from '../statusBarInset';
 import {colors} from '../theme';
@@ -140,7 +141,7 @@ export function LockedAccount({session}:{session:AccountSession}){
     else if(result==='stopped')setError(accountErrorText('still_deactivated',deviceWord));
     else if(result!=='connected')setError('The server did not answer. Try again in a moment.');
   }
-  return <SafeAreaView style={styles.locked}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><ScrollView contentContainerStyle={styles.lockedPage}>
+  return <SafeAreaView style={styles.locked}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><TestAppLine/><ScrollView contentContainerStyle={styles.lockedPage}>
     <Text style={styles.brand}>DROMEX</Text><Text accessibilityRole="header" style={styles.lockedTitle}>This account was deactivated</Text>
     <Text style={styles.body}>{`DROMEX is locked on this ${deviceWord}. Nothing was deleted: the records on it are still here.`}</Text>
     <Text style={styles.body}>Speak to the Owner. When the account is active again, sign in with the new password and continue.</Text>

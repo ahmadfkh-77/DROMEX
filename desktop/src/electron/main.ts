@@ -10,8 +10,10 @@ import {pathToFileURL} from 'node:url';
 import {app,BrowserWindow,dialog,ipcMain,Menu,net,safeStorage,session,shell,type Session} from 'electron';
 
 import {readServerAddress} from '../../../src/config/server';
+import {isTestApp} from '../../../src/config/testApp';
 import {isOnThisComputer} from '../host/files';
 import {createHost,type HostUi} from '../host/host';
+import {programOf} from '../host/program';
 import type {Lock} from '../host/secrets';
 import {createServerDoor,mayAskServer} from '../host/server';
 import {startSafely} from '../host/startup';
@@ -19,6 +21,9 @@ import {createWindowsPrinterSystem} from '../host/windowsPrinter';
 
 const page=join(__dirname,'index.html');
 const pageUrl=pathToFileURL(page).href;
+const program=programOf(isTestApp);
+// Before anything is opened: the test app has its own records.
+if(program.ownFolder)app.setPath('userData',join(app.getPath('appData'),program.ownFolder));
 // Tests and trials point this somewhere else, so they never touch the real records.
 if(process.env.DROMEX_DATA_DIR)app.setPath('userData',process.env.DROMEX_DATA_DIR);
 app.commandLine.appendSwitch('disable-background-networking');
@@ -66,7 +71,7 @@ const ui:HostUi={
   },
   async saveAs(defaultName){const result=await dialog.showSaveDialog(parent(),{defaultPath:join(app.getPath('documents'),defaultName)});return result.canceled?null:result.filePath??null;},
   async alert({title,message,buttons,cancelIndex,destructive}){
-    const result=await dialog.showMessageBox(parent(),{type:destructive?'warning':'question',title:'DROMEX',message:title,detail:message,
+    const result=await dialog.showMessageBox(parent(),{type:destructive?'warning':'question',title:program.name,message:title,detail:message,
       // Windows reads "&" in a button as a keyboard shortcut mark.
       buttons:buttons.map(text=>text.replace(/&/g,'&&')),cancelId:cancelIndex,defaultId:destructive?cancelIndex:0,noLink:true});
     return result.response;
@@ -99,7 +104,7 @@ else{
     });
 
     step('creating the window');
-    window=new BrowserWindow({width:480,height:920,minWidth:360,minHeight:600,title:'DROMEX',backgroundColor:'#F5F2EC',icon:join(__dirname,'icon.png'),
+    window=new BrowserWindow({width:480,height:920,minWidth:360,minHeight:600,title:program.name,backgroundColor:'#F5F2EC',icon:join(__dirname,'icon.png'),
       webPreferences:{preload:join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:false,devTools:!app.isPackaged}});
     window.on('closed',()=>{window=null;});
     window.webContents.on('will-navigate',event=>event.preventDefault());
@@ -109,7 +114,7 @@ else{
     await window.loadFile(page);
   },{
     record:line=>appendFileSync(join(app.getPath('userData'),'startup.log'),`${new Date().toISOString()} ${line}\n`),
-    showError:message=>dialog.showErrorBox('DROMEX could not start',message),
+    showError:message=>dialog.showErrorBox(`${program.name} could not start`,message),
     quit:()=>app.exit(1),
   }));
 }

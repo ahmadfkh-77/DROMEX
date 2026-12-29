@@ -20,8 +20,8 @@
         "monochromeImage": "./assets/dromex-icon-monochrome.png",
         "backgroundColor": "#0B2A5B"
       },
+      "allowBackup": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
         "android.permission.BLUETOOTH_SCAN",
@@ -49,7 +49,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow DROMEX to select company logos and record photos.",
-          "cameraPermission": "Allow DROMEX to photograph project work and supplier tickets."
+          "cameraPermission": "Allow DROMEX to photograph project work and supplier tickets.",
+          "microphonePermission": false
         }
       ],
       "expo-secure-store"
