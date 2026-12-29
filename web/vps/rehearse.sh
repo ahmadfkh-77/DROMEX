@@ -379,18 +379,23 @@ phone() { visit --output "$OUT/phone.json" --write-out '%{http_code}' --request 
 of_phone() { jq -r ".$1 // empty" "$OUT/phone.json"; }
 got="$(phone sign-in "{\"name\":\"$NAME\",\"password\":\"$SECOND\"}")"
 [ "$got $(of_phone error)" = "401 invalid_credentials" ] || fail "a wrong password on a phone got $got $(of_phone error)"
-got="$(phone sign-in "{\"name\":\"$NAME\",\"password\":\"$FIRST\"}")"
-[ "$got" = 200 ] || fail "the name and password that work on the website are refused on a phone: $got $(of_phone error)"
-got="$(phone sign-in/code "{\"signIn\":\"$(of_phone signIn)\",\"code\":\"$(code_now)\",\"device\":{\"name\":\"Made-up phone\",\"platform\":\"android\",\"heldBy\":null,\"hasRecords\":false}}")"
-[ "$got" = 201 ] || fail "the code is refused on a phone: $got $(of_phone error)"
-key_of_phone="$(of_phone credential)"
-echo "$key_of_phone" >> "$OUT/look-for.txt"
-got="$(phone sharing/join '{}' --header "authorization: Device $key_of_phone")"
-[ "$got" = 200 ] || fail "a phone that is signed in cannot join: $got $(of_phone error)"
-got="$(phone sign-out "{\"credential\":\"$key_of_phone\"}")"
-[ "$got" = 200 ] || fail "a phone cannot sign out: $got $(of_phone error)"
-[ "$(phone sharing/join '{}' --header "authorization: Device $key_of_phone")" = 401 ] || fail "a phone that signed out can still share"
-rm -f "$OUT/phone.json"
+# phone_shares <answer>: signs in, asks to share, which gets this answer, and signs out.
+phone_shares() {
+  got="$(phone sign-in "{\"name\":\"$NAME\",\"password\":\"$FIRST\"}")"
+  [ "$got" = 200 ] || fail "the name and password that work on the website are refused on a phone: $got $(of_phone error)"
+  got="$(phone sign-in/code "{\"signIn\":\"$(of_phone signIn)\",\"code\":\"$(code_now)\",\"device\":{\"name\":\"Made-up phone\",\"platform\":\"android\",\"heldBy\":null,\"hasRecords\":false}}")"
+  [ "$got" = 201 ] || fail "the code is refused on a phone: $got $(of_phone error)"
+  key_of_phone="$(of_phone credential)"
+  echo "$key_of_phone" >> "$OUT/look-for.txt"
+  got="$(phone sharing/join '{}' --header "authorization: Device $key_of_phone") $(of_phone error)"
+  [ "$got" = "$1" ] || fail "a phone that is signed in asks to share and gets: $got"
+  got="$(phone sign-out "{\"credential\":\"$key_of_phone\"}")"
+  [ "$got" = 200 ] || fail "a phone cannot sign out: $got $(of_phone error)"
+  [ "$(phone sharing/join '{}' --header "authorization: Device $key_of_phone")" = 401 ] || fail "a phone that signed out can still share"
+  rm -f "$OUT/phone.json"
+}
+# There are no records yet, so there is nothing to share.
+phone_shares "409 no_records"
 
 begin "The daily work in a real browser, on the real server"
 echo "127.0.0.1 $OWNER $APP" | sudo tee -a /etc/hosts > /dev/null
@@ -421,6 +426,7 @@ at_screen "dromex records bring-in $OUT/made-up.dromexbackup" "$BACKUP_PASSWORD"
 said "The records are on the server"
 loads="$(sql 'SELECT count(*) FROM business.loads')"
 [ "$loads" -gt 100 ] || fail "there are only $loads loads"
+phone_shares "200 "
 new_password="made-up take-out password"
 at_screen "dromex records take-out $OUT/out.dromexbackup" 'Password for the new backup' "$new_password" 'The same password again' "$new_password" || fail "the records could not be taken out: $(last_words)"
 [ "$(stat -c '%a %u' "$OUT/out.dromexbackup")" = "600 $(id -u)" ] || fail "the file belongs to somebody else"
