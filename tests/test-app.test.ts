@@ -1,10 +1,10 @@
-import {readFileSync} from 'node:fs';
-import {join,win32} from 'node:path';
+import {globSync,readFileSync} from 'node:fs';
+import {dirname,join,relative,resolve,win32} from 'node:path';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 
 import {programOf} from '../desktop/src/host/program';
 import {laptopScreens,reword} from '../desktop/src/app/laptop-screens.mjs';
-import {eas,laptopPackage,phoneConfig,TEST_VERSION,versionFile} from '../scripts/make-test-app.mjs';
+import {eas,laptopPackage,PARTS,phoneConfig,TEST_VERSION,versionFile} from '../scripts/make-test-app.mjs';
 
 /**
  * DEC-737. The app for trying stands beside the real one, on the phone and on the laptop. It must never open, replace or
@@ -53,6 +53,16 @@ describe('the test app on the phone',()=>{
     expect(made.build.preview.env).toEqual({EXPO_PUBLIC_DROMEX_TEST_APP:'yes',EXPO_PUBLIC_DROMEX_SERVER:'https://app.example.com'});
     expect(made.build.preview.android).toEqual({buildType:'apk'});
     for(const wrong of ['http://app.example.com','app.example.com','https://app.example.com/way',''])expect(()=>eas(JSON.parse(read('eas.json')),wrong),wrong).toThrow('server address');
+  });
+  it('gets every file the app asks for',()=>{
+    const root=join(__dirname,'..'),taken=(file:string)=>PARTS.some(part=>file===part||file.startsWith(`${part}/`)),missing:string[]=[];
+    for(const file of ['App.tsx',...globSync('{src,desktop/src}/**/*.{ts,tsx}',{cwd:root})]){
+      for(const[,wanted]of readFileSync(join(root,file),'utf8').matchAll(/(?:require\(|from |import )'(\.{1,2}\/[^']+)'/g)){
+        const place=relative(root,resolve(root,dirname(file),wanted!)).split('\\').join('/');
+        if(!taken(place)&&!taken(`${place}.tsx`))missing.push(place);
+      }
+    }
+    expect([...new Set(missing)]).toEqual([]);
   });
   it('shows its own version',()=>{
     const made=versionFile(read('src/appVersion.ts'));

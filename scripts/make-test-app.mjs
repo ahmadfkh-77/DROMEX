@@ -45,7 +45,7 @@ export function laptopPackage(own){
 
 export const versionFile=source=>source.replace(/APP_VERSION='[^']+'/,`APP_VERSION='${TEST_VERSION}'`).replace(/ANDROID_VERSION_CODE=\d+/,`ANDROID_VERSION_CODE=${ANDROID_BUILD}`);
 
-const PARTS=['App.tsx','app.json','babel.config.js','eas.json','package.json','package-lock.json','tsconfig.json','.easignore','assets','src','desktop'];
+export const PARTS=['App.tsx','app.json','babel.config.js','eas.json','package.json','package-lock.json','tsconfig.json','.easignore','assets','output/imagegen','src','desktop'];
 
 function make(folder,server){
   const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),target=resolve(folder);
