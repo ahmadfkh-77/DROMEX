@@ -40,7 +40,7 @@ describe('signing in',()=>{
       {path:'/api/device/sign-in',body:{name:'rami',password:'a long password here'}},
       {path:'/api/device/sign-in/code',body:{signIn:'sealed',code:'123456',device:{name:'Rami phone',platform:'android',heldBy:null,hasRecords:false}}},
     ]);
-    expect(readSavedAccount(saved)).toEqual({version:1,state:'in',holder,key:key(1),deviceName:'Rami phone',signedInAt:new Date(start).toISOString(),lastConnectedAt:new Date(start).toISOString(),reason:null,recovery:null});
+    expect(readSavedAccount(saved)).toEqual({version:1,state:'in',holder,key:key(1),deviceName:'Rami phone',signedInAt:new Date(start).toISOString(),lastConnectedAt:new Date(start).toISOString(),seenAt:new Date(start).toISOString(),reason:null,recovery:null});
     expect(writes.join()).not.toMatch(/a long password|123456|sealed/);
     expect(session.current?.state).toBe('in');
   });
@@ -78,10 +78,15 @@ describe('signing in',()=>{
     expect(await session.finish('123456','  ')).toEqual({ok:false,error:'device_name_missing'});
     expect(sent).toHaveLength(1);
   });
+  it('says so when only a part of the name was typed: today only the Owner signs in, and with an @',async()=>{
+    const session=open();await session.load();
+    replies.push(reply(401,{error:'invalid_credentials'}));
+    expect(await session.begin('two-words-47','a long password here')).toEqual({ok:false,error:'whole_name'});
+  });
   it('passes on each refusal, and lets the person try the code again',async()=>{
     const session=open();await session.load();
     for(const[status,error]of [[401,'invalid_credentials'],[401,'password_expired'],[409,'busy'],[429,'too_many_requests']] as const){
-      replies.push(reply(status,{error}));expect(await session.begin('rami','a long password here')).toEqual({ok:false,error});
+      replies.push(reply(status,{error}));expect(await session.begin('rami@example.com','a long password here')).toEqual({ok:false,error});
     }
     replies.push(reply(200,{signIn:'sealed',expiresInSeconds:600,setup:null}),reply(401,{error:'invalid_code'}),signedIn());
     await session.begin('rami','a long password here');
@@ -141,6 +146,95 @@ describe('signing in',()=>{
     expect(await session.finish('123456','Phone')).toEqual({ok:false,error:'not_saved'});
     expect(sent.at(-1)!.path).toBe('/api/device/sign-out');
     expect(session.current).toBeNull();
+  });
+});
+
+/** DEC-738: signing in comes first, and again after a month. */
+describe('the door of the app',()=>{
+  const owner={...holder,isOwner:true};
+  const enter=async(session:AccountSession,...more:Reply[])=>{
+    replies.push(reply(200,{signIn:'sealed',expiresInSeconds:600,setup:null}),signedIn(owner),...more);
+    await session.begin('owner@example.com','a long password here');return session.finish('123456','Phone');
+  };
+  it('is closed before anybody signed in, and open right after',async()=>{
+    const session=open();expect(session.door).toEqual({open:false,because:'nobody'});
+    await session.load();expect(session.door).toEqual({open:false,because:'nobody'});
+    expect(await enter(session)).toEqual({ok:true});
+    expect(session.door).toEqual({open:true,daysLeft:30});
+    const reopened=open();await reopened.load();expect(reopened.door).toEqual({open:true,daysLeft:30});
+  });
+  it('closes after 30 days without internet, tells the screens, and sends nothing from then on',async()=>{
+    const session=await device({holder:owner});let told=0;session.subscribe(()=>{told+=1;});
+    clock+=29*day;session.lookAtClock();expect(session.door).toEqual({open:true,daysLeft:1});expect(session.sharingDevice).toBe('7');
+    clock+=day;const before=told;session.lookAtClock();
+    expect(session.door).toEqual({open:false,because:'month'});expect(told).toBeGreaterThan(before);
+    expect(session.sharingDevice).toBeNull();expect(await session.askAsDevice('/api/device/sharing/join',{})).toBeNull();expect(sent).toEqual([]);
+  });
+  it('is not opened again by a contact with the server, only by signing in',async()=>{
+    const session=await device({holder:owner});clock+=31*day;session.lookAtClock();
+    replies.push(swapped(2));expect(await session.checkIn()).toBe('connected');
+    expect(session.door).toEqual({open:false,because:'month'});
+    expect(await enter(session,reply(200,{signedOut:true}))).toEqual({ok:true});
+    expect(session.door).toEqual({open:true,daysLeft:30});
+  });
+  it('remembers the latest time it saw, so that a clock that is set back does not help',async()=>{
+    const session=await device({holder:owner});clock+=20*day;session.lookAtClock();await new Promise(done=>setTimeout(done,5));
+    expect(readSavedAccount(saved)?.seenAt).toBe(new Date(clock).toISOString());
+    clock-=15*day;const reopened=open();await reopened.load();
+    expect(reopened.door).toEqual({open:false,because:'clock'});
+  });
+  it('stays closed when the clock is set back and the server is reached: only signing in opens it',async()=>{
+    const session=await device({holder:owner});clock+=20*day;session.lookAtClock();await new Promise(done=>setTimeout(done,5));
+    clock-=15*day;session.lookAtClock();expect(session.door).toEqual({open:false,because:'clock'});
+    replies.push(swapped(2));expect(await session.checkIn(true)).toBe('connected');session.lookAtClock();
+    expect(session.door).toEqual({open:false,because:'clock'});
+    expect(await enter(session,reply(200,{signedOut:true}))).toEqual({ok:true});
+    expect(session.door).toEqual({open:true,daysLeft:30});
+  });
+  it('opens again by itself when the clock is put right',async()=>{
+    const session=await device({holder:owner});clock-=2*day;session.lookAtClock();expect(session.door).toEqual({open:false,because:'clock'});
+    clock+=2*day;session.lookAtClock();expect(session.door).toEqual({open:true,daysLeft:30});
+  });
+  it('writes that time down at most once an hour',async()=>{
+    const session=await device();writes=[];
+    clock+=59*minute;session.lookAtClock();clock+=minute;session.lookAtClock();clock+=minute;session.lookAtClock();await new Promise(done=>setTimeout(done,5));
+    expect(writes).toHaveLength(1);
+  });
+  it('closes at once when the server says that this device was removed',async()=>{
+    const session=await device({holder:owner});
+    replies.push(stopped(),stopped('removed'));await session.askAsDevice('/api/device/sharing/changes',{});
+    expect(session.door).toEqual({open:false,because:'stopped'});
+  });
+  it('notices that it was removed when the app is opened, also when it does not share yet',async()=>{
+    const session=await device({holder:owner});clock+=minute;
+    replies.push(stopped(),stopped('removed'));await session.look();
+    expect(session.door).toEqual({open:false,because:'stopped'});
+  });
+  it('asks that without exchanging its key, because a lost answer to an exchange can end a sign-in',async()=>{
+    const session=await device({holder:owner});clock+=minute;
+    replies.push(reply(409,{error:'not_joined'}));await session.look();
+    expect(sent).toEqual([{path:'/api/device/sharing/logo',body:{fingerprint:'0'.repeat(64)},credential:key(1)}]);
+    expect(session.door).toMatchObject({open:true});
+    // The sharing asked just now, or it was exchanged just now: nothing new to learn.
+    await session.look();expect(sent).toHaveLength(1);
+    clock+=day;replies.push(swapped(2));await session.look();expect(sent.slice(1).map(each=>each.path)).toEqual(['/api/device/credential']);
+    clock+=minute;replies.push({kind:'offline'});await session.look();expect(session.door).toMatchObject({open:true});
+  });
+  it('closes when the person signs out, also without internet',async()=>{
+    const session=await device();replies.push({kind:'offline'});await session.signOut();
+    expect(session.door).toEqual({open:false,because:'nobody'});
+  });
+  it('signing in early takes the place of the earlier sign-in, which is given back to the server',async()=>{
+    const session=await device({holder:owner});clock+=26*day;
+    replies.push(reply(200,{signIn:'sealed',expiresInSeconds:600,setup:null}),reply(201,{credential:key(1).replace('dxc1.7.','dxc1.8.'),account:owner}),reply(200,{signedOut:true}));
+    await session.begin('owner@example.com','a long password here');expect(await session.finish('123456','Phone')).toEqual({ok:true});
+    expect(session.door).toEqual({open:true,daysLeft:30});expect(session.sharingDevice).toBe('8');
+    expect(sent.at(-1)).toEqual({path:'/api/device/sign-out',body:{credential:key(1)}});
+  });
+  it('a sign-in that fails leaves the earlier one as it is',async()=>{
+    const session=await device({holder:owner});clock+=26*day;session.lookAtClock();
+    replies.push(reply(401,{error:'invalid_credentials'}));await session.begin('owner@example.com','wrong');
+    expect(session.door).toMatchObject({open:true,daysLeft:4});expect(session.current?.key).toBe(key(1));
   });
 });
 

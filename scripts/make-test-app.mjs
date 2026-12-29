@@ -11,9 +11,9 @@ import {cpSync,existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'nod
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
-export const TEST_VERSION='0.31.0-test.1';
+export const TEST_VERSION='0.31.0-test.2';
 /** Android puts only a higher one over an earlier test app. It has nothing to do with the build numbers of the real app. */
-const ANDROID_BUILD=1;
+const ANDROID_BUILD=2;
 const NAME='DROMEX Test',PHONE='com.dromex.management.test',ORANGE='#F5640F';
 
 export function phoneConfig(app){

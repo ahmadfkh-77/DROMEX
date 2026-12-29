@@ -18,6 +18,8 @@ export type SavedAccount={
   deviceName:string;
   signedInAt:string;
   lastConnectedAt:string;
+  /** The latest time the clock of this device showed while somebody was signed in (DEC-738). */
+  seenAt:string;
   /** Why it is `again`. `reactivated`: it was locked, and the person is active again. */
   reason:StopReason|'reactivated'|null;
   recovery:OwnerRecovery|null;
@@ -40,10 +42,44 @@ export function readSavedAccount(text:string|null):SavedAccount|null{
   if(!holder||!isText(deviceName)||!isTime(signedInAt)||!isTime(lastConnectedAt))return null;
   if(state!=='in'&&state!=='again'&&state!=='locked'&&state!=='out')return null;
   if(state==='out'?key!==null:!isText(key))return null;
-  return{version:1,state,holder,key:key as string|null,deviceName,signedInAt,lastConnectedAt,reason:typeof reason==='string'&&REASONS.includes(reason)?reason as SavedAccount['reason']:null,recovery:readRecovery(value.recovery)};
+  return{version:1,state,holder,key:key as string|null,deviceName,signedInAt,lastConnectedAt,seenAt:isTime(value.seenAt)?value.seenAt:lastConnectedAt,reason:typeof reason==='string'&&REASONS.includes(reason)?reason as SavedAccount['reason']:null,recovery:readRecovery(value.recovery)};
 }
 
-const DAY=24*60*60*1000,MINUTE=60_000;
+const DAY=24*60*60*1000;
+export const MINUTE=60_000;
+export const HOUR=60*MINUTE;
+
+/** DEC-738. Signing in opens the app for this long, with or without internet. */
+export const SIGN_IN_DAYS=30;
+const REMINDED_DAYS=5;
+export type Closed='nobody'|'month'|'clock'|'stopped';
+export type Door={open:true;daysLeft:number}|{open:false;because:Closed};
+/** Whether the app may be opened here. A contact with the server is not a new sign-in, so it adds no days. */
+export function doorOf(account:SavedAccount|null,now:Date):Door{
+  if(!account||account.state==='out')return{open:false,because:'nobody'};
+  if(account.state!=='in')return{open:false,because:'stopped'};
+  // Setting the clock back would otherwise keep a stolen device open.
+  if(now.getTime()<Date.parse(account.seenAt)-HOUR)return{open:false,because:'clock'};
+  const left=Date.parse(account.signedInAt)+SIGN_IN_DAYS*DAY-now.getTime();
+  return left>0?{open:true,daysLeft:Math.min(Math.ceil(left/DAY),SIGN_IN_DAYS)}:{open:false,because:'month'};
+}
+/** What the start page says above the form. Nothing the first time. */
+export function closedText(account:SavedAccount|null,because:Closed,word:DeviceWord):string|null{
+  switch(because){
+    case 'nobody':return account?`You signed out. Your records are still on this ${word}.`:null;
+    case 'month':return `You signed in ${SIGN_IN_DAYS} days ago. Connect to the internet and sign in again. Your records are still here, also those that wait to be sent.`;
+    case 'clock':return `The date or the time of this ${word} was changed. Check that it is right, connect to the internet and sign in again. Nothing was deleted.`;
+    case 'stopped':{
+      if(account?.reason==='removed')return `This ${word} was removed by the Owner. DROMEX is closed on it. Nothing was deleted.`;
+      const why=stopReasonText(account?.reason??null,account?.holder??{isOwner:false});
+      return `${why}${/\bUse the new\b/.test(why)?'':' Sign in again.'} Nothing was deleted.`;
+    }
+  }
+}
+export function reminderText(daysLeft:number):string|null{
+  if(daysLeft>REMINDED_DAYS)return null;
+  return `Sign in again ${daysLeft>1?`in the next ${daysLeft} days`:'today'}. Do it while you have internet.`;
+}
 /** At most once a day. A device that must sign in again keeps asking, so that it still learns of a deactivation. */
 export function checkInDue(account:SavedAccount|null,now:Date):boolean{
   if(!account?.key)return false;
@@ -65,14 +101,15 @@ export function stopReasonText(reason:SavedAccount['reason'],holder:Pick<Account
 }
 
 export type AccountError=
-  |'name_and_password'|'invalid_credentials'|'password_expired'|'code_missing'|'invalid_code'|'device_name_missing'|'too_many_requests'
+  |'name_and_password'|'whole_name'|'invalid_credentials'|'password_expired'|'code_missing'|'invalid_code'|'device_name_missing'|'too_many_requests'
   |'sign_in_expired'|'device_limit'|'owner_device_limit'|'device_taken'|'busy'|'offline'|'unreachable'|'no_answer'|'not_saved'|'cancelled'|'stopped'|'still_deactivated'
   |'present_password_missing'|'wrong_present_password'|'too_short'|'too_long'|'common'|'same_password'|'not_the_same'|'password_unknown'|'password_offline';
 
 export function accountErrorText(error:AccountError,word:DeviceWord):string{
   switch(error){
     case 'name_and_password':return 'Type the name and the password.';
-    case 'invalid_credentials':return 'The name or the password is wrong. Check both and try again.';
+    case 'whole_name':return 'The name or the password is wrong. Type the whole sign-in name, also the @ and the part after it.';
+    case 'invalid_credentials':return 'The name or the password is wrong. Tap Show to see the password, check both and try again.';
     case 'password_expired':return 'This password was not used within 72 hours, so it no longer works. Ask the Owner for a new one.';
     case 'code_missing':return 'Type the 6 numbers your authenticator app shows.';
     case 'invalid_code':return 'That code is wrong or was already used. Wait for the next 6 numbers and try again.';
@@ -83,8 +120,8 @@ export function accountErrorText(error:AccountError,word:DeviceWord):string{
     case 'owner_device_limit':return 'You already use 10 devices. Remove one on the Owner dashboard, then sign in again.';
     case 'device_taken':return `This ${word} already holds another person’s records. Use your own device, or speak to the Owner.`;
     case 'busy':return 'Somebody is changing this account right now. Try again in a moment.';
-    case 'offline':return 'No internet. Signing in needs internet. The rest of DROMEX does not.';
-    case 'unreachable':return 'The server could not be reached. Check your internet. Signing in needs it; the rest of DROMEX does not.';
+    case 'offline':return 'No internet. Signing in needs internet. After that, DROMEX also works without it.';
+    case 'unreachable':return 'The server could not be reached. Check your internet and try again. After signing in, DROMEX also works without it.';
     case 'no_answer':return 'The server did not answer, so you are not signed in. Try again in a moment.';
     case 'not_saved':return `This ${word} could not keep the sign-in safely, so nothing was changed. Restart the ${word} and try again.`;
     case 'cancelled':return 'Cancelled. Nothing was changed.';

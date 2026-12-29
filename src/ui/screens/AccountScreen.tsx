@@ -1,8 +1,8 @@
 import {useRef,useState,type ReactNode} from 'react';
-import {ActivityIndicator,Alert,Clipboard,Linking,Platform,SafeAreaView,ScrollView,StatusBar,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
+import {ActivityIndicator,Alert,Clipboard,Image,Linking,Platform,SafeAreaView,ScrollView,StatusBar,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
 import Svg,{Path,Rect} from 'react-native-svg';
 
-import {accountErrorText,accountTime,checkInText,groupedKey,stopReasonText,type AccountError,type SavedAccount} from '../../domain/account';
+import {accountErrorText,accountTime,checkInText,closedText,groupedKey,reminderText,type AccountError,type Closed,type Door,type SavedAccount} from '../../domain/account';
 import type {AccountSession,AuthenticatorSetup} from '../../services/account/AccountSession';
 import {devicePlatform,deviceWord,suggestedDeviceName} from '../../services/account/serverDoor';
 import {receiptQrMatrix} from '../../services/receiptQrCode';
@@ -12,15 +12,26 @@ import {useShares} from '../sharing';
 import {topInset} from '../statusBarInset';
 import {colors} from '../theme';
 
-/** DEC-717. Signing in, and what this device's sign-in is. The approved design is output/app-sign-in-mockup.html. */
-type View_='account'|'busy'|'code'|'setup'|'password';
+/**
+ * DEC-717. Signing in, and what this device's sign-in is. The approved designs are output/app-sign-in-mockup.html and, for
+ * the start page of the app (DEC-738), output/sign-in-first-mockup.html.
+ */
+type View_='account'|'renew'|'busy'|'code'|'setup'|'password';
 type Kind='ok'|'info'|'warn'|'error';
 type Notice={kind:Kind;text:string};
 
 const eyebrow='YOUR ACCOUNT';
 
-export function AccountScreen({session,account,onBack,onOpenSharing}:{session:AccountSession;account:SavedAccount|null;onBack:()=>void;onOpenSharing?:()=>void}){
-  const[view,setView]=useState<View_>('account');
+type AccountProps={
+  session:AccountSession;account:SavedAccount|null;door:Door;onBack?:()=>void;onOpenSharing?:()=>void;
+  /** Opens with the form for signing in again before the days are over. */
+  renew?:boolean;
+};
+export function AccountScreen({session,account,door,renew=false,onBack,onOpenSharing}:AccountProps){
+  /** The start page of the app: nobody is signed in, so there is nothing to go back to. */
+  const first=!door.open;
+  const form:View_=first?'account':'renew';
+  const[view,setView]=useState<View_>(renew?'renew':'account');
   const[notice,setNotice]=useState<Notice|null>(null);
   const[setup,setSetup]=useState<AuthenticatorSetup|null>(null);
   const[name,setName]=useState('');const[password,setPassword]=useState('');const[code,setCode]=useState('');
@@ -37,10 +48,10 @@ export function AccountScreen({session,account,onBack,onOpenSharing}:{session:Ac
     if(mine===waiting.current)then(result);
   }
   const forgetTyped=()=>{setPassword('');setCode('');setSetup(null);};
-  const leave=()=>{waiting.current+=1;session.cancel();forgetTyped();show('account');};
+  const leave=()=>{waiting.current+=1;session.cancel();forgetTyped();show(form);};
 
   const next=()=>wait(session.begin(name,password),result=>{
-    if(!result.ok)return failed('account',result.error);
+    if(!result.ok)return failed(form,result.error);
     setPassword('');setCode('');setSetup(result.setup);show(result.setup?'setup':'code');
   });
   const enter=(from:'code'|'setup')=>wait(session.finish(code,deviceName),result=>{
@@ -48,23 +59,26 @@ export function AccountScreen({session,account,onBack,onOpenSharing}:{session:Ac
     if(result.ok){forgetTyped();return show('account',{kind:'ok',text:from==='setup'?'You are ready. Your account is now active.':'Signed in.'});}
     // The code can be typed again; everything else starts from the name and the password.
     if(result.error==='invalid_code'||result.error==='code_missing'||result.error==='device_name_missing'||result.error==='busy')return failed(from,result.error);
-    session.cancel();forgetTyped();failed('account',result.error);
+    session.cancel();forgetTyped();failed(form,result.error);
   });
   const check=()=>wait(session.checkIn(true),result=>show('account',checkInText(result)));
-  const signOut=()=>Alert.alert(`Sign out on this ${deviceWord}?`,`Your records stay on this ${deviceWord} and you can keep working. To sign in again you need your password and a code.`,[
+  const signOut=()=>Alert.alert(`Sign out on this ${deviceWord}?`,`DROMEX then opens on this ${deviceWord} only after signing in again. For that you need internet, your password and a code. Your records stay on this ${deviceWord}.`,[
     {text:'Cancel',style:'cancel'},
-    {text:'Sign out',style:'destructive',onPress:()=>void wait(session.signOut(),({told})=>show('account',told?{kind:'ok',text:'Signed out.'}:{kind:'info',text:'Signed out here. The server could not be told, so this device stays in the Owner’s list until the Owner removes it.'}))},
+    {text:'Sign out',style:'destructive',onPress:()=>void wait(session.signOut(),({told})=>{show('account');if(!told)Alert.alert('Signed out here','The server could not be told, so this device stays in the Owner’s list until the Owner removes it.');})},
   ]);
 
-  if(view==='busy')return <Page><PageHeader eyebrow={eyebrow} title="Please wait"/><View style={styles.waiting}><ActivityIndicator color={colors.brand}/><Text accessibilityLiveRegion="polite" style={styles.body}>Checking with the server…</Text></View>{canLeave?<Limit><AppButton label="Cancel" tone="secondary" onPress={leave}/></Limit>:null}</Page>;
+  const head=(title:string,small=eyebrow,back?:()=>void)=>first?<Brand title={title}/>:<PageHeader eyebrow={small} title={title} onBack={back}/>;
+  const backBelow=first?<Limit><AppButton label="Back" tone="secondary" onPress={leave}/></Limit>:null;
 
-  if(view==='code')return <Page keyboard><PageHeader eyebrow={eyebrow} title="Enter your code" onBack={leave}/><Said notice={notice}/><AppCard>
+  if(view==='busy')return <Page first={first}>{head('Please wait')}<View style={styles.waiting}><ActivityIndicator color={colors.brand}/><Text accessibilityLiveRegion="polite" style={styles.body}>Checking with the server…</Text></View>{canLeave?<Limit><AppButton label="Cancel" tone="secondary" onPress={leave}/></Limit>:null}</Page>;
+
+  if(view==='code')return <Page keyboard first={first}>{head('Enter your code',eyebrow,leave)}<Said notice={notice}/><Fields bare={first}>
     <CodeField label="6 numbers from your authenticator app" hint="They change every 30 seconds. Each code works once." value={code} onChange={setCode}/>
     <Field label={`Name of this ${deviceWord}`} hint="The Owner sees this name in the list of devices."><TextInput style={styles.input} value={deviceName} onChangeText={setDeviceName} maxLength={60} autoComplete="off" accessibilityLabel={`Name of this ${deviceWord}`}/></Field>
-    <Limit><AppButton label="Sign in" onPress={()=>void enter('code')}/></Limit>
-  </AppCard></Page>;
+    <Limit><AppButton label="Sign in" onPress={()=>void enter('code')}/></Limit>{backBelow}
+  </Fields></Page>;
 
-  if(view==='setup'&&setup)return <Page keyboard><PageHeader eyebrow="FIRST SIGN-IN" title="Connect your authenticator" onBack={leave}/>
+  if(view==='setup'&&setup)return <Page keyboard first={first}>{head('Connect your authenticator','FIRST SIGN-IN',leave)}
     <Text style={styles.body}>You need an authenticator app on your phone, such as Microsoft Authenticator or Google Authenticator. You do this once.</Text>
     <AppCard title="1. Add DROMEX to it"><AddToAuthenticator setup={setup}/></AppCard>
     <AppCard title="2. Type the 6 numbers it shows"><Said notice={notice}/>
@@ -72,7 +86,7 @@ export function AccountScreen({session,account,onBack,onOpenSharing}:{session:Ac
       <Field label={`Name of this ${deviceWord}`}><TextInput style={styles.input} value={deviceName} onChangeText={setDeviceName} maxLength={60} autoComplete="off" accessibilityLabel={`Name of this ${deviceWord}`}/></Field>
       <Limit><AppButton label="Finish" onPress={()=>void enter('setup')}/></Limit>
     </AppCard>
-    <Text style={styles.help}>Keep the authenticator app. You need it each time you sign in on a device. If you lose it, tell the Owner.</Text>
+    <Text style={styles.help}>Keep the authenticator app. You need it each time you sign in on a device. If you lose it, tell the Owner.</Text>{backBelow}
   </Page>;
 
   if(view==='password'&&account?.state==='in')return <ChangePassword notice={notice} onBack={()=>show('account')} onChange={(present,wanted,again,typed)=>void wait(session.changePassword(present,wanted,again,typed),result=>{
@@ -82,26 +96,44 @@ export function AccountScreen({session,account,onBack,onOpenSharing}:{session:Ac
     else failed('password',result.error);
   },false)}/>;
 
-  if(account?.state==='in')return <SignedIn account={account} notice={notice} onBack={onBack} onCheck={()=>void check()} onPassword={()=>show('password')} onSignOut={signOut} onOpenSharing={onOpenSharing}/>;
+  if(!first&&view!=='renew'&&account?.state==='in')return <SignedIn account={account} door={door} notice={notice} onBack={onBack} onSignIn={()=>show('renew')} onCheck={()=>void check()} onPassword={()=>show('password')} onSignOut={signOut} onOpenSharing={onOpenSharing}/>;
 
-  return <Page keyboard><PageHeader eyebrow={eyebrow} title="Sign in" onBack={onBack}/>
-    {account?.state==='again'?<Said notice={{kind:'warn',text:`${stopReasonText(account.reason,account.holder)} Your records are still here and you can keep working.`}} title={`Sign in again on this ${deviceWord}.`}/>:<Said notice={{kind:'info',text:'You can use DROMEX without signing in. Loads, fuel, reports and backups work as always.'}}/>}
+  const why=first?closedText(account,door.because,deviceWord):null;
+  return <Page keyboard first={first}>{first?<Image source={LOGO} resizeMode="contain" accessibilityLabel="DROMEX" style={styles.logo}/>:<PageHeader eyebrow={eyebrow} title="Sign in again" onBack={()=>show('account')}/>}
+    {why?<Said notice={{kind:account?.reason==='removed'?'error':account?.state==='out'?'info':'warn',text:why}}/>:null}
+    {first?<Text accessibilityRole="header" style={styles.firstTitle}>Sign in to DROMEX</Text>:null}
     <Said notice={notice}/>
-    <AppCard>
-      <Field label="Email or sign-in name" hint="The Owner types the email. Everyone else types the short name the Owner gave them."><TextInput style={styles.input} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={320} accessibilityLabel="Email or sign-in name"/></Field>
+    <Fields bare={first}>
+      <Field label="Sign-in name" hint="Type the whole name, also the part after the @."><TextInput style={styles.input} value={name} onChangeText={setName} placeholder="two-words-47@example.com" placeholderTextColor="#6B747D" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={320} accessibilityLabel="Sign-in name"/></Field>
       <PasswordField label="Password" value={password} onChange={setPassword} onSubmit={()=>void next()}/>
       <Limit><AppButton label="Continue" onPress={()=>void next()}/></Limit>
-    </AppCard>
-    <Text style={styles.help}>Forgot your password? The Owner can make a new one for you.</Text>
+    </Fields>
   </Page>;
 }
 
-function SignedIn({account,notice,onBack,onCheck,onPassword,onSignOut,onOpenSharing}:{onOpenSharing?:()=>void;account:SavedAccount;notice:Notice|null;onBack:()=>void;onCheck:()=>void;onPassword:()=>void;onSignOut:()=>void}){
+const LOGO=require('../../../output/imagegen/dromex-logo-v2.png');
+const Brand=({title}:{title:string})=><><Image source={LOGO} resizeMode="contain" accessibilityLabel="DROMEX" style={styles.logo}/><Text accessibilityRole="header" style={styles.firstTitle}>{title}</Text></>;
+/** On the start page the fields stand on the page itself, elsewhere in a card. */
+const Fields=({bare,children}:{bare:boolean;children:ReactNode})=>bare?<View style={styles.bare}>{children}</View>:<AppCard>{children}</AppCard>;
+
+/** DEC-738. The app opens with this page until somebody is signed in, and shows nothing else. */
+export function SignInFirst({session,account,because}:{session:AccountSession;account:SavedAccount|null;because:Closed}){
+  return <SafeAreaView style={styles.locked}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><TestAppLine/><AccountScreen session={session} account={account} door={{open:false,because}}/></SafeAreaView>;
+}
+
+/** On Home and on the Account page in the last days before the app closes. */
+export function SignInReminder({door,onSignIn}:{door:Door;onSignIn:()=>void}){
+  const text=door.open?reminderText(door.daysLeft):null;
+  return text?<View style={styles.reminder}><Said notice={{kind:'warn',text}}/><AppButton label="Sign in now" tone="secondary" onPress={onSignIn}/></View>:null;
+}
+
+function SignedIn({account,door,notice,onBack,onCheck,onPassword,onSignOut,onSignIn,onOpenSharing}:{onOpenSharing?:()=>void;account:SavedAccount;door:Door;notice:Notice|null;onBack?:()=>void;onSignIn:()=>void;onCheck:()=>void;onPassword:()=>void;onSignOut:()=>void}){
   const shares=useShares();
   const owner=account.holder.isOwner,now=new Date(),recovery=account.recovery;
   const line=(label:string,value:string)=><View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
   return <Page><PageHeader eyebrow={eyebrow} title="Account" onBack={onBack}/>
     <Said notice={notice}/>
+    <SignInReminder door={door} onSignIn={onSignIn}/>
     {recovery?<Said title={`Owner recovery was started on the server: ${accountTime(recovery.startedAt,now)}.`} notice={{kind:'error',text:`If it was not you, open the dashboard and cancel it before ${accountTime(recovery.notBefore,now)}.`}}/>:null}
     <AppCard tone="navy">{line('Signed in as',account.holder.name)}{line(`This ${deviceWord}`,account.deviceName)}{line('Since',accountTime(account.signedInAt,now))}{line('Last connected',accountTime(account.lastConnectedAt,now))}</AppCard>
     {owner?null:<Said notice={{kind:'warn',text:`Only the Owner can share records with the server. Your records stay on this ${deviceWord}, as today.`}}/>}
@@ -170,7 +202,7 @@ function ScanSquare({text}:{text:string}){
 }
 
 /** A readable column; on the phone it is simply the whole width. */
-function Page({children,keyboard}:{children:ReactNode;keyboard?:boolean}){return <AppPage keyboard={keyboard}><View style={styles.page}>{children}</View></AppPage>;}
+function Page({children,keyboard,first=false}:{children:ReactNode;keyboard?:boolean;first?:boolean}){return <AppPage keyboard={keyboard}><View style={[styles.page,first&&styles.first]}>{children}</View></AppPage>;}
 const Limit=({children}:{children:ReactNode})=><View style={styles.limit}>{children}</View>;
 
 function Said({notice,title}:{notice:Notice|null;title?:string}){
@@ -204,6 +236,7 @@ const styles=StyleSheet.create({
   key:{fontFamily:'monospace',color:colors.ink,fontSize:17,lineHeight:27,fontWeight:'700',backgroundColor:'#FCFBF8',borderWidth:1,borderColor:'#7C858E',borderRadius:12,paddingHorizontal:12,paddingVertical:10},
   square:{alignSelf:'flex-start',padding:4,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:colors.line,borderRadius:12},
   fact:{flexDirection:'row',gap:14},factLabel:{width:120,color:'#D5E4EF',fontSize:14,fontWeight:'700'},factValue:{flex:1,color:colors.cream,fontSize:14,fontWeight:'700'},actions:{flexDirection:'row',flexWrap:'wrap',gap:10},action:{flexGrow:1,flexBasis:220},
-  page:{width:'100%',maxWidth:820,alignSelf:'center',gap:16},limit:{width:'100%',maxWidth:480},
+  page:{width:'100%',maxWidth:820,alignSelf:'center',gap:16},first:{maxWidth:420,paddingTop:20},bare:{gap:16},reminder:{gap:10,paddingHorizontal:14,paddingTop:12},
+  logo:{width:170,height:88,alignSelf:'center',borderRadius:14},firstTitle:{color:colors.ink,fontSize:25,fontWeight:'900',lineHeight:31},limit:{width:'100%',maxWidth:480},
   locked:{flex:1,backgroundColor:colors.background,paddingTop:topInset(Platform.OS,StatusBar.currentHeight)},lockedPage:{flexGrow:1,justifyContent:'center',padding:24,gap:16,maxWidth:560,width:'100%',alignSelf:'center'},brand:{color:'#A63A24',fontSize:12,fontWeight:'900',letterSpacing:1.2},lockedTitle:{color:colors.ink,fontSize:26,fontWeight:'900'},
 });

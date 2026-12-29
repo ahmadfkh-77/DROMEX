@@ -1,4 +1,4 @@
-import {checkInDue,readHolder,readRecovery,readSavedAccount,readStopReason,retryDelay,type AccountError,type SavedAccount} from '../../domain/account';
+import {checkInDue,doorOf,HOUR,MINUTE,readHolder,readRecovery,readSavedAccount,readStopReason,retryDelay,type AccountError,type Door,type SavedAccount} from '../../domain/account';
 
 /** What came back: an answer, a device that knows it has no internet, a server that could not be reached, or silence. */
 export type Reply={kind:'answer';status:number;body:unknown}|{kind:'offline'|'unreachable'|'silent'};
@@ -38,6 +38,9 @@ export class AccountSession{
   private attempt=0;
   private failures=0;
   private nextTry=0;
+  /** When the server last answered this device. */
+  private heardAt=0;
+  private doorNow:Door={open:false,because:'nobody'};
   private turn:Promise<unknown>=Promise.resolve();
 
   constructor(private readonly deps:{
@@ -50,6 +53,17 @@ export class AccountSession{
   }){}
 
   get current():SavedAccount|null{return this.account;}
+  /** DEC-738. Whether the app may be opened on this device. */
+  get door():Door{return this.doorNow;}
+  /**
+   * The days pass without anything happening here, so this is asked when the app or a page is opened, and not while a
+   * person types: the page would be gone with what stands on it.
+   */
+  lookAtClock():void{
+    if(this.judge())this.tell();
+    const late=()=>this.account?.state==='in'&&this.now()-Date.parse(this.account.seenAt)>=HOUR;
+    if(late())void this.inTurn(async()=>{if(late())await this.save({...this.account!,seenAt:new Date(this.now()).toISOString()});});
+  }
   readonly subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
 
   async load():Promise<void>{
@@ -65,7 +79,7 @@ export class AccountSession{
     if(attempt!==this.attempt)return{ok:false,error:'cancelled'};
     if(reply.kind!=='answer')return{ok:false,error:unanswered(reply)};
     const signIn=field(reply.body,'signIn'),setup=readSetup(field(reply.body,'setup'));
-    if(reply.status!==200||typeof signIn!=='string'||setup===undefined)return{ok:false,error:reply.status===200?'no_answer':oneOf(START_REFUSALS,field(reply.body,'error'))??'no_answer'};
+    if(reply.status!==200||typeof signIn!=='string'||setup===undefined)return{ok:false,error:reply.status===200?'no_answer':this.refusedStart(reply.body,name)};
     this.pending={signIn,password:setup?password:null,startedAt,byEmail:name.includes('@')};
     return{ok:true,setup};
   }
@@ -95,8 +109,14 @@ export class AccountSession{
       return error==='sign_in_expired'?this.endWith(error):{ok:false,error};
     }
     const now=new Date(this.now()).toISOString();
-    const saved=await this.inTurn(()=>this.save({version:1,state:'in',holder:made.holder,key:made.key,deviceName:name,signedInAt:now,lastConnectedAt:now,reason:null,recovery:null}));
+    let earlier:string|null=null;
+    const saved=await this.inTurn(()=>{
+      if(this.account?.state==='in')earlier=this.account.key;
+      return this.save({version:1,state:'in',holder:made.holder,key:made.key,deviceName:name,signedInAt:now,lastConnectedAt:now,seenAt:now,reason:null,recovery:null});
+    });
     if(!saved){void this.deps.post('/api/device/sign-out',{credential:made.key}).catch(()=>{});return this.endWith('not_saved');}
+    // Signed in again before it was over: otherwise the same device would stand in the Owner's list once for each month.
+    if(earlier)void this.deps.post('/api/device/sign-out',{credential:earlier}).catch(()=>{});
     this.cancel();this.failures=0;
     return{ok:true};
   }
@@ -110,10 +130,21 @@ export class AccountSession{
    */
   checkIn(asked=false):Promise<CheckInResult>{return this.inTurn(()=>this.exchange(asked));}
 
+  /**
+   * DEC-738. When the app opens, comes back to the screen, and each minute: a device that was removed closes the next time
+   * it has internet. Between the exchanges it asks with the key it has, because an exchange whose answer is lost can end
+   * the sign-in of a person who did nothing wrong. No logo has this fingerprint; what counts is whether the server
+   * still knows this device.
+   */
+  async look():Promise<void>{
+    if(await this.checkIn()==='connected'||Math.abs(this.now()-this.heardAt)<MINUTE/2)return;
+    await this.askAsDevice('/api/device/sharing/logo',{fingerprint:'0'.repeat(64)});
+  }
+
   /** DEC-734. The server's number of this device while its Owner is signed in; until there are permissions nobody else shares (DEC-707). */
   get sharingDevice():string|null{
     const account=this.account;
-    return account?.state==='in'&&account.holder.isOwner?account.key!.split('.')[1]??null:null;
+    return this.doorNow.open&&account?.state==='in'&&account.holder.isOwner?account.key!.split('.')[1]??null:null;
   }
 
   /** Asks the server as this device. Null: nobody who may share is signed in here, or not any more. */
@@ -122,6 +153,7 @@ export class AccountSession{
       const key=this.sharingDevice===null?null:this.account!.key!;
       if(key===null)return null;
       const reply=await this.within(this.deps.post(path,body,key),PATIENCE_WITH_RECORDS_MS);
+      if(reply.kind==='answer'&&reply.status!==401)this.heardAt=this.now();
       if(again||reply.kind!=='answer'||reply.status!==401)return reply;
       // Exchanged for the next key while this was under way, or this device was ended. The exchange tells which.
       if(this.account?.key!==key)continue;
@@ -192,7 +224,24 @@ export class AccountSession{
     try{await this.deps.store.write(JSON.stringify(next));}catch{return false;}
     this.show(next);return true;
   }
-  private show(next:SavedAccount|null){this.account=next;for(const listener of [...this.listeners])listener();}
+  private show(next:SavedAccount|null){
+    const before=this.account;this.account=next;
+    // A mere contact with the server says nothing new about the door.
+    if(next?.state!=='in'||before?.state!=='in'||next.signedInAt!==before.signedInAt)this.judge();
+    this.tell();
+  }
+  private tell(){for(const listener of [...this.listeners])listener();}
+  /** Whether the answer is another one now. */
+  private judge():boolean{
+    const next=doorOf(this.account,new Date(this.now()));
+    if(JSON.stringify(next)===JSON.stringify(this.doorNow))return false;
+    this.doorNow=next;return true;
+  }
+  /** Only the Owner can sign in today (DEC-709), with a name that has an @. */
+  private refusedStart(body:unknown,name:string):AccountError{
+    const error=oneOf(START_REFUSALS,field(body,'error'))??'no_answer';
+    return error==='invalid_credentials'&&!name.includes('@')?'whole_name':error;
+  }
 }
 
 /** `undefined`: not something this server sends. */
@@ -212,7 +261,7 @@ function signedIn(reply:Reply){
 function answered(account:SavedAccount,reply:Extract<Reply,{kind:'answer'}>,now:string):SavedAccount|null{
   if(reply.status===200){
     const key=deviceKey(field(reply.body,'credential'));
-    return key?{...account,state:'in',key,lastConnectedAt:now,reason:null,recovery:readRecovery(field(reply.body,'ownerRecovery'))}:null;
+    return key?{...account,state:'in',key,lastConnectedAt:now,seenAt:now>account.seenAt?now:account.seenAt,reason:null,recovery:readRecovery(field(reply.body,'ownerRecovery'))}:null;
   }
   if(reply.status!==401||field(reply.body,'error')!=='unauthorized')return null;
   const reason=readStopReason(field(reply.body,'reason'));
