@@ -6,7 +6,7 @@ import {accountErrorText,accountMenu,accountTime,checkInDue,checkInText,closedTe
 /** DEC-717, section 28: signing in on the phone and Windows apps. */
 const account=(change:Partial<SavedAccount>={}):SavedAccount=>({
   version:1,state:'in',holder:{id:'person-1',name:'Rami Haddad',isOwner:false},key:'dxc1.7.1.a.b',deviceName:'Samsung S23',
-  signedInAt:'2026-12-24T14:05:00.000Z',lastConnectedAt:'2026-12-24T14:05:00.000Z',seenAt:'2026-12-24T14:05:00.000Z',reason:null,recovery:null,...change,
+  signedInAt:'2026-12-24T14:05:00.000Z',lastConnectedAt:'2026-12-24T14:05:00.000Z',seenAt:'2026-12-24T14:05:00.000Z',reason:null,recovery:null,lock:null,...change,
 });
 const at=(text:string)=>new Date(text);
 

@@ -1,5 +1,7 @@
 /** DEC-717, section 28: the rules and words of signing in on the phone and Windows apps. No screen, storage, or network here. */
 
+import {MOST_WRONG,readSavedLock,secretName,type SavedLock} from './screenLock';
+
 export type DeviceWord='phone'|'laptop';
 /** Why the server stopped this device. */
 export type StopReason='removed'|'unused'|'password_changed'|'authenticator_replaced'|'deactivated'|'sign_in_again';
@@ -23,6 +25,8 @@ export type SavedAccount={
   /** Why it is `again`. `reactivated`: it was locked, and the person is active again. */
   reason:StopReason|'reactivated'|null;
   recovery:OwnerRecovery|null;
+  /** What opens the app on this device (DEC-739). None: the person has to choose it. */
+  lock:SavedLock|null;
 };
 
 const REASONS:readonly string[]=['removed','unused','password_changed','authenticator_replaced','deactivated','sign_in_again','reactivated'];
@@ -42,7 +46,9 @@ export function readSavedAccount(text:string|null):SavedAccount|null{
   if(!holder||!isText(deviceName)||!isTime(signedInAt)||!isTime(lastConnectedAt))return null;
   if(state!=='in'&&state!=='again'&&state!=='locked'&&state!=='out')return null;
   if(state==='out'?key!==null:!isText(key))return null;
-  return{version:1,state,holder,key:key as string|null,deviceName,signedInAt,lastConnectedAt,seenAt:isTime(value.seenAt)?value.seenAt:lastConnectedAt,reason:typeof reason==='string'&&REASONS.includes(reason)?reason as SavedAccount['reason']:null,recovery:readRecovery(value.recovery)};
+  // A damaged lock must not open the app.
+  const lock=value.lock==null?null:readSavedLock(value.lock);if(value.lock!=null&&!lock)return null;
+  return{version:1,state,holder,key:key as string|null,deviceName,signedInAt,lastConnectedAt,seenAt:isTime(value.seenAt)?value.seenAt:lastConnectedAt,reason:typeof reason==='string'&&REASONS.includes(reason)?reason as SavedAccount['reason']:null,recovery:readRecovery(value.recovery),lock};
 }
 
 const DAY=24*60*60*1000;
@@ -63,11 +69,14 @@ export function doorOf(account:SavedAccount|null,now:Date):Door{
   const left=Date.parse(account.signedInAt)+SIGN_IN_DAYS*DAY-now.getTime();
   return left>0?{open:true,daysLeft:Math.min(Math.ceil(left/DAY),SIGN_IN_DAYS)}:{open:false,because:'month'};
 }
-/** What the start page says above the form. Nothing the first time. */
-export function closedText(account:SavedAccount|null,because:Closed,word:DeviceWord):string|null{
+/** What the start page says above the form. Nothing the first time. The last two: the sign-in is good, but not the PIN (DEC-739). */
+export type AskedBecause=Closed|'pin_wrong'|'pin_forgotten';
+export function closedText(account:SavedAccount|null,because:AskedBecause,word:DeviceWord):string|null{
   switch(because){
     case 'nobody':return account?`You signed out. Your records are still on this ${word}.`:null;
     case 'month':return `You signed in ${SIGN_IN_DAYS} days ago. Connect to the internet and sign in again. Your records are still here, also those that wait to be sent.`;
+    case 'pin_wrong':return `The ${ownSecret(word)} was wrong ${MOST_WRONG} times. Connect to the internet and sign in. Nothing was deleted.`;
+    case 'pin_forgotten':return `Sign in with your name, your password and a code. Then you choose a new ${ownSecret(word)}. Nothing is deleted.`;
     case 'clock':return `The date or the time of this ${word} was changed. Check that it is right, connect to the internet and sign in again. Nothing was deleted.`;
     case 'stopped':{
       if(account?.reason==='removed')return `This ${word} was removed by the Owner. DROMEX is closed on it. Nothing was deleted.`;
@@ -76,6 +85,8 @@ export function closedText(account:SavedAccount|null,because:Closed,word:DeviceW
     }
   }
 }
+/** On the laptop there are two passwords, so it says which one. */
+const ownSecret=(word:DeviceWord)=>word==='phone'?secretName(word):`${secretName(word)} for this ${word}`;
 export function reminderText(daysLeft:number):string|null{
   if(daysLeft>REMINDED_DAYS)return null;
   return `Sign in again ${daysLeft>1?`in the next ${daysLeft} days`:'today'}. Do it while you have internet.`;

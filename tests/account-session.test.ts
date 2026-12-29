@@ -40,7 +40,7 @@ describe('signing in',()=>{
       {path:'/api/device/sign-in',body:{name:'rami',password:'a long password here'}},
       {path:'/api/device/sign-in/code',body:{signIn:'sealed',code:'123456',device:{name:'Rami phone',platform:'android',heldBy:null,hasRecords:false}}},
     ]);
-    expect(readSavedAccount(saved)).toEqual({version:1,state:'in',holder,key:key(1),deviceName:'Rami phone',signedInAt:new Date(start).toISOString(),lastConnectedAt:new Date(start).toISOString(),seenAt:new Date(start).toISOString(),reason:null,recovery:null});
+    expect(readSavedAccount(saved)).toEqual({version:1,state:'in',holder,key:key(1),deviceName:'Rami phone',signedInAt:new Date(start).toISOString(),lastConnectedAt:new Date(start).toISOString(),seenAt:new Date(start).toISOString(),reason:null,recovery:null,lock:null});
     expect(writes.join()).not.toMatch(/a long password|123456|sealed/);
     expect(session.current?.state).toBe('in');
   });

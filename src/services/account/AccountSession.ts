@@ -1,4 +1,5 @@
 import {checkInDue,doorOf,HOUR,MINUTE,readHolder,readRecovery,readSavedAccount,readStopReason,retryDelay,type AccountError,type Door,type SavedAccount} from '../../domain/account';
+import {MOST_WRONG,type SavedLock} from '../../domain/screenLock';
 
 /** What came back: an answer, a device that knows it has no internet, a server that could not be reached, or silence. */
 export type Reply={kind:'answer';status:number;body:unknown}|{kind:'offline'|'unreachable'|'silent'};
@@ -31,6 +32,7 @@ const unanswered=(reply:Reply):'offline'|'unreachable'|'no_answer'=>reply.kind==
  */
 export class AccountSession{
   private account:SavedAccount|null=null;
+  private proven:string|null=null;
   private readonly listeners=new Set<()=>void>();
   /** A sign-in between the password and the code. */
   private pending:{signIn:string;password:string|null;startedAt:number;byEmail:boolean}|null=null;
@@ -42,6 +44,7 @@ export class AccountSession{
   private heardAt=0;
   private doorNow:Door={open:false,because:'nobody'};
   private turn:Promise<unknown>=Promise.resolve();
+  private writing:Promise<unknown>=Promise.resolve();
 
   constructor(private readonly deps:{
     store:AccountStore;post:Post;platform:'android'|'windows';
@@ -53,6 +56,8 @@ export class AccountSession{
   }){}
 
   get current():SavedAccount|null{return this.account;}
+  /** `signedInAt` of the sign-in that was given since the app was opened, with name, password and code (DEC-739). */
+  get provenAt():string|null{return this.proven;}
   /** DEC-738. Whether the app may be opened on this device. */
   get door():Door{return this.doorNow;}
   /**
@@ -109,10 +114,12 @@ export class AccountSession{
       return error==='sign_in_expired'?this.endWith(error):{ok:false,error};
     }
     const now=new Date(this.now()).toISOString();
-    let earlier:string|null=null;
+    let earlier:string|null=null;this.proven=now;
     const saved=await this.inTurn(()=>{
-      if(this.account?.state==='in')earlier=this.account.key;
-      return this.save({version:1,state:'in',holder:made.holder,key:made.key,deviceName:name,signedInAt:now,lastConnectedAt:now,seenAt:now,reason:null,recovery:null});
+      const before=this.account;if(before?.state==='in')earlier=before.key;
+      return this.save({version:1,state:'in',holder:made.holder,key:made.key,deviceName:name,signedInAt:now,lastConnectedAt:now,seenAt:now,reason:null,recovery:null},
+        // Signed in again on a device that was open: the same PIN goes on. After too many wrong ones, or for somebody else, a new one.
+        before?.state==='in'&&before.holder.id===made.holder.id&&(before.lock?.wrong??0)<MOST_WRONG?undefined:null);
     });
     if(!saved){void this.deps.post('/api/device/sign-out',{credential:made.key}).catch(()=>{});return this.endWith('not_saved');}
     // Signed in again before it was over: otherwise the same device would stand in the Owner's list once for each month.
@@ -166,8 +173,8 @@ export class AccountSession{
     return this.inTurn(async()=>{
       const account=this.account;if(!account?.key)return{told:false};
       const reply=await this.ask('/api/device/sign-out',{credential:account.key});
-      const out:SavedAccount={...account,state:'out',key:null,reason:null,recovery:null};
-      if(!await this.save(out))this.show(out);
+      const out:SavedAccount={...account,state:'out',key:null,reason:null,recovery:null,lock:null};
+      if(!await this.save(out,null))this.show(out);
       return{told:reply.kind==='answer'&&reply.status===200};
     });
   }
@@ -220,9 +227,20 @@ export class AccountSession{
       asked.catch(():Reply=>({kind:'unreachable'})).then(reply=>{clearTimeout(timer);done(reply);});
     });
   }
-  private async save(next:SavedAccount):Promise<boolean>{
-    try{await this.deps.store.write(JSON.stringify(next));}catch{return false;}
-    this.show(next);return true;
+  /** DEC-739. Does not wait for the server, as everything that is in turn may: the person stands before the lock. */
+  changeLock(change:(lock:SavedLock|null)=>SavedLock|null):Promise<boolean>{
+    return this.write(now=>now?.state==='in'?{...now,lock:change(now.lock)}:null);
+  }
+  /** Keeps the lock as it is by then, unless there is to be none. */
+  private save(next:Omit<SavedAccount,'lock'>,lock?:null):Promise<boolean>{return this.write(now=>({...next,lock:lock===undefined?now?.lock??null:lock}));}
+  /** One after the other, and each works out what it writes when it is its turn, so none loses what another has written. */
+  private write(make:(now:SavedAccount|null)=>SavedAccount|null):Promise<boolean>{
+    const mine=this.writing.then(async()=>{
+      const next=make(this.account);if(!next)return false;
+      try{await this.deps.store.write(JSON.stringify(next));}catch{return false;}
+      this.show(next);return true;
+    });
+    this.writing=mine.catch(()=>false);return mine;
   }
   private show(next:SavedAccount|null){
     const before=this.account;this.account=next;

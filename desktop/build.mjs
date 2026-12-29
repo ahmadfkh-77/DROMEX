@@ -35,9 +35,10 @@ const phoneModules={
     const nameOf=path=>relative(root,path).split(sep).join('/');
     bundle.onLoad({filter:/\.tsx?$/},args=>laptopScreens[nameOf(args.path)]?{contents:reword(readFileSync(args.path,'utf8'),nameOf(args.path)),loader:args.path.endsWith('x')?'tsx':'ts',resolveDir:dirname(args.path)}:undefined);
     bundle.onResolve({filter:/^@laptop\//},args=>({path:join(here,'src','app',args.path.slice('@laptop/'.length)+(/(Printer|\/[A-Z]\w*)$/.test(args.path)?'.tsx':'.ts'))}));
-    // The two files of the app's own that are replaced: how a finished backup is written to disk, and who asks the server.
+    // The files of the app's own that are replaced: how a finished backup is written to disk, who asks the server, and the lock.
     bundle.onResolve({filter:/\/BackupFiles$/},()=>({path:shim('backup-files')}));
     bundle.onResolve({filter:/\/serverDoor$/},()=>({path:shim('server-door')}));
+    bundle.onResolve({filter:/\/deviceLock$/},()=>({path:shim('device-lock')}));
     bundle.onResolve({filter:/^[^./]/},async args=>{
       if(swaps[args.path])return{path:shim(swaps[args.path])};
       if(args.path!=='react-native')return undefined;

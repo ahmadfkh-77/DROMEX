@@ -2,7 +2,8 @@ import {useRef,useState,type ReactNode} from 'react';
 import {ActivityIndicator,Alert,Clipboard,Image,Linking,Platform,SafeAreaView,ScrollView,StatusBar,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
 import Svg,{Path,Rect} from 'react-native-svg';
 
-import {accountErrorText,accountTime,checkInText,closedText,groupedKey,reminderText,type AccountError,type Closed,type Door,type SavedAccount} from '../../domain/account';
+import {accountErrorText,accountTime,checkInText,closedText,groupedKey,reminderText,type AccountError,type AskedBecause,type Door,type SavedAccount} from '../../domain/account';
+import {secretName} from '../../domain/screenLock';
 import type {AccountSession,AuthenticatorSetup} from '../../services/account/AccountSession';
 import {devicePlatform,deviceWord,suggestedDeviceName} from '../../services/account/serverDoor';
 import {receiptQrMatrix} from '../../services/receiptQrCode';
@@ -23,7 +24,7 @@ type Notice={kind:Kind;text:string};
 const eyebrow='YOUR ACCOUNT';
 
 type AccountProps={
-  session:AccountSession;account:SavedAccount|null;door:Door;onBack?:()=>void;onOpenSharing?:()=>void;
+  session:AccountSession;account:SavedAccount|null;door:Door|{open:false;because:AskedBecause};onBack?:()=>void;onOpenSharing?:()=>void;
   /** Opens with the form for signing in again before the days are over. */
   renew?:boolean;
 };
@@ -98,15 +99,16 @@ export function AccountScreen({session,account,door,renew=false,onBack,onOpenSha
 
   if(!first&&view!=='renew'&&account?.state==='in')return <SignedIn account={account} door={door} notice={notice} onBack={onBack} onSignIn={()=>show('renew')} onCheck={()=>void check()} onPassword={()=>show('password')} onSignOut={signOut} onOpenSharing={onOpenSharing}/>;
 
-  const why=first?closedText(account,door.because,deviceWord):null;
+  const because=first?door.because:null,why=because?closedText(account,because,deviceWord):null;
   return <Page keyboard first={first}>{first?<Image source={LOGO} resizeMode="contain" accessibilityLabel="DROMEX" style={styles.logo}/>:<PageHeader eyebrow={eyebrow} title="Sign in again" onBack={()=>show('account')}/>}
-    {why?<Said notice={{kind:account?.reason==='removed'?'error':account?.state==='out'?'info':'warn',text:why}}/>:null}
+    {why?<Said notice={{kind:account?.reason==='removed'||because==='pin_wrong'?'error':account?.state==='out'||because==='pin_forgotten'?'info':'warn',text:why}}/>:null}
     {first?<Text accessibilityRole="header" style={styles.firstTitle}>Sign in to DROMEX</Text>:null}
     <Said notice={notice}/>
     <Fields bare={first}>
       <Field label="Sign-in name" hint="Type the whole name, also the part after the @."><TextInput style={styles.input} value={name} onChangeText={setName} placeholder="two-words-47@example.com" placeholderTextColor="#6B747D" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={320} accessibilityLabel="Sign-in name"/></Field>
       <PasswordField label="Password" value={password} onChange={setPassword} onSubmit={()=>void next()}/>
       <Limit><AppButton label="Continue" onPress={()=>void next()}/></Limit>
+      {first&&onBack?<Limit><AppButton label={`Back to the ${secretName(deviceWord)}`} tone="secondary" onPress={onBack}/></Limit>:null}
     </Fields>
   </Page>;
 }
@@ -117,8 +119,8 @@ const Brand=({title}:{title:string})=><><Image source={LOGO} resizeMode="contain
 const Fields=({bare,children}:{bare:boolean;children:ReactNode})=>bare?<View style={styles.bare}>{children}</View>:<AppCard>{children}</AppCard>;
 
 /** DEC-738. The app opens with this page until somebody is signed in, and shows nothing else. */
-export function SignInFirst({session,account,because}:{session:AccountSession;account:SavedAccount|null;because:Closed}){
-  return <SafeAreaView style={styles.locked}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><TestAppLine/><AccountScreen session={session} account={account} door={{open:false,because}}/></SafeAreaView>;
+export function SignInFirst({session,account,because,onBack}:{session:AccountSession;account:SavedAccount|null;because:AskedBecause;onBack?:()=>void}){
+  return <SafeAreaView style={styles.locked}><StatusBar barStyle="dark-content" backgroundColor={colors.background}/><TestAppLine/><AccountScreen session={session} account={account} door={{open:false,because}} onBack={onBack}/></SafeAreaView>;
 }
 
 /** On Home and on the Account page in the last days before the app closes. */
