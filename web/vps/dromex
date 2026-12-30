@@ -229,6 +229,12 @@ Everything that was entered or changed after that is taken away. A backup of now
   open_doors || { details; stop "The records are back, but DROMEX does not answer."; }
   say "Done. DROMEX is again as it was on $(moment "$(setting made "$WORK/about")")."
   tell_signed_out
+  # The numbers after that day are free again, and the first device that sends gets them (OQ-216).
+  say "
+Before anybody enters something new:
+  1. Sign in on each phone and laptop, and press \"Compare\".
+     Begin with the one where nothing waits to be sent.
+  2. Wait until all of them say \"All sent\"."
 }
 
 # ------------------------------------------------------- versions and starting

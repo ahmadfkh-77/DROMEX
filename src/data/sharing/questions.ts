@@ -1,7 +1,8 @@
-import {dayInWords,detailsOf,differencesOf,kindOf,mainOf,valueInWords,type RecordRow,type SharingAnswer,type SharingQuestion,type WaitingSave} from '../../domain/sharing';
+import {dayInWords,detailsOf,differencesOf,kindOf,mainOf,thingOf,valueInWords,type RecordRow,type SharingAnswer,type SharingQuestion,type WaitingSave} from '../../domain/sharing';
 import {inWords} from '../../domain/waitingNumber';
 import type {BitumenPreferenceStore} from '../repositories/BitumenRepository';
 import {versionNow,type NotedVersion} from './notes';
+import {isNumberRule,numberAgain,numberIn} from './numberAgain';
 import {keyOf,keyText,quoted,type Raw,type RecordVersion,type Row,type SharedTable,type TableRows,type Value} from './rows';
 import {numberOf,settle,type Tables} from './settle';
 import {isRecordTable,MAY_BE_REMOVED,PART_OF,WORKED_OUT} from './sharedTables';
@@ -128,7 +129,15 @@ async function questionOf(raw:Raw,tables:Tables,packet:Packet,packets:readonly P
   const question:SharingQuestion={id:packet.id,about:'not_possible',table,title,madeAt:packet.made_at,differences:[],choices:['theirs','mine'],correct:null,
     other:about[0]?await nameOf(raw,about[0][0],about[0][1]):null,held:[...heldBack(packets,each=>each===packet)].filter(each=>each.state==='waiting').length};
 
-  if(packet.reason==='changed_elsewhere'){
+  const twice=await numberTwice(raw,tables,packet);
+  if(twice){
+    const{table:{name},row,isNew,other}=twice;
+    question.about='number_taken';question.table=name;question.thing=thingOf(name,row as RecordRow);question.recordId=String(keyOf(twice.table,row)[0]);
+    question.title=inWords(`${kindOf(name)}: ${[...new Set([numberIn(name,row),...detailsOf(name,row)].filter(Boolean))].join(' · ')}`);
+    // Two loads of the same minute look the same in words.
+    question.differences=(await differences(raw,name,other,row)).filter(each=>each.server!==each.mine);
+    question.choices=['another',...(isNew?['same' as const]:['theirs' as const]),...(isNew&&name==='loads'?['mine' as const]:[])];
+  }else if(packet.reason==='changed_elsewhere'){
     question.about='changed_twice';
     for(const [name,id] of about){
       const record=tables.get(name);
@@ -138,7 +147,7 @@ async function questionOf(raw:Raw,tables:Tables,packet:Packet,packets:readonly P
         const server=await serverRow(raw,record,keyOf(record,row));
         if(about.length===1)question.title=inWords([kindOf(name),detailsOf(name,server??row).join(' · ')].filter(Boolean).join(': '));
         if(!server)question.differences.push({label:kindOf(name),server:'Taken away',mine:'Still in use'});
-        else for(const {column,label} of differencesOf(server as RecordRow,row as RecordRow))question.differences.push({label,server:await say(raw,name,column,server[column]!),mine:await say(raw,name,column,row[column]!)});
+        else question.differences.push(...await differences(raw,name,server,row));
       }
       for(const [part,whole] of Object.entries(PART_OF)){
         const parts=whole.table===name?rows.find(each=>each.table===part):undefined;
@@ -159,7 +168,7 @@ async function questionOf(raw:Raw,tables:Tables,packet:Packet,packets:readonly P
       if(found){
         question.about=isNew?'added_twice':'name_taken';question.table=name;
         question.title=inWords([kindOf(name),detailsOf(name,found).join(' · ')].filter(Boolean).join(': '));
-        for(const each of differencesOf(other as RecordRow,found as RecordRow))question.differences.push({label:each.label,server:await say(raw,name,each.column,other[each.column]!),mine:await say(raw,name,each.column,found[each.column]!)});
+        question.differences=await differences(raw,name,other,found);
         question.correct=column===null?null:{label:COLUMN_WORDS[column]??'name',value:String(found[column]??'')};
         question.choices=[isNew?'same':'theirs',...(column!==null?['corrected' as const]:isNew&&!NUMBERED[name]?['mine' as const]:[])];
       }
@@ -176,6 +185,11 @@ async function questionOf(raw:Raw,tables:Tables,packet:Packet,packets:readonly P
   }
   return question;
 }
+async function differences(raw:Raw,table:string,server:Row,mine:Row):Promise<SharingQuestion['differences']>{
+  const found:SharingQuestion['differences']=[];
+  for(const{column,label}of differencesOf(server as RecordRow,mine as RecordRow))found.push({label,server:await say(raw,table,column,server[column]!),mine:await say(raw,table,column,mine[column]!)});
+  return found;
+}
 /** The payments of this save for something that was already paid. */
 const TARGETS:Readonly<Record<string,string>>={loads:'load_id',quarry_purchases:'quarry_purchase_id',opening_balances:'opening_balance_id',fuel_movements:'fuel_movement_id'};
 const moneyFor=(rows:readonly TableRows[],about:readonly RecordVersion[])=>(rows.find(each=>each.table==='payment_entries')?.added??[]).filter(row=>row['status']==='Active'&&about.some(([table,id])=>TARGETS[table]!==undefined&&row[TARGETS[table]!]===id));
@@ -184,7 +198,7 @@ const moneyFor=(rows:readonly TableRows[],about:readonly RecordVersion[])=>(rows
 export async function answerByItself(raw:Raw,tables:Tables,newId:()=>string,preferences?:BitumenPreferenceStore):Promise<boolean>{
   for(const packet of await raw.getAllAsync<Packet>(PACKETS)){
     if(packet.state!=='refused')continue;
-    const choice=await agree(raw,tables,packet)?'theirs':await isFreeNow(raw,tables,packet)?'mine':null;
+    const choice=await agree(raw,tables,packet)?'theirs':await isFreeNow(raw,tables,packet)?'mine':await gotItsNumber(raw,tables,packet)?'another':null;
     if(choice===null)continue;
     await answerQuestion(raw,tables,packet.id,{choice},newId,preferences);
     return true;
@@ -198,6 +212,11 @@ async function isFreeNow(raw:Raw,tables:Tables,packet:Packet):Promise<boolean>{
   const other=await serverRow(raw,table,[about[1]]),own=rowsOf(packet).find(each=>each.table===about[0]);
   if(other)for(const row of [...(own?.added??[]),...(own?.changed??[])])if(await sharedRule(raw,table,row,other))return false;
   return true;
+}
+/** The question was asked on two devices, and on the other one somebody already said that both records stay. */
+async function gotItsNumber(raw:Raw,tables:Tables,packet:Packet):Promise<boolean>{
+  const found=await numberTwice(raw,tables,packet);
+  return found!==null&&found.isNew&&await serverRow(raw,found.table,keyOf(found.table,found.row))!==null;
 }
 /**
  * Two people cancelled the same thing, whatever reason each gave, or both typed exactly the same. They agree, and what the
@@ -232,11 +251,13 @@ export async function answerQuestion(raw:Raw,tables:Tables,id:string,{choice,tex
   const packets=await raw.getAllAsync<Packet>(PACKETS),packet=packets.find(each=>each.id===id&&each.state==='refused');
   if(!packet)throw new NoSuchAnswer('This was already answered.');
   const about=JSON.parse(packet.about_json??'[]') as RecordVersion[];
-  let rows=rowsOf(packet),told:'theirs'|'mine'|'same'|'corrected'=choice==='in_advance'?'corrected':choice;
+  let rows=rowsOf(packet),told:'theirs'|'mine'|'same'|'corrected'=choice==='in_advance'||choice==='another'?'corrected':choice;
 
+  const twice=choice==='another'?await numberTwice(raw,tables,packet):null;
   if(choice==='theirs')rows=[];
   else if(choice==='same')rows=await moveOver(raw,tables,packet,packets,about,rows);
   else if(choice==='in_advance')rows=await keepMoney(raw,rows,about,newId);
+  else if(choice==='another')rows=await keepBoth(raw,packet,packets,twice,rows,twice?.isNew?await serverRow(raw,twice.table,keyOf(twice.table,twice.row)):null);
   else if(choice==='corrected')rows=await correct(raw,tables,packet,packets,about,rows,text??'');
   else{
     const own=packet.reason==='taken'&&about[0]?await ownNewRow(raw,tables,rows,about[0]):null;
@@ -246,8 +267,9 @@ export async function answerQuestion(raw:Raw,tables:Tables,id:string,{choice,tex
   if(!rows.length&&(ONLY_HERE.has(packet.reason??'')||packet.sent_json===null))await raw.runAsync('DELETE FROM sharing_packets WHERE place=?',packet.place);
   else{
     const answers=ONLY_HERE.has(packet.reason??'')?null:JSON.stringify({packet:packet.id,choice:told});
+    const records=twice?await sameVersions(raw,tables,packet,rows,twice):await versionsFor(raw,tables,rows);
     await raw.runAsync("UPDATE sharing_packets SET id=?,rows_json=?,records_json=?,answers_json=?,sent_json=NULL,state='waiting',reason=NULL,about_json=NULL,is_hidden=0 WHERE place=?",
-      newId(),JSON.stringify(rows),JSON.stringify(await versionsFor(raw,tables,rows)),answers,packet.place);
+      newId(),JSON.stringify(rows),JSON.stringify(records),answers,packet.place);
   }
   await putInOrder(raw,tables);
   // From now on the page shows what was decided, also without internet.
@@ -267,6 +289,14 @@ async function versionsFor(raw:Raw,tables:Tables,rows:readonly TableRows[]):Prom
   const found:NotedVersion[]=[];
   for(const [table,id] of records.values())found.push([table,id,await versionNow(raw,table,id)]);
   return found;
+}
+
+/** The person was only asked about a number. Whatever else somebody changed in the meantime is a question of its own. */
+async function sameVersions(raw:Raw,tables:Tables,packet:Packet,rows:readonly TableRows[],{table,row}:NumberTwice):Promise<NotedVersion[]>{
+  const before=new Map((JSON.parse(packet.records_json) as NotedVersion[]).map(record=>[`${record[0]} ${record[1]}`,record]));
+  // The record itself can be there already, with the number it got after the same answer on another device.
+  before.delete(`${table.name} ${keyOf(table,row)[0]}`);
+  return(await versionsFor(raw,tables,rows)).map(record=>before.get(`${record[0]} ${record[1]}`)??record);
 }
 
 const cleaned=(rows:readonly TableRows[])=>rows.map(({table,removed,changed,added}):TableRows=>({table,...(removed?.length&&{removed}),...(changed?.length&&{changed}),...(added?.length&&{added})})).filter(each=>each.removed??each.changed??each.added);
@@ -354,6 +384,25 @@ async function ownNewRow(raw:Raw,tables:Tables,rows:readonly TableRows[],[name,i
   if(table&&other)for(const row of rows.find(each=>each.table===name)?.added??[])if(await sharedRule(raw,table,row,other))return{table,row};
   return null;
 }
+/** The own record that has the same number as another one on the server. */
+type NumberTwice={table:SharedTable;row:Row;isNew:boolean;other:Row};
+async function numberTwice(raw:Raw,tables:Tables,packet:Packet):Promise<NumberTwice|null>{
+  const about=JSON.parse(packet.about_json??'[]') as RecordVersion[],rows=rowsOf(packet);
+  let name:string|undefined,id:string|undefined;
+  if(packet.reason==='taken')[name,id]=about[0]??[];
+  // A load that got its number here, before this device shared, comes with the entry in the list of given numbers.
+  else if(packet.reason==='changed_elsewhere')for(const [list,number] of about){
+    if(list!=='load_number_issues'||!rows.find(each=>each.table==='loads')?.added?.some(row=>row['load_number']===number))continue;
+    const other=await raw.getFirstAsync<{id:string}>('SELECT load_id AS id FROM load_number_issues WHERE load_number=?',number);
+    if(other){name='loads';id=other.id;break;}
+  }
+  const table=name===undefined?undefined:tables.get(name),other=table&&isRecordTable(table.name)?await serverRow(raw,table,[id!]):null,own=rows.find(each=>each.table===name);
+  if(table&&other)for(const row of [...(own?.added??[]),...(own?.changed??[])]){
+    const rule=await sharedRule(raw,table,row,other);
+    if(rule)return isNumberRule(table.name,rule)?{table,row,isNew:own?.added?.includes(row)??false,other}:null;
+  }
+  return null;
+}
 const OTHERWISE_NOW='The record on the server was changed in the meantime. Send and get, then look again.';
 
 /** "It is the same truck": what was made here with the own one, in this save and in later ones, belongs to the one that was there. */
@@ -393,6 +442,14 @@ async function takeItsPlace(raw:Raw,tables:Tables,packet:Packet,packets:readonly
   await changeLater(raw,packet,packets,all=>cleaned(all.map(each=>({...each,changed:(each.changed??[]).map(swap),added:(each.added??[]).map(swap)}))),record=>record[0]===table.name&&record[1]===from?[table.name,to,record[2]]:record);
   await movePhotos(raw,table,from,to);
   return cleaned(result);
+}
+
+/** "It is another load": both stay, and the one from here gets a new number. */
+async function keepBoth(raw:Raw,packet:Packet,packets:readonly Packet[],twice:NumberTwice|null,rows:readonly TableRows[],server:Row|null):Promise<TableRows[]>{
+  if(!twice)throw new NoSuchAnswer(OTHERWISE_NOW);
+  const change=await numberAgain(raw,twice.table,twice.row,server,packets.map(rowsOf),new Date().toISOString());
+  await changeLater(raw,packet,packets,change,record=>record);
+  return change(rows);
 }
 
 /** "It is another truck": the person typed the right plate. */

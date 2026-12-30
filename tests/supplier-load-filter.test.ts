@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 
+import {numberGivenAgain} from '../src/domain/oldNumber';
 import type {QuarryPurchase} from '../src/domain/quarry';
 import {emptySupplierLoadFilters,filterSupplierLoads,groupSupplierLoadList,supplierLoadCancelledCount,supplierLoadCountLine,supplierLoadDriver,supplierLoadFilterOptions,supplierLoadResultLine,type SupplierLoadFilters} from '../src/domain/supplierLoadFilter';
 
@@ -24,6 +25,10 @@ const L5=load({projectId:null,projectName:null,destinationType:'unassigned',supp
 const ALL=[L1,L2,L3,L4,L5];
 
 describe('supplier load filter: each filter alone',()=>{
+  it('finds a load by the number it had before (OQ-216)',()=>{
+    const again=load({purchaseNumber:'SUP-00015',correctionHistory:[{correctedAt:'2026-12-16T08:00:00',correctedBy:'DROMEX',reason:numberGivenAgain('supplier load'),changes:[{field:'Load number',originalValue:'SUP-00012',newValue:'SUP-00015'}]}]});
+    expect(filterSupplierLoads([L1,again],filters({search:'sup-00012'}))).toEqual([again]);
+  });
   it('no filter keeps every load, cancelled ones included',()=>{expect(numbers(filterSupplierLoads(ALL,filters()))).toEqual(numbers(ALL));});
   it('status Active and Cancelled',()=>{
     expect(numbers(filterSupplierLoads(ALL,filters({status:'active'})))).toEqual(numbers([L1,L2,L3,L5]));

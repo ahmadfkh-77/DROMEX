@@ -1,5 +1,6 @@
 import type {BitumenPreferenceStore} from '../repositories/BitumenRepository';
 import {addPacket,raiseVersions,toSend,type NotedVersion} from './notes';
+import {withNumbersOf} from './numberAgain';
 import {keyOf,keyText,quoted,type Raw,type RecordVersion,type Row,type SharedTable,type TableRows,type Value} from './rows';
 import {replaceAll,settle,type Tables} from './settle';
 import {ADDED_ONLY,isAsTheAppMadeIt,LOGO_COLUMNS,MAY_BE_REMOVED,NEVER_SENT} from './sharedTables';
@@ -99,7 +100,7 @@ function touched(tables:Tables,rows:readonly TableRows[],there:ReadonlyMap<strin
 type NumberOf=(id:string)=>Promise<string|null>;
 /** A number that waits here and was given there is no difference. */
 async function keepNumbers(table:SharedTable,row:Row,other:Row,numberOf:NumberOf):Promise<Row>{
-  let kept=row;
+  let kept=withNumbersOf(table.name,row,other);
   if(table.name==='loads'&&row['load_number']===null&&other['load_number']!==null)kept={...kept,load_number:other['load_number']!,load_number_series_id:other['load_number_series_id']!,load_number_series_name:other['load_number_series_name']!};
   if(row['sequence']!==undefined&&row['batch_number']===waitingNumber(String(row['id'])))kept={...kept,sequence:other['sequence']!};
   for(const [column,value] of Object.entries(kept))if(typeof value==='string'&&value.includes(WAITING))kept={...kept,[column]:await putNumbersIn(value,numberOf)};

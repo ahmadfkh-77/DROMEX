@@ -136,7 +136,7 @@ export function buildReceiptSlip(record:ConfirmedLoad,kind:LoadDocumentKind,pape
     bitmap({type:'bitmap',...centerRaster({widthBytes:qr.widthBytes,height:qr.height,pixels:Buffer.from(qr.pixels)},qr.height,dots)});
     center('Scan to read the load details');center('Verify in DROMEX');
   }
-  if(identity.replaces){divider();center('FINAL COPY',true);center(identity.replaces);}
+  if(identity.replaces){divider();if(identity.title)center(identity.title,true);center(identity.replaces);}
   if(record.companyReceiptFooter){divider();center(record.companyReceiptFooter);}
   flush();
   return segments;

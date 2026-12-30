@@ -13,6 +13,7 @@ import {referenceOf,waitingWords} from '../src/domain/waitingNumber';
 import {buildLoadDocumentHtml} from '../src/services/documentTemplates';
 import {buildLoadEscPos} from '../src/services/escpos';
 import {buildReceiptSlip,type SlipSegment} from '../src/services/receiptSlip';
+import {numberGivenAgain,oldNumbersOf,wasNumber} from '../src/domain/oldNumber';
 import {giveCopy} from '../src/ui/receiptCopies';
 import {printLoad} from './support/printLoad';
 
@@ -70,6 +71,43 @@ describe('the final copy',()=>{
     for(const answer of ['final','not_needed'] as const)expect(finalCopiesToMake({...final,firstCopies:[copy('receipt',answer)]})).toEqual([]);
     // A second copy says it too, because the first paper is still somewhere.
     expect(receiptIdentity({...final,firstCopies:[copy('receipt','final')]},'receipt').replaces).toContain(REFERENCE);
+  });
+});
+
+/** OQ-216 and output/double-number-mockup.html: the number was given a second time, and this load got a new one. */
+describe('a load that was called something else before',()=>{
+  const entry=(originalValue:string,newValue:string,correctedAt=NOW)=>({correctedAt,correctedBy:'DROMEX',reason:numberGivenAgain('load'),changes:[{field:'Load number',originalValue,newValue}]}) as ConfirmedLoad['correctionHistory'][number];
+  const again:ConfirmedLoad={...fresh,correctionHistory:[entry('ASP-00031','ASP-00048')]};
+  it('says on every paper which one it replaces, without calling it the final copy',()=>{
+    for(const {kind,name,text} of papers(again)){
+      expect(text.replace(/\s+/g,' '),name).toContain(`Replaces the ${kind==='receipt'?'receipt':'Delivery Authorization'} with the number ASP-00031, if one was given.`);
+      expect(text,name).toContain('ASP-00048');
+      expect(text,name).not.toMatch(/FINAL COPY|PROVISIONAL|Temporary/);
+    }
+  });
+  it('says both, when the first paper was provisional and a later one had the old number',()=>{
+    for(const {kind,name,text} of papers({...again,firstCopies:[copy('receipt','final')]}))if(kind==='receipt'){
+      expect(text,name).toContain('FINAL COPY');
+      expect(text.replace(/\s+/g,' '),name).toContain(`reference ${REFERENCE}, if one was given. Replaces the receipt with the number ASP-00031, if one was given.`);
+    }
+  });
+  it('says nothing while it waits for the new number: that copy is provisional',()=>{
+    for(const {name,text} of papers({...waiting,correctionHistory:[entry('ASP-00031',waitingWords(fresh.id))]}))expect(text,name).not.toContain('ASP-00031');
+  });
+  it('names the last number on the paper, and is found by all of them',()=>{
+    const twice:ConfirmedLoad={...again,correctionHistory:[entry('ASP-00031','ASP-00040'),entry('ASP-00040','ASP-00048')]};
+    expect(receiptIdentity(twice,'receipt').replaces).toBe('Replaces the receipt with the number ASP-00040, if one was given.');
+    expect(numbersOf(twice)).toContain('ASP-00031');
+    expect(wasNumber(twice.correctionHistory)).toBe('Was ASP-00031, ASP-00040');
+  });
+  it('is not a load that a person corrected',()=>{
+    const corrected:ConfirmedLoad={...fresh,correctionHistory:[{correctedAt:NOW,correctedBy:'Sami',reason:'Wrong driver',changes:[{field:'Driver',originalValue:'Ali',newValue:'Omar'}]}] as ConfirmedLoad['correctionHistory']};
+    expect(oldNumbersOf(corrected.correctionHistory)).toEqual([]);
+    expect(wasNumber(corrected.correctionHistory)).toBeNull();
+    expect(wasNumber(undefined)).toBeNull();
+    expect(receiptIdentity(corrected,'receipt').replaces).toBeNull();
+    // Not every list of loads brings the history along.
+    expect(receiptIdentity({...fresh,correctionHistory:undefined as never},'receipt').replaces).toBeNull();
   });
 });
 

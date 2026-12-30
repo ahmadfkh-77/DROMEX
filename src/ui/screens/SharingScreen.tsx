@@ -5,7 +5,7 @@ import type {BackupRepository} from '../../data/repositories/BackupRepository';
 import type {Comparison} from '../../data/sharing/compare';
 import {backupProgressText} from '../../domain/backup';
 import {kindOf,sharingMessage,timeInWords,type SharingQuestion,type SharingSign,type WaitingSave} from '../../domain/sharing';
-import {questionWords,type AnswerButton} from '../../domain/sharingQuestions';
+import {newNumberWords,questionWords,type AnswerButton} from '../../domain/sharingQuestions';
 import {deviceWord} from '../../services/account/serverDoor';
 import type {SharingEngine,SharingView} from '../../services/sharing/SharingEngine';
 import {AppButton,AppCard,AppField,AppPage,Feedback,PageHeader} from '../components/AppPrimitives';
@@ -17,6 +17,7 @@ import {colors} from '../theme';
  * DEC-734. Where this device stands with the server, the questions only a person can answer, and the first time a device
  * joins. The design is output/sharing-mockup.html.
  */
+type Renumbered={id:string;thing:string};
 type Props={engine:SharingEngine;backups:Pick<BackupRepository,'exportToSelectedFolder'>;onBack:()=>void;onOpenAccount:()=>void};
 const said=(cause:unknown,otherwise:string)=>cause instanceof Error&&cause.message?cause.message:otherwise;
 
@@ -25,10 +26,21 @@ export function SharingScreen({engine,backups,onBack,onOpenAccount}:Props){
   const[questionId,setQuestionId]=useState<string|null>(null);const[comparing,setComparing]=useState(false);
   const[done,setDone]=useState<string|null>(null);
   const{questions,waiting}=useLists(engine,view);
+  // OQ-216. Records that get another number, until the server gave it. With two in one save, both get theirs after the last answer.
+  const[renumbered,setRenumbered]=useState<Renumbered[]>([]);
+  useEffect(()=>{
+    if(!renumbered.length||view.working)return;
+    let active=true;
+    void Promise.all(renumbered.map(async({id,thing})=>({thing,number:await engine.numberNow(id)}))).then(found=>{
+      const given=found.flatMap(({thing,number})=>number===null?[]:[{thing,number}]);
+      if(active&&given.length===found.length){setDone(newNumberWords(given,deviceWord));setRenumbered([]);}
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[engine,renumbered,view.working,view.waiting,view.refused]);
   const question=questions?.find(each=>each.id===questionId);
   if(!view.shares||comparing)return <JoinPage engine={engine} backups={backups} again={view.shares} onOpenAccount={onOpenAccount} onBack={()=>view.shares?setComparing(false):onBack()}
     onJoined={()=>{setComparing(false);setDone(`This ${deviceWord} shares now. From here on everything goes by itself.`);}}/>;
-  if(question)return <QuestionPage key={question.id} engine={engine} question={question} onBack={()=>setQuestionId(null)} onDone={text=>{setDone(text);setQuestionId(null);}}/>;
+  if(question)return <QuestionPage key={question.id} engine={engine} question={question} onBack={()=>setQuestionId(null)} onDone={(text,again)=>{setDone(text);setQuestionId(null);if(again)setRenumbered(before=>[...before,again]);}}/>;
   return <SharingHome engine={engine} view={view} questions={questions} waiting={waiting} done={done} onOpen={id=>{setDone(null);setQuestionId(id);}} onCompare={()=>{setDone(null);setComparing(true);}} onBack={onBack} onOpenAccount={onOpenAccount}/>;
 }
 
@@ -70,11 +82,11 @@ function SharingHome({engine,view,questions,waiting,done,onOpen,onCompare,onBack
   </AppPage>;
 }
 const LEAD:Record<SharingQuestion['about'],string>={
-  changed_twice:'Changed here and on another device or on the website.',added_twice:'Added here and on another device.',name_taken:'This name is already used on the server.',
+  changed_twice:'Changed here and on another device or on the website.',added_twice:'Added here and on another device.',number_taken:'Another record on the server has the same number.',name_taken:'This name is already used on the server.',
   paid_twice:'The same money may have been entered twice.',still_paid:'Somebody took money for it on another device.',needs_another:'It belongs to a record that is not on the server.',not_possible:'The server could not take it.',
 };
 
-function QuestionPage({engine,question,onBack,onDone}:{engine:SharingEngine;question:SharingQuestion;onBack:()=>void;onDone:(text:string)=>void}){
+function QuestionPage({engine,question,onBack,onDone}:{engine:SharingEngine;question:SharingQuestion;onBack:()=>void;onDone:(text:string,again?:Renumbered)=>void}){
   const[typed,setTyped]=useState(question.correct?.value??'');const[busy,setBusy]=useState(false);const[error,setError]=useState<string|null>(null);
   const words=questionWords(question,kindOf(question.table),deviceWord,new Date());
   const answer=async(button:AnswerButton)=>{
@@ -82,7 +94,8 @@ function QuestionPage({engine,question,onBack,onDone}:{engine:SharingEngine;ques
     try{
       await engine.answer(question.id,{choice:button.choice,...(button.choice==='corrected'&&{text:typed})});
       void engine.share().catch(()=>{});
-      onDone(button.choice==='corrected'?`Both are kept. The one from this ${deviceWord} is now "${typed.trim()}".`:button.result);
+      onDone(button.choice==='corrected'?`Both are kept. The one from this ${deviceWord} is now "${typed.trim()}".`:button.result,
+        button.choice==='another'&&question.recordId?{id:question.recordId,thing:question.thing??'record'}:undefined);
     }catch(cause){setError(said(cause,'This could not be saved. Try again.'));setBusy(false);}
   };
   return <AppPage keyboard><PageHeader eyebrow="NEEDS YOU" title={question.title} onBack={onBack}/>

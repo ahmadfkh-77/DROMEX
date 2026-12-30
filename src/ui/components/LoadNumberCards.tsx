@@ -3,6 +3,7 @@ import {StyleSheet,Text,View} from 'react-native';
 import {whenInWords} from '../../domain/sharing';
 import type {ConfirmedLoad} from '../../domain/loads';
 import {finalCopiesToMake,type CopyKind} from '../../domain/receiptIdentity';
+import {isNumberGivenAgain,wasNumber} from '../../domain/oldNumber';
 import {printedDateTime} from '../../domain/recordFormat';
 import {referenceOf} from '../../domain/waitingNumber';
 import {colors} from '../theme';
@@ -35,9 +36,30 @@ export function FinalCopyCard({load,busy,onShare,onPrint,onNotNeeded}:{load:Conf
   </View>;
 }
 
+/** OQ-216. In a list, next to a record whose number was given to another one. The approved design is output/double-number-mockup.html. */
+export function WasNumber({history}:{history:Parameters<typeof wasNumber>[0]}){
+  const text=wasNumber(history);
+  return text===null?null:<View style={styles.was}><Text style={styles.wasText}>{text}</Text></View>;
+}
+/** And on the page of the load. */
+export function OldNumberCard({load}:{load:Pick<ConfirmedLoad,'correctionHistory'>}){
+  const entries=(load.correctionHistory??[]).filter(isNumberGivenAgain);
+  if(!entries.length)return null;
+  return <View style={[styles.card,styles.old]}>
+    <Text style={styles.finalTitle}>Correction history</Text>
+    {entries.map(entry=><View key={entry.correctedAt} style={styles.copy}>
+      <Text style={styles.body}>{printedDateTime(entry.correctedAt)}</Text>
+      {entry.changes.map(change=><Text key={change.field} style={[styles.body,styles.strong]}>{`${change.field}: ${change.originalValue} → ${change.newValue}`}</Text>)}
+      <Text style={styles.body}>{entry.reason}</Text>
+    </View>)}
+  </View>;
+}
+
 const styles=StyleSheet.create({
   card:{borderWidth:1,borderRadius:16,padding:16,gap:8},kicker:{fontSize:11,fontWeight:'900',letterSpacing:1.2},title:{fontSize:25,fontWeight:'900'},
   body:{color:colors.ink,fontSize:14,lineHeight:20},reference:{fontWeight:'900',letterSpacing:1.5},
   waiting:{backgroundColor:'#FFF3D8',borderColor:'#E3C681'},waitingText:{color:'#714A08'},
   final:{backgroundColor:colors.surface,borderColor:colors.brand},finalTitle:{color:colors.ink,fontSize:18,fontWeight:'900'},copy:{gap:8},
+  old:{backgroundColor:colors.surface,borderColor:colors.line},strong:{fontWeight:'900'},
+  was:{alignSelf:'flex-start',maxWidth:'100%',backgroundColor:'#FFF3D8',borderColor:'#E3C681',borderWidth:1,borderRadius:999,paddingHorizontal:9,paddingVertical:3},wasText:{color:'#714A08',fontSize:12,fontWeight:'900'},
 });

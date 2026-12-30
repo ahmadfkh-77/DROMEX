@@ -1,4 +1,5 @@
 import type {ConfirmedLoad} from './loads';
+import {oldNumbersOf} from './oldNumber';
 import {isWaiting,referenceOf} from './waitingNumber';
 
 /**
@@ -16,30 +17,36 @@ export type ReceiptIdentity={
   /** The words above the title of a copy without an official number. */
   mark:'PROVISIONAL'|null;
   loadNumber:string|null;transaction:string|null;reference:string|null;
-  /** What stands at the end of the copy that takes the place of a provisional one. */
+  /** The copy that takes the place of a provisional one has these words over the line at its end. */
+  title:'FINAL COPY'|null;
+  /** What stands at the end of a copy that takes the place of an earlier paper. */
   replaces:string|null;
 };
-type Identified=Pick<ConfirmedLoad,'id'|'loadNumber'|'transactionNumber'|'confirmedAt'|'enteredAt'|'firstCopies'>;
+type Identified=Pick<ConfirmedLoad,'id'|'loadNumber'|'transactionNumber'|'confirmedAt'|'enteredAt'|'firstCopies'>&Partial<Pick<ConfirmedLoad,'correctionHistory'>>;
 
 export const waitsForNumber=(load:Pick<ConfirmedLoad,'loadNumber'>)=>isWaiting(load.loadNumber);
 
 export function receiptIdentity(load:Identified,kind:CopyKind):ReceiptIdentity{
-  if(waitsForNumber(load))return{mark:'PROVISIONAL',loadNumber:null,transaction:null,reference:referenceOf(load.id),replaces:null};
+  if(waitsForNumber(load))return{mark:'PROVISIONAL',loadNumber:null,transaction:null,reference:referenceOf(load.id),title:null,replaces:null};
   const reference=load.firstCopies?.some(copy=>copy.kind===kind)?referenceOf(load.id):null;
+  // OQ-216. The load was called something else when a paper may have been given away.
+  const old=load.loadNumber?oldNumbersOf(load.correctionHistory).at(-1):undefined;
   const isNew=(load.enteredAt??load.confirmedAt)>=NEW_RECEIPTS_FROM;
   return{
     mark:null,loadNumber:load.loadNumber||null,
     // A load that never got a number has nothing else a person could ask for it by.
     transaction:isNew&&load.loadNumber?null:load.transactionNumber,
-    reference,replaces:reference&&`Replaces the provisional copy with reference ${reference}, if one was given.`,
+    reference,title:reference===null?null:'FINAL COPY',
+    replaces:[reference&&`Replaces the provisional copy with reference ${reference}, if one was given.`,
+      old&&`Replaces the ${kind==='receipt'?'receipt':'Delivery Authorization'} with the number ${old}, if one was given.`].filter(Boolean).join(' ')||null,
   };
 }
 
 /** The provisional copies whose final copy was neither made nor said to be unnecessary. None while the number is still to come. */
 export const finalCopiesToMake=(load:Pick<ConfirmedLoad,'loadNumber'|'firstCopies'>)=>waitsForNumber(load)?[]:(load.firstCopies??[]).filter(copy=>copy.answer===null);
 
-/** What a search for a load looks through: its number, or the reference on a paper that was printed before it had one. */
-export const numbersOf=(load:Identified)=>[load.loadNumber??'',load.transactionNumber,(load.enteredAt??load.confirmedAt)>=NEW_RECEIPTS_FROM?referenceOf(load.id):''].join(' ');
+/** What a search for a load looks through: its number, one it had before, or the reference on a paper that was printed before it had one. */
+export const numbersOf=(load:Identified)=>[load.loadNumber??'',load.transactionNumber,(load.enteredAt??load.confirmedAt)>=NEW_RECEIPTS_FROM?referenceOf(load.id):'',...oldNumbersOf(load.correctionHistory)].join(' ');
 
 /** ASP-00007, or Waiting for number (K7Q4M); for a file name. */
 export const fileNumber=(load:Identified,kind:CopyKind)=>{const {mark,loadNumber,transaction,reference}=receiptIdentity(load,kind);return mark?`Provisional-${reference}`:transaction??loadNumber!;};

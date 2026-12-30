@@ -1,3 +1,4 @@
+import {oldNumbersOf} from './oldNumber';
 import {inLoadRecordsScope} from './projectLoadRecords';
 import type {ProjectFamily} from './projectPlace';
 import {groupQuarryPurchases,purchaseDestination,purchaseDestinationName,type QuarryPurchase} from './quarry';
@@ -75,7 +76,7 @@ export function filterSupplierLoads(loads:QuarryPurchase[],filters:SupplierLoadF
     if(filters.fromDate&&date<filters.fromDate)return false;
     if(filters.toDate&&date>filters.toDate)return false;
     // The same text the list searched before the filter card existed.
-    if(query&&!`${load.purchaseNumber} ${load.supplierName} ${purchaseDestinationName(load)??''} ${load.itemName} ${load.driverName} ${load.truckPlate}`.toLocaleLowerCase('en-US').includes(query))return false;
+    if(query&&!`${load.purchaseNumber} ${load.supplierName} ${purchaseDestinationName(load)??''} ${load.itemName} ${load.driverName} ${load.truckPlate} ${oldNumbersOf(load.correctionHistory).join(' ')}`.toLocaleLowerCase('en-US').includes(query))return false;
     return true;
   });
 }

@@ -13,8 +13,17 @@ function forButtons(server:string,mine:string):[string,string]{
   return one&&other&&one[2]===other[2]&&one[1]!==other[1]?[one[1]!,other[1]!]:[server,mine];
 }
 
+const bothStay=(thing:string)=>`Both ${thing==='batch'?'batches':`${thing}s`} stay.`;
+const paperAgain=(thing:string)=>thing==='load'?'If you gave a receipt, print it again.':'If you gave a paper with the old number, give a new one.';
+/** Once the server gave them. A device can have several such records, and they all get their numbers with the last answer. */
+export function newNumberWords(records:ReadonlyArray<{thing:string;number:string}>,device:string):string{
+  const one=records[0]!.thing,thing=records.every(each=>each.thing===one)?one:'record',numbers=records.map(each=>each.number);
+  return records.length===1?`${bothStay(thing)} The one from this ${device} has a new number: ${numbers[0]!}. ${paperAgain(thing)}`
+    :`${bothStay(thing).replace('Both','All')} The ones from this ${device} have new numbers: ${numbers.slice(0,-1).join(', ')} and ${numbers.at(-1)!}. ${paperAgain(thing)}`;
+}
+
 export function questionWords(question:SharingQuestion,kind:string,device:string,now:Date):QuestionWords{
-  const{about,choices,differences,correct,other,madeAt}=question,at=timeInWords(madeAt,now),thing=kind.toLowerCase();
+  const{about,choices,differences,correct,other,madeAt}=question,at=timeInWords(madeAt,now),thing=question.thing??kind.toLowerCase();
   const button=(choice:SharingChoice,label:string,result:string):AnswerButton=>({choice,label,result});
   const only=(all:AnswerButton[])=>all.filter(each=>choices.includes(each.choice));
   const leave=button('theirs','Leave it out',`What was saved on this ${device} is not used. ${HISTORY}`);
@@ -32,6 +41,11 @@ export function questionWords(question:SharingQuestion,kind:string,device:string
       correct?button('same',`It is the same ${thing}`,`The ${thing} on the server stays, with its details. What you saved here with this one now belongs to it.`):button('same','Keep the one on the server',`The one from this ${device} is not used. What you saved here with it now belongs to the one on the server.`),
       button('corrected',`It is another ${thing}`,`Type the right ${correct?.label??'name'} first. Then both are kept.`),
       button('mine',`Use the one from this ${device}`,`It takes the place of the one on the server, which stays in the history.`)])};
+    case'number_taken':return{text:`Another ${thing} on the server has the same number. This can happen after an old copy of the server was put back, or when a device made records before it shared.`,buttons:only([
+      button('another',`It is another ${thing}`,`${bothStay(thing)} The one from this ${device} gets the next free number. ${paperAgain(thing)}`),
+      button('same','Keep the one on the server',`It is the same ${thing}, entered twice. Only the one on the server stays.`),
+      button('mine',`Use the one from this ${device}`,`It is the same ${thing}, entered twice. The one from this ${device} takes its place.`),
+      button('theirs','Leave my change out',`The ${thing} stays as it is on the server. ${HISTORY}`)])};
     case'name_taken':return{text:`${correct?`"${correct.value}" is`:'This is'} already used by another ${thing} on the server.`,buttons:only([
       button('theirs','Leave my change out',`The ${thing} stays as it is on the server.`),
       button('corrected',`Use another ${correct?.label??'name'}`,`Type the right ${correct?.label??'name'} first.`)])};

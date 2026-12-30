@@ -5,7 +5,7 @@ import {compare,startSharing,useCode,type Comparison,type DifferentRecord,type O
 import {notesOf,openNotes,versionNow,type NotedVersion,type Notes} from '../../data/sharing/notes';
 import {answerQuestion,answerByItself,describeRecords,heldBack,readQuestions,readWaiting} from '../../data/sharing/questions';
 import {parts,type Raw,type RecordVersion,type Row,type TableRows,type Value} from '../../data/sharing/rows';
-import {NotInStep,OtherVersion,revisionOf,settle,writeAnswer} from '../../data/sharing/settle';
+import {NotInStep,numberOf,OtherVersion,revisionOf,settle,writeAnswer} from '../../data/sharing/settle';
 import {LOGO_COLUMNS} from '../../data/sharing/sharedTables';
 import type {BitumenPreferenceStore} from '../../data/repositories/BitumenRepository';
 import type {SharingAnswer,SharingQuestion,SharingState,WaitingSave} from '../../domain/sharing';
@@ -193,6 +193,8 @@ export class SharingEngine{
   questions():Promise<SharingQuestion[]>{return this.notes?this.alone(raw=>readQuestions(raw,this.notes!.tables)):Promise.resolve([]);}
   /** What a person calls these records of this device. */
   describe(records:readonly DifferentRecord[]):Promise<string[]>{return this.alone(raw=>describeRecords(raw,this.notes!.tables,records));}
+  /** The number a record has by now, or null while it waits for one. */
+  numberNow(recordId:string):Promise<string|null>{return this.alone(raw=>numberOf(raw,recordId));}
   /** Counts at once on this device, and goes to the server like every other save. */
   async answer(id:string,answer:SharingAnswer):Promise<void>{
     // Not while something is on its way: the answer can also change saves that come after it.

@@ -44,7 +44,7 @@ describe('a company load without its number', () => {
     const load = await confirm(phone);
     expect(load.loadNumber).toMatch(WORDS);
     expect(load.loadNumber).toContain(code.referenceOf(load.id));
-    expect(code.receiptIdentity(load, 'receipt')).toEqual({ mark: 'PROVISIONAL', loadNumber: null, transaction: null, reference: code.referenceOf(load.id), replaces: null });
+    expect(code.receiptIdentity(load, 'receipt')).toEqual({ mark: 'PROVISIONAL', loadNumber: null, transaction: null, reference: code.referenceOf(load.id), title: null, replaces: null });
     // The database itself still says that there is none, because a number never changes once it is there.
     expect(await phone.rows('SELECT load_number FROM loads')).toEqual([{ load_number: null }]);
     phone.online = true;
@@ -53,7 +53,7 @@ describe('a company load without its number', () => {
     for (const device of [phone, laptop]) {
       const now = await loadOf(device, load.id);
       expect(now.loadNumber).toBe('LOAD-00001');
-      expect(code.receiptIdentity(now, 'receipt')).toEqual({ mark: null, loadNumber: 'LOAD-00001', transaction: null, reference: null, replaces: null });
+      expect(code.receiptIdentity(now, 'receipt')).toEqual({ mark: null, loadNumber: 'LOAD-00001', transaction: null, reference: null, title: null, replaces: null });
     }
     await expectSame(hub, phone, laptop);
   });
@@ -72,7 +72,7 @@ describe('a company load without its number', () => {
     const now = await loadOf(phone, load.id);
     expect(code.finalCopiesToMake(now).map(({ kind, how }) => [kind, how])).toEqual([['receipt', 'shared'], ['authorization', 'printed']]);
     const reference = code.referenceOf(load.id);
-    expect(code.receiptIdentity(now, 'receipt')).toMatchObject({ mark: null, loadNumber: 'LOAD-00001', reference, replaces: `Replaces the provisional copy with reference ${reference}, if one was given.` });
+    expect(code.receiptIdentity(now, 'receipt')).toMatchObject({ mark: null, loadNumber: 'LOAD-00001', reference, title: 'FINAL COPY', replaces: `Replaces the provisional copy with reference ${reference}, if one was given.` });
     await phone.does('LoadRepository.noteCopy', load.id, { kind: 'receipt', how: 'printed', provisional: false });
     expect(code.finalCopiesToMake(await loadOf(phone, load.id)).map(({ kind }) => kind)).toEqual(['authorization']);
     await phone.does('LoadRepository.finalCopyNotNeeded', load.id);

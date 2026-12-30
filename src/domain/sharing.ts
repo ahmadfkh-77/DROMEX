@@ -49,12 +49,13 @@ export type WaitingSave={id:string;madeAt:string;title:string};
  * - `mine`: this save goes again and takes the place of what is there.
  * - `same`: the record added here is the one that is there already. What belongs to it moves over.
  * - `corrected`: the person typed another name or plate.
+ * - `another`: two records got the same number. Both stay, and the one from this device gets a new one (OQ-216).
  * - `in_advance`: the money is kept, without counting it for the record that was already paid.
  */
-export type SharingChoice='theirs'|'mine'|'same'|'corrected'|'in_advance';
+export type SharingChoice='theirs'|'mine'|'same'|'corrected'|'another'|'in_advance';
 export type SharingQuestion={
   id:string;
-  about:'changed_twice'|'added_twice'|'name_taken'|'paid_twice'|'still_paid'|'needs_another'|'not_possible';
+  about:'changed_twice'|'added_twice'|'number_taken'|'name_taken'|'paid_twice'|'still_paid'|'needs_another'|'not_possible';
   /** The table, for words that differ by kind of record. */
   table:string;title:string;madeAt:string;
   differences:Array<{label:string;server:string;mine:string}>;
@@ -63,6 +64,8 @@ export type SharingQuestion={
   correct:{label:string;value:string}|null;
   /** The record on the server this is about, and what else waits for the answer. */
   other:string|null;held:number;
+  /** With `number_taken`: a word for the record in the middle of a sentence, and which one of this device it is. */
+  thing?:string;recordId?:string;
 };
 export type SharingAnswer={choice:SharingChoice;/** With `corrected`. */text?:string};
 
@@ -117,6 +120,12 @@ export const kindOf=(table:string)=>KINDS[table]?.[0]??PARTS[table]??spoken(tabl
 
 export function detailsOf(table:string,row:RecordRow):string[]{
   return(KINDS[table]?.[1]?.(row)??[]).filter((value):value is string|number=>value!==null&&value!==undefined&&value!=='').map(value=>typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)?dayInWords(value):String(value));
+}
+/** What a person calls a record that has a number, in the middle of a sentence. */
+export function thingOf(table:string,row:RecordRow):string{
+  if(table==='business_documents')return({customer_invoice:'invoice',supplier_bill:'bill'} as Record<string,string>)[String(row.kind)]??'statement';
+  if(table==='quick_text_documents')return'text';
+  return table.endsWith('_batches')?'batch':kindOf(table).toLowerCase();
 }
 /** What was added says more than what changed along with it: a payment, and not the load that is paid now. */
 export const mainOf=<T extends {table:string;added?:unknown[]}>(rows:readonly T[]):T|undefined=>[...rows].sort((one,other)=>place(one)-place(other))[0];

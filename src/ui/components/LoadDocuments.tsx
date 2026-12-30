@@ -90,7 +90,7 @@ export function LoadDocuments({ data, isDraft, kind, paper: controlledPaper, inc
             {data.supplierSignature ? <View style={styles.signature}>{data.supplierSignature.display==='name_with_signature'&&data.supplierSignature.signature.length?<Svg width="100%" height={80} viewBox="0 0 320 140" preserveAspectRatio="xMidYMid meet">{data.supplierSignature.signature.map((path,index)=><Path key={`s${index}-${path.length}`} d={path} fill="none" stroke="#111" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"/>)}</Svg>:<Text style={styles.byName}>Signed by name</Text>}<Text style={styles.signatureLabel}>Supplier signature: {data.supplierSignature.name}</Text>{[data.supplierSignature.jobTitle,data.supplierSignature.department].filter(Boolean).length?<Text style={styles.signatureLabel}>{[data.supplierSignature.jobTitle,data.supplierSignature.department].filter(Boolean).join(' · ')}</Text>:null}</View> : null}
           </>
         )}
-        {identity?.replaces ? <><View style={styles.rule} /><Text style={styles.finalCopy}>FINAL COPY</Text><Text style={styles.contact}>{identity.replaces}</Text></> : null}
+        {identity?.replaces ? <><View style={styles.rule} />{identity.title ? <Text style={styles.finalCopy}>{identity.title}</Text> : null}<Text style={styles.contact}>{identity.replaces}</Text></> : null}
         {data.companyReceiptFooter ? <><View style={styles.rule} /><Text style={styles.footer}>{data.companyReceiptFooter}</Text></> : null}
       </View>
       {isDraft ? <Text style={styles.previewNote}>Draft previews cannot be printed, shared, or exported.</Text> : null}

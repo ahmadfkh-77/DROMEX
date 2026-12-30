@@ -133,6 +133,14 @@ describe('the package for the server', () => {
     expect(command).toContain('  update <version> <fingerprint>\n');
   });
 
+  it('says after a restore which device sends first, because the others may have entered something with the same numbers (OQ-216)', () => {
+    const restore = /^restore\(\) \{\n([\s\S]*?)\n\}/m.exec(command)![1]!;
+    const words = ['DROMEX is again as it was on', 'tell_signed_out', 'Before anybody enters something new:', 'press "Compare"', 'Begin with the one where nothing waits to be sent.', 'all of them say "All sent"'];
+    const places = words.map((text) => restore.replaceAll('\\"', '"').indexOf(text));
+    expect(places.every((at) => at > 0), String(places)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
   it('says in its status that something is wrong, without a second message about itself', () => {
     const status = command.slice(command.indexOf('\nstatus() {'), command.indexOf('\nCOMMAND='));
     // "return 1" would wake the alarm for surprises of the command (seen by the Owner on the first day).

@@ -8,7 +8,7 @@ import { Device, freshDeviceCode, type Reply } from '../helpers/sharing-device.t
  * code for signing in, working and sharing, and the real server at the other
  * end. After each step the app is closed; what it knows is in its folder.
  *
- *   device-that-shares.ts <folder> <address> sign-in <code> | load <quantity> | share | compare | send | take
+ *   device-that-shares.ts <folder> <address> sign-in <code> | load <quantity> | share | compare | send | take | another
  *
  * Says one line, without a key and without a record.
  */
@@ -85,6 +85,17 @@ const steps: Record<string, () => Promise<string>> = {
   take: async () => {
     await device.join('take');
     return shared();
+  },
+  // The person says of every number that was given twice: "It is another load".
+  another: async () => {
+    const asked: string[] = [];
+    for (let [question] = await device.engine.questions(); question !== undefined; [question] = await device.engine.questions()) {
+      if (question.about !== 'number_taken' || asked.length > 9) return `asked about ${question.about}: ${question.title}`;
+      asked.push(/LOAD-\d+/.exec(question.title)?.[0] ?? question.title);
+      await device.engine.answer(question.id, { choice: 'another' });
+      await device.share();
+    }
+    return `asked about ${asked.join(' and ')}, ${shared()}`;
   },
 };
 const said = await steps[step ?? '']!();

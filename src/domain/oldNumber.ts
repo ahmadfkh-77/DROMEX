@@ -1,0 +1,17 @@
+/**
+ * OQ-216, output/double-number-mockup.html. After an old copy of the server was put back, the server can give a number a
+ * second time, and a device that made records before it shared counted by itself. When a person says that these are two records, the one from this device gets the next free number, and its
+ * own history says what it was called before: a paper with the old number may be anywhere.
+ */
+type Change={field?:string;originalValue?:string|null;before?:string|null};
+type Entry={reason?:string|null;changes?:readonly Change[]|null;documentNumber?:string};
+
+export const numberGivenAgain=(thing:string)=>`On the server, another ${thing} already had this number.`;
+export const isNumberGivenAgain=(entry:Entry)=>/^On the server, another .+ already had this number\.$/.test(entry.reason??'');
+
+/** The numbers a record had before, the first one first. */
+export const oldNumbersOf=(history:readonly Entry[]|null|undefined):string[]=>
+  (history??[]).filter(isNumberGivenAgain).flatMap(entry=>entry.changes??[]).map(change=>change.originalValue??change.before??'').filter(Boolean);
+
+/** "Was LOAD-00012", for a list. */
+export const wasNumber=(history:readonly Entry[]|null|undefined):string|null=>{const old=oldNumbersOf(history);return old.length?`Was ${old.join(', ')}`:null;};

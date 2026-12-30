@@ -42,6 +42,8 @@ export interface DeviceCode extends AppRules {
   referenceOf(recordId: string): string;
   finalCopiesToMake(load: unknown): Array<{ kind: string; how: string; answer: string | null }>;
   receiptIdentity(load: unknown, kind: string): Record<string, string | null>;
+  /** What a search for a load looks through. */
+  numbersOf(load: unknown): string;
   readonly SharingEngine: new (options: unknown) => Engine;
   readonly AccountSession: new (options: AccountOptions) => Account;
 }
@@ -87,9 +89,12 @@ export interface Question {
   correct: { label: string; value: string } | null;
   other: string | null;
   held: number;
+  thing?: string;
+  recordId?: string;
 }
 export interface Engine {
   questions(): Promise<Question[]>;
+  numberNow(recordId: string): Promise<string | null>;
   waitingSaves(): Promise<Array<{ id: string; title: string }>>;
   answer(id: string, answer: { choice: string; text?: string }): Promise<void>;
   photosElsewhere(records: Array<{ table: string; id: string }>): Promise<Array<{ count: number; place: string | null }>>;
@@ -134,7 +139,7 @@ export class MadeUpHub {
   private readonly packets = new Map<string, { sent: string; reply: Reply }>();
   private readonly codes = new Map<string, string>();
   readonly pictures = new Map<string, string>();
-  readonly server: MadeUpServer;
+  server: MadeUpServer;
   /** Another one after a backup of the server was put back. */
   stamp = 1;
   /** The rows of this table are missing in what is handed out. */
@@ -169,6 +174,20 @@ export class MadeUpHub {
     return fingerprint;
   }
 
+  /**
+   * An old copy of the server is put back. It knows nothing of what came after
+   * it, also not which numbers it gave, and nobody is signed in any more.
+   */
+  async putBack(copy: Uint8Array): Promise<void> {
+    const phone = openPhoneDatabase(copy);
+    await phone.execAsync('PRAGMA foreign_keys = ON');
+    this.server = await MadeUpServer.with(this.server.rules, phone);
+    this.changes.length = 0;
+    this.packets.clear();
+    this.codes.clear();
+    this.stamp += 1;
+  }
+
   /** Somebody on the website. */
   website(action: (does: Do) => Promise<unknown>): Promise<void> {
     return this.inLine(async () => {
@@ -196,7 +215,7 @@ export class MadeUpHub {
       const asked = JSON.parse(JSON.stringify(body)) as Record<string, unknown>;
       if (question !== 'join' && !this.codes.has(device)) return answer({ error: 'not_joined' }, 409);
       if (question === 'join') {
-        const code = this.codes.get(device) ?? `D${String(this.codes.size + 1).padStart(3, '2')}`;
+        const code = this.codes.get(device) ?? `D${String((this.stamp - 1) * 100 + this.codes.size + 1).padStart(3, '2')}`;
         this.codes.set(device, code);
         return answer({ code, receiptKey: 'cd'.repeat(32), databaseVersion: this.databaseVersion });
       }

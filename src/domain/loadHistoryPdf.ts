@@ -17,7 +17,7 @@ const FIELD_NOUN: Record<string, string> = {
   'Record date': 'Date', Customer: 'Customer', Project: 'Project', 'Destination address': 'Destination', Item: 'Item',
   'Driver / Operator': 'Driver', 'Truck plate': 'Truck', 'Requested quantity kg': 'Quantity', 'Empty weight kg': 'Quantity',
   'Full weight kg': 'Quantity', 'Direct quantity': 'Quantity', Unit: 'Unit', Conversion: 'Unit', 'Unit price': 'Price', Notes: 'Notes',
-  'Driver signature': 'Signature', 'Supplier signature': 'Signature',
+  'Load number': 'Number', 'Driver signature': 'Signature', 'Supplier signature': 'Signature',
 };
 
 /** Confirmed, or Corrected with what was ever changed: "Truck, price changed". Older loads without a history read Confirmed. */

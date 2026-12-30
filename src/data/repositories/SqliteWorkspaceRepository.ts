@@ -5,6 +5,7 @@ import {locationLabel,type ProjectFamily} from '../../domain/projectPlace';
 import {emptyWorkspaceMetrics,hasWorkspaceRecords,sumWorkspaceMetrics,type AttentionSnapshot,type GlobalSearchResult,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft,type WorkspaceLocationMetrics,type WorkspaceMetrics,type WorkspacePhoto} from '../../domain/workspace';
 import type {WorkspaceRepository} from './WorkspaceRepository';
 import {projectFamily,projectNameSql,projectScopeSql,resolveRecordProject,type ProjectScope} from './projectPlace';
+import {oldNumbersOf} from '../../domain/oldNumber';
 import {NEW_RECEIPTS_FROM} from '../../domain/receiptIdentity';
 import {REFERENCE,referenceOf} from '../../domain/waitingNumber';
 import {loadNumberSql} from '../sharing/waitingNumbers';
@@ -162,11 +163,13 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
 
   async addProjectPhoto(projectId:string,uri:string,caption:string):Promise<WorkspacePhoto>{if(!uri)throw new Error('Choose or capture a photo.');const project=await this.db.getFirstAsync<{id:string}>(`SELECT id FROM projects WHERE id=? AND status='active' AND is_archived=0`,projectId);if(!project)throw new Error('Reactivate the project before adding a photo.');await resolveRecordProject(this.db,projectId);const photoId=id('project_photo'),now=new Date().toISOString();await this.db.withTransactionAsync(async()=>{await this.db.runAsync('INSERT INTO project_media (id,project_id,uri,caption,created_at) VALUES (?,?,?,?,?)',photoId,projectId,uri,clean(caption),now);await this.enqueue('projectPhoto',photoId,{id:photoId,projectId,uri,caption:clean(caption),createdAt:now});});const row=await this.db.getFirstAsync<PhotoRow>('SELECT * FROM project_media WHERE id=?',photoId);if(!row)throw new Error('Project photo was not found after saving.');return photo(row);}
 
-  /** DEC-715. Which loads carry this temporary reference on a paper from before their number. */
-  private async loadsOfReference(typed:string):Promise<string[]>{
-    const reference=typed.toUpperCase();
-    if(!REFERENCE.test(reference))return[];
-    return(await this.db.getAllAsync<{id:string}>('SELECT id FROM loads WHERE COALESCE(entered_at,confirmed_at)>=?',NEW_RECEIPTS_FROM)).map(row=>row.id).filter(id=>referenceOf(id)===reference);
+  /** DEC-715, OQ-216. Which loads a paper is about: one from before their number, or one with the number they had before. */
+  private async loadsOfPaper(typed:string):Promise<string[]>{
+    const reference=typed.toUpperCase(),old=await this.db.getAllAsync<{id:string;history:string}>(`SELECT id,correction_history_json AS history FROM loads WHERE correction_history_json LIKE '%already had this number.%'
+      UNION ALL SELECT id,correction_history_json FROM quarry_purchases WHERE correction_history_json LIKE '%already had this number.%'`);
+    const found=old.filter(row=>oldNumbersOf(JSON.parse(row.history) as Parameters<typeof oldNumbersOf>[0]).some(number=>number.toUpperCase().includes(reference))).map(row=>row.id);
+    if(!REFERENCE.test(reference))return found;
+    return found.concat((await this.db.getAllAsync<{id:string}>('SELECT id FROM loads WHERE COALESCE(entered_at,confirmed_at)>=?',NEW_RECEIPTS_FROM)).map(row=>row.id).filter(id=>referenceOf(id)===reference));
   }
 
   async search(query:string):Promise<GlobalSearchResult[]>{const value=query.trim();if(value.length<2)return[];const like=`%${value.replace(/[\\%_]/g,character=>`\\${character}`)}%`;const rows=await this.db.getAllAsync<SearchRow>(`SELECT * FROM (
@@ -177,7 +180,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
       UNION ALL SELECT id,'Truck',plate,COALESCE(make_model,''),created_at,'directory',NULL FROM truck_profiles WHERE plate LIKE ? ESCAPE '\\' OR COALESCE(make_model,'') LIKE ? ESCAPE '\\'
       UNION ALL SELECT i.id,'Item',i.name,COALESCE(i.internal_code,'')||' · '||c.name,i.created_at,'catalog',NULL FROM catalog_items i JOIN categories c ON c.id=i.category_id WHERE i.name LIKE ? ESCAPE '\\' OR COALESCE(i.internal_code,'') LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\'
       UNION ALL SELECT id,'Supplier',name,COALESCE(phone,''),created_at,'quarry',NULL FROM suppliers WHERE name LIKE ? ESCAPE '\\' OR COALESCE(phone,'') LIKE ? ESCAPE '\\'
-      UNION ALL SELECT id,'Supplier Load',purchase_number,supplier_name||' · '||COALESCE(project_name,(SELECT name FROM company_sites cs WHERE cs.id=quarry_purchases.company_site_id),'No project')||' · '||item_name||' · '||driver_name||' · '||truck_plate,confirmed_at,'quarry',project_id FROM quarry_purchases WHERE purchase_number LIKE ? ESCAPE '\\' OR supplier_name LIKE ? ESCAPE '\\' OR COALESCE(project_name,(SELECT name FROM company_sites cs WHERE cs.id=quarry_purchases.company_site_id),'') LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR driver_name LIKE ? ESCAPE '\\' OR truck_plate LIKE ? ESCAPE '\\'
+      UNION ALL SELECT id,'Supplier Load',purchase_number,supplier_name||' · '||COALESCE(project_name,(SELECT name FROM company_sites cs WHERE cs.id=quarry_purchases.company_site_id),'No project')||' · '||item_name||' · '||driver_name||' · '||truck_plate,confirmed_at,'quarry',project_id FROM quarry_purchases WHERE id IN (SELECT value FROM json_each(?1)) OR purchase_number LIKE ? ESCAPE '\\' OR supplier_name LIKE ? ESCAPE '\\' OR COALESCE(project_name,(SELECT name FROM company_sites cs WHERE cs.id=quarry_purchases.company_site_id),'') LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR driver_name LIKE ? ESCAPE '\\' OR truck_plate LIKE ? ESCAPE '\\'
       UNION ALL SELECT r.id,'Daily Report',r.work_description,${projectNameSql('p')}||' · '||r.work_date,r.work_date,'reports',r.project_id FROM daily_project_reports r JOIN projects p ON p.id=r.project_id WHERE r.work_description LIKE ? ESCAPE '\\' OR ${projectNameSql('p')} LIKE ? ESCAPE '\\'
       UNION ALL SELECT id,'Quick Text',document_number||' · '||title,COALESCE(project_name,customer_name,'')||' · '||substr(message,1,100),created_at,'quickText',project_id FROM quick_text_documents WHERE document_number LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR message LIKE ? ESCAPE '\\' OR COALESCE(reference,'') LIKE ? ESCAPE '\\'
       UNION ALL SELECT w.id,'Waste Dump',COALESCE(w.material_type,'Waste dump'),${projectNameSql('p')}||' · '||COALESCE(w.driver_name,'')||' · '||COALESCE(w.truck_plate,''),w.dumped_at,'waste',w.project_id FROM waste_dumps w JOIN projects p ON p.id=w.project_id WHERE COALESCE(w.material_type,'') LIKE ? ESCAPE '\\' OR ${projectNameSql('p')} LIKE ? ESCAPE '\\' OR COALESCE(w.driver_name,'') LIKE ? ESCAPE '\\' OR COALESCE(w.truck_plate,'') LIKE ? ESCAPE '\\'
@@ -186,7 +189,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
       UNION ALL SELECT w.id,'Wall',w.name,${projectNameSql('p')}||' · '||printf('%.2f m³ planned',w.planned_volume_m3),w.updated_at,'walls',w.project_id FROM walls w JOIN projects p ON p.id=w.project_id WHERE w.name LIKE ? ESCAPE '\\' OR COALESCE(w.notes,'') LIKE ? ESCAPE '\\' OR ${projectNameSql('p')} LIKE ? ESCAPE '\\'
       UNION ALL SELECT id,'Payment','Payment · $'||printf('%.2f',amount_usd_cents/100.0),target_type||' · '||payment_date,payment_date,'financials',NULL FROM payment_entries WHERE payment_date LIKE ? ESCAPE '\\' OR target_type LIKE ? ESCAPE '\\'
       UNION ALL SELECT i.id,'Project Issue',i.title,${projectNameSql('p')}||' · '||i.status||' · '||i.priority,i.created_at,'projects',i.project_id FROM project_issues i JOIN projects p ON p.id=i.project_id WHERE i.title LIKE ? ESCAPE '\\' OR COALESCE(i.description,'') LIKE ? ESCAPE '\\' OR ${projectNameSql('p')} LIKE ? ESCAPE '\\'
-    ) ORDER BY date DESC,title COLLATE NOCASE LIMIT 80`,JSON.stringify(await this.loadsOfReference(value)),...Array(50).fill(like));
+    ) ORDER BY date DESC,title COLLATE NOCASE LIMIT 80`,JSON.stringify(await this.loadsOfPaper(value)),...Array(50).fill(like));
     return rows.map(row=>({id:row.id,kind:row.kind,title:row.title,subtitle:row.subtitle??'',date:row.date,route:row.route,projectId:row.project_id}));
   }
 

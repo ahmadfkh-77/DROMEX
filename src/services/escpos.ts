@@ -162,7 +162,11 @@ export function buildLoadEscPos(record:ConfirmedLoad,kind:LoadDocumentKind,paper
     const qr=receiptQrRaster(qrPayload,paper);
     doc.line('').line(divider(columns)).line('').align(1).raster(Buffer.concat([command(GS,0x76,0x30,0x00,qr.widthBytes&0xff,(qr.widthBytes>>8)&0xff,qr.height&0xff,(qr.height>>8)&0xff),Buffer.from(qr.pixels),text('\n')])).wrapped('Scan to read the load details').wrapped('Verify in DROMEX').align(0);
   }
-  if(identity.replaces)doc.line('').line(divider(columns)).line('').align(1).bold(true).wrapped('FINAL COPY').bold(false).wrapped(identity.replaces).align(0);
+  if(identity.replaces){
+    doc.line('').line(divider(columns)).line('').align(1);
+    if(identity.title)doc.bold(true).wrapped(identity.title).bold(false);
+    doc.wrapped(identity.replaces).align(0);
+  }
   if(record.companyReceiptFooter)doc.line('').line(divider(columns)).line('').align(1).wrapped(record.companyReceiptFooter).align(0);
   return doc.finish();
 }

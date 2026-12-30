@@ -588,6 +588,7 @@ at_screen "$OUT/dromex-1.1.0/dromex setup $SITE from-paper" "$PAPER_1" "$first_s
 echo yes | sudo dromex restore "$from_laptop" > "$OUT/said.log" 2>&1 || fail "$(last_words)"
 said "DROMEX is again as it was on"
 said "This server does not know which people you changed after that day."
+said "Begin with the one where nothing waits to be sent."
 [ "$(still_in)" = 401 ] || fail "with the old backup the old sign-in came back"
 [ "$(sign_in "$SECOND")" = 200 ] || fail "the Owner cannot sign in with the backup"
 echo "::notice title=Server life::Everything deleted and back in $((SECONDS - started)) seconds"
@@ -617,6 +618,23 @@ on_device phone "all sent" share
 [ "$(numbered)" = "$lost, LOAD-00003 of 13, LOAD-00004 of 14" ] || fail "the loads after it have other numbers: $(numbered)"
 for one in laptop phone; do on_device $one "only here 0 (0 loads), only on the server 0 (0 loads), 0 different" compare; done
 echo "::notice title=Server life::The laptop and the phone sent back what the server lost: $(numbered)"
+
+begin "Somebody enters something before the others sent back theirs"
+# The wrong order: the server gives the numbers of the lost loads a second time.
+echo yes | sudo dromex restore "$from_laptop" > "$OUT/said.log" 2>&1 || fail "$(last_words)"
+on_device phone in sign-in
+on_device phone "all sent" take
+on_device phone made load 21
+on_device phone made load 22
+on_device phone "all sent" share
+[ "$(numbered)" = "LOAD-00001 of 21, LOAD-00002 of 22" ] || fail "the numbers are not given a second time: $(numbered)"
+on_device laptop in sign-in
+on_device laptop "no trouble, 0 waiting, 1 refused" send
+on_device laptop "asked about LOAD-00001 and LOAD-00002, all sent" another
+on_device phone "all sent" share
+[ "$(numbered)" = "LOAD-00001 of 21, LOAD-00002 of 22, LOAD-00003 of 13, LOAD-00004 of 14, LOAD-00005 of 11, LOAD-00006 of 12" ] || fail "not every load is there with its own number: $(numbered)"
+for one in laptop phone; do on_device $one "only here 0 (0 loads), only on the server 0 (0 loads), 0 different" compare; done
+echo "::notice title=Server life::Numbers that were given twice, and no load was lost: $(numbered)"
 
 begin "No secret can be seen anywhere"
 secrets >> "$OUT/look-for.txt"
