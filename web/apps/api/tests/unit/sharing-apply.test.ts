@@ -486,6 +486,13 @@ describe('asphalt and concrete', () => {
     saved(await server.take(phone.packet(await phone.work((does) => does('LoadRepository.confirmLoad', ASPHALT)))));
     expect(await server.take(measured)).toEqual({ result: 'refused', reason: 'changed_elsewhere', records: [{ table: 'bitumen_batches', id: batch!.id }] });
     saved(await server.take(again));
+    // A batch that comes in the same save: nobody else can have used it.
+    const both = await laptop.work(async (does) => {
+      const { id } = await does<{ id: string }>('BitumenRepository.recordDelivery', { ...BITUMEN, invoiceNumber: '3' });
+      await does('BitumenRepository.adjustBatch', id, '900', 'Measured');
+      await does('BitumenRepository.adjustBatch', id, '800', 'Measured');
+    });
+    saved(await server.take(laptop.packet(both)));
     const calm = await plant();
     const [same] = await calm.rows<{ id: string }>('SELECT id FROM bitumen_batches ORDER BY sequence');
     saved(await calm.server.take(calm.laptop.packet(await calm.laptop.work((does) => does('BitumenRepository.adjustBatch', same!.id, '900', 'Measured')))));

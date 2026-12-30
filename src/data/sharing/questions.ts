@@ -1,8 +1,9 @@
 import {dayInWords,detailsOf,differencesOf,kindOf,mainOf,thingOf,valueInWords,type RecordRow,type SharingAnswer,type SharingQuestion,type WaitingSave} from '../../domain/sharing';
 import {inWords} from '../../domain/waitingNumber';
 import type {BitumenPreferenceStore} from '../repositories/BitumenRepository';
-import {versionNow,type NotedVersion} from './notes';
-import {isNumberRule,numberAgain,numberIn} from './numberAgain';
+import {raiseVersions,versionNow,type NotedVersion} from './notes';
+import {mentions,withoutThese,type RecordName} from './leaveOut';
+import {isNumberRule,numberAgain,numberIn,transactionsAgain} from './numberAgain';
 import {keyOf,keyText,quoted,type Raw,type RecordVersion,type Row,type SharedTable,type TableRows,type Value} from './rows';
 import {numberOf,settle,type Tables} from './settle';
 import {isRecordTable,MAY_BE_REMOVED,PART_OF,WORKED_OUT} from './sharedTables';
@@ -123,9 +124,26 @@ async function canSee(raw:Raw,packet:Packet):Promise<boolean>{
   return true;
 }
 
+/**
+ * Everything that happened on the server is here by now. What a question speaks of and this device still never heard of
+ * was taken away there before the device began to share, so nothing about it will ever come.
+ */
+export async function hasEverything(raw:Raw):Promise<void>{
+  const unseen:RecordVersion[]=[];
+  for(const packet of await raw.getAllAsync<Packet>(PACKETS))if(packet.state==='refused')
+    for(const record of JSON.parse(packet.about_json??'[]') as RecordVersion[])if(record[2]>(await versionNow(raw,record[0],record[1])??0))unseen.push(record);
+  if(unseen.length)await raiseVersions(raw,unseen);
+}
+
 async function questionOf(raw:Raw,tables:Tables,packet:Packet,packets:readonly Packet[]):Promise<SharingQuestion>{
   const rows=rowsOf(packet),about=JSON.parse(packet.about_json??'[]') as RecordVersion[];
-  const{title,table}=await titleOf(raw,rows,': ');
+  let{title,table}=await titleOf(raw,rows,': ');
+  if(await isEverything(raw,packet)){
+    const left=await whatStays(raw,tables,packet,rows),stay=new Set(left?.flatMap(each=>[...(each.changed??[]),...(each.added??[])]));
+    const asked=rows.map((each):TableRows=>({...each,changed:each.changed?.filter(row=>!stay.has(row)),added:each.added?.filter(row=>!stay.has(row))}));
+    if(left)({title,table}=await titleOf(raw,cleaned(asked),': '));
+    else if(rows.filter(each=>isRecordTable(each.table)).flatMap(each=>[...(each.changed??[]),...(each.added??[])]).length>1)title='Everything that only this device has';
+  }
   const question:SharingQuestion={id:packet.id,about:'not_possible',table,title,madeAt:packet.made_at,differences:[],choices:['theirs','mine'],correct:null,
     other:about[0]?await nameOf(raw,about[0][0],about[0][1]):null,held:[...heldBack(packets,each=>each===packet)].filter(each=>each.state==='waiting').length};
 
@@ -139,9 +157,10 @@ async function questionOf(raw:Raw,tables:Tables,packet:Packet,packets:readonly P
     question.choices=['another',...(isNew?['same' as const]:['theirs' as const]),...(isNew&&name==='loads'?['mine' as const]:[])];
   }else if(packet.reason==='changed_elsewhere'){
     question.about='changed_twice';
-    for(const [name,id] of about){
+    for(const [name,id,version] of about){
       const record=tables.get(name);
       if(!record)continue;
+      if(isWorkedOut(packet,[name,id,version])){if(about.length===1)question.choices=['theirs'];continue;}
       const mine=rows.find(each=>each.table===name),row=[...(mine?.changed??[]),...(mine?.added??[])].find(each=>String(keyOf(record,each)[0])===id);
       if(row){
         const server=await serverRow(raw,record,keyOf(record,row));
@@ -198,11 +217,18 @@ const moneyFor=(rows:readonly TableRows[],about:readonly RecordVersion[])=>(rows
 export async function answerByItself(raw:Raw,tables:Tables,newId:()=>string,preferences?:BitumenPreferenceStore):Promise<boolean>{
   for(const packet of await raw.getAllAsync<Packet>(PACKETS)){
     if(packet.state!=='refused')continue;
-    const choice=await agree(raw,tables,packet)?'theirs':await isFreeNow(raw,tables,packet)?'mine':await gotItsNumber(raw,tables,packet)?'another':null;
+    const choice=await agree(raw,tables,packet)?'theirs':await hasTransactionTwice(raw,packet)?'another':await isFreeNow(raw,tables,packet)?'mine':await gotItsNumber(raw,tables,packet)?'another':null;
     if(choice===null)continue;
     await answerQuestion(raw,tables,packet.id,{choice},newId,preferences);
     return true;
   }
+  return false;
+}
+/** Two loads with one transaction number are always two loads. */
+const isTransactionTaken=(raw:Raw)=>async(number:string,id:string)=>await raw.getFirstAsync('SELECT 1 AS yes FROM loads WHERE transaction_number=? AND id<>?',number,id)!==null;
+async function hasTransactionTwice(raw:Raw,packet:Packet):Promise<boolean>{
+  if(packet.reason!=='taken')return false;
+  for(const row of rowsOf(packet).find(each=>each.table==='loads')?.added??[])if(await isTransactionTaken(raw)(String(row['transaction_number']),String(row['id'])))return true;
   return false;
 }
 /** Another record stood in the way, and since then it was taken away or changed. */
@@ -253,8 +279,10 @@ export async function answerQuestion(raw:Raw,tables:Tables,id:string,{choice,tex
   const about=JSON.parse(packet.about_json??'[]') as RecordVersion[];
   let rows=rowsOf(packet),told:'theirs'|'mine'|'same'|'corrected'=choice==='in_advance'||choice==='another'?'corrected':choice;
 
-  const twice=choice==='another'?await numberTwice(raw,tables,packet):null;
-  if(choice==='theirs')rows=[];
+  const again=choice==='another'&&packet.reason==='taken'?await transactionsAgain(raw,rows,isTransactionTaken(raw),new Date().toISOString()):null;
+  const twice=choice==='another'&&!again?await numberTwice(raw,tables,packet):null,everything=await isEverything(raw,packet);
+  if(again){rows=again(rows);await changeLater(raw,packet,packets,again,record=>record);}
+  else if(choice==='theirs')rows=everything?await whatStays(raw,tables,packet,rows)??[]:[];
   else if(choice==='same')rows=await moveOver(raw,tables,packet,packets,about,rows);
   else if(choice==='in_advance')rows=await keepMoney(raw,rows,about,newId);
   else if(choice==='another')rows=await keepBoth(raw,packet,packets,twice,rows,twice?.isNew?await serverRow(raw,twice.table,keyOf(twice.table,twice.row)):null);
@@ -267,7 +295,9 @@ export async function answerQuestion(raw:Raw,tables:Tables,id:string,{choice,tex
   if(!rows.length&&(ONLY_HERE.has(packet.reason??'')||packet.sent_json===null))await raw.runAsync('DELETE FROM sharing_packets WHERE place=?',packet.place);
   else{
     const answers=ONLY_HERE.has(packet.reason??'')?null:JSON.stringify({packet:packet.id,choice:told});
-    const records=twice?await sameVersions(raw,tables,packet,rows,twice):await versionsFor(raw,tables,rows);
+    const records=again?JSON.parse(packet.records_json) as NotedVersion[]
+      :twice?await sameVersions(raw,tables,packet,rows,[[twice.table.name,String(keyOf(twice.table,twice.row)[0])]])
+      :everything?await sameVersions(raw,tables,packet,rows,about):await versionsFor(raw,tables,rows);
     await raw.runAsync("UPDATE sharing_packets SET id=?,rows_json=?,records_json=?,answers_json=?,sent_json=NULL,state='waiting',reason=NULL,about_json=NULL,is_hidden=0 WHERE place=?",
       newId(),JSON.stringify(rows),JSON.stringify(records),answers,packet.place);
   }
@@ -291,12 +321,50 @@ async function versionsFor(raw:Raw,tables:Tables,rows:readonly TableRows[]):Prom
   return found;
 }
 
-/** The person was only asked about a number. Whatever else somebody changed in the meantime is a question of its own. */
-async function sameVersions(raw:Raw,tables:Tables,packet:Packet,rows:readonly TableRows[],{table,row}:NumberTwice):Promise<NotedVersion[]>{
+/** The person was only asked about these. Whatever else somebody changed in the meantime is a question of its own. */
+async function sameVersions(raw:Raw,tables:Tables,packet:Packet,rows:readonly TableRows[],asked:ReadonlyArray<readonly [table:string,id:string,...unknown[]]>):Promise<NotedVersion[]>{
   const before=new Map((JSON.parse(packet.records_json) as NotedVersion[]).map(record=>[`${record[0]} ${record[1]}`,record]));
   // The record itself can be there already, with the number it got after the same answer on another device.
-  before.delete(`${table.name} ${keyOf(table,row)[0]}`);
+  for(const [table,id] of asked)before.delete(`${table} ${id}`);
   return(await versionsFor(raw,tables,rows)).map(record=>before.get(`${record[0]} ${record[1]}`)??record);
+}
+
+/** Whether this save is everything the device had when it began to share, and not something a person did in one go. */
+async function isEverything(raw:Raw,packet:Packet):Promise<boolean>{
+  return(await raw.getFirstAsync<{at:string}>('SELECT joined_at AS at FROM sharing_state'))?.at===packet.made_at;
+}
+const useOf=(row:Row)=>row['load_id']??row['group_id'];
+/** Nobody changed the record itself: it is about a figure that was worked out from it here, such as a measurement. */
+function isWorkedOut(packet:Packet,[name,id,version]:RecordVersion):boolean{
+  const before=(JSON.parse(packet.records_json) as NotedVersion[]).find(([table,record])=>table===name&&record===id);
+  return packet.reason==='changed_elsewhere'&&before!==undefined&&(before[2]??0)===version;
+}
+/** What still goes to the server when the person leaves out what the question is about. Null: the server could not say what it is about. */
+async function whatStays(raw:Raw,tables:Tables,packet:Packet,rows:readonly TableRows[]):Promise<TableRows[]|null>{
+  const about=JSON.parse(packet.about_json??'[]') as RecordVersion[],gone:RecordName[]=[],uses=new Set<Value|undefined>();
+  const all=function*():Generator<[SharedTable,Row]>{for(const each of rows)for(const row of [...(each.changed??[]),...(each.added??[])])yield[tables.get(each.table)!,row];};
+  const add=(table:SharedTable,row:Row)=>{if(table.record)gone.push([table.record.table,String(row[table.record.column])]);};
+  if(packet.reason==='taken'&&about[0]){
+    const[name,id]=about[0],other=isRecordTable(name)?await serverRow(raw,tables.get(name)!,[id]):null;
+    if(other)for(const[table,row]of all())if(table.name===name&&String(keyOf(table,row)[0])!==id&&await sharedRule(raw,table,row,other))add(table,row);
+  }else if(packet.reason==='paid_more'&&moneyFor(rows,about).length){
+    for(const row of moneyFor(rows,about)){
+      gone.push(['payment_entries',String(row['id'])]);
+      const whole=row['account_payment_id'];
+      if(whole!==null&&await serverRow(raw,tables.get('account_payments')!,[whole!])===null)gone.push(['account_payments',String(whole)]);
+    }
+  }else for(const[name,id,version]of about){
+    const own=isWorkedOut(packet,[name,id,version])?[]:[...all()].filter(([table,row])=>table.record?.table===name&&String(row[table.record.column])===id);
+    if(own.length)gone.push([name,id]);
+    // Something that was worked out from it here, such as a measurement, or that belongs to it and cannot be without it.
+    else for(const[table,row]of all())if(mentions(row,id)&&(packet.reason!=='changed_elsewhere'||table.name==='bitumen_adjustments'||WORKED_OUT.has(table.name))){
+      if(table.record)add(table,row);else uses.add(useOf(row));
+    }
+  }
+  // Only what it took from which batch, not the load itself.
+  const kept=rows.map(each=>WORKED_OUT.has(each.table)?{...each,added:each.added?.filter(row=>!uses.has(useOf(row)))}:each);
+  const left=await withoutThese(tables,kept,gone,(table,key)=>serverRow(raw,table,key));
+  return JSON.stringify(left)===JSON.stringify(cleaned(rows))?null:left;
 }
 
 const cleaned=(rows:readonly TableRows[])=>rows.map(({table,removed,changed,added}):TableRows=>({table,...(removed?.length&&{removed}),...(changed?.length&&{changed}),...(added?.length&&{added})})).filter(each=>each.removed??each.changed??each.added);
@@ -328,7 +396,7 @@ async function listOnServer(raw:Raw,table:SharedTable,id:Value):Promise<Value[][
  * After an answer the saves of this device stand on top of what the server has now, one after the other. So each of
  * them takes away the list as it is just before it, and the saved originals of a load are numbered on from the server.
  */
-async function putInOrder(raw:Raw,tables:Tables):Promise<void>{
+export async function putInOrder(raw:Raw,tables:Tables):Promise<void>{
   const packets=await raw.getAllAsync<Packet>(PACKETS),lists=new Map<string,Value[][]>(),versions=new Map<Value,number>();
   const own=new Set(packets.flatMap(packet=>rowsOf(packet).filter(each=>each.table==='load_versions').flatMap(each=>(each.added??[]).map(row=>row['id']))));
   const nextVersion=async(load:Value)=>{

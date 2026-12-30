@@ -181,7 +181,11 @@ export class MadeUpHub {
   async putBack(copy: Uint8Array): Promise<void> {
     const phone = openPhoneDatabase(copy);
     await phone.execAsync('PRAGMA foreign_keys = ON');
+    const { logos } = this.server;
     this.server = await MadeUpServer.with(this.server.rules, phone);
+    // The backup also holds the logos of that day.
+    const known = JSON.stringify(await everything(phone, this.server.copy.tables));
+    for (const [fingerprint, address] of logos) if (known.includes(address)) this.server.logos.set(fingerprint, address);
     this.changes.length = 0;
     this.packets.clear();
     this.codes.clear();

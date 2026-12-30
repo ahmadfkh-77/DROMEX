@@ -11,7 +11,7 @@ import { runMutants, type Mutant } from './run-mutants.ts';
 type Where = Pick<Mutant, 'kind' | 'tests' | 'only' | 'file'>;
 const from =
   (path: string) =>
-  (tests: 'device' | 'questions' | 'numbers', only: string): Where => ({ kind: 'unit', file: `../../../src/${path}`, tests: [`tests/unit/sharing-${tests}.test.ts`], only });
+  (tests: 'device' | 'questions' | 'numbers' | 'same-number', only: string): Where => ({ kind: 'unit', file: `../../../src/${path}`, tests: [`tests/unit/sharing-${tests}.test.ts`], only });
 const settling = from('data/sharing/settle.ts');
 const noting = from('data/sharing/notes.ts');
 const asking = from('data/sharing/questions.ts');
@@ -177,8 +177,8 @@ runMutants('sharing on a device', [
   },
   {
     name: 'something is still asked when nothing stands in the way',
-    find: "await isFreeNow(raw,tables,packet)?'mine':null",
-    replace: 'null',
+    find: "await isFreeNow(raw,tables,packet)?'mine':",
+    replace: '',
     ...asking('questions', 'when nothing stands in the way now'),
   },
   {
@@ -207,8 +207,8 @@ runMutants('sharing on a device', [
   },
   {
     name: 'later saves keep the wrong plate',
-    find: 'await changeLater(raw,packet,packets,change,record=>record);',
-    replace: 'await changeLater(raw,packet,[],change,record=>record);',
+    find: 'await changeLater(raw,packet,packets,change,record=>record);\n    return change(rows);',
+    replace: 'return change(rows);',
     ...asking('questions', 'or another truck, with the right plate'),
   },
   {
@@ -282,6 +282,48 @@ runMutants('sharing on a device', [
     ...from('data/sharing/sharedTables.ts')('device', 'what a person already changed'),
     find: "row['updated_at']===row['created_at']",
     replace: 'true',
+  },
+  {
+    name: 'an answer about one record throws away all that a device sends back',
+    ...from('data/sharing/questions.ts')('same-number', 'when the person leaves out'),
+    find: 'rows=everything?await whatStays(raw,tables,packet,rows)??[]:[];',
+    replace: 'rows=[];',
+  },
+  {
+    name: 'a measurement that has to be done again takes the batch with it',
+    ...from('data/sharing/questions.ts')('same-number', 'has to be done again'),
+    find: 'const own=isWorkedOut(packet,[name,id,version])?[]:',
+    replace: 'const own=',
+  },
+  {
+    name: 'a question about something that was taken away long ago never comes',
+    ...from('services/sharing/SharingEngine.ts')('same-number', 'taken away on the server before'),
+    find: '          await this.alone(hasEverything);\n',
+    replace: '',
+  },
+  {
+    name: 'a transaction number that was given twice stays',
+    ...from('data/sharing/questions.ts')('same-number', 'transaction number that was given twice'),
+    find: "await hasTransactionTwice(raw,packet)?'another':",
+    replace: '',
+  },
+  {
+    name: 'a device counts from the beginning again',
+    ...from('data/sharing/compare.ts')('same-number', 'stand in the way of the next load'),
+    find: 'await useCode(raw,code,own.rows);',
+    replace: 'await useCode(raw,code);',
+  },
+  {
+    name: 'a logo is never sent to a server that lost it',
+    ...from('data/sharing/compare.ts')('same-number', 'with a logo that the old copy'),
+    find: "  await raw.runAsync('DELETE FROM sharing_logos WHERE uri NOT IN (SELECT value FROM json_each(?))',JSON.stringify(logosIn(server.rows)));\n",
+    replace: '',
+  },
+  {
+    name: 'a cancelled fill is sent, although it can never change',
+    ...from('data/sharing/compare.ts')('same-number', 'a cancelled one never changes again'),
+    find: "      if(IS_FINAL[table.name]?.(other)){note(row,'different');continue;}\n",
+    replace: '',
   },
   {
     name: 'the same logo counts as a difference',

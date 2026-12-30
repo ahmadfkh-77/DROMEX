@@ -98,6 +98,12 @@ async function peopleOfNow(address: string): Promise<Map<string, PersonThen> | n
  * Both gates, of the website and of the devices, refuse every sign-in that is
  * older than this moment. A sign-in with a recovery code that was not finished
  * on that day ends too.
+ *
+ * The numbers of the devices would also begin again on that day. A phone that
+ * signed in since then still has its key, and with it the number of a device
+ * that signs in now: that looks like a copied key, and would end the new
+ * sign-in. So they go on from the seconds of the clock, which no restore can
+ * turn back.
  */
 async function endEverySignIn(pool: Pool): Promise<void> {
   const client = await pool.connect();
@@ -105,6 +111,7 @@ async function endEverySignIn(pool: Pool): Promise<void> {
     await client.query('BEGIN');
     await client.query(`UPDATE dromex_principal SET sessions_revoked_at = GREATEST(sessions_revoked_at, clock_timestamp()), updated_at = CURRENT_TIMESTAMP`);
     await client.query(`UPDATE dromex_owner_recovery SET step = 'abandoned', ended_at = CURRENT_TIMESTAMP WHERE ended_at IS NULL`);
+    await client.query(`SELECT setval(pg_get_serial_sequence('dromex_device', 'id'), GREATEST((SELECT max(id) FROM dromex_device), extract(epoch FROM clock_timestamp())::bigint))`);
     await createSecurityAudit(pool).record(securityEvent('backup_put_back', 'success', null, null, null), client);
     await client.query('COMMIT');
   } catch (cause) {

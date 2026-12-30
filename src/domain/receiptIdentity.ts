@@ -1,5 +1,5 @@
 import type {ConfirmedLoad} from './loads';
-import {oldNumbersOf} from './oldNumber';
+import {oldNumbersOf,oldReferencesOf} from './oldNumber';
 import {isWaiting,referenceOf} from './waitingNumber';
 
 /**
@@ -46,7 +46,7 @@ export function receiptIdentity(load:Identified,kind:CopyKind):ReceiptIdentity{
 export const finalCopiesToMake=(load:Pick<ConfirmedLoad,'loadNumber'|'firstCopies'>)=>waitsForNumber(load)?[]:(load.firstCopies??[]).filter(copy=>copy.answer===null);
 
 /** What a search for a load looks through: its number, one it had before, or the reference on a paper that was printed before it had one. */
-export const numbersOf=(load:Identified)=>[load.loadNumber??'',load.transactionNumber,(load.enteredAt??load.confirmedAt)>=NEW_RECEIPTS_FROM?referenceOf(load.id):'',...oldNumbersOf(load.correctionHistory)].join(' ');
+export const numbersOf=(load:Identified)=>[load.loadNumber??'',load.transactionNumber,(load.enteredAt??load.confirmedAt)>=NEW_RECEIPTS_FROM?referenceOf(load.id):'',...oldReferencesOf(load.correctionHistory)].join(' ');
 
 /** ASP-00007, or Waiting for number (K7Q4M); for a file name. */
 export const fileNumber=(load:Identified,kind:CopyKind)=>{const {mark,loadNumber,transaction,reference}=receiptIdentity(load,kind);return mark?`Provisional-${reference}`:transaction??loadNumber!;};

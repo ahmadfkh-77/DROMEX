@@ -5,7 +5,7 @@ import {locationLabel,type ProjectFamily} from '../../domain/projectPlace';
 import {emptyWorkspaceMetrics,hasWorkspaceRecords,sumWorkspaceMetrics,type AttentionSnapshot,type GlobalSearchResult,type ProjectWorkspaceSnapshot,type WorkspaceActivity,type WorkspaceIssue,type WorkspaceIssueDraft,type WorkspaceLocationMetrics,type WorkspaceMetrics,type WorkspacePhoto} from '../../domain/workspace';
 import type {WorkspaceRepository} from './WorkspaceRepository';
 import {projectFamily,projectNameSql,projectScopeSql,resolveRecordProject,type ProjectScope} from './projectPlace';
-import {oldNumbersOf} from '../../domain/oldNumber';
+import {oldReferencesOf} from '../../domain/oldNumber';
 import {NEW_RECEIPTS_FROM} from '../../domain/receiptIdentity';
 import {REFERENCE,referenceOf} from '../../domain/waitingNumber';
 import {loadNumberSql} from '../sharing/waitingNumbers';
@@ -167,7 +167,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository{
   private async loadsOfPaper(typed:string):Promise<string[]>{
     const reference=typed.toUpperCase(),old=await this.db.getAllAsync<{id:string;history:string}>(`SELECT id,correction_history_json AS history FROM loads WHERE correction_history_json LIKE '%already had this number.%'
       UNION ALL SELECT id,correction_history_json FROM quarry_purchases WHERE correction_history_json LIKE '%already had this number.%'`);
-    const found=old.filter(row=>oldNumbersOf(JSON.parse(row.history) as Parameters<typeof oldNumbersOf>[0]).some(number=>number.toUpperCase().includes(reference))).map(row=>row.id);
+    const found=old.filter(row=>oldReferencesOf(JSON.parse(row.history) as Parameters<typeof oldReferencesOf>[0]).some(number=>number.toUpperCase().includes(reference))).map(row=>row.id);
     if(!REFERENCE.test(reference))return found;
     return found.concat((await this.db.getAllAsync<{id:string}>('SELECT id FROM loads WHERE COALESCE(entered_at,confirmed_at)>=?',NEW_RECEIPTS_FROM)).map(row=>row.id).filter(id=>referenceOf(id)===reference));
   }

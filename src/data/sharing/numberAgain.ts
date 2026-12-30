@@ -1,5 +1,5 @@
 import {thingOf,type RecordRow} from '../../domain/sharing';
-import {isNumberGivenAgain,numberGivenAgain} from '../../domain/oldNumber';
+import {isNumberGivenAgain,numberGivenAgain,TRANSACTION_NUMBER} from '../../domain/oldNumber';
 import type {Raw,Row,SharedTable,TableRows,Value} from './rows';
 import {isWaiting,NUMBERED,WAITING_FROM,waitingNumber} from './waitingNumbers';
 
@@ -32,7 +32,7 @@ const timeOf=(entry:Entry)=>entry.correctedAt??entry.at??'';
  * the line in the history that says what it was called before.
  */
 export function withNumbersOf(table:string,row:Row,server:Row):Row{
-  const other=numberColumns(table).filter(column=>typeof row[column]==='string'&&!isWaiting(row[column])&&typeof server[column]==='string'&&row[column]!==server[column]);
+  const other=[...numberColumns(table),...(table==='loads'?['transaction_number']:[])].filter(column=>typeof row[column]==='string'&&!isWaiting(row[column])&&typeof server[column]==='string'&&row[column]!==server[column]);
   if(!other.length)return row;
   const history=HISTORY[table]?.column,own=history===undefined?[]:entriesOf(row[history]);
   if(history!==undefined)for(const entry of entriesOf(server[history]).filter(isNumberGivenAgain)){
@@ -40,7 +40,7 @@ export function withNumbersOf(table:string,row:Row,server:Row):Row{
     const later=own.findIndex(each=>timeOf(each)>timeOf(entry));
     own.splice(later<0?own.length:later,0,entry);
   }
-  const taken=[...other,...(table==='loads'?SERIES:row['sequence']!==undefined?['sequence']:[])];
+  const taken=[...other,...(table==='loads'?other.includes('load_number')?SERIES:[]:row['sequence']!==undefined?['sequence']:[])];
   return{...row,...Object.fromEntries(taken.map(column=>[column,server[column]!])),...(history!==undefined&&own.length&&{[history]:JSON.stringify(own)})};
 }
 const SERIES=['load_number_series_id','load_number_series_name'];
@@ -78,6 +78,36 @@ export async function numberAgain(raw:Raw,table:SharedTable,row:Row,server:Row|n
     const added=each.added?.filter(one=>!(each.table==='load_number_issues'&&one['load_id']===id)).map(change);
     return{table:each.table,...(each.removed?.length&&{removed:each.removed}),...(each.changed?.length&&{changed:each.changed.map(change)}),...(added?.length&&{added})};
   }).filter(each=>each.removed??each.changed??each.added);
+}
+
+/**
+ * The transaction number of a load is made by the app alone: the day, the code of the device and a running number. The
+ * website always has the same code, so after an old copy of the server was put back it gives the same ones again. These
+ * are two loads, whatever is in them, so nobody has to be asked: the one from this device gets one with its own code.
+ * Null: none of them was given twice.
+ */
+export async function transactionsAgain(raw:Raw,rows:readonly TableRows[],isTaken:(number:string,id:string)=>Promise<boolean>,now:string):Promise<((rows:readonly TableRows[])=>TableRows[])|null>{
+  const given=new Map<string,{old:string;now:string}>();
+  for(const row of rows.find(each=>each.table==='loads')?.added??[]){
+    const id=String(row['id']),old=String(row['transaction_number']);
+    if(!await isTaken(old,id))continue;
+    const own=(await raw.getFirstAsync<{code:string;next:number}>("SELECT device_code AS code,next_load_sequence AS next FROM device_state WHERE id='local'"))!;
+    await raw.runAsync("UPDATE device_state SET next_load_sequence=? WHERE id='local'",own.next+1);
+    given.set(id,{old,now:`${old.split('-')[0]}-${own.code}-${String(own.next).padStart(5,'0')}`});
+  }
+  if(!given.size)return null;
+  const own=(row:Row):Row=>{
+    const change=given.get(String(row['id']));
+    if(!change||row['transaction_number']!==change.old)return row;
+    const entry:Entry={correctedAt:now,correctedBy:'DROMEX',reason:numberGivenAgain('load'),changes:[{field:TRANSACTION_NUMBER,originalValue:change.old,newValue:change.now}]};
+    return{...row,transaction_number:change.now,correction_history_json:JSON.stringify([...entriesOf(row['correction_history_json']),entry])};
+  };
+  // While a load waits for its number, its use of bitumen is written with this one.
+  const use=(row:Row):Row=>{const change=given.get(String(row['load_id']));return change&&row['load_number']===change.old?{...row,load_number:change.now}:row;};
+  return all=>all.map((each):TableRows=>{
+    const change=each.table==='loads'?own:each.table==='bitumen_use'?use:null;
+    return change?{...each,...(each.changed&&{changed:each.changed.map(change)}),...(each.added&&{added:each.added.map(change)})}:each;
+  });
 }
 
 /**

@@ -1,6 +1,7 @@
 import type {BitumenPreferenceStore} from '../repositories/BitumenRepository';
 import {addPacket,raiseVersions,toSend,type NotedVersion} from './notes';
 import {withNumbersOf} from './numberAgain';
+import {putInOrder} from './questions';
 import {keyOf,keyText,quoted,type Raw,type RecordVersion,type Row,type SharedTable,type TableRows,type Value} from './rows';
 import {replaceAll,settle,type Tables} from './settle';
 import {ADDED_ONLY,isAsTheAppMadeIt,LOGO_COLUMNS,MAY_BE_REMOVED,NEVER_SENT} from './sharedTables';
@@ -25,6 +26,8 @@ export type Comparison={
 
 /** Counted by whoever has the number, so a difference says nothing. */
 const COUNTED_THERE:Readonly<Record<string,readonly string[]>>={stock_items:['next_number']};
+/** A cancelled fill of bitumen can never change, says the table itself. What the server has is what everybody gets. */
+const IS_FINAL:Readonly<Record<string,(other:Row)=>boolean>>={bitumen_fills:other=>other['status']==='Cancelled'};
 /** Between devices a picture goes by its fingerprint: two files can be the same picture. */
 export type SamePicture=(one:Value,other:Value)=>boolean;
 
@@ -58,6 +61,8 @@ export async function compare(raw:Raw,tables:Tables,server:OnServer,samePicture:
       if(!other){added.push(row);note(row,'here');continue;}
       if(isAsTheAppMadeIt(table.name,row)||await isSame(table,row,other,numberOf,samePicture))continue;
       if(ADDED_ONLY.has(table.name))continue;
+      // The app never changes it again, so there is only one answer.
+      if(IS_FINAL[table.name]?.(other)){note(row,'different');continue;}
       changed.push(await keepNumbers(table,row,other,numberOf));note(row,'different');
     }
     for(const row of [...left.values()].flat()){
@@ -125,20 +130,30 @@ export type Start={
 
 /** From here on this device shares: it has the records of the server, and on top of them, if the person chose so, its own. */
 export async function startSharing(raw:Raw,tables:Tables,{how,server,samePicture,device,code,marker,packet,preferences}:Start):Promise<void>{
-  const {own}=how==='send'?await compare(raw,tables,server,samePicture):{own:{rows:[],records:[]}};
+  const {own}=how==='send'?await compare(raw,tables,server,samePicture):{own:{rows:[] as TableRows[],records:[]}};
   await raw.execAsync('DELETE FROM sharing_state; DELETE FROM sharing_notes; DELETE FROM sharing_base; DELETE FROM sharing_packets; DELETE FROM sharing_versions');
   await raw.runAsync('INSERT INTO sharing_state (id,device,code,marker,must_compare,joined_at) VALUES (?,?,?,?,0,?)','this_device',device,code,marker,packet.madeAt);
   await replaceAll(raw,tables,server.rows);
   await raiseVersions(raw,server.records);
-  await useCode(raw,code);
-  if(own.rows.length)await addPacket(raw,{...packet,...own});
+  await useCode(raw,code,own.rows);
+  // The server can be an older one than before, so what it does not speak of goes to it once more.
+  await raw.runAsync('DELETE FROM sharing_logos WHERE uri NOT IN (SELECT value FROM json_each(?))',JSON.stringify(logosIn(server.rows)));
+  if(own.rows.length){
+    await addPacket(raw,{...packet,...own});
+    // The saved originals of a load are numbered on from the ones on the server.
+    await putInOrder(raw,tables);
+  }
   await settle(raw,tables,{incoming:[],marker:null,preferences});
 }
 
+const logosIn=(rows:readonly TableRows[])=>[...new Set(rows.flatMap(({table,added=[]})=>(LOGO_COLUMNS[table]??[]).flatMap(column=>added.map(row=>row[column]))).filter(uri=>typeof uri==='string'))];
+
 /** The code stands in the transaction number of every load made here, so that two devices never make the same one. */
-export async function useCode(raw:Raw,code:string):Promise<void>{
+export async function useCode(raw:Raw,code:string,waiting:readonly TableRows[]=[]):Promise<void>{
   const used=await raw.getAllAsync<{number:string}>("SELECT transaction_number AS number FROM loads WHERE transaction_number LIKE '%-'||?||'-%'",code);
-  const last=Math.max(0,...used.map(({number})=>Number(/-(\d+)$/.exec(number)?.[1]??0)));
+  // The own loads are put back in place after this. Some can have the code already.
+  const own=waiting.filter(each=>each.table==='loads').flatMap(each=>[...(each.added??[]),...(each.changed??[])]).map(row=>String(row['transaction_number'])).filter(number=>number.includes(`-${code}-`));
+  const last=Math.max(0,...[...used.map(({number})=>number),...own].map(number=>Number(/-(\d+)$/.exec(number)?.[1]??0)));
   await raw.runAsync('UPDATE device_state SET device_code=?,next_load_sequence=?',code,last+1);
 }
 

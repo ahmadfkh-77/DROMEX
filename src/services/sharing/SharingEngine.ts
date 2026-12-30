@@ -3,7 +3,7 @@ import type {SQLiteDatabase} from 'expo-sqlite';
 import {DATABASE_VERSION} from '../../data/database/migrations';
 import {compare,startSharing,useCode,type Comparison,type DifferentRecord,type OnServer,type SamePicture} from '../../data/sharing/compare';
 import {notesOf,openNotes,versionNow,type NotedVersion,type Notes} from '../../data/sharing/notes';
-import {answerQuestion,answerByItself,describeRecords,heldBack,readQuestions,readWaiting} from '../../data/sharing/questions';
+import {answerQuestion,answerByItself,describeRecords,hasEverything,heldBack,readQuestions,readWaiting} from '../../data/sharing/questions';
 import {parts,type Raw,type RecordVersion,type Row,type TableRows,type Value} from '../../data/sharing/rows';
 import {NotInStep,numberOf,OtherVersion,revisionOf,settle,writeAnswer} from '../../data/sharing/settle';
 import {LOGO_COLUMNS} from '../../data/sharing/sharedTables';
@@ -133,6 +133,7 @@ export class SharingEngine{
         do{
           while(await this.sendNext());
           await this.receive();
+          await this.alone(hasEverything);
         }while(await this.alone(raw=>answerByItself(raw,this.notes!.tables,this.deps.newId,this.deps.preferences)));
         const at=this.now().toISOString();
         await this.alone(raw=>raw.runAsync('UPDATE sharing_state SET last_shared_at=?',at));

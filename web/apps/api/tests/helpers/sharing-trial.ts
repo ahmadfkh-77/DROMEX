@@ -37,7 +37,7 @@ const REPORT = {
   workStartTime: '', workEndTime: '', breakMinutes: '', nextWorkPlanned: '', consultantSignoffEnabled: false, consultantName: '', consultantSignaturePaths: [], showMinistryHeader: false,
   showConsultingAgency: false, showCustomHeader: false, consultingAgencyId: null, consultingAgencyNameEn: null, consultingAgencyNameAr: null, supervisorSignoffs: [],
 };
-const BITUMEN = { recordDate: '2026-10-05', supplierId: 'oil', invoiceNumber: '1', ticketNumber: '', gradeId: 'bitumen_grade_60_70', kg: '2000', priceBasis: 'per_ton', price: '', vat: { mode: 'none', ratePercent: '' }, notes: '' };
+export const BITUMEN = { recordDate: '2026-10-05', supplierId: 'oil', invoiceNumber: '1', ticketNumber: '', gradeId: 'bitumen_grade_60_70', kg: '2000', priceBasis: 'per_ton', price: '', vat: { mode: 'none', ratePercent: '' }, notes: '' };
 
 /** What is there before the first device joins: bitumen, cement and diesel are counted. */
 export async function plant(does: Do): Promise<void> {

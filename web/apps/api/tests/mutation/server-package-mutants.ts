@@ -325,6 +325,13 @@ const MUTANTS: Mutant[] = [
     ...RESTORED,
   },
   {
+    name: 'a new device gets the number of one that still has its key',
+    file: RESTORE,
+    find: 'extract(epoch FROM clock_timestamp())::bigint',
+    replace: '1',
+    ...RESTORED,
+  },
+  {
     name: 'nobody is told whom the Owner removed since the backup',
     file: RESTORE,
     find: 'now === null ? null : changedPeople(now, backup)',

@@ -513,7 +513,9 @@ async function bitumenLeft(copy: WorkingCopy, rules: AppRules, known: KnownRecor
  * to what it expected. If the server expects something else, that difference is wrong.
  */
 async function refuseOldMeasure(copy: WorkingCopy, rules: AppRules, touches: readonly Touch[], known: KnownRecords): Promise<void> {
-  const measured = touches.filter((touch) => touch.table.name === 'bitumen_adjustments' && touch.kind === 'added');
+  // Nobody else can have used a batch that comes in the same save.
+  const isNew = new Set(touches.filter(({ table, kind }) => table.name === 'bitumen_batches' && kind === 'added').map(({ key }) => key[0]));
+  const measured = touches.filter(({ table, kind, row }) => table.name === 'bitumen_adjustments' && kind === 'added' && !isNew.has(row['batch_id']!));
   if (measured.length === 0) return;
   const left = await bitumenLeft(copy, rules, known);
   const old = measured.filter(({ row }) => Math.abs((left.get(String(row['batch_id'])) ?? 0) - Number(row['estimated_before'])) > SAME);

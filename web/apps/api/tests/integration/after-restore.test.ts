@@ -140,6 +140,20 @@ describe('after an older backup is put back', () => {
     expect(await websiteSays(present)).toBe(200);
   });
 
+  it('gives a new device a number that none had since that day', async () => {
+    const next = `SELECT nextval(pg_get_serial_sequence('dromex_device', 'id'))::float8 AS number`;
+    const [there] = await asked<{ number: number }>(present, next);
+    const [here] = await asked<{ number: number }>(incoming, next);
+    expect(there!.number).toBeLessThan(1000);
+    expect(here!.number).toBeGreaterThan(Date.now() / 1000 - 3600);
+    // The same backup once more: not the same numbers once more.
+    await asked(incoming, `SELECT setval(pg_get_serial_sequence('dromex_device', 'id'), 5)`);
+    await new Promise((done) => setTimeout(done, 1100));
+    expect((await endSignIns(incoming, present)).code).toBe(0);
+    const [again] = await asked<{ number: number }>(incoming, next);
+    expect(again!.number).toBeGreaterThan(here!.number);
+  });
+
   it('leaves the password and the authenticator of that day as they are', async () => {
     const credentials = `SELECT a.password, t.secret, t.verified FROM "account" a LEFT JOIN "twoFactor" t ON t."userId" = a."userId" WHERE a."userId" = '${owner.id}'`;
     expect(await asked(incoming, credentials)).toEqual(await asked(present, credentials));
