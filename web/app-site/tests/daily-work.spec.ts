@@ -166,6 +166,8 @@ test('somebody who was signed out goes on where they were', async () => {
 test('a load is confirmed with a signature, and its papers can be printed', async () => {
   const pad = page.getByText('Driver signs here');
   await pad.scrollIntoViewIfNeeded();
+  // The last step asks for the next load number, and until it is there the page takes no signature.
+  await expect(page.getByText('Waiting for the server…')).toBeHidden();
   const { x, y } = (await pad.boundingBox())!;
   await page.mouse.move(x, y - 60);
   await page.mouse.down();
