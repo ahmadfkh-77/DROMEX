@@ -1,5 +1,6 @@
 /** The wide desktop layout's own rules. Display only: every value comes from the phone app's records and helpers. */
 import {localDay,localTime} from '../../../../src/domain/companyDailyReport';
+import {enteredOn,recentLoads,type LoadOrder} from '../../../../src/domain/loadOrder';
 import {loadNumberLabel} from '../../../../src/domain/loadNumberSeries';
 import {formatUsd,type ConfirmedLoad} from '../../../../src/domain/loads';
 
@@ -13,14 +14,14 @@ export function homeSlots<T>(parts:T[]){
   return{header,receipt,supplier,attention,report,totals,groups:[daily,stock,records,finance,setup],dashboard};
 }
 
-export function recentLoadRows(loads:ConfirmedLoad[],today:string){
-  // The list arrives newest first, as Load History reads it.
-  return loads.slice(0,6).map(load=>{
+export function recentLoadRows(loads:ConfirmedLoad[],today:string,by:LoadOrder['by']='date'){
+  return recentLoads(loads,by,6).map(load=>{
     const day=localDay(load.confirmedAt);
     return{
       id:load.id,
       number:loadNumberLabel(load.loadNumber),
       when:`${day===today?'Today':day} ${localTime(load.confirmedAt)}`,
+      entered:enteredOn(load),
       who:load.customerName,
       where:load.projectName??load.destinationAddress??'Not recorded',
       what:load.itemName,

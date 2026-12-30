@@ -9,9 +9,11 @@ import {homeFigures,localDay,type CompanyDailyReport,type DayTile} from '../../.
 import type {ConfirmedLoad} from '../../../../src/domain/loads';
 import type {Appearance} from '../../../../src/ui/appearanceStore';
 import {tileText} from '../../../../src/ui/components/CompanyDailyReportCard';
+import {EnteredOn,LoadOrderChoice} from '../../../../src/ui/components/LoadOrderChoice';
 import {HomeSkyline} from '../../../../src/ui/components/HomeSkyline';
 import {useNewsCount} from '../../../../src/ui/sharing';
 import {colors} from '../../../../src/ui/theme';
+import {useLoadOrder} from '../../../../src/ui/useLoadOrder';
 import {useLaptopWide} from './LaptopSidebar';
 import {homeSlots,recentLoadRows} from './model';
 
@@ -63,11 +65,12 @@ function Action({color,eyebrow,label,hint,onPress}:{color:string;eyebrow:string;
 
 function RecentLoads({read}:{read:()=>Promise<ConfirmedLoad[]>}){
   const{value,failed}=useRead(read);
-  const rows=value?recentLoadRows(value,localDay(new Date().toISOString())):[];
+  const[order,choose]=useLoadOrder();
+  const rows=value?recentLoadRows(value,localDay(new Date().toISOString()),order.by):[];
   return <View style={styles.recent}>
-    <Text style={styles.heading} accessibilityRole="header">Recent loads</Text>
+    <View style={styles.recentHead}><Text style={styles.heading} accessibilityRole="header">Recent loads</Text>{rows.length>1?<LoadOrderChoice order={order} onChange={choose}/>:null}</View>
     {failed?<Text style={styles.muted}>Could not read the loads.</Text>:!value?<ActivityIndicator color={colors.navy}/>:!rows.length?<Text style={styles.muted}>No loads recorded yet.</Text>:rows.map(row=><View key={row.id} style={styles.load}>
-      <View style={styles.loadNumber}><Text style={styles.strong}>{row.number}</Text><Text style={styles.muted}>{row.when}</Text></View>
+      <View style={styles.loadNumber}><Text style={styles.strong}>{row.number}</Text><Text style={styles.muted}>{row.when}</Text><EnteredOn text={row.entered}/></View>
       <View style={styles.flex}><Text style={styles.cell}>{row.who}</Text><Text style={styles.muted}>{row.where}</Text></View>
       <View style={styles.flex}><Text style={styles.cell}>{row.what}</Text>{row.cancelled?<Text style={styles.cancelled}>Cancelled</Text>:null}</View>
       <View style={styles.figuresColumn}><Text style={styles.strong}>{row.quantity}</Text><Text style={styles.cell}>{row.total}</Text></View>
@@ -94,7 +97,8 @@ const styles=StyleSheet.create({
   row:{flexDirection:'row',gap:16},top:{alignItems:'flex-start'},
   action:{flex:1,borderRadius:19,padding:21,gap:6},pressed:{opacity:.9},actionEyebrow:{color:'#FFFCF6',fontSize:11,fontWeight:'700',letterSpacing:1.2},actionLabel:{color:'#FFFCF6',fontSize:26,fontWeight:'900'},actionHint:{color:'#FFFCF6',fontSize:13,lineHeight:18},
   recent:{flex:2,minWidth:0,backgroundColor:'#FFFFFF',borderRadius:16,padding:17,gap:4},heading:{color:colors.ink,fontSize:18,fontWeight:'900',marginBottom:6},
-  load:{flexDirection:'row',gap:10,paddingVertical:9,borderTopWidth:1,borderTopColor:colors.line},loadNumber:{width:112},flex:{flex:1,minWidth:0},figuresColumn:{alignItems:'flex-end',minWidth:86},
+  recentHead:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:6},
+  load:{flexDirection:'row',gap:10,paddingVertical:9,borderTopWidth:1,borderTopColor:colors.line},loadNumber:{width:168},flex:{flex:1,minWidth:0},figuresColumn:{alignItems:'flex-end',minWidth:86},
   strong:{color:colors.ink,fontSize:13,fontWeight:'800'},cell:{color:colors.ink,fontSize:13,textAlign:'left'},muted:{color:colors.muted,fontSize:12,textAlign:'left'},cancelled:{color:colors.danger,fontSize:12,fontWeight:'800'},
   side:{flex:1,minWidth:0,gap:16},
   today:{backgroundColor:colors.navy,borderRadius:16,borderBottomWidth:3,borderBottomColor:colors.brand,padding:16,gap:8},todayTitle:{color:'#FFFFFF',fontSize:18,fontWeight:'900'},todayNote:{color:'#CFDCEA',fontSize:12},
