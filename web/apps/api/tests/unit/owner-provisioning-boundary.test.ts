@@ -181,6 +181,7 @@ describe('Owner provisioning isolation from the running server', () => {
         ['POST /api/device/sign-in/code', 'device-credential'],
         ['POST /api/device/sign-in/setup', 'device-credential'],
         ['POST /api/device/sign-out', 'device-credential'],
+        ['POST /api/owner/activity', 'owner'],
         ['POST /api/owner/confirmation', 'owner'],
         ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
         ['POST /api/owner/people', 'owner'],

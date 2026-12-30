@@ -32,10 +32,11 @@ export function useOwnerSession(): OwnerSession {
   return session;
 }
 
-/** Only the pages that exist. Overview and the activity log join when they are built. */
+/** Only the pages that exist. Overview joins when it is built. */
 const PAGES = [
   ['devices', 'Devices', '/owner/devices'],
   ['accounts', 'Accounts', '/owner/accounts'],
+  ['activity', 'Activity log', '/owner/activity'],
   ['recovery', 'Recovery status', '/owner/recovery'],
 ] as const;
 
@@ -48,7 +49,7 @@ export function OwnerFrame({
   back,
   children,
 }: {
-  current: 'devices' | 'accounts';
+  current: 'devices' | 'accounts' | 'activity';
   /** What the page is for, as in "Sign in as the Owner to manage accounts." */
   about: { eyebrow: string; purpose: string };
   session: OwnerSession;

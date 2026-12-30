@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 
+import { createActivityLog } from './activity/activity.ts';
+import { registerActivityRoutes } from './activity/activity-http.ts';
 import { createAppSite } from './app-site/app-site.ts';
 import { registerAppSiteRoutes } from './app-site/app-site-http.ts';
 import { createDesk } from './app-site/desk.ts';
@@ -345,6 +347,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     attempts: nameAttempts,
   });
   registerDeviceRoutes(app, { devices, signIn, ownPassword, confirmation, recovery: lostRecovery });
+  // Who did what, when and where. It only reads (DEC-582).
+  registerActivityRoutes(app, { log: createActivityLog({ pool }) });
 
   // Everybody who changes records does it at the same desk, one after the other.
   const desk = createDesk({ pool, rules: () => loadAppRules() });

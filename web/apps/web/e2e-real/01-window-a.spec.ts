@@ -144,6 +144,19 @@ test.describe('window A: sessions', () => {
     await adminASession.page.reload();
     await expect(adminASession.page).toHaveURL(`${WEB_ORIGIN}/sign-in`);
   });
+
+  test('the activity log tells the Owner what just happened (DEC-741)', async () => {
+    const { page } = ownerSession;
+    await page.goto('/owner/activity');
+    const line = (words: string) => page.locator('.log-line').filter({ hasText: words }).first();
+    await expect(line('on every phone and laptop')).toContainText(/Signed out.*Owner/);
+    await expect(line('Wrong password')).toContainText('Not signed in');
+    await page.getByRole('button', { name: 'Sign-ins', exact: true }).click();
+    await expect(line('on every phone and laptop')).toHaveCount(0);
+    await expect(line('The Owner signed in')).toBeVisible();
+    // Never an address or a password in it.
+    expect(await page.locator('main').innerText()).not.toContain(owner.email);
+  });
 });
 
 // Zero sign-in and verify requests, and no shared state between checks apart

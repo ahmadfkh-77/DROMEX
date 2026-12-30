@@ -16,7 +16,7 @@ async function complaints(page: Page): Promise<string[]> {
   return found;
 }
 
-for (const path of ['/', '/sign-in', '/account', '/lost-authenticator', '/recover-authenticator', '/owner/accounts', '/owner/devices', '/owner/recovery']) {
+for (const path of ['/', '/sign-in', '/account', '/lost-authenticator', '/recover-authenticator', '/owner/accounts', '/owner/activity', '/owner/devices', '/owner/recovery']) {
   test(`${path} needs nothing that the front door forbids`, async ({ page }) => {
     const found = await complaints(page);
     await stubApi(page, { 'GET /api/owner/people': { body: { people: [] } }, 'GET /api/owner/devices': { body: { devices: [device()] } } });

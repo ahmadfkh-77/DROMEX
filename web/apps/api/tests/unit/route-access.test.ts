@@ -183,6 +183,7 @@ describe('route access classification (default-deny registration)', () => {
       ['POST /api/device/sign-in/code', 'device-credential'],
       ['POST /api/device/sign-in/setup', 'device-credential'],
       ['POST /api/device/sign-out', 'device-credential'],
+      ['POST /api/owner/activity', 'owner'],
       ['POST /api/owner/confirmation', 'owner'],
       ['POST /api/owner/devices/:deviceId/revoke', 'owner'],
       ['POST /api/owner/people', 'owner'],
@@ -202,6 +203,7 @@ describe('route access classification (default-deny registration)', () => {
 
     const target = 'user_synthetic_person';
     for (const [method, url] of [
+      ['POST', '/api/owner/activity'],
       ['GET', '/api/owner/devices'],
       ['POST', '/api/owner/devices/1/revoke'],
       ['GET', '/api/owner/people'],

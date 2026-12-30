@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { AccountsPage } from './accounts/AccountsPage.tsx';
+import { ActivityPage } from './accounts/ActivityPage.tsx';
 import { DevicesPage } from './accounts/DevicesPage.tsx';
 import { AccountPage as SessionAccountPage } from './signin/AccountPage.tsx';
 import { LostAuthenticatorPage } from './recovery/LostAuthenticatorPage.tsx';
@@ -117,6 +118,7 @@ const PAGES: Record<string, ComponentType> = {
   '/recover-authenticator': OwnerRecoveryPage,
   '/owner/recovery': RecoveryStatusPage,
   '/owner/devices': DevicesPage,
+  '/owner/activity': ActivityPage,
 };
 
 /** The Owner’s accounts (DEC-716): the people list, and one person per path. */

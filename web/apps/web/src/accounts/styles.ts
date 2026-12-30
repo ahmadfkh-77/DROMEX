@@ -56,6 +56,7 @@ export const ACCOUNT_STYLES = `
   .accounts a:focus-visible,
   .accounts button:focus-visible,
   .accounts input:focus-visible,
+  .accounts select:focus-visible,
   .accounts textarea:focus-visible {
     outline: 3px solid var(--orange);
     outline-offset: 2px;
@@ -270,6 +271,84 @@ export const ACCOUNT_STYLES = `
     position: sticky; bottom: 0; background: var(--surface); border: 1px solid var(--navy); border-radius: 14px; padding: 0.7rem 0.875rem;
     display: flex; flex-wrap: wrap; gap: 0.625rem; justify-content: space-between; align-items: center;
   }
+  /* The activity log: one line for each thing that happened, under its day. */
+  .log-page { container-type: inline-size; }
+  .log-filters { display: grid; gap: 0.875rem; padding: 1rem; }
+  .log-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 0.75rem; }
+  .log-fields label { display: grid; gap: 0.3rem; font-weight: 750; font-size: 0.875rem; min-width: 0; }
+  .log-fields input, .log-fields select {
+    font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink); width: 100%; min-width: 0; min-height: 3rem; padding: 0 0.75rem;
+    border: 1px solid var(--line-strong); border-radius: 11px; background: #fcfbf8;
+  }
+  .log-fields input::placeholder { color: #5f6a74; opacity: 1; }
+  .log-kinds { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .log-kinds button {
+    font: inherit; font-weight: 800; font-size: 0.875rem; min-height: 2.75rem; padding: 0 0.875rem; border-radius: var(--radius-control);
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--navy); cursor: pointer;
+  }
+  .log-kinds button:hover { border-color: var(--navy); }
+  .log-kinds button[aria-pressed='true'] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .accounts .log { padding: 0; }
+  .log[aria-busy='true'] section { opacity: 0.55; }
+  .accounts .log h2 { margin: 0; padding: 0.875rem 1.125rem 0.5rem; font-size: 1.0625rem; border-top: 1px solid var(--line); }
+  .accounts .log section:first-child h2 { border-top: 0; }
+  .log ul { list-style: none; margin: 0; padding: 0; }
+  .log-line { border-top: 1px solid #efe9de; }
+  .log-line > button {
+    font: inherit; color: inherit; text-align: left; width: 100%; background: none; border: 0; cursor: pointer; display: grid;
+    grid-template-columns: 3.25rem 6.5rem minmax(0, 1fr) 13.125rem 1.125rem; gap: 0.75rem; align-items: center; padding: 0.6875rem 1.125rem; min-height: 3.75rem;
+  }
+  .log-line > button:hover { background: #faf8f4; }
+  .accounts .log-line > button:focus-visible { outline-offset: -3px; }
+  .log-line time { font-weight: 750; }
+  .log-what, .log-who { min-width: 0; overflow-wrap: anywhere; }
+  .log-what b { font-weight: 800; }
+  .log-what small, .log-who small { display: block; font-size: 0.875rem; color: var(--muted); }
+  .log-who { font-size: 0.9375rem; }
+  .log-arrow {
+    color: var(--navy); width: 9px; height: 9px; border-right: 2.5px solid; border-top: 2.5px solid; transform: rotate(45deg); justify-self: center;
+    transition: transform 150ms ease-out;
+  }
+  [aria-expanded='true'] > .log-arrow { transform: rotate(135deg); }
+  @media (prefers-reduced-motion: reduce) { .log-arrow { transition: none; } }
+  .log-tag { justify-self: start; padding: 0.2rem 0.625rem; border-radius: 999px; border: 1px solid; font-size: 0.8125rem; font-weight: 750; white-space: nowrap; }
+  .log-good { color: #1d5a3f; background: #e7f3ec; border-color: #b9d6c7; }
+  .log-edit { color: #6e4a0c; background: #fbf1dc; border-color: #e6cf9f; }
+  .log-stop { color: var(--danger-deep); background: #fcefed; border-color: #ebb9b4; }
+  .log-calm { color: #46525d; background: #efebe3; border-color: var(--line); }
+  .log-sign {
+    display: table; margin-top: 0.25rem; padding: 1px 0.5625rem; border-radius: 999px; border: 1px solid #e3c681; background: #fff3d8; color: #714a08;
+    font-size: 0.8125rem; font-weight: 700;
+  }
+  .log-more { margin: 0 1.125rem 1rem; background: var(--cream); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 0.875rem 1rem; display: grid; gap: 0.75rem; }
+  .log-more dl { margin: 0; display: grid; gap: 0.3rem; font-size: 0.9375rem; }
+  .log-more dl > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.125rem; }
+  .log-more dt { font-weight: 800; color: var(--muted); font-size: 0.875rem; }
+  .log-more dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+  .log-more table { border-collapse: collapse; width: 100%; max-width: 38.75rem; background: var(--surface); font-size: 0.9375rem; table-layout: fixed; }
+  .log-more th, .log-more td { border: 1px solid var(--line); padding: 0.45rem 0.625rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .log-more th { background: #e8eff6; color: var(--navy); font-size: 0.875rem; }
+  .log-was { color: var(--muted); }
+  .log-is { font-weight: 800; }
+  .log-foot { padding: 0.875rem 1.125rem; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center; min-height: 4.75rem; }
+  .accounts .log-none { padding: 1.375rem 1.125rem; }
+  /* By the room beside the menu, not by the window: a tablet has a menu and little room. */
+  @container (max-width: 44rem) {
+    .log-fields { grid-template-columns: 1fr 1fr; }
+    .log-fields label:first-child, .log-fields label:last-child { grid-column: 1 / -1; }
+    .log-line > button { grid-template-columns: auto minmax(0, 1fr) 1.125rem; gap: 0.3rem 0.625rem; padding: 0.75rem 0.875rem; }
+    .log-tag { grid-column: 2; }
+    .log-arrow { grid-column: 3; grid-row: 1; }
+    .log-what, .log-who { grid-column: 1 / -1; }
+    .log-who small { display: inline; margin-left: 0.3em; }
+    .log-who small::before { content: '\\00b7  '; }
+    .accounts .log h2 { padding: 0.875rem 0.875rem 0.5rem; }
+    .log-more { margin: 0 0.875rem 0.875rem; padding: 0.75rem; }
+    .log-more dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .log-more dl { gap: 0.5rem; }
+    .log-foot, .accounts .log-none { padding-left: 0.875rem; padding-right: 0.875rem; }
+  }
+
   /* The menu between the Owner's pages: a column beside the page, a bar under it on a phone. */
   .owner-columns { max-width: 85rem; display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 0 1.75rem; align-items: start; }
   .owner-columns > main { max-width: 72rem; min-width: 0; }

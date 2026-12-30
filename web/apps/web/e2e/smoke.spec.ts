@@ -26,7 +26,7 @@ for (const address of ['/', '/no-such-page']) {
   });
 }
 
-const PAGES = ['/', '/sign-in', '/account', '/lost-authenticator', '/recover-authenticator', '/owner/accounts', '/owner/devices', '/owner/recovery'];
+const PAGES = ['/', '/sign-in', '/account', '/lost-authenticator', '/recover-authenticator', '/owner/accounts', '/owner/activity', '/owner/devices', '/owner/recovery'];
 
 for (const path of PAGES) {
   test(`${path} is named DROMEX and does not call itself a preview`, async ({ page }) => {
