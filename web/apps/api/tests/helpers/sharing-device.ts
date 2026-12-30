@@ -43,6 +43,22 @@ export interface DeviceCode extends AppRules {
   finalCopiesToMake(load: unknown): Array<{ kind: string; how: string; answer: string | null }>;
   receiptIdentity(load: unknown, kind: string): Record<string, string | null>;
   readonly SharingEngine: new (options: unknown) => Engine;
+  readonly AccountSession: new (options: AccountOptions) => Account;
+}
+
+interface AccountOptions {
+  store: { read(): Promise<string | null>; write(text: string): Promise<void> };
+  post: (path: string, body: Record<string, unknown>, credential?: string) => Promise<Reply>;
+  platform: 'android' | 'windows';
+  holdsRecords(): Promise<boolean>;
+}
+/** The sign-in of the app on one device. */
+interface Account {
+  readonly sharingDevice: string | null;
+  load(): Promise<void>;
+  begin(name: string, password: string): Promise<{ ok: boolean; error?: string }>;
+  finish(code: string, deviceName: string): Promise<{ ok: boolean; error?: string }>;
+  askAsDevice(path: string, body: Record<string, unknown>): Promise<Reply | null>;
 }
 
 export interface View {
@@ -88,12 +104,14 @@ export interface Engine {
 export type Reply = { kind: 'answer'; status: number; body: unknown } | { kind: 'offline' | 'unreachable' | 'silent' };
 /** The questions of one device, as they come out of the internet. */
 export type Door = (question: string, body: unknown) => Promise<Reply>;
+/** `null`: nobody who may share is signed in on this device. */
+type OwnDoor = (id: string) => (question: string, body: unknown) => Promise<Reply | null>;
 
 export async function freshDeviceCode(databaseVersion?: number): Promise<DeviceCode> {
   const folder = await mkdtemp(join(tmpdir(), 'dromex-device-'));
   try {
     const file = join(folder, 'device-code.mjs');
-    await bundleAppCode(fileURLToPath(new URL('./device-code.entry.mjs', import.meta.url)), file, ['src/services/sharing', 'web/apps/api/tools']);
+    await bundleAppCode(fileURLToPath(new URL('./device-code.entry.mjs', import.meta.url)), file, ['src/services/account', 'src/services/sharing', 'web/apps/api/tools']);
     // The app after an update.
     if (databaseVersion !== undefined) {
       const text = await readFile(file, 'utf8');
@@ -309,16 +327,16 @@ export class Device {
   readonly code: DeviceCode;
   readonly phone: PhoneDatabase;
   engine!: Engine;
-  private readonly door: (id: string) => Door;
+  private readonly door: OwnDoor;
 
-  private constructor(code: DeviceCode, phone: PhoneDatabase, id: string, door: (id: string) => Door) {
+  private constructor(code: DeviceCode, phone: PhoneDatabase, id: string | null, door: OwnDoor) {
     this.code = code;
     this.phone = phone;
     this.id = id;
     this.door = door;
   }
 
-  static async open(code: DeviceCode, id: string, door: (id: string) => Door, bytes?: Uint8Array): Promise<Device> {
+  static async open(code: DeviceCode, id: string | null, door: OwnDoor, bytes?: Uint8Array): Promise<Device> {
     const phone = openPhoneDatabase(bytes ?? (await emptyDatabase(code)));
     await code.migrateDatabase(phone);
     await phone.execAsync('PRAGMA foreign_keys = ON');

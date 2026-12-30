@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Plays the whole life of the server on a fresh Ubuntu 24.04 at GitHub: install,
 # backups, the laptop's key, an update, a failed update, the way back, made-up
-# records, the Owner who loses everything, and everything deleted and restored
-# (DEC-720, DEC-721, DEC-727).
+# records, the Owner who loses everything, and everything deleted and restored,
+# with a phone and a laptop that send back what the server lost
+# (DEC-720, DEC-721, DEC-727, DEC-734).
 #
 # GitHub only. Everything is made up and thrown away with the machine. The logs
 # are public: no secret and no key is ever printed.
@@ -532,6 +533,27 @@ sudo systemctl restart docker
 for _ in $(seq 1 60); do [ "$(visit --output /dev/null --write-out '%{http_code}' "https://$OWNER/ready" || true)" = 200 ] && break; sleep 2; done
 expect 200 "https://$OWNER/ready"
 
+begin "A phone and a laptop share with the server"
+# With the app's own code. on_device <phone or laptop> <what it must say> <step> [<value>]
+on_device() {
+  local try got="" value="${4:-}"
+  for try in 1 2; do
+    if [ "$3" = sign-in ]; then value="$(code_now)"; fi
+    got="$(NODE_NO_WARNINGS=1 NODE_TLS_REJECT_UNAUTHORIZED=0 DROMEX_OWNER_NAME="$NAME" DROMEX_OWNER_PASSWORD="$SECOND" \
+      node apps/api/tests/e2e-support/device-that-shares.ts "$OUT/devices/$1" "https://$APP" "$3" "$value" 2>&1)" || fail "the $1 stopped at $3: $(head -n 12 <<< "$got")"
+    if [ "$got" != too_many_requests ] || [ "$try" = 2 ]; then break; fi
+    sleep 61
+  done
+  jq -r '.key // empty' "$OUT/devices/$1/account.json" >> "$OUT/look-for.txt" 2> /dev/null || true
+  [ "$got" = "$2" ] || fail "the $1 must say after $3: $2. It says: $got"
+}
+numbered() { sql "SELECT string_agg(load_number || ' of ' || round(direct_quantity::numeric), ', ' ORDER BY load_number) FROM business.loads WHERE load_number IS NOT NULL"; }
+for one in laptop phone; do
+  on_device $one in sign-in
+  on_device $one "all sent" take
+done
+[ -z "$(numbered)" ] || fail "there are loads with a number already: $(numbered)"
+
 begin "Everything is deleted, and comes back from the laptop's copy"
 works backup
 fetch "get status.txt $OUT/on-laptop/status.txt" "get $(newest) $OUT/on-laptop/" || fail "the laptop cannot fetch"
@@ -539,12 +561,22 @@ from_laptop="$OUT/on-laptop/$(newest)"
 before="$(sql "SELECT md5(string_agg(t::text, '' ORDER BY id)) FROM business.loads t")"
 in_file() { sudo sha256sum "/etc/dromex/secrets/$1" | cut -d ' ' -f 1; }
 old_auth="$(in_file auth-secrets)" old_backup="$(in_file backup-password)" old_database="$(in_file database-server-password)"
+# Two loads that no backup holds. The phone does not hear of the second one any more.
+on_device phone made load 11
+on_device phone "all sent" share
+on_device laptop made load 12
+on_device laptop "all sent" share
+lost="$(numbered)"
+[ "$lost" = "LOAD-00001 of 11, LOAD-00002 of 12" ] || fail "the two loads are not on the server: $lost"
 # The whole server is gone.
 sudo docker compose --file /opt/dromex/current/compose.yaml --env-file /opt/dromex/current/release.env --env-file /etc/dromex/settings down --volumes > "$OUT/down.log" 2>&1 || fail "$(tail -n 3 "$OUT/down.log")"
 [ -z "$(sudo docker volume ls --quiet --filter name=dromex_)" ] || fail "something is left of the old server"
 sudo systemctl disable --now dromex-backup.timer dromex-nightly.timer > /dev/null 2>&1
 settings="$(cat /etc/dromex/settings)"
 sudo rm -rf /opt/dromex /etc/dromex /var/lib/dromex /usr/local/bin/dromex /etc/systemd/system/dromex-*
+# On the building site the work goes on.
+on_device phone made load 13
+on_device phone "offline, 1 waiting, 0 refused" share
 started=$SECONDS
 sudo install -d /etc/dromex
 echo "$settings" | sudo tee /etc/dromex/settings > /dev/null
@@ -564,6 +596,28 @@ echo "::notice title=Server life::Everything deleted and back in $((SECONDS - st
 expect 200 "https://$OWNER/ready"
 works test-backup
 
+begin "The laptop and the phone send back what the server lost"
+# First the one where nothing waits. A load that waits gets the next number, and
+# that number can already be on a load that only the other device still has.
+on_device laptop "signed_out, 0 waiting, 0 refused" share
+on_device laptop in sign-in
+on_device laptop "compare, 0 waiting, 0 refused" share
+on_device phone "signed_out, 1 waiting, 0 refused" share
+[ "$(sql "SELECT md5(string_agg(t::text, '' ORDER BY id)) FROM business.loads t")" = "$before" ] || fail "something was sent before a person compared"
+on_device laptop "only here 4 (2 loads), only on the server 0 (0 loads), 0 different" compare
+on_device laptop "all sent" send
+[ "$(numbered)" = "$lost" ] || fail "the lost loads are not back with their numbers: $(numbered)"
+on_device phone in sign-in
+on_device phone "compare, 1 waiting, 0 refused" share
+on_device phone "only here 1 (1 loads), only on the server 2 (1 loads), 0 different" compare
+on_device phone "all sent" send
+on_device laptop made load 14
+on_device laptop "all sent" share
+on_device phone "all sent" share
+[ "$(numbered)" = "$lost, LOAD-00003 of 13, LOAD-00004 of 14" ] || fail "the loads after it have other numbers: $(numbered)"
+for one in laptop phone; do on_device $one "only here 0 (0 loads), only on the server 0 (0 loads), 0 different" compare; done
+echo "::notice title=Server life::The laptop and the phone sent back what the server lost: $(numbered)"
+
 begin "No secret can be seen anywhere"
 secrets >> "$OUT/look-for.txt"
 sudo cat /var/log/dromex.log > "$OUT/dromex.log"
@@ -579,5 +633,6 @@ for file in "$OUT"/dromex.log "$OUT"/front-door*.log "$OUT"/server*.log "$OUT"/d
   if grep -qFf "$OUT/look-for.txt" "$file"; then fail "a secret can be read in $(basename "$file")"; fi
 done
 sudo rm -f "$OUT"/look-for.txt "$OUT"/paper.txt "$OUT"/screen.log "$OUT"/said.log "$OUT"/app.json "$OUT"/answer.json "$OUT"/new-codes.txt "$OUT"/cookies.txt
+rm -rf "$OUT/devices"
 [ -z "$mistakes" ] || fail "everything ran, but some checks before this one failed"
 echo "::notice title=Server life::All steps of the rehearsal worked."

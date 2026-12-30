@@ -7,4 +7,5 @@ export { leaveSharing } from '@app/src/data/sharing/leave';
 export { spoken } from '@app/src/data/sharing/spoken';
 export { referenceOf } from '@app/src/domain/waitingNumber';
 export { finalCopiesToMake, receiptIdentity } from '@app/src/domain/receiptIdentity';
+export { AccountSession } from '@app/src/services/account/AccountSession';
 export { SharingEngine } from '@app/src/services/sharing/SharingEngine';

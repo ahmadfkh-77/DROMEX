@@ -19,7 +19,7 @@ export default async function setup(project: TestProject): Promise<() => void> {
   const notes = startNotes(project, 'dromex-sharing-replay-notes');
   const folder = mkdtempSync(join(tmpdir(), 'dromex-device-'));
   const file = join(folder, 'device-code.mjs');
-  await bundleAppCode(fileURLToPath(new URL('../helpers/device-code.entry.mjs', import.meta.url)), file, ['src/services/sharing', 'web/apps/api/tools']);
+  await bundleAppCode(fileURLToPath(new URL('../helpers/device-code.entry.mjs', import.meta.url)), file, ['src/services/account', 'src/services/sharing', 'web/apps/api/tools']);
   project.provide('deviceCode', file);
   return () => {
     rmSync(folder, { recursive: true, force: true });
