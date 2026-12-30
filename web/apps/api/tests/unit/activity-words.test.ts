@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { EVENT_WORDS, HIDDEN_EVENTS, wordsForEvent, type AuditedEvent } from '../../src/activity/event-words.ts';
-import { NOT_COUNTED, RANKS, tablesCalled, referencesOf, wordsForSave, type ChangedRecord } from '../../src/activity/record-words.ts';
+import { KEY_OF, nameOfRow, NOT_COUNTED, RANKS, tablesCalled, referencesOf, wordsForSave, type ChangedRecord } from '../../src/activity/record-words.ts';
 import { SECURITY_AUDIT_EVENT_TYPES } from '../../src/auth/security-audit.ts';
 import { BUSINESS_TABLES, isRecord } from '../../src/central/tables.ts';
 import { everyTableFilled } from '../helpers/made-up-backup.ts';
-import { freshAppRules } from '../helpers/phone-schema.ts';
+import { freshAppRules, readPhoneTables } from '../helpers/phone-schema.ts';
 
 /** The activity log in plain words (DEC-582, DEC-741; the picture is output/activity-log-mockup.html). Every record is made up. */
 
@@ -91,6 +91,30 @@ describe('a save in the activity log', () => {
       expect(added.title.length, table).toBeLessThan(140);
     }
     phone.close();
+  }, 60_000);
+  it('finds the name of every record another one points to', async () => {
+    const phone = await everyTableFilled(await freshAppRules());
+    const unknown: string[] = [];
+    for (const { name: table, links } of await readPhoneTables(phone)) {
+      if (!isRecord(table)) continue;
+      const [row] = await phone.getAllAsync<Record<string, unknown>>(`SELECT * FROM "${table}"`);
+      const change = record(table, 'changed', row!, { ...row!, ...Object.fromEntries(links.map(({ column }) => [column, null])) });
+      const names = new Map<string, string>();
+      for (const { table: other, id } of referencesOf([change])) {
+        const found = await phone.getFirstAsync<Record<string, unknown>>(`SELECT * FROM "${other}" WHERE "${KEY_OF[other] ?? 'id'}" = ?`, id);
+        if (found !== null) names.set(`${other}/${id}`, nameOfRow(other, found));
+        if (found !== null) expect(nameOfRow(other, found), other).not.toBe('');
+      }
+      expect(JSON.stringify(wordsForSave([change], 1, names)), table).not.toContain('not there any more');
+      for (const { column, table: other } of links) {
+        const [points] = referencesOf([record(table, 'added', null, { [column]: 'x' })]);
+        if (points === undefined) unknown.push(`${table}.${column}`);
+        else expect(points.table, `${table}.${column}`).toBe(other);
+      }
+    }
+    phone.close();
+    // The price itself is shown.
+    expect(unknown).toEqual(['fuel_movements.fuel_price_history_id']);
   }, 60_000);
   it('finds the tables somebody means by a word', () => {
     expect(tablesCalled('truck')).toContain('truck_profiles');

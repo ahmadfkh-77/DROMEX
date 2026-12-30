@@ -262,7 +262,7 @@ describe('the activity log of every kind of record', () => {
       const labels = [...line.facts, ...line.changes].map(([label]) => label);
       expect(labels.join(' '), line.title).not.toMatch(/undefined|_| json| id\b/i);
       expect(new Set(line.changes.map(([label]) => label)).size, `${line.title}: ${labels.join(', ')}`).toBe(line.changes.length);
-      expect(JSON.stringify(line), line.title).not.toMatch(/[[{]\\"|NaN|A record that is not there any more/);
+      expect(JSON.stringify(line), line.title).not.toMatch(/[[{]\\"|NaN/);
     }
     // Looking for a word opens every record.
     expect(await allLines(asked, { text: 'no such word' })).toEqual([]);

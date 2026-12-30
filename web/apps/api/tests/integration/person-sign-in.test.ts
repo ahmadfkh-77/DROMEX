@@ -319,7 +319,17 @@ describe('the first sign-in', () => {
     const { signIn: ticket, totp } = await begin(person);
     const code = await totp.next();
     let release = () => undefined as void;
-    const changing = createPersonLock(serverPool)(() => new Promise<void>((resolve) => (release = resolve)));
+    let began = () => undefined as void;
+    const hasBegun = new Promise<void>((resolve) => (began = resolve));
+    const changing = createPersonLock(serverPool)(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+          began();
+        }),
+    );
+    // Not before the change has really begun: on a busy computer the sign-in was first now and then.
+    await hasBegun;
     const busy = await Promise.all([start(person), connect(ticket, code)]);
     for (const answer of busy) expect(said(answer)).toEqual([409, { error: 'busy' }]);
     // Still trying when the change ends: it goes through.

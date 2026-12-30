@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 
 import type { SecurityAuditEventType } from '../auth/security-audit.ts';
 import { ENDED_ON_DEVICE, EVENT_WORDS, eventsCalled, HIDDEN_EVENTS, wordsForEvent } from './event-words.ts';
-import { MONEY_TABLES, nameOfRow, NOT_COUNTED, PRICE_COLUMNS, RANKS, referencesOf, tablesCalled, wordsForSave, type ChangedRecord, type Json, type Words } from './record-words.ts';
+import { KEY_OF, MONEY_TABLES, nameOfRow, NOT_COUNTED, PRICE_COLUMNS, RANKS, referencesOf, tablesCalled, wordsForSave, type ChangedRecord, type Json, type Words } from './record-words.ts';
 
 /**
  * The Owner's activity log (DEC-582, DEC-701, DEC-741): who did what, when and
@@ -158,9 +158,10 @@ export function createActivityLog({ pool }: { pool: Pick<Pool, 'query'> }): Acti
     for (const { table, id } of referencesOf(records)) wanted.set(table, [...(wanted.get(table) ?? []), id]);
     const names = new Map<string, string>();
     for (const [table, ids] of wanted) {
-      // The names of the tables are the ones written down in record-words.ts.
-      const { rows } = await pool.query<Record<string, unknown>>(`SELECT * FROM business."${table}" WHERE id = ANY($1)`, [ids]);
-      for (const row of rows) names.set(`${table}/${String(row['id'])}`, nameOfRow(table, row as Json) || 'Without a name');
+      // The names of the tables and columns are the ones written down in record-words.ts.
+      const key = KEY_OF[table] ?? 'id';
+      const { rows } = await pool.query<Record<string, unknown>>(`SELECT * FROM business."${table}" WHERE "${key}" = ANY($1)`, [ids]);
+      for (const row of rows) names.set(`${table}/${String(row[key])}`, nameOfRow(table, row as Json));
     }
     return names;
   }

@@ -181,7 +181,7 @@ function titleOf(table: string, row: Json, names: ReadonlyMap<string, string>): 
   return [word, ownName(row)].filter(Boolean).join(' ');
 }
 /** What another record is called where one points to it. */
-export const nameOfRow = (table: string, row: Json): string => (table === 'loads' ? titleOf(table, row, new Map()) : ownName(row));
+export const nameOfRow = (table: string, row: Json): string => (table === 'loads' ? '' : ownName(row)) || titleOf(table, row, new Map());
 
 // -- Other records ------------------------------------------------------------
 
@@ -196,12 +196,19 @@ const POINTS: Readonly<Record<string, readonly [table: string, ...known: string[
   grade_id: ['bitumen_grades', 'grade_name'], item_id: ['catalog_items', 'item_name'], load_item_id: ['catalog_items', 'load_item_name'], stock_item_id: ['stock_items'],
   contract_item_id: ['contract_items'], whole_target_id: ['contract_whole_targets'], construction_section_id: ['construction_sections'], wall_id: ['walls'], foundation_id: ['foundations'],
   custom_purpose_id: ['wall_concrete_purposes', 'custom_purpose_label'], load_number_series_id: ['load_number_series', 'load_number_series_name'], load_id: ['loads', 'load_number'],
+  base_id: ['wall_bases'], legacy_wall_id: ['walls'], series_id: ['load_number_series'], rule_id: ['stock_rules'], source_purchase_id: ['quarry_purchases'], quarry_purchase_id: ['quarry_purchases'],
+  account_payment_id: ['account_payments'], opening_balance_id: ['opening_balances'], fuel_movement_id: ['fuel_movements'], delivery_movement_id: ['fuel_movements'], opening_gauge_movement_id: ['fuel_movements'],
   delivery_signer_id: ['document_signers'], header_signer_id: ['document_signers'], signer_id: ['document_signers'],
 };
+/** The column with the number of a record, where it is not `id`. */
+export const KEY_OF: Readonly<Record<string, string>> = { stock_items: 'item_id' };
+/** The same column name, for another kind of record. */
+const POINTS_OF_ONE: Readonly<Record<string, string>> = { 'stock_batches.item_id': 'stock_items', 'bitumen_adjustments.batch_id': 'bitumen_batches', 'fuel_movements.batch_id': 'fuel_batches' };
 function pointsTo(table: string, column: string, row: Json): string | null {
+  const only = POINTS_OF_ONE[`${table}.${column}`];
+  if (only !== undefined) return only;
   const [other, ...known] = POINTS[column] ?? [];
-  if (other === undefined || known.some((name) => name in row)) return null;
-  return column === 'item_id' && table === 'stock_batches' ? 'stock_items' : other;
+  return other === undefined || known.some((name) => name in row) ? null : other;
 }
 
 /** The other records whose names the words need. */
@@ -258,7 +265,8 @@ const LABELS: Readonly<Record<string, string>> = {
   output_unit_symbol: 'Unit', unit_symbol: 'Unit', direct_unit_symbol: 'Unit typed', driver_profile_id: 'Driver', truck_profile_id: 'Truck', truck_id: 'Truck', group_id: 'Group', merged_into_id: 'Joined with',
   parent_project_id: 'Main project', default_unit_id: 'Usual unit', load_number_series_id: 'Load number series', load_number_series_name: 'Load number series', contract_item_id: 'Quantity target',
   whole_target_id: 'Target of the whole project', tax_vat_number: 'VAT number', email: 'Email address', loads_enabled: 'For loads', quarry_enabled: 'For supplier loads', daily_reports_enabled: 'For daily reports',
-  fuel_movement_id: 'Fuel', company_site_id: 'Company site', supplier_ticket_number: 'Ticket', ticket_number: 'Ticket', person_role: 'Role', driver_role: 'Role', signature_json: 'Signature',
+  fuel_movement_id: 'Fuel', delivery_movement_id: 'Fuel delivery', opening_gauge_movement_id: 'Tank reading at the start', base_id: 'Wall base', legacy_wall_id: 'Wall', source_purchase_id: 'Supplier load', quarry_purchase_id: 'Supplier load',
+  account_payment_id: 'Payment', series_id: 'Load number series', rule_id: 'Stock rule', batch_id: 'Batch', company_site_id: 'Company site', supplier_ticket_number: 'Ticket', ticket_number: 'Ticket', person_role: 'Role', driver_role: 'Role', signature_json: 'Signature',
   supplier_signature_json: 'Signature of the supplier', workers_json: 'Workers', drivers_json: 'Drivers', truck_plates_json: 'Trucks', machines_json: 'Machines', materials_json: 'Materials', safety_json: 'Safety',
   operators_json: 'Operators', supervisor_signoffs_json: 'Signatures of the supervisors', consultant_signature_json: 'Signature of the consultant', area_sections_json: 'Sections', diameters_json: 'Diameters',
   lines_json: 'Amounts', custom_resources_json: 'More resources', logo_uri: 'Logo', company_logo_uri: 'Logo', ministry_logo_uri: 'Logo of the ministry',
