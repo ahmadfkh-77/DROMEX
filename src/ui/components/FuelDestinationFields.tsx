@@ -4,6 +4,7 @@ import {companySiteChoices,fuelDestinationOptions,type CompanySite,type FuelDest
 import {colors,radius} from '../theme';
 import {AppButton} from './AppPrimitives';
 import {ChoiceField} from './ChoiceField';
+import {useQuickAdd} from './QuickAdd';
 import {SearchableSelect} from './SearchableSelect';
 import {ProjectPicker} from './ProjectPicker';
 
@@ -21,10 +22,12 @@ const hints:Record<FuelDestinationType,string>={
  */
 /** Supplier Loads reuse this control with their own wording: `label`, `hints` and `siteHelp` replace the fuel text. */
 export type DestinationWording={label?:string;hints?:Partial<Record<FuelDestinationType,string>>;siteHelp?:string};
-export function FuelDestinationFields({value,onChange,projects,companySites,currentCompanySiteId,onManageSites,wording,variant,previousProjectId}:{/** DEC-585. The project the record is already saved on; a General record may keep it. */previousProjectId?:string|null;wording?:DestinationWording;value:FuelDestinationValue;onChange:(next:FuelDestinationValue)=>void;projects:FuelOption[];companySites:CompanySite[];currentCompanySiteId?:string|null;onManageSites?:()=>void;/** `open` shows the destination as one three-way switch and underlined selectors (Supplier Loads). */variant?:'open'}){
+export function FuelDestinationFields({value,onChange,projects,companySites,currentCompanySiteId,onManageSites,onSiteAdded,wording,variant,previousProjectId}:{/** DEC-585. The project the record is already saved on; a General record may keep it. */previousProjectId?:string|null;wording?:DestinationWording;value:FuelDestinationValue;onChange:(next:FuelDestinationValue)=>void;projects:FuelOption[];companySites:CompanySite[];currentCompanySiteId?:string|null;onManageSites?:()=>void;/** DEC-601. Turns on "+ New site"; reloads the sites after one is added. */onSiteAdded?:()=>Promise<unknown>|unknown;/** `open` shows the destination as one three-way switch and underlined selectors (Supplier Loads). */variant?:'open'}){
   const siteOptions=companySiteChoices(companySites,currentCompanySiteId??null);
   const choose=(destinationType:FuelDestinationType)=>onChange({destinationType,projectId:destinationType==='project'?value.projectId:'',companySiteId:destinationType==='company_site'?value.companySiteId:''});
   const openForm=variant==='open';
+  const chooseSite=(companySiteId:string)=>onChange({...value,companySiteId,projectId:''});
+  const {action:addSite,extra:addSiteSheet}=useQuickAdd(onSiteAdded?{kind:'site',onAdded:onSiteAdded}:undefined,siteOptions,value.companySiteId,chooseSite);
   return <View style={styles.group}>
     {openForm?<View style={styles.field}>
       <Text style={styles.switchLabel}>{wording?.label??'Fuel destination *'}</Text>
@@ -32,11 +35,12 @@ export function FuelDestinationFields({value,onChange,projects,companySites,curr
       <Text style={styles.switchHint}>{wording?.hints?.[value.destinationType]??hints[value.destinationType]}</Text>
     </View>:<ChoiceField label={wording?.label??"Fuel destination *"} options={fuelDestinationOptions.map(option=>({...option,hint:wording?.hints?.[option.id]??hints[option.id]}))} selectedId={value.destinationType} onSelect={choose}/>}
     {value.destinationType==='project'?<ProjectPicker previousId={previousProjectId} variant={variant} label="Select project *" options={projects.map(project=>({id:project.id,label:project.name,detail:project.detail}))} selectedId={value.projectId} onSelect={projectId=>onChange({...value,projectId,companySiteId:''})} placeholder="Select project"/>:null}
-    {value.destinationType==='company_site'?(siteOptions.length?<SearchableSelect variant={variant} label="Select company site *" options={siteOptions} selectedId={value.companySiteId} onSelect={companySiteId=>onChange({...value,companySiteId,projectId:''})} placeholder="Select company site"/>:<View style={styles.noSites}>
+    {value.destinationType==='company_site'?(siteOptions.length?<SearchableSelect variant={variant} label="Select company site *" options={siteOptions} selectedId={value.companySiteId} onSelect={chooseSite} placeholder="Select company site" addAction={addSite}/>:<View style={styles.noSites}>
       <Text style={styles.noSitesTitle}>Select company site *</Text>
       <Text style={styles.noSitesBody}>{wording?.siteHelp??'No active company sites are saved yet. Add the plant, yard, workshop, or warehouse that receives fuel, then choose it here.'}</Text>
-      {onManageSites?<AppButton label="Add Company Sites" tone="secondary" onPress={onManageSites}/>:null}
+      {addSite?<AppButton label="Add company site" tone="secondary" onPress={()=>addSite.onAdd()}/>:onManageSites?<AppButton label="Add Company Sites" tone="secondary" onPress={onManageSites}/>:null}
     </View>):null}
+    {value.destinationType==='company_site'?addSiteSheet:null}
   </View>;
 }
 

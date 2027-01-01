@@ -1,0 +1,195 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Quick add from every picker (mockup)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E9E4DA;font-family:Arial,Helvetica,sans-serif;color:#1F2933}
+.callout{max-width:1180px;margin:18px auto 10px;background:#fff;border:1px solid #C9C2B4;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.5}
+.callout b{color:#173F67}.callout ul{margin:6px 0 0;padding-left:20px}
+h2.sec{max-width:1180px;margin:22px auto 4px;font-size:16px;color:#173F67}
+.row{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin:10px auto 24px;max-width:1220px}
+.col{width:370px}
+.cap{font-weight:800;color:#173F67;font-size:14px;margin:0 0 6px}
+.cap small{display:block;font-weight:400;color:#52606D;font-size:12px;margin-top:2px}
+.phone{background:#F6F2EA;border:1px solid #CFC7B8;border-radius:22px;padding:14px 16px 18px;min-height:640px;box-shadow:0 2px 10px rgba(0,0,0,.12);position:relative;overflow:hidden}
+.hdr{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
+.back{background:#fff;border-radius:10px;padding:8px 10px;font-weight:800;font-size:12px}
+.k{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1px}
+.hdr h1{margin:0;font-size:19px}
+.grp{border-top:1px solid #E1D9CB;padding-top:10px;margin-top:12px}
+.glabel{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.2px;margin-bottom:6px}
+.flabel{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:800;color:#3C4854;margin-top:10px}
+.link{color:#C84B31;font-size:13px;font-weight:800}
+.line{border-bottom:1.5px solid #9AA5B1;padding:9px 2px;font-size:15px;font-weight:700;display:flex;justify-content:space-between}
+.line.ph{color:#52606D;font-weight:500}
+.seg{display:flex;background:#E8E1D4;border-radius:10px;padding:3px;gap:3px;margin-top:6px}
+.seg div{flex:1;text-align:center;padding:8px 2px;border-radius:8px;font-size:12px;font-weight:800;color:#52606D}
+.seg .on{background:#173F67;color:#fff}
+.new{outline:3px dashed #C84B31;outline-offset:3px;position:relative;border-radius:4px}
+.tag{position:absolute;right:-4px;top:-12px;background:#C84B31;color:#fff;font-size:9px;font-weight:900;padding:2px 6px;border-radius:5px;letter-spacing:.5px;z-index:2}
+.dim{position:absolute;inset:0;background:rgba(23,31,41,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F2EA;border-radius:18px 18px 0 0;padding:16px 16px 20px;box-shadow:0 -4px 16px rgba(0,0,0,.2)}
+.sheet.tall{top:70px}
+.sheet h3{margin:2px 0 4px;font-size:20px}
+.sheet p{margin:0 0 8px;font-size:12px;color:#52606D}
+.search{background:#fff;border:1px solid #CFC7B8;border-radius:10px;padding:10px 12px;font-size:13px;color:#7B8794;margin:8px 0}
+.gh{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #DDD5C7;border-radius:10px;padding:10px 12px;margin-top:8px;font-weight:800;font-size:14px}
+.gh small{color:#52606D;font-weight:400;font-size:11px}
+.opt{padding:9px 12px;border-bottom:1px solid #EAE3D6;font-size:14px;font-weight:700;background:#FBF9F5}
+.opt small{display:block;font-weight:400;color:#52606D;font-size:11px}
+.addrow{padding:10px 12px;font-size:13px;font-weight:800;color:#C84B31;background:#FBF9F5;border-radius:0 0 10px 10px}
+.topadd{border:1.5px solid #173F67;color:#173F67;text-align:center;border-radius:10px;padding:9px;font-weight:800;font-size:13px;background:#fff}
+.input{background:#fff;border:2px solid #E3A33A;border-radius:10px;padding:11px 12px;font-size:15px;font-weight:700;margin-top:4px}
+.input.plain{border:1px solid #CFC7B8;font-weight:600;display:flex;justify-content:space-between}
+.fixed{background:#EDE7DC;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;margin-top:4px;color:#3C4854}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips span{border:1px solid #CFC7B8;background:#fff;border-radius:14px;padding:6px 10px;font-size:12px;font-weight:700}
+.chips .on{background:#173F67;border-color:#173F67;color:#fff}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns div{flex:1;text-align:center;border-radius:10px;padding:12px;font-weight:900;font-size:13px}
+.cancel{background:#fff;border:1.5px solid #C9C2B4}
+.save{background:#C84B31;color:#fff}
+.ok{background:#E5F3EC;color:#2F6B3A;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;margin-top:10px}
+.warn{background:#FFF4DD;border:1px solid #E6C98B;border-radius:10px;padding:10px 12px;font-size:12px;margin-top:10px;color:#6B4E16}
+.warn b{display:block;color:#1F2933;margin-bottom:2px}
+.note{font-size:11px;color:#52606D;margin-top:8px;font-style:italic}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+th,td{border:1px solid #DDD5C7;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#F3EEE5;color:#173F67}
+</style></head><body>
+
+<div class="callout"><b>Mockup: add a new record from any picker, without leaving the form (nothing is built yet).</b>
+This extends the approved "+ New site" mockup to every saved list: drivers, operators, workers, trucks, machines, items, customers, suppliers and company sites.
+<ul>
+<li>Every picker of saved records gets a small <b>"+ New …"</b> link beside its label, like the existing <b>"+ New supplier"</b>. Inside the open list there is also an <b>Add new</b> button at the top.</li>
+<li><b>Groups and categories:</b> when the list is split into groups (your directory groups for people, trucks and machines) or categories (items), each open group has its own <b>"+ Add to &lt;group&gt;"</b> row. The new record is saved straight into that group or category.</li>
+<li>The small sheet asks only what the record needs. The group or category is already chosen and can be changed, or set to <b>No group</b>.</li>
+<li><b>Add and choose</b> saves the record in the same lists used everywhere else (People, Trucks, Machines, Catalog, Customers, Suppliers, Company Sites) and picks it on the form at once. Nothing already typed on the form is lost.</li>
+<li>If the name (or truck plate) is already saved, ignoring capitals and spaces, no second copy is made: you are offered the saved one.</li>
+<li>Full details (phone, VAT, make and model, prices, codes…) are still edited in their own screens.</li>
+</ul>
+No database change: it uses the existing lists, groups and categories. The names below are made up.</div>
+
+<h2 class="sec">A · People, trucks and machines (Driver picker as the example)</h2>
+<div class="row">
+ <div class="col"><p class="cap">1 · The form<small>Supplier Load → Our Driver → Driver</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">INCOMING MATERIAL</span><h1>Add Supplier Load</h1></div></div>
+   <div class="glabel">DELIVERY</div>
+   <div class="seg"><div class="on">Our Driver</div><div>Supplier Delivering</div></div>
+   <div class="new" style="margin-top:14px"><span class="tag">NEW</span><div class="flabel" style="margin-top:0">Driver * <span class="link">+ New driver</span></div><div class="line ph">Select driver<span>⌄</span></div></div>
+   <div class="new" style="margin-top:14px"><span class="tag">NEW</span><div class="flabel" style="margin-top:0">Truck plate * <span class="link">+ New truck</span></div><div class="line ph">Select truck<span>⌄</span></div></div>
+   <p class="note" style="margin-top:18px">Same link on Operator, Worker and Machine pickers (Make Receipt, Fuel fills, Bitumen, Waste Dumps, corrections…).</p>
+  </div></div>
+
+ <div class="col"><p class="cap">2 · The list opened, with groups<small>Each open group has its own add row</small></p>
+  <div class="phone"><div class="dim"></div>
+   <div class="sheet tall"><span class="k">CHOOSE FROM SAVED RECORDS</span><h3>Driver</h3>
+    <div class="topadd new"><span class="tag">NEW</span>+ Add new driver</div>
+    <div class="search">Search name or group…</div>
+    <div class="gh">Night Shift <small>3 drivers ⌃</small></div>
+    <div class="opt">Test Driver Sami<small>Night Shift</small></div>
+    <div class="opt">Test Driver Rami<small>Night Shift</small></div>
+    <div class="opt">Test Driver Nour<small>Night Shift</small></div>
+    <div class="addrow new"><span class="tag">NEW</span>+ Add to Night Shift</div>
+    <div class="gh">Asphalt Crew <small>2 drivers ⌄</small></div>
+    <div class="gh">No group <small>4 drivers ⌄</small></div>
+   </div>
+  </div></div>
+
+ <div class="col"><p class="cap">3 · "+ Add to Night Shift" tapped<small>Role and group already filled in</small></p>
+  <div class="phone"><div class="dim"></div>
+   <div class="sheet new"><span class="tag">NEW</span><span class="k">PEOPLE</span><h3>New driver</h3>
+    <div class="flabel" style="margin-top:4px">Name *</div><div class="input">Test Driver Karim</div>
+    <div class="flabel">Role</div><div class="fixed">Driver</div>
+    <div class="flabel">Group</div>
+    <div class="chips"><span>No group</span><span class="on">Night Shift</span><span>Asphalt Crew</span></div>
+    <div class="btns"><div class="cancel">Cancel</div><div class="save">Add and choose</div></div>
+    <p class="note" style="margin:10px 0 0">Phone and other details: People directory.</p>
+   </div>
+  </div></div>
+</div>
+
+<div class="row">
+ <div class="col"><p class="cap">4 · New truck<small>From "+ New truck" with no groups saved</small></p>
+  <div class="phone"><div class="dim"></div>
+   <div class="sheet"><span class="k">TRUCKS</span><h3>New truck</h3>
+    <div class="flabel" style="margin-top:4px">Plate *</div><div class="input">T-4471</div>
+    <div class="flabel">Make / model (optional)</div><div class="input plain">Test Volvo FMX<span></span></div>
+    <p class="note">The Group row only shows when truck groups exist.</p>
+    <div class="btns"><div class="cancel">Cancel</div><div class="save">Add and choose</div></div>
+   </div>
+  </div></div>
+
+ <div class="col"><p class="cap">5 · Name already saved<small>No second copy is made</small></p>
+  <div class="phone"><div class="dim"></div>
+   <div class="sheet"><span class="k">PEOPLE</span><h3>New driver</h3>
+    <div class="flabel" style="margin-top:4px">Name *</div><div class="input">test driver sami</div>
+    <div class="warn"><b>"Test Driver Sami" is already saved</b>Driver · Night Shift. Choose the saved one instead of adding a copy.</div>
+    <div class="btns"><div class="cancel">Cancel</div><div class="save">Choose saved</div></div>
+   </div>
+  </div></div>
+
+ <div class="col"><p class="cap">6 · Back on the form<small>Saved and chosen</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">INCOMING MATERIAL</span><h1>Add Supplier Load</h1></div></div>
+   <div class="glabel">DELIVERY</div>
+   <div class="seg"><div class="on">Our Driver</div><div>Supplier Delivering</div></div>
+   <div class="flabel">Driver * <span class="link">+ New driver</span></div><div class="line">Test Driver Karim<span>⌄</span></div>
+   <div class="ok">Driver "Test Driver Karim" added to Night Shift and chosen.</div>
+   <div class="flabel">Truck plate * <span class="link">+ New truck</span></div><div class="line">T-4471<span>⌄</span></div>
+  </div></div>
+</div>
+
+<h2 class="sec">B · Items go into their category</h2>
+<div class="row">
+ <div class="col"><p class="cap">7 · Item list, category open<small>Supplier Load → Item</small></p>
+  <div class="phone"><div class="dim"></div>
+   <div class="sheet tall"><span class="k">CHOOSE CATEGORY, THEN ITEM</span><h3>Item</h3>
+    <div class="topadd new"><span class="tag">NEW</span>+ Add new item</div>
+    <div class="search">Search category or item…</div>
+    <div class="gh">Aggregates <small>3 items ⌃</small></div>
+    <div class="opt">Test Gravel 0-20<small>t</small></div>
+    <div class="opt">Test Sand Washed<small>m³</small></div>
+    <div class="opt">Test Base Course<small>t</small></div>
+    <div class="addrow new"><span class="tag">NEW</span>+ Add to Aggregates</div>
+    <div class="gh">Asphalt <small>2 items ⌄</small></div>
+    <div class="gh">Steel <small>4 items ⌄</small></div>
+   </div>
+  </div></div>
+
+ <div class="col"><p class="cap">8 · "+ Add to Aggregates" tapped<small>Category already chosen, can be changed</small></p>
+  <div class="phone"><div class="dim"></div>
+   <div class="sheet new"><span class="tag">NEW</span><span class="k">CATALOG</span><h3>New item</h3>
+    <div class="flabel" style="margin-top:4px">Item name *</div><div class="input">Test Crushed Stone 20-40</div>
+    <div class="flabel">Category *</div>
+    <div class="chips"><span class="on">Aggregates</span><span>Asphalt</span><span>Steel</span></div>
+    <div class="flabel">Unit *</div><div class="input plain">t · tonne<span>⌄</span></div>
+    <p class="note">Added from Supplier Load, so it is switched on for Suppliers. Added from Make Receipt, it is switched on for Receipts.</p>
+    <div class="btns"><div class="cancel">Cancel</div><div class="save">Add and choose</div></div>
+   </div>
+  </div></div>
+
+ <div class="col"><p class="cap">9 · Customer, supplier, company site<small>Name only; no groups</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">OUTGOING LOAD</span><h1>Make Receipt</h1></div></div>
+   <div class="new" style="margin-top:6px"><span class="tag">NEW</span><div class="flabel" style="margin-top:0">Customer * <span class="link">+ New customer</span></div><div class="line ph">Select customer<span>⌄</span></div></div>
+   <div class="dim"></div>
+   <div class="sheet"><span class="k">CUSTOMERS</span><h3>New customer</h3>
+    <div class="flabel" style="margin-top:4px">Customer name *</div><div class="input">Test Builders Co</div>
+    <div class="flabel">Phone (optional)</div><div class="input plain">&nbsp;<span></span></div>
+    <div class="btns"><div class="cancel">Cancel</div><div class="save">Add and choose</div></div>
+    <p class="note" style="margin:10px 0 0">Supplier and company site sheets look the same (supplier: name and phone; site: name).</p>
+   </div>
+  </div></div>
+</div>
+
+<h2 class="sec">C · Where the links appear</h2>
+<div class="callout" style="margin-top:6px">
+<table>
+<tr><th>Screen</th><th>New links</th></tr>
+<tr><td>Add Supplier Load</td><td>Supplier (already there), Company site, Item, Driver, Truck</td></tr>
+<tr><td>Make Receipt</td><td>Customer, Item, Driver / operator, Truck</td></tr>
+<tr><td>Fuel fills (Fuel Management)</td><td>Truck or Machine, Company site</td></tr>
+<tr><td>Bitumen fills</td><td>Truck, Company site</td></tr>
+<tr><td>Waste Dumps (driver counter)</td><td>Driver, Truck</td></tr>
+<tr><td>Correction forms (company load, supplier load, fuel fill)</td><td>The same links as the form they correct</td></tr>
+</table>
+<p class="note" style="margin-top:8px">Not included: Daily Report attendance lists, and filter pickers in history screens (filters only pick what is already saved).</p>
+</div>
+</body></html>

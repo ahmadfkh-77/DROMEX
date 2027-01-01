@@ -16,7 +16,7 @@ import {fitSignatureToBox} from '../../domain/signatureFit';
 import {VatChoiceControl} from './AccountVatControl';
 import {AppButton,AppField} from './AppPrimitives';
 import {DatePickerField,todayIso} from './DatePickerField';
-import {GroupedSearchableSelect} from './GroupedSearchableSelect';
+import {QuickAddItemSelect,QuickAddSelect} from './QuickAdd';
 import {HeaderSignerField,type HeaderSignerValue} from './HeaderSignerField';
 import {LoadCorrectionPage,type CorrectionSheetKey} from './LoadCorrectionPage';
 import {LoadDocuments,type DocumentViewData} from './LoadDocuments';
@@ -63,6 +63,8 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
       .catch(()=>setStatus('error'));
   },[repository,signers,selected.id]);
   useEffect(()=>{load();},[load]);
+  // DEC-601. After "+ New …" only the saved lists are read again; the correction stays as typed.
+  const reloadLists=useCallback(async()=>setContext(await repository.getCorrectionContext(selected.id)),[repository,selected.id]);
 
   const options=context?.options;
   const payments=context?.activePaymentCents??0;
@@ -168,7 +170,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
         {help("The day the load left the plant. Not later than today, and inside the project's dates. The load number does not change, and the load moves to the new day in reports and totals.")}
       </>;
       case 'customer':return <>
-        <SearchableSelect variant="open" label="Customer *" options={options!.customers.map(value=>({id:value.id,label:value.name,detail:value.isOwnCompany?'Own company':value.type}))} selectedId={form.customerId??''} onSelect={selectCustomer}/>
+        <QuickAddSelect quickAdd={{kind:'customer',onAdded:reloadLists}} variant="open" label="Customer *" options={options!.customers.map(value=>({id:value.id,label:value.name,detail:value.isOwnCompany?'Own company':value.type}))} selectedId={form.customerId??''} onSelect={selectCustomer}/>
         {help('Changing the customer also clears the project, unless the project belongs to the new customer.')}
       </>;
       case 'place':return <>
@@ -183,7 +185,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
         {help('Choosing a project also fills its customer.')}
       </>;
       case 'item':return <>
-        <GroupedSearchableSelect variant="open" label="Load-enabled item *" groups={itemGroups} selectedId={form.itemId??''} onSelect={selectItem} placeholder="Choose category, then item"/>
+        <QuickAddItemSelect itemUse="loads" onAdded={reloadLists} variant="open" label="Load-enabled item *" groups={itemGroups} selectedId={form.itemId??''} onSelect={selectItem} placeholder="Choose category, then item"/>
         {help(`The load number stays ${selected.loadNumber??selected.transactionNumber} even if the item changes.`)}
         {selected.contractItemId?<Text style={styles.info}>{contractLinkRemovedInfo({trackingMode:savedMode})}</Text>:null}
       </>;
@@ -212,7 +214,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
         <OpenSwitch label="Driver / Operator *" options={[{id:'saved' as const,label:'Saved person'},{id:'typed' as const,label:'Type a name'}]} selectedId={driverMode} onSelect={switchDriver}/>
         {driverMode==='saved'?<>
           <SegmentedChoice mode="tabs" options={crewFilterOptions} selectedId={crewFilter} onSelect={setCrewFilter}/>
-          <RecordSelect kind="person" variant="open" label="Saved driver or operator" options={crewOptions} selectedId={form.driverId??''} onSelect={selectDriver} placeholder="Choose the person driving"/>
+          <RecordSelect quickAdd={{kind:crewFilter==='all'?'crew':crewFilter,onAdded:reloadLists}} kind="person" variant="open" label="Saved driver or operator" options={crewOptions} selectedId={form.driverId??''} onSelect={selectDriver} placeholder="Choose the person driving"/>
         </>:<>
           <AppField variant="open" label="Driver name *" value={typedDriver} onChangeText={value=>{setTypedDriver(value);setForm(current=>({...current,driverId:'',driverName:value}));}} autoCapitalize="words"/>
           <View style={styles.notSaved}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.helper,styles.flex]}>Used on this load only. It is not added to People.</Text></View>
@@ -221,7 +223,7 @@ export function LoadCorrectionForm({repository,signers,contracts,selected,messag
       </>;
       case 'truck':return <>
         <OpenSwitch label="Truck *" options={[{id:'saved' as const,label:'Saved truck'},{id:'typed' as const,label:'Type a plate'}]} selectedId={truckMode} onSelect={switchTruck}/>
-        {truckMode==='saved'?<RecordSelect kind="truck" variant="open" label="Saved truck" options={options!.trucks.map(value=>({id:value.id,label:value.plate,detail:[value.makeModel,value.ownerName].filter(Boolean).join(' · ')}))} selectedId={form.truckId??''} onSelect={selectTruck} placeholder="Choose the truck"/>
+        {truckMode==='saved'?<RecordSelect quickAdd={{kind:'truck',onAdded:reloadLists}} kind="truck" variant="open" label="Saved truck" options={options!.trucks.map(value=>({id:value.id,label:value.plate,detail:[value.makeModel,value.ownerName].filter(Boolean).join(' · ')}))} selectedId={form.truckId??''} onSelect={selectTruck} placeholder="Choose the truck"/>
           :<><AppField variant="open" label="Truck plate *" value={typedPlate} onChangeText={value=>{setTypedPlate(value);setForm(current=>({...current,truckId:'',truckPlate:value}));}} autoCapitalize="characters"/>
           <View style={styles.notSaved}><Text style={styles.notSavedChip}>NOT SAVED</Text><Text style={[styles.helper,styles.flex]}>Used on this load only. It is not added to Trucks.</Text></View></>}
       </>;

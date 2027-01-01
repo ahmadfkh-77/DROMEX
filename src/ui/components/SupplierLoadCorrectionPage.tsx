@@ -6,7 +6,7 @@ import { formatKg, formatMeters, sourceAfterTyping } from '../../domain/rebar';
 import { piecesText } from '../../domain/supplierSteel';
 import { AppField, PageHeader } from './AppPrimitives';
 import { DatePickerField, todayIso } from './DatePickerField';
-import { GroupedSearchableSelect } from './GroupedSearchableSelect';
+import { QuickAddItemSelect, QuickAddSelect } from './QuickAdd';
 import { OpenSwitch } from './OpenSwitch';
 import {RecordSelect} from './RecordSelect';
 import { SearchableSelect } from './SearchableSelect';
@@ -33,6 +33,8 @@ const sheetTitles: Record<CorrectionSheet, string> = { date: 'Date', supplier: '
  */
 export function SupplierLoadCorrectionPage(props: {
   selected: QuarryPurchase; correction: QuarryCorrectionDraft; setCorrection: (next: QuarryCorrectionDraft) => void; setup: QuarrySetup; itemGroups: Group[];
+  /** DEC-601. Reloads the saved lists after "+ New …". */
+  onListsChanged: () => Promise<unknown>;
   groupMates: QuarryPurchase[]; isSteel: boolean; steelDensity: number; busy: boolean; error: string | null; message: string | null;
   documentsPanel: ReactNode; priceControls: ReactNode; destinationFields: ReactNode;
   /** DEC-585. Set while the chosen project has sub-projects and none is chosen yet. */
@@ -233,9 +235,9 @@ export function SupplierLoadCorrectionPage(props: {
                   <DatePickerField variant="open" label="Record date *" value={correction.recordDate} onChange={(value) => set({ recordDate: value })} minDate={project?.startDate ?? undefined} maxDate={project?.endDate ?? todayIso()} />
                   <Text style={styles.help}>The day the material arrived. Not later than today, and inside the project's dates{project?.startDate ? ` (${formatCorrectionDate(project.startDate)} to ${project.endDate ? formatCorrectionDate(project.endDate) : 'today'})` : ''}. The load number does not change, and the load moves to the new day in reports and totals.</Text>
                 </> : null}
-                {sheet === 'supplier' ? <SearchableSelect variant="open" label="Supplier *" options={setup.suppliers.map((v) => ({ id: v.id, label: v.name, detail: v.phone ?? undefined }))} selectedId={correction.supplierId} onSelect={(value) => set({ supplierId: value })} /> : null}
+                {sheet === 'supplier' ? <QuickAddSelect quickAdd={{ kind: 'supplier', onAdded: props.onListsChanged }} variant="open" label="Supplier *" options={setup.suppliers.map((v) => ({ id: v.id, label: v.name, detail: v.phone ?? undefined }))} selectedId={correction.supplierId} onSelect={(value) => set({ supplierId: value })} /> : null}
                 {sheet === 'place' ? destinationFields : null}
-                {sheet === 'item' ? <GroupedSearchableSelect variant="open" label="Item *" groups={itemGroups} selectedId={correction.itemId} onSelect={(value) => set({ itemId: value })} /> : null}
+                {sheet === 'item' ? <QuickAddItemSelect itemUse="quarry" onAdded={props.onListsChanged} variant="open" label="Item *" groups={itemGroups} selectedId={correction.itemId} onSelect={(value) => set({ itemId: value })} /> : null}
                 {sheet === 'quantity' ? <>
                   <SearchableSelect variant="open" label="Measurement unit *" options={setup.units.map((v) => ({ id: v.id, label: v.name, detail: v.symbol }))} selectedId={correction.unitId} onSelect={(value) => set({ unitId: value })} />
                   <AppField variant="open" label="Quantity *" value={correction.quantityCubicMetres} onChangeText={(value) => set({ quantityCubicMetres: value, weightSource: sourceAfterTyping(correction.calculatedWeightKg, correction.weightSource) })} keyboardType="decimal-pad" />
@@ -246,8 +248,8 @@ export function SupplierLoadCorrectionPage(props: {
                 {sheet === 'delivery' ? <>
                   <OpenSwitch label="Delivery handled by" options={[{ id: 'company' as const, label: 'Our Driver' }, { id: 'supplier' as const, label: 'Supplier Delivering' }]} selectedId={correction.deliveryMethod} onSelect={(id) => set(id === 'company' ? { deliveryMethod: 'company', supplierTruckPlate: '' } : { deliveryMethod: 'supplier', driverId: '', truckId: '' })} />
                   {correction.deliveryMethod === 'company' ? <>
-                    <RecordSelect kind="person" variant="open" label="Driver *" options={setup.drivers.map((v) => ({ id: v.id, label: v.name, detail: v.phone ?? undefined }))} selectedId={correction.driverId} onSelect={(value) => set({ driverId: value })} />
-                    <RecordSelect kind="truck" variant="open" label="Truck plate *" options={setup.trucks.map((v) => ({ id: v.id, label: v.plate, detail: v.makeModel ?? undefined }))} selectedId={correction.truckId} onSelect={(value) => set({ truckId: value })} />
+                    <RecordSelect quickAdd={{ kind: 'driver', onAdded: props.onListsChanged }} kind="person" variant="open" label="Driver *" options={setup.drivers.map((v) => ({ id: v.id, label: v.name, detail: v.phone ?? undefined }))} selectedId={correction.driverId} onSelect={(value) => set({ driverId: value })} />
+                    <RecordSelect quickAdd={{ kind: 'truck', onAdded: props.onListsChanged }} kind="truck" variant="open" label="Truck plate *" options={setup.trucks.map((v) => ({ id: v.id, label: v.plate, detail: v.makeModel ?? undefined }))} selectedId={correction.truckId} onSelect={(value) => set({ truckId: value })} />
                   </> : <>
                     <AppField variant="open" label="Supplier truck / plate (optional)" value={correction.supplierTruckPlate} onChangeText={(value) => set({ supplierTruckPlate: value })} placeholder="Leave blank if not known" />
                     <Text style={styles.help}>No company driver is required. If the plate is blank, reports show Supplier Delivering.</Text>

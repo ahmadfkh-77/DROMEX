@@ -33,9 +33,11 @@ type Props={
   onManageStations:()=>void;
   repository:Pick<FuelRepository,'previewTankFill'|'createFuelStation'>;
   onStationsChanged:()=>Promise<void>;
+  /** DEC-601. Reloads the saved lists after "+ New …". */
+  onListsChanged:()=>Promise<unknown>;
 };
 
-export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId,projectName,currentPrice,busy,onSave,onManageSites,onManageStations,repository,onStationsChanged}:Props){
+export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId,projectName,currentPrice,busy,onSave,onManageSites,onManageStations,repository,onStationsChanged,onListsChanged}:Props){
   const kind=fillFormKind(draft,setup.batchTracking),source:FuelSource=draft.fuelSource??'tank',fuelType=draft.fuelType??'diesel';
   const[preview,setPreview]=useState<TankFillPreviewResult|null>(null),[previewNote,setPreviewNote]=useState<string|null>(null);
   const[addingStation,setAddingStation]=useState(false),[stationName,setStationName]=useState(''),[stationBusy,setStationBusy]=useState(false),[stationError,setStationError]=useState<string|null>(null);
@@ -127,7 +129,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
 
     <Step number={3} title="Equipment">
       <SegmentedChoice label="Equipment type *" options={[{id:'machine',label:'Machine'},{id:'truck',label:'Truck'}]} selectedId={draft.equipmentType} onSelect={equipmentType=>onChange({...draft,equipmentType,equipmentId:''})}/>
-      <RecordSelect kind={draft.equipmentType} label={`${draft.equipmentType==='truck'?'Truck':'Machine'} *`} options={equipmentPool.map(value=>({id:value.id,label:value.name,detail:value.detail??`Saved ${draft.equipmentType} profile`}))} selectedId={draft.equipmentId} onSelect={equipmentId=>onChange({...draft,equipmentId})} placeholder={`Select ${draft.equipmentType}`}/>
+      <RecordSelect kind={draft.equipmentType} label={`${draft.equipmentType==='truck'?'Truck':'Machine'} *`} options={equipmentPool.map(value=>({id:value.id,label:value.name,detail:value.detail??`Saved ${draft.equipmentType} profile`}))} selectedId={draft.equipmentId} onSelect={equipmentId=>onChange({...draft,equipmentId})} placeholder={`Select ${draft.equipmentType}`} quickAdd={{kind:draft.equipmentType,onAdded:onListsChanged}}/>
     </Step>
 
     <Step number={4} title="Destination">
@@ -135,7 +137,7 @@ export function FuelFillForm({setup,batchOverview,draft,onChange,lockedProjectId
         ?<ProjectPicker label="Select project *" options={setup.projects.filter(project=>tree.mainIdOf(project.id)===lockedProjectId).map(project=>({id:project.id,label:project.name,detail:project.detail}))} selectedId={draft.projectId} onSelect={projectId=>onChange({...draft,destinationType:'project',projectId,companySiteId:''})}/>
         :lockedProjectId
         ?<View style={styles.locked}><Text style={styles.lockedLabel}>Fuel destination (locked)</Text><Text style={styles.lockedValue}>Project: {projectName}</Text></View>
-        :<FuelDestinationFields value={{destinationType,projectId:draft.projectId,companySiteId:draft.companySiteId??''}} onChange={next=>onChange({...draft,...next})} projects={setup.projects} companySites={setup.companySites} onManageSites={onManageSites}/>}
+        :<FuelDestinationFields value={{destinationType,projectId:draft.projectId,companySiteId:draft.companySiteId??''}} onChange={next=>onChange({...draft,...next})} projects={setup.projects} companySites={setup.companySites} onManageSites={onManageSites} onSiteAdded={onListsChanged}/>}
     </Step>
 
     <Step number={5} title="Quantity and date">

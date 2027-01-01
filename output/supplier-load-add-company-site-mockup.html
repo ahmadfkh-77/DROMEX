@@ -1,0 +1,102 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Supplier Load - add a company site from the form (mockup)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E9E4DA;font-family:Arial,Helvetica,sans-serif;color:#1F2933}
+.callout{max-width:1180px;margin:18px auto 10px;background:#fff;border:1px solid #C9C2B4;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.5}
+.callout b{color:#173F67}.callout ul{margin:6px 0 0;padding-left:20px}
+.row{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin:10px auto 30px;max-width:1220px}
+.col{width:370px}
+.cap{font-weight:800;color:#173F67;font-size:14px;margin:0 0 6px}
+.cap small{display:block;font-weight:400;color:#52606D;font-size:12px;margin-top:2px}
+.phone{background:#F6F2EA;border:1px solid #CFC7B8;border-radius:22px;padding:14px 16px 18px;min-height:700px;box-shadow:0 2px 10px rgba(0,0,0,.12);position:relative;overflow:hidden}
+.hdr{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
+.back{background:#fff;border-radius:10px;padding:8px 10px;font-weight:800;font-size:12px}
+.hdr .k{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1px}
+.hdr h1{margin:0;font-size:19px}
+.steps{display:flex;gap:4px;margin-bottom:12px}.steps i{flex:1;height:4px;border-radius:3px;background:#DDD5C7}.steps i.on{background:#C84B31}
+.grp{border-top:1px solid #E1D9CB;padding-top:10px;margin-top:12px}
+.glabel{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1.2px;margin-bottom:6px}
+.flabel{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:800;color:#3C4854;margin-top:10px}
+.link{color:#C84B31;font-size:13px;font-weight:800}
+.line{border-bottom:1.5px solid #9AA5B1;padding:9px 2px;font-size:15px;font-weight:700;display:flex;justify-content:space-between}
+.line.ph{color:#52606D;font-weight:500}
+.line small{display:block;font-weight:400;color:#52606D;font-size:11px}
+.seg{display:flex;background:#E8E1D4;border-radius:10px;padding:3px;gap:3px;margin-top:6px}
+.seg div{flex:1;text-align:center;padding:8px 2px;border-radius:8px;font-size:12px;font-weight:800;color:#52606D}
+.seg .on{background:#173F67;color:#fff}
+.hint{font-size:11px;color:#52606D;margin-top:5px}
+.new{outline:3px dashed #C84B31;outline-offset:3px;position:relative;border-radius:4px}
+.tag{position:absolute;right:-4px;top:-12px;background:#C84B31;color:#fff;font-size:9px;font-weight:900;padding:2px 6px;border-radius:5px;letter-spacing:.5px}
+.nosite{background:#FFF8EE;border:1px solid #E6D8C3;border-radius:12px;padding:12px;margin-top:8px;font-size:12px;color:#52606D}
+.nosite b{display:block;color:#1F2933;font-size:13px;margin-bottom:4px}
+.btn2{margin-top:10px;border:1.5px solid #173F67;color:#173F67;text-align:center;border-radius:10px;padding:10px;font-weight:800;font-size:13px;background:#fff}
+.foot{position:absolute;left:0;right:0;bottom:0;background:#173F67;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.foot .n{background:#C84B31;border-radius:10px;padding:9px 18px;font-weight:900}
+.dim{position:absolute;inset:0;background:rgba(23,31,41,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F2EA;border-radius:18px 18px 0 0;padding:16px 16px 20px;box-shadow:0 -4px 16px rgba(0,0,0,.2)}
+.sheet .k{color:#C84B31;font-size:10px;font-weight:900;letter-spacing:1px}
+.sheet h2{margin:2px 0 4px;font-size:20px}
+.sheet p{margin:0 0 10px;font-size:12px;color:#52606D}
+.input{background:#fff;border:2px solid #E3A33A;border-radius:10px;padding:11px 12px;font-size:15px;font-weight:700}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btns div{flex:1;text-align:center;border-radius:10px;padding:12px;font-weight:900;font-size:13px}
+.cancel{background:#fff;border:1.5px solid #C9C2B4}
+.save{background:#C84B31;color:#fff}
+.ok{background:#E5F3EC;color:#2F6B3A;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;margin-top:10px}
+.note{font-size:11px;color:#52606D;margin-top:8px;font-style:italic}
+</style></head><body>
+
+<div class="callout"><b>Mockup: add a company site without leaving Supplier Load (nothing is built yet).</b>
+Today the form can already send a load to a company site, but a new site must first be saved in Fuel Management → Company Sites.
+<ul>
+<li>When <b>Delivered to</b> is <b>Company Site</b>, a <b>"+ New site"</b> link appears beside "Select company site", the same as the existing <b>"+ New supplier"</b> link on this form.</li>
+<li>It opens a small sheet: type the name, tap <b>Add and choose</b>. The site is saved to the same Company Sites list used by Fuel, Bitumen, Attendance and the Company Daily Report, and it is chosen on the load at once. What you already typed on the form stays.</li>
+<li>With no sites saved yet, the message gets an <b>Add company site</b> button that opens the same sheet, instead of sending you to Fuel Management.</li>
+<li>A name already saved (same letters, ignoring capitals and spaces) is not added twice: that site is simply chosen. Renaming and deactivating stay in Fuel Management → Company Sites. The same link is added to the Supplier Load correction form.</li>
+</ul>
+No database change: it uses the existing company sites. The names below are made up.</div>
+
+<div class="row">
+ <div class="col"><p class="cap">1 · Company Site chosen<small>Add Supplier Load → step 1 → WHERE</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">INCOMING MATERIAL</span><h1>Add Supplier Load</h1></div></div>
+   <div class="steps"><i class="on"></i><i></i><i></i></div>
+   <div class="glabel">WHEN</div><div class="flabel">Record date *</div><div class="line">Fri 1 Jan 2027<span>▦</span></div>
+   <div class="grp"><div class="glabel">WHO</div><div class="flabel">Supplier * <span class="link">+ New supplier</span></div><div class="line">Test Quarry North<span>⌄</span></div></div>
+   <div class="grp"><div class="glabel">WHERE</div><div class="flabel">Delivered to *</div>
+    <div class="seg"><div>Project</div><div class="on">Company Site</div><div>Unassigned</div></div>
+    <div class="hint">Material delivered to a saved company location, such as the plant or yard</div>
+    <div class="new" style="margin-top:12px"><span class="tag">NEW</span><div class="flabel" style="margin-top:0">Select company site * <span class="link">+ New site</span></div><div class="line ph">Select company site<span>⌄</span></div></div>
+   </div>
+   <div class="foot"><span>Step 1 of 3</span><span class="n">Next</span></div>
+  </div></div>
+
+ <div class="col"><p class="cap">2 · "+ New site" tapped<small>A small sheet over the form; the form stays as typed</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">INCOMING MATERIAL</span><h1>Add Supplier Load</h1></div></div>
+   <div class="steps"><i class="on"></i><i></i><i></i></div>
+   <div class="glabel">WHEN</div><div class="flabel">Record date *</div><div class="line">Fri 1 Jan 2027<span>▦</span></div>
+   <div class="grp"><div class="glabel">WHO</div><div class="flabel">Supplier *</div><div class="line">Test Quarry North<span>⌄</span></div></div>
+   <div class="dim"></div>
+   <div class="sheet new"><span class="tag">NEW</span><span class="k">COMPANY SITES</span><h2>New company site</h2>
+    <p>A saved company place that receives material or fuel, such as the asphalt plant, main yard, workshop or warehouse.</p>
+    <div class="flabel" style="margin-top:0">Site name *</div><div class="input">Test North Yard</div>
+    <div class="btns"><div class="cancel">Cancel</div><div class="save">Add and choose</div></div>
+    <p class="note" style="margin:10px 0 0">Rename or deactivate sites in Fuel Management → Company Sites.</p>
+   </div>
+  </div></div>
+
+ <div class="col"><p class="cap">3 · Back on the form<small>The new site is saved and chosen</small></p>
+  <div class="phone"><div class="hdr"><span class="back">Back</span><div><span class="k">INCOMING MATERIAL</span><h1>Add Supplier Load</h1></div></div>
+   <div class="steps"><i class="on"></i><i></i><i></i></div>
+   <div class="glabel">WHEN</div><div class="flabel">Record date *</div><div class="line">Fri 1 Jan 2027<span>▦</span></div>
+   <div class="grp"><div class="glabel">WHO</div><div class="flabel">Supplier * <span class="link">+ New supplier</span></div><div class="line">Test Quarry North<span>⌄</span></div></div>
+   <div class="grp"><div class="glabel">WHERE</div><div class="flabel">Delivered to *</div>
+    <div class="seg"><div>Project</div><div class="on">Company Site</div><div>Unassigned</div></div>
+    <div class="flabel">Select company site * <span class="link">+ New site</span></div><div class="line">Test North Yard<span>⌄</span></div>
+    <div class="ok">Company site "Test North Yard" added and chosen.</div>
+   </div>
+   <p class="note" style="margin-top:22px;border-top:1px solid #E1D9CB;padding-top:10px"><b>No sites saved yet:</b></p>
+   <div class="nosite new"><span class="tag">NEW</span><b>Select company site *</b>No active company sites are saved yet. Add the plant, yard, workshop or warehouse that receives material.<div class="btn2">Add company site</div></div>
+   <div class="foot"><span>Step 1 of 3</span><span class="n">Next</span></div>
+  </div></div>
+</div>
+</body></html>
