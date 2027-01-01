@@ -26,6 +26,13 @@ runMutants('website for the daily work', [
     tests: ['tests/unit/app-site-answer.test.ts'],
   },
   {
+    name: 'a wrong number arrives as something else',
+    file: 'src/app-site/values.ts',
+    find: 'if (number !== undefined) place[name] = number;',
+    replace: 'if (number === 0) place[name] = number;',
+    ...HTTP,
+  },
+  {
     name: 'a browser may keep records on its disk',
     file: 'src/app-site/app-site-http.ts',
     find: "    reply.header('cache-control', 'no-store');\n",

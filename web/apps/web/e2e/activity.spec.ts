@@ -15,6 +15,11 @@ const at = (daysAgo: number, hours: number, minutes: number) => {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hours, minutes).toISOString();
 };
+/** The day as the page writes it: with the year, when that is another year than today's. */
+const dayOn = (daysAgo: number) => {
+  const day = new Date(at(daysAgo, 12, 0));
+  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+};
 const line = (id: string, over: Record<string, unknown> = {}) => ({
   id, kind: 'record', at: at(1, 8, 6), receivedAt: null, who: WHO, place: WEBSITE, address: null, ownDay: null, tag: 'Added', tone: 'good', title: `Load LOAD-0000${id}`, sub: ['Cedar Developments', 'Crusher Run', '9.000 t'],
   facts: [['Truck', 'DEMO-004']], changes: [], ...over,
@@ -45,7 +50,7 @@ test('shows each thing under its day, with who, where and the signs', async ({ p
   await expect(lineOf(page, 'Wrong password')).toContainText('Not signed in');
   await expect(lineOf(page, 'LOAD-00006')).toContainText('Cedar Developments, Crusher Run, 9.000 t');
   await expect(lineOf(page, 'LOAD-00006')).toContainText('Owner’s phone');
-  await expect(lineOf(page, 'LOAD-00006').locator('.log-sign')).toHaveText([/^Date of the load: \d+ \w+$/, 'Came later']);
+  await expect(lineOf(page, 'LOAD-00006').locator('.log-sign')).toHaveText([`Date of the load: ${dayOn(3)}`, 'Came later']);
   await expect(page.getByText('5 lines')).toBeVisible();
   // Never squeezed into a narrow column, whatever the width of the window.
   for (const cell of await page.locator('.log-what').all()) expect((await cell.boundingBox())!.width).toBeGreaterThan(220);
@@ -68,7 +73,7 @@ test('opens a line: what it was before, what it is now, and the reason', async (
   await expect(page.locator('.log-more')).toHaveCount(0);
 
   await lineOf(page, 'LOAD-00006').click();
-  for (const words of [/Done on\s*Owner’s phone/, /Reached the server\s*\d+ \w+, 11:05/, /Truck\s*DEMO-012/]) await expect(page.locator('.log-more')).toContainText(words);
+  for (const words of [/Done on\s*Owner’s phone/, new RegExp(`Reached the server\\s*${dayOn(1)}, 11:05`), /Truck\s*DEMO-012/]) await expect(page.locator('.log-more')).toContainText(words);
   await lineOf(page, 'Wrong password').click();
   await expect(page.locator('.log-more').first()).toContainText(/Internet address\s*203\.0\.113\.7/);
   expect(await noSidewaysScroll(page)).toBe(true);

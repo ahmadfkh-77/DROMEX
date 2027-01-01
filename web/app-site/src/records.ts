@@ -1,4 +1,5 @@
 import { APP_CALLS, NOT_ON_THE_WEBSITE, type RecordClass } from '../../apps/api/src/app-site/calls';
+import { packed } from '../../apps/api/src/app-site/values';
 import { answerOf } from './server';
 import { holdAfterClick } from './waiting';
 
@@ -8,7 +9,6 @@ import { holdAfterClick } from './waiting';
  * own database, and gives the same answer.
  */
 
-const LEFT_OUT = { dromexLeftOut: true };
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 async function ask(recordClass: string, method: string, args: unknown[]): Promise<unknown> {
@@ -16,8 +16,7 @@ async function ask(recordClass: string, method: string, args: unknown[]): Promis
     id: crypto.randomUUID(),
     recordClass,
     method,
-    // JSON has no word for something that was left out.
-    args: args.map((arg) => (arg === undefined ? LEFT_OUT : arg)),
+    args: packed(args),
     timeZone: timeZone(),
   });
   return data['result'];

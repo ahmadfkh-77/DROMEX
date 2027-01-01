@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 import { isAppCall } from '../../apps/api/src/app-site/calls.ts';
+import { unpacked } from '../../apps/api/src/app-site/values.ts';
 import { loadAppRules } from '../../apps/api/src/central/app-rules.ts';
 import { openPhoneDatabase, type PhoneDatabase } from '../../apps/api/src/central/phone-database.ts';
 
@@ -46,8 +47,7 @@ type Records = Record<string, (...args: unknown[]) => Promise<unknown>>;
 async function call({ recordClass, method, args }: { recordClass: string; method: string; args: unknown[] }): Promise<unknown> {
   const Repository = (rules as unknown as Record<string, new (db: PhoneDatabase, preferences: object) => Records>)[`Sqlite${recordClass}`]!;
   const preferences = { getItem: async (name: string) => settings.get(name) ?? null, setItem: async (name: string, value: string) => void settings.set(name, value) };
-  const given = args.map((arg) => ((arg as { dromexLeftOut?: boolean } | null)?.dromexLeftOut === true ? undefined : arg));
-  return new Repository(phone, preferences)[method]!(...given);
+  return new Repository(phone, preferences)[method]!(...unpacked(args));
 }
 
 async function bodyOf(request: IncomingMessage): Promise<never> {

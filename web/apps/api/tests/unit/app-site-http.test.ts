@@ -93,6 +93,12 @@ describe('a call of the website', () => {
     expect(site.call).toHaveBeenCalledWith({ userId: 'user_owner' }, { ...CALL, method: 'confirmLoad', args: [{ notes: null }, undefined, 3] });
   });
 
+  it('a wrong number reaches the rules of the app as a wrong number', async () => {
+    const { app, site } = await build();
+    await post(app, '/api/app/call', { ...CALL, method: 'confirmLoad', args: [{ quantity: { dromexNumber: 'NaN' } }] });
+    expect(site.call).toHaveBeenCalledWith({ userId: 'user_owner' }, { ...CALL, method: 'confirmLoad', args: [{ quantity: Number.NaN }] });
+  });
+
   it.each([
     ['nothing', null],
     ['a list', []],

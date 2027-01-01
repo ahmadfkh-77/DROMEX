@@ -8,6 +8,7 @@ import { Client } from 'pg';
 import { inject } from 'vitest';
 
 import { APP_CALLS, type RecordClass } from '../../src/app-site/calls.ts';
+import { packed, unpacked } from '../../src/app-site/values.ts';
 import { readChangeset } from '../../src/app-site/changeset.ts';
 import { concernsRecords, NotSaved, saveChanges } from '../../src/app-site/saving.ts';
 import { seriesIn, seriesName, type CopiedTable, type WorkingCopy } from '../../src/app-site/working-copy.ts';
@@ -77,7 +78,7 @@ export function watched<Class extends RecordsClass>(name: string, Original: Clas
           value: (...args: unknown[]) =>
             inside.getStore()
               ? original.apply(this, args)
-              : inside.run(true, async () => asText(await watch(raw, `${name}.${method}`, () => original.apply(this, args.map(asText))))),
+              : inside.run(true, async () => asText(await watch(raw, `${name}.${method}`, () => original.apply(this, unpacked(asText(packed(args)) as unknown[]))))),
         });
       }
     }

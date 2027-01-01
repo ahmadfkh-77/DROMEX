@@ -5,6 +5,7 @@ import { AppAnswer, NoSuchCall, type AppCall, type AppSite } from './app-site.ts
 import { TooBusy } from './desk.ts';
 import { NotSaved } from './saving.ts';
 import { isSettingChange } from './settings.ts';
+import { unpacked } from './values.ts';
 
 /**
  * What the website for the daily work may ask (DEC-730). Every route is for the
@@ -49,16 +50,12 @@ export function read(body: unknown, keys: readonly string[]): Record<string, unk
   return own.length === keys.length && keys.every((key) => own.includes(key)) ? (body as Record<string, unknown>) : null;
 }
 
-/** Left out on purpose. JSON has no word for it, and would make it null. */
-const LEFT_OUT = 'dromexLeftOut';
-const isLeftOut = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 1 && (value as Record<string, unknown>)[LEFT_OUT] === true;
-
 function readCall(body: unknown): AppCall | null {
   const given = read(body, ['id', 'recordClass', 'method', 'args', 'timeZone']);
   if (given === null) return null;
   const { id, recordClass, method, args, timeZone } = given;
   if (typeof id !== 'string' || !CALL_ID.test(id) || typeof recordClass !== 'string' || typeof method !== 'string' || !Array.isArray(args) || args.length > 10 || !isZone(timeZone)) return null;
-  return { id, recordClass, method, args: args.map((arg) => (isLeftOut(arg) ? undefined : (arg as unknown))), timeZone };
+  return { id, recordClass, method, args: unpacked(args), timeZone };
 }
 
 export function registerAppSiteRoutes(app: FastifyInstance, site: AppSite): void {

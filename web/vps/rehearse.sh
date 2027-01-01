@@ -246,7 +246,7 @@ for address in "https://$OWNER/api/session" "https://$APP/api/session" "https://
 done
 
 begin "The pages work under these protections, in a real browser"
-(cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || later "a page does not work: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/pages.log" | tail -n 40)"
+(cd apps/web && DROMEX_FRONT_DOOR_ADDRESS="$OWNER" npx playwright test -c playwright.front-door.config.ts) > "$OUT/pages.log" 2>&1 || later "a page does not work: $(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$OUT/pages.log" | grep -vE '^ *(\[[0-9]+/[0-9]+\].*)?$' | head -n 40)"
 pages="$(sed -nE 's/^ *([0-9]+) passed.*/\1/p' "$OUT/pages.log")"
 [ "${pages:-0}" -gt 100 ] || later "only ${pages:-0} page tests passed"
 echo "::notice title=Server life::$pages page tests passed behind the front door"
