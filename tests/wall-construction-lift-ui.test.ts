@@ -148,6 +148,19 @@ describe('Concrete Matrix Editor is linked to the exact lift and shows both calc
 });
 
 describe('Save and resume, unsaved-change protection, and validation persistence',()=>{
+  it('brings Save and Back back when the Stone is changed after saving, so the change is never dropped (DEC-602)',()=>{
+    const stone=source('src/ui/screens/StoneLiftEditorScreen.tsx');
+    expect(stone).toContain('const savedAsShown=saved&&!dirty;');
+    expect(stone).toContain("{savedAsShown?<Feedback kind=\"success\">Stone phase saved.</Feedback>:null}");
+    expect(stone).toContain("continueLabel={savedAsShown?'Continue to Concrete Matrix':undefined} onContinue={savedAsShown?()=>onContinueToConcrete(liftId):undefined}");
+    expect(stone).toContain('{!savedAsShown?<AppButton label="Back"');
+    // Everything the form can change marks it as changed.
+    const form=stone.slice(stone.indexOf('return <View style={styles.screen}>\n    <ParentContextHeader'));
+    const setters=form.match(/set(?:Quantity|Geometry|CalculatorOn|Position|Offsets|WorkDate|Notes)\(/g)??[];
+    expect(setters.length).toBeGreaterThanOrEqual(9);
+    for(const handler of form.match(/=>\{[^{}]*set(?:Quantity|Geometry|CalculatorOn|Position|Offsets|WorkDate|Notes)\([^{}]*\}/g)??[])expect(handler).toContain('setDirty(true)');
+    expect(stone).toContain('const useCalculated=()=>{setQuantity(String(calculatedVolume));setManualOverride(false);setDirty(true);};');
+  });
   it('warns with a native Alert before discarding unsaved Stone or Concrete phase changes',()=>{
     const stone=source('src/ui/screens/StoneLiftEditorScreen.tsx');
     const concrete=source('src/ui/screens/ConcreteMatrixEditorScreen.tsx');

@@ -38,6 +38,8 @@ export function StoneLiftEditorScreen({repository,liftId,trail,onBack,onContinue
   const[error,setError]=useState<string|null>(null);
   const[saved,setSaved]=useState(false);
   const[dirty,setDirty]=useState(false);
+  // A change made after saving is not saved yet: Save and Back return until it is (DEC-602).
+  const savedAsShown=saved&&!dirty;
 
   const refresh=useCallback(async()=>{
     const found=await repository.getLift(liftId);
@@ -110,7 +112,7 @@ export function StoneLiftEditorScreen({repository,liftId,trail,onBack,onContinue
     <Text style={styles.title}>{lift.reference} · Stone Phase</Text>
     <Text style={styles.detail}>Lift structural volume {formatCubicMetres(lift.netLiftVolumeM3)}</Text>
     {error?<Feedback kind="error">{error}</Feedback>:null}
-    {saved?<Feedback kind="success">Stone phase saved.</Feedback>:null}
+    {savedAsShown?<Feedback kind="success">Stone phase saved.</Feedback>:null}
 
     {!calculatorOn?<TouchableOpacity style={styles.add} onPress={()=>{setCalculatorOn(true);setDirty(true);}} accessibilityRole="button">
       <Text style={styles.addText}>Calculate Stone volume from dimensions</Text>
@@ -136,8 +138,8 @@ export function StoneLiftEditorScreen({repository,liftId,trail,onBack,onContinue
     <AppField label="Notes" value={notes} onChangeText={value=>{setNotes(value);setDirty(true);}} multiline/>
 
     <SaveContinueFooter saveLabel="Save Stone Phase" busy={busy} disabled={actualStoneQuantityM3==null||tooMuchRock} onSave={()=>void save(false)}
-      continueLabel={saved?'Continue to Concrete Matrix':undefined} onContinue={saved?()=>onContinueToConcrete(liftId):undefined}/>
-    {!saved?<AppButton label="Back" tone="secondary" onPress={goBack}/>:null}
+      continueLabel={savedAsShown?'Continue to Concrete Matrix':undefined} onContinue={savedAsShown?()=>onContinueToConcrete(liftId):undefined}/>
+    {!savedAsShown?<AppButton label="Back" tone="secondary" onPress={goBack}/>:null}
   </View>;
 }
 
