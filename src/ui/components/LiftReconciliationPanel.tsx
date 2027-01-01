@@ -1,5 +1,6 @@
 import {StyleSheet,Text,View} from 'react-native';
 
+import {liftTotalsText} from '../../domain/liftEntry';
 import type {LiftReconciliation} from '../../domain/wallConstructionLift';
 import {formatCubicMetres} from '../../domain/walls';
 import {colors,radius} from '../theme';
@@ -10,11 +11,12 @@ import {Feedback,MetricCard} from './AppPrimitives';
  * silently clamped. Used by both the Foundation and Wall Overview/Summary screens.
  */
 export function LiftReconciliationPanel({netVolumeM3,reconciliation}:{netVolumeM3:number;reconciliation:LiftReconciliation}){
+  const notes=liftTotalsText(reconciliation);
   return <View style={styles.wrap}>
     <Text style={styles.explainer}>
       The envelope is the space this foundation or wall occupies. Allocated is how much of it the lifts
       account for, and remaining is what is not yet assigned to a lift. Stone and concrete below are
-      what has actually gone in: they are recorded per lift, never taken from the envelope.
+      recorded per lift, never taken from the envelope. Concrete needed is a lift's volume less its Stone.
     </Text>
     <View style={styles.metrics}>
       <MetricCard label="Structural envelope" value={formatCubicMetres(netVolumeM3)} accent/>
@@ -24,13 +26,16 @@ export function LiftReconciliationPanel({netVolumeM3,reconciliation}:{netVolumeM
     {reconciliation.overAllocated?<Feedback kind="error">Lifts allocate {formatCubicMetres(reconciliation.overAllocationM3)} more than the structural envelope. Correct a lift's geometry.</Feedback>:null}
     <View style={styles.metrics}>
       <MetricCard label="Stone calculated" value={formatCubicMetres(reconciliation.totalCalculatedStoneM3)}/>
-      <MetricCard label="Stone actual" value={formatCubicMetres(reconciliation.totalActualStoneM3)}/>
+      <MetricCard label="Stone used" value={formatCubicMetres(reconciliation.totalRocksUsedM3)}/>
     </View>
     <View style={styles.metrics}>
-      <MetricCard label="Concrete estimated" value={formatCubicMetres(reconciliation.totalEstimatedConcreteM3)}/>
+      <MetricCard label="Concrete needed (lifts with Stone recorded)" value={formatCubicMetres(reconciliation.totalEstimatedConcreteM3)}/>
       <MetricCard label="Ready Mix actual" value={formatCubicMetres(reconciliation.totalActualReadyMixM3)}/>
     </View>
-    {reconciliation.totalActualReadyMixM3>0?<Text style={styles.variance}>Ready Mix variance vs. estimate: {reconciliation.totalVarianceM3>0?'+':''}{formatCubicMetres(reconciliation.totalVarianceM3)}</Text>:null}
+    {notes.tooMuchRock?<Feedback kind="error">{notes.tooMuchRock}</Feedback>:null}
+    {notes.withoutRocks?<Text style={styles.explainer}>{notes.withoutRocks}</Text>:null}
+    {notes.stillToPour?<Text style={styles.variance}>{notes.stillToPour}</Text>:null}
+    {notes.poured?<Text style={styles.variance}>{notes.poured}</Text>:null}
   </View>;
 }
 

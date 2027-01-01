@@ -2,9 +2,10 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Alert,StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ConstructionLiftRepository} from '../../data/repositories/ConstructionLiftRepository';
+import {concreteEntry} from '../../domain/liftEntry';
 import {liftDiagramLiftFrom,type LiftDiagramLift} from '../../domain/constructionLiftDiagram';
 import {
-  calculateVolumeSnapshot, concreteMatrixVariance, deriveLiftStatus, estimatedConcreteMatrixVolume,
+  calculateVolumeSnapshot, deriveLiftStatus, rocksUsedM3, validateVolumeDimensions,
   type ConcreteCalculationMethod, type ConcreteMatrixPhase, type ConstructionLift,
 } from '../../domain/wallConstructionLift';
 import {formatCubicMetres} from '../../domain/walls';
@@ -12,6 +13,7 @@ import {AppButton,AppField,Feedback} from '../components/AppPrimitives';
 import {ConstructionLiftDiagramView} from '../components/ConstructionLiftDiagramView';
 import {DatePickerField} from '../components/DatePickerField';
 import {emptyLiftVolumeForm,LiftVolumeCalculator,liftVolumeDimensionsFrom,liftVolumeFormFrom,type LiftVolumeForm} from '../components/LiftVolumeCalculator';
+import {LiftConcreteSum} from '../components/LiftConcreteSum';
 import {LiftVarianceRow} from '../components/LiftVarianceRow';
 import {ParentContextHeader} from '../components/ParentContextHeader';
 import {SaveContinueFooter} from '../components/SaveContinueFooter';
@@ -60,35 +62,39 @@ export function ConcreteMatrixEditorScreen({repository,liftId,trail,onBack,onSav
 
   // Everything derived stays above the loading guard: a hook must never sit after an early return, or
   // the hook count changes between the loading render and the loaded one (DEC-469).
-  const estimatedMatrixVolumeM3=lift?estimatedConcreteMatrixVolume(lift.netLiftVolumeM3,lift.stonePhase.calculatedStoneVolumeM3):0;
-  const independentSnapshot=method==='independent'?calculateVolumeSnapshot(liftVolumeDimensionsFrom(independent)):null;
-  const variance=quantity.trim()?concreteMatrixVariance(method==='independent'&&independentSnapshot?independentSnapshot.netVolumeM3:estimatedMatrixVolumeM3,Number(quantity)):null;
+  const independentDimensions=method==='independent'?liftVolumeDimensionsFrom(independent):null;
+  // Half-typed dimensions are not a calculation yet, so nothing is compared with them.
+  const independentSnapshot=independentDimensions&&validateVolumeDimensions(independentDimensions).length===0?calculateVolumeSnapshot(independentDimensions):null;
+  // The figure shown beside the comparison and the comparison itself come from the same domain reference (DEC-602).
+  const entry=lift?concreteEntry(lift,method,independentSnapshot,quantity):null;
+  const estimatedMatrixVolumeM3=entry?.neededM3??0,referenceM3=entry?.referenceM3??null,variance=entry?.variance??null,tooMuchRock=entry?.tooMuchRock??false;
 
   // The exact same lift the Stone phase drew, now carrying whatever concrete figure is on this form,
   // so the two editors can never appear to describe different lifts.
   const draftPhase:ConcreteMatrixPhase={
     liftId,calculationMethod:method,estimatedMatrixVolumeM3,independentCalculation:independentSnapshot,
-    actualReadyMixQuantityM3:quantity.trim()?Number(quantity):null,manualOverride,purpose,workDate:workDate||null,notes,
+    actualReadyMixQuantityM3:entry?.quantityM3??null,manualOverride,purpose,workDate:workDate||null,notes,
   };
   // Memoized so typing in the purpose or notes does not rebuild the whole figure on every keystroke (DEC-469).
   const previewLift=useMemo(()=>lift?({
     ...liftDiagramLiftFrom(lift),
-    estimatedConcreteM3:method==='independent'&&independentSnapshot?independentSnapshot.netVolumeM3:estimatedMatrixVolumeM3,
+    estimatedConcreteM3:referenceM3??estimatedMatrixVolumeM3,
     actualReadyMixM3:draftPhase.actualReadyMixQuantityM3,variance,
     status:deriveLiftStatus({stonePhase:lift.stonePhase,concretePhase:draftPhase}),
-  }):null,[lift,method,independentSnapshot?.netVolumeM3,estimatedMatrixVolumeM3,draftPhase.actualReadyMixQuantityM3,variance?.varianceM3,variance?.direction]);
+  }):null,[lift,referenceM3,estimatedMatrixVolumeM3,draftPhase.actualReadyMixQuantityM3,variance?.varianceM3,variance?.direction]);
 
   if(!lift||!previewLift)return <View style={styles.screen}><Text style={styles.detail} accessibilityLiveRegion="polite">{error??'Loading…'}</Text></View>;
 
-  const useEstimated=()=>{setMethod('estimated_matrix');setQuantity(String(estimatedMatrixVolumeM3));setManualOverride(false);setDirty(true);};
+  const useEstimated=()=>{setMethod('estimated_matrix');setQuantity(entry?.useEstimatedText??'');setManualOverride(false);setDirty(true);};
   const useIndependent=()=>{if(independentSnapshot){setQuantity(String(independentSnapshot.netVolumeM3));setManualOverride(false);setDirty(true);}};
 
   async function save(){
+    if(!entry||entry.issue){setError(entry?.issue??null);return;}
     setBusy(true);setError(null);
     try{
       await repository.saveConcreteMatrixPhase(liftId,{
-        calculationMethod:method,independentDimensions:method==='independent'?liftVolumeDimensionsFrom(independent):null,
-        actualReadyMixQuantityM3:quantity.trim()?Number(quantity):null,manualOverride,purpose,workDate:workDate||null,notes,
+        calculationMethod:method,independentDimensions,
+        actualReadyMixQuantityM3:entry.quantityM3,manualOverride,purpose,workDate:workDate||null,notes,
       });
       setSaved(true);setDirty(false);onSaved(liftId);
     }catch(cause){setError(cause instanceof Error?cause.message:'The concrete matrix phase could not be saved.');}
@@ -107,7 +113,7 @@ export function ConcreteMatrixEditorScreen({repository,liftId,trail,onBack,onSav
   return <View style={styles.screen}>
     <ParentContextHeader trail={[...trail,'Concrete Fill']}/>
     <Text style={styles.title}>{lift.reference} · Concrete Matrix</Text>
-    <Text style={styles.detail}>Lift structural volume {formatCubicMetres(lift.netLiftVolumeM3)} − Stone {formatCubicMetres(lift.stonePhase.calculatedStoneVolumeM3)} = estimated matrix {formatCubicMetres(estimatedMatrixVolumeM3)}</Text>
+    <LiftConcreteSum netLiftVolumeM3={lift.netLiftVolumeM3} rocksM3={rocksUsedM3(lift.stonePhase)}/>
     {error?<Feedback kind="error">{error}</Feedback>:null}
     {saved?<Feedback kind="success">Concrete fill saved. This lift is now complete.</Feedback>:null}
 
@@ -121,19 +127,20 @@ export function ConcreteMatrixEditorScreen({repository,liftId,trail,onBack,onSav
     {method==='independent'?<LiftVolumeCalculator label="Independent Ready Mix calculator" helper="Length × fill height × average thickness, less deductions." value={independent} onChange={value=>{setIndependent(value);setDirty(true);}} resultLabel="Ready Mix volume"/>:null}
 
     <View style={styles.row}>
-      {method==='estimated_matrix'?<AppButton label={`Use Estimated ${formatCubicMetres(estimatedMatrixVolumeM3)}`} tone="secondary" onPress={useEstimated}/>:
+      {method==='estimated_matrix'?<AppButton label={tooMuchRock?'Correct the rocks first':`Use Estimated ${formatCubicMetres(estimatedMatrixVolumeM3)}`} tone="secondary" disabled={tooMuchRock} onPress={useEstimated}/>:
         <AppButton label={independentSnapshot?`Use Calculated ${formatCubicMetres(independentSnapshot.netVolumeM3)}`:'Enter dimensions above'} tone="secondary" disabled={!independentSnapshot} onPress={useIndependent}/>}
     </View>
 
     <AppField label="Final Ready Mix quantity (m³) *" value={quantity} onChangeText={value=>{setQuantity(value);setManualOverride(true);setDirty(true);}} keyboardType="decimal-pad"/>
+    {entry?.issue?<Text style={styles.issue} accessibilityLiveRegion="polite">{entry.issue}</Text>:null}
     {manualOverride?<Text style={styles.override}>Manual override -- differs from, or was entered without, the selected method.</Text>:null}
-    <LiftVarianceRow estimatedLabel="Estimated matrix requirement" estimatedM3={estimatedMatrixVolumeM3} actualLabel="Final Ready Mix" actualM3={quantity.trim()?Number(quantity):null} variance={variance}/>
+    <LiftVarianceRow estimatedLabel={method==='independent'?'Independent calculation':'Concrete needed'} estimatedM3={referenceM3} actualLabel="Final Ready Mix" actualM3={entry?.quantityM3??null} variance={variance}/>
 
     <AppField label="Purpose" value={purpose} onChangeText={value=>{setPurpose(value);setDirty(true);}} placeholder="Example: structural"/>
     <DatePickerField label="Concrete work date" value={workDate} onChange={value=>{setWorkDate(value);setDirty(true);}}/>
     <AppField label="Notes" value={notes} onChangeText={value=>{setNotes(value);setDirty(true);}} multiline/>
 
-    <SaveContinueFooter saveLabel="Save Concrete Fill" busy={busy} disabled={!quantity.trim()} onSave={()=>void save()}/>
+    <SaveContinueFooter saveLabel="Save Concrete Fill" busy={busy} disabled={entry?.quantityM3==null||tooMuchRock} onSave={()=>void save()}/>
     {!saved?<AppButton label="Back" tone="secondary" onPress={goBack}/>:null}
   </View>;
 }
@@ -149,6 +156,7 @@ const styles=StyleSheet.create({
   title:{color:colors.ink,fontSize:17,fontWeight:'900'},
   detail:{color:colors.muted,fontSize:12,lineHeight:17},
   override:{color:colors.warning,fontSize:12,fontWeight:'800'},
+  issue:{color:colors.danger,fontSize:12,fontWeight:'800',lineHeight:17},
   row:{flexDirection:'row',gap:10},
   methods:{gap:8},
   method:{minHeight:46,justifyContent:'center',borderRadius:radius.sm,borderWidth:1,borderColor:colors.line,paddingHorizontal:12,backgroundColor:colors.surface},

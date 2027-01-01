@@ -240,9 +240,10 @@ describe('parent reconciliation: foundation', () => {
     expect(reconciliation.overAllocated).toBe(false);
     expect(reconciliation.totalCalculatedStoneM3).toBe(11);
     expect(reconciliation.totalActualStoneM3).toBe(11.2);
-    expect(reconciliation.totalEstimatedConcreteM3).toBe(4);
+    // DEC-602: (10 − 6.2) + (8 − 5), from the final rocks, including the lift not poured yet.
+    expect(reconciliation.totalEstimatedConcreteM3).toBe(6.8);
     expect(reconciliation.totalActualReadyMixM3).toBe(4.5);
-    expect(reconciliation.totalVarianceM3).toBe(0.5);
+    expect(reconciliation.totalVarianceM3).toBe(0.7);
   });
   it('detects over-allocation across a foundation parent', () => {
     const lift1 = lift({id: 'l1', sequence: 1, netLiftVolumeM3: 20});

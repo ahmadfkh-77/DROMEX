@@ -94,6 +94,9 @@ describe('Lifts list ordering and pending-concrete next action',()=>{
     expect(list).toContain('Continue to Concrete Matrix');
     expect(list).toContain('<LiftStatusPill');
   });
+  it('leads a lift holding more rock than its volume back to the Stone phase, not on to a blocked concrete step (DEC-602)',()=>{
+    expect(list).toContain("status==='stone_placed'&&rocksOverLiftIssue(lift)?{label:'Correct the Stone',onPress:onOpenStone}");
+  });
   it('reuses the shared calculation and status components rather than duplicating them',()=>{
     expect(list).toContain('<LiftVolumeCalculator');
     expect(list).toContain('deriveLiftStatus(');
@@ -133,12 +136,14 @@ describe('Concrete Matrix Editor is linked to the exact lift and shows both calc
     expect(editor).toContain('<LiftVolumeCalculator');
   });
   it('always shows the estimated matrix requirement even when the independent method is used',()=>{
-    expect(editor).toContain('estimatedConcreteMatrixVolume(');
-    expect(editor).toMatch(/Stone[^=]*=\s*estimated matrix/);
+    expect(editor).toContain('concreteEntry(');
+    expect(editor).toContain('<LiftConcreteSum');
+    expect(source('src/ui/components/LiftConcreteSum.tsx')).toContain('Lift volume − Rocks = Concrete needed');
   });
   it('shows variance without ever rejecting an actual quantity for differing from the estimate',()=>{
     expect(editor).toContain('<LiftVarianceRow');
-    expect(editor).toContain('concreteMatrixVariance(');
+    expect(editor).toContain('variance={variance}');
+    expect(editor).toContain('referenceM3=entry?.referenceM3??null,variance=entry?.variance??null');
   });
 });
 

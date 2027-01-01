@@ -3,9 +3,9 @@ import {
   aggregateActiveQuantity, buildFoundationComposition, estimatedConcreteVolume, type StoneCoreMode,
 } from '../../domain/wallFoundation';
 import {
-  buildConcreteMatrixPhase, buildStonePhase, calculateVolumeSnapshot, concreteMatrixVariance, deriveLiftStatus,
-  diffConstructionLift, orderLiftsBySequence, reconcileLifts, validateConstructionLiftDraft, validateConcreteMatrixPhaseDraft,
-  validateLiftAllocation, validateStatusConsistency, validateStonePhaseDraft, validateVolumeDimensions,
+  buildConcreteMatrixPhase, buildStonePhase, calculateVolumeSnapshot, concreteMatrixVariance, concreteNeededM3, deriveLiftStatus,
+  diffConstructionLift, orderLiftsBySequence, reconcileLifts, rocksUsedM3, validateConstructionLiftDraft, validateConcreteMatrixPhaseDraft,
+  validateLiftAllocation, validateRocksAgainstLift, validateStatusConsistency, validateStonePhaseDraft, validateVolumeDimensions,
   type ConcreteMatrixPhase, type ConcreteMatrixPhaseDraft, type ConstructionLift, type ConstructionLiftDraft,
   type LegacyCompositeStage, type LiftReconciliation, type LiftStoneOffsets, type LiftStonePosition,
   type StonePhase, type StonePhaseDraft, type VolumeDimensions, type VolumeSnapshot,
@@ -32,6 +32,10 @@ type FoundationRow = {id: string; project_id: string; net_volume_m3: number; fou
 type WallRow = {id: string; project_id: string; net_volume_m3: number};
 
 const id = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+/** Keeps the stored copy in step on the next save of a lift that has a concrete phase (DEC-602). */
+const REFRESH_STORED_ESTIMATE = 'concrete_estimated_matrix_volume_m3=CASE WHEN concrete_calculation_method IS NULL THEN concrete_estimated_matrix_volume_m3 ELSE COALESCE(?,concrete_estimated_matrix_volume_m3) END';
+/** The column refuses a negative. Only an old lift already holding too much rock can produce one, and then its old copy simply stays. */
+const storableEstimate = (lift: Parameters<typeof concreteNeededM3>[0]): number | null => { const needed = concreteNeededM3(lift); return needed < 0 ? null : needed; };
 const parseCorrections = (value: string | null): WallCorrectionEntry[] => { try { const parsed = JSON.parse(value ?? '[]') as unknown; return Array.isArray(parsed) ? parsed as WallCorrectionEntry[] : []; } catch { return []; } };
 const parseOffsets = (value: string | null): LiftStoneOffsets | null => { if (!value) return null; try { return JSON.parse(value) as LiftStoneOffsets; } catch { return null; } };
 const snapshotFromColumns = (length: number | null, height: number | null, bottom: number | null, top: number | null, deduction: number | null, gross: number | null, net: number | null): VolumeSnapshot | null =>
@@ -60,8 +64,10 @@ function liftFromRow(row: LiftRow): ConstructionLift {
     position: row.stone_position_x != null && row.stone_position_y != null ? {xNorm: row.stone_position_x, yNorm: row.stone_position_y} as LiftStonePosition : null,
     offsets: parseOffsets(row.stone_offsets_json), notes: row.stone_notes ?? '',
   };
+  // DEC-602. The concrete needed is worked out from the rocks and the volume as they stand now. The
+  // stored column can be older than either (or carry the pre-DEC-602 figure), so it is never shown.
   const concretePhase: ConcreteMatrixPhase | null = row.concrete_calculation_method == null ? null : {
-    liftId: row.id, calculationMethod: row.concrete_calculation_method, estimatedMatrixVolumeM3: row.concrete_estimated_matrix_volume_m3 ?? 0,
+    liftId: row.id, calculationMethod: row.concrete_calculation_method, estimatedMatrixVolumeM3: concreteNeededM3({netLiftVolumeM3: row.net_lift_volume_m3, stonePhase}),
     independentCalculation: snapshotFromColumns(row.concrete_calc_length_m, row.concrete_calc_height_m, row.concrete_calc_bottom_thickness_m, row.concrete_calc_top_thickness_m, row.concrete_calc_deduction_m3, row.concrete_calc_gross_volume_m3, row.concrete_calc_net_volume_m3),
     actualReadyMixQuantityM3: row.concrete_actual_ready_mix_m3, manualOverride: row.concrete_manual_override === 1,
     purpose: row.concrete_purpose ?? '', workDate: row.concrete_work_date, notes: row.concrete_notes ?? '',
@@ -146,14 +152,18 @@ export class SqliteConstructionLiftRepository implements ConstructionLiftReposit
     const siblings = (before.parentType === 'foundation' ? await this.listLiftsForFoundation(before.parentId) : await this.listLiftsForWall(before.parentId)).filter(l => l.id !== liftId);
     const allocationIssue = validateLiftAllocation(parentNetVolumeM3, siblings.map(l => l.netLiftVolumeM3), snapshot.netVolumeM3)[0];
     if (allocationIssue) throw new Error(allocationIssue);
-    const after: ConstructionLift = {...before, reference: draft.reference.trim(), startElevationM: draft.startElevationM, geometry: draft.geometry, netLiftVolumeM3: snapshot.netVolumeM3, notes: draft.notes.trim()};
+    // An old lift already holding too much rock can still be renamed; only a changed volume has to fit the rocks.
+    const rocksIssue = snapshot.netVolumeM3 === before.netLiftVolumeM3 ? undefined : validateRocksAgainstLift(snapshot.netVolumeM3, rocksUsedM3(before.stonePhase))[0];
+    if (rocksIssue) throw new Error(rocksIssue);
+    const resized = {...before, reference: draft.reference.trim(), startElevationM: draft.startElevationM, geometry: draft.geometry, netLiftVolumeM3: snapshot.netVolumeM3, notes: draft.notes.trim()};
+    const after: ConstructionLift = {...resized, concretePhase: before.concretePhase && {...before.concretePhase, estimatedMatrixVolumeM3: concreteNeededM3(resized)}};
     const changes = diffConstructionLift(before, after);
     if (!changes.length) throw new Error('Nothing changed. Edit at least one value before saving a correction.');
     const now = new Date().toISOString(), history = [...before.correctionHistory, {correctedAt: now, correctedBy: 'Owner', reason, changes}];
     await this.db.withTransactionAsync(async () => {
       await this.db.runAsync(
-        `UPDATE construction_lifts SET reference=?,start_elevation_m=?,length_m=?,height_m=?,bottom_thickness_m=?,top_thickness_m=?,deduction_m3=?,net_lift_volume_m3=?,notes=?,correction_history_json=?,updated_at=? WHERE id=?`,
-        after.reference, after.startElevationM, snapshot.lengthM, snapshot.heightM, snapshot.bottomThicknessM, snapshot.topThicknessM, snapshot.deductionM3, snapshot.netVolumeM3, after.notes || null, JSON.stringify(history), now, liftId,
+        `UPDATE construction_lifts SET reference=?,start_elevation_m=?,length_m=?,height_m=?,bottom_thickness_m=?,top_thickness_m=?,deduction_m3=?,net_lift_volume_m3=?,notes=?,correction_history_json=?,${REFRESH_STORED_ESTIMATE},updated_at=? WHERE id=?`,
+        after.reference, after.startElevationM, snapshot.lengthM, snapshot.heightM, snapshot.bottomThicknessM, snapshot.topThicknessM, snapshot.deductionM3, snapshot.netVolumeM3, after.notes || null, JSON.stringify(history), storableEstimate(after), now, liftId,
       );
       await this.enqueue('constructionLift', liftId, {...after, correctionHistory: history, updatedAt: now}, now);
     });
@@ -170,12 +180,13 @@ export class SqliteConstructionLiftRepository implements ConstructionLiftReposit
       await this.db.runAsync(
         `UPDATE construction_lifts SET
           stone_calc_length_m=?,stone_calc_height_m=?,stone_calc_bottom_thickness_m=?,stone_calc_top_thickness_m=?,stone_calc_deduction_m3=?,stone_calc_gross_volume_m3=?,stone_calc_net_volume_m3=?,
-          stone_calculated_volume_m3=?,stone_actual_quantity_m3=?,stone_manual_override=?,stone_work_date=?,stone_position_x=?,stone_position_y=?,stone_offsets_json=?,stone_notes=?,
+          stone_calculated_volume_m3=?,stone_actual_quantity_m3=?,stone_manual_override=?,stone_work_date=?,stone_position_x=?,stone_position_y=?,stone_offsets_json=?,stone_notes=?,${REFRESH_STORED_ESTIMATE},
           status=?,updated_at=? WHERE id=?`,
         phase.calculationSnapshot?.lengthM ?? null, phase.calculationSnapshot?.heightM ?? null, phase.calculationSnapshot?.bottomThicknessM ?? null, phase.calculationSnapshot?.topThicknessM ?? null,
         phase.calculationSnapshot?.deductionM3 ?? null, phase.calculationSnapshot?.grossVolumeM3 ?? null, phase.calculationSnapshot?.netVolumeM3 ?? null,
         phase.calculatedStoneVolumeM3, phase.actualStoneQuantityM3, phase.manualOverride ? 1 : 0, phase.workDate,
         phase.position?.xNorm ?? null, phase.position?.yNorm ?? null, phase.offsets ? JSON.stringify(phase.offsets) : null, phase.notes || null,
+        storableEstimate({netLiftVolumeM3: before.netLiftVolumeM3, stonePhase: phase}),
         deriveLiftStatus({stonePhase: phase, concretePhase: before.concretePhase}), now, liftId,
       );
       await this.enqueue('constructionLiftStonePhase', liftId, {liftId, ...phase, updatedAt: now}, now);
@@ -189,8 +200,8 @@ export class SqliteConstructionLiftRepository implements ConstructionLiftReposit
     if (before.stonePhase.actualStoneQuantityM3 == null && before.stonePhase.workDate == null) {
       throw new Error('Record this lift\'s Stone phase before its concrete matrix fill.');
     }
-    const issue = validateConcreteMatrixPhaseDraft(draft, before.netLiftVolumeM3, before.stonePhase.calculatedStoneVolumeM3)[0]; if (issue) throw new Error(issue);
-    const phase = buildConcreteMatrixPhase(liftId, draft, before.netLiftVolumeM3, before.stonePhase.calculatedStoneVolumeM3);
+    const issue = validateConcreteMatrixPhaseDraft(draft, before)[0]; if (issue) throw new Error(issue);
+    const phase = buildConcreteMatrixPhase(liftId, draft, before);
     const now = new Date().toISOString();
     await this.db.withTransactionAsync(async () => {
       await this.db.runAsync(
@@ -199,7 +210,7 @@ export class SqliteConstructionLiftRepository implements ConstructionLiftReposit
           concrete_calc_length_m=?,concrete_calc_height_m=?,concrete_calc_bottom_thickness_m=?,concrete_calc_top_thickness_m=?,concrete_calc_deduction_m3=?,concrete_calc_gross_volume_m3=?,concrete_calc_net_volume_m3=?,
           concrete_actual_ready_mix_m3=?,concrete_manual_override=?,concrete_purpose=?,concrete_work_date=?,concrete_notes=?,
           status=?,updated_at=? WHERE id=?`,
-        phase.calculationMethod, phase.estimatedMatrixVolumeM3,
+        phase.calculationMethod, storableEstimate(before),
         phase.independentCalculation?.lengthM ?? null, phase.independentCalculation?.heightM ?? null, phase.independentCalculation?.bottomThicknessM ?? null, phase.independentCalculation?.topThicknessM ?? null,
         phase.independentCalculation?.deductionM3 ?? null, phase.independentCalculation?.grossVolumeM3 ?? null, phase.independentCalculation?.netVolumeM3 ?? null,
         phase.actualReadyMixQuantityM3, phase.manualOverride ? 1 : 0, phase.purpose || null, phase.workDate, phase.notes || null,

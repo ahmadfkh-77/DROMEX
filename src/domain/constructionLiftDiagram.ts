@@ -1,6 +1,6 @@
 import {wallDiagramToSvg,type DiagramElement,type DiagramPatternDef,type LayerPattern} from './wallDiagram';
 import {
-  concreteMatrixVariance,estimatedConcreteMatrixVolume,orderLiftsBySequence,
+  concreteMatrixVariance,concreteNeededM3,concreteReferenceM3,describeConcreteVariance,liftConcreteVariance,orderLiftsBySequence,rocksUsedM3,
   type ConcreteVariance,type ConstructionLift,type LegacyCompositeStage,type LiftReconciliation,
   type LiftStoneOffsets,type LiftStonePosition,type LiftStatus,type VolumeDimensions,
 } from './wallConstructionLift';
@@ -21,7 +21,12 @@ export type LiftDiagramLift={
   id:string;sequence:number;reference:string;startElevationM:number;
   geometry:LiftDiagramGeometry;netLiftVolumeM3:number;status:LiftStatus;
   calculatedStoneVolumeM3:number;actualStoneQuantityM3:number|null;stoneGeometry:LiftStoneGeometry|null;
+  /** The concrete this lift's Ready Mix is compared with, so the two figures always share one reference (DEC-602). */
   estimatedConcreteM3:number;actualReadyMixM3:number|null;variance:ConcreteVariance|null;
+  /** False only while an editor's Stone field is empty, when there is no Stone to work anything out from. */
+  rocksEntered?:boolean;
+  /** Set only when the concrete was calculated independently: that figure does not depend on the Stone, so previewing Stone leaves it alone. */
+  independentConcreteM3?:number|null;
   position:LiftStonePosition|null;offsets:LiftStoneOffsets|null;
 };
 
@@ -79,30 +84,28 @@ const clamp=(value:number,low:number,high:number)=>Number.isFinite(value)?Math.m
 
 export const liftStatusText:Record<LiftStatus,string>={planned:'Planned',stone_placed:'Concrete fill pending',completed:'Completed'};
 
-/** The Stone quantity actually recorded for this lift: the entered actual if there is one, otherwise the calculated figure. */
-const stoneVolumeOf=(lift:LiftDiagramLift)=>lift.actualStoneQuantityM3??lift.calculatedStoneVolumeM3;
+const stoneVolumeOf=(lift:LiftDiagramLift)=>rocksUsedM3(lift);
+/** DEC-602. How much more Stone an old record holds than its lift can take; 0 for every lift that fits. */
+const stoneOverLiftM3=(lift:LiftDiagramLift)=>{const needed=concreteNeededM3({netLiftVolumeM3:lift.netLiftVolumeM3,stonePhase:lift});return needed<-1e-6?-needed:0;};
+/** A concrete figure for the drawing. Without Stone there is none yet, and an impossible one asks for a check instead of printing a negative volume. */
+const concreteNeededText=(lift:LiftDiagramLift)=>lift.status==='planned'||lift.rocksEntered===false?'Record the Stone first':stoneOverLiftM3(lift)>0||lift.estimatedConcreteM3<-1e-6?'Check the Stone':cubic(lift.estimatedConcreteM3);
 const isDetailed=(lift:LiftDiagramLift)=>lift.offsets!=null;
 const averageThickness=(geometry:VolumeDimensions)=>(geometry.bottomThicknessM+geometry.topThicknessM)/2;
 
 /**
  * Projects one persisted lift into the presentation shape. Every number is read from the record or
- * from wallConstructionLift.ts -- the estimated matrix volume comes from the recorded concrete phase when
- * one exists and otherwise from the domain's own formula, and the variance from its own comparison.
+ * from wallConstructionLift.ts -- the concrete needed and the variance come from the domain's own
+ * functions, never from the estimate stored beside an older Stone quantity (DEC-602).
  */
 export function liftDiagramLiftFrom(lift:ConstructionLift):LiftDiagramLift{
-  const estimatedConcreteM3=lift.concretePhase
-    ?lift.concretePhase.estimatedMatrixVolumeM3
-    :estimatedConcreteMatrixVolume(lift.netLiftVolumeM3,lift.stonePhase.calculatedStoneVolumeM3);
-  const actualReadyMixM3=lift.concretePhase?.actualReadyMixQuantityM3??null;
-  const reference=lift.concretePhase?.calculationMethod==='independent'&&lift.concretePhase.independentCalculation
-    ?lift.concretePhase.independentCalculation.netVolumeM3:estimatedConcreteM3;
+  const independent=lift.concretePhase?.calculationMethod==='independent'?lift.concretePhase.independentCalculation:null;
   return{
     id:lift.id,sequence:lift.sequence,reference:lift.reference,startElevationM:lift.startElevationM,
     geometry:lift.geometry,netLiftVolumeM3:lift.netLiftVolumeM3,status:lift.status,
     calculatedStoneVolumeM3:lift.stonePhase.calculatedStoneVolumeM3,actualStoneQuantityM3:lift.stonePhase.actualStoneQuantityM3,
     stoneGeometry:lift.stonePhase.calculationSnapshot,
-    estimatedConcreteM3,actualReadyMixM3,
-    variance:actualReadyMixM3==null?null:concreteMatrixVariance(reference,actualReadyMixM3),
+    estimatedConcreteM3:concreteReferenceM3(lift)??concreteNeededM3(lift),independentConcreteM3:independent?.netVolumeM3??null,
+    actualReadyMixM3:lift.concretePhase?.actualReadyMixQuantityM3??null,variance:liftConcreteVariance(lift),
     position:lift.stonePhase.position,offsets:lift.stonePhase.offsets,
   };
 }
@@ -111,18 +114,19 @@ export function liftDiagramLiftFrom(lift:ConstructionLift):LiftDiagramLift{
  * DEC-469. The lift as an editor is previewing it, with the estimated concrete matrix **re-derived**
  * from the Stone being previewed. The Stone editor previously overrode the Stone volume but kept the
  * saved lift's estimate, so entering 4.5 m³ of Stone in a 9 m³ lift drew "Stone 4.5" beside
- * "Concrete estimated 9" -- 13.5 m³ of material in a 9 m³ lift. A recorded concrete phase keeps its
- * own estimate, because that figure is history rather than a live derivation.
+ * "Concrete estimated 9" -- 13.5 m³ of material in a 9 m³ lift. DEC-602: a lift whose concrete is
+ * already recorded follows the previewed Stone too, and so does its comparison; only an independent
+ * calculation, which never came from the Stone, stays as it is.
  */
 export function withPreviewedStone(lift:LiftDiagramLift,preview:{
   calculatedStoneVolumeM3:number;actualStoneQuantityM3:number|null;stoneGeometry:LiftStoneGeometry|null;
-  position:LiftStonePosition|null;offsets:LiftStoneOffsets|null;status:LiftStatus;
+  position:LiftStonePosition|null;offsets:LiftStoneOffsets|null;status:LiftStatus;rocksEntered?:boolean;
 }):LiftDiagramLift{
+  const neededM3=concreteNeededM3({netLiftVolumeM3:lift.netLiftVolumeM3,stonePhase:preview});
+  const estimatedConcreteM3=neededM3<0?neededM3:lift.independentConcreteM3??neededM3;
   return{
-    ...lift,...preview,
-    estimatedConcreteM3:lift.actualReadyMixM3!=null
-      ?lift.estimatedConcreteM3
-      :estimatedConcreteMatrixVolume(lift.netLiftVolumeM3,preview.calculatedStoneVolumeM3),
+    ...lift,...preview,estimatedConcreteM3,
+    variance:lift.actualReadyMixM3==null||neededM3<0||preview.rocksEntered===false?null:concreteMatrixVariance(estimatedConcreteM3,lift.actualReadyMixM3),
   };
 }
 
@@ -440,7 +444,7 @@ export function buildLiftDiagram(lift:LiftDiagramLift,options:{contextLabel?:str
   const legend:LiftDiagramLegendEntry[]=[];
   // A planned lift has no Stone swatch to show: nothing has been recorded, so nothing is coloured in.
   legend.push({marker:String(lift.sequence),label:'Stone recorded',value:hasStone?cubic(stoneVolumeOf(lift)):'None recorded',fill:hasStone?STONE_FILL:'none',pattern:'diagonal',patternId:STONE_PATTERN_ID});
-  legend.push({marker:`${lift.sequence}C`,label:poured?'Concrete matrix recorded':'Concrete matrix estimated',value:cubic(poured?lift.actualReadyMixM3!:lift.estimatedConcreteM3),fill:poured?CONCRETE_POURED_FILL:CONCRETE_ESTIMATE_FILL,pattern:poured?'cross':'dots',patternId:concretePatternFor(poured)});
+  legend.push({marker:`${lift.sequence}C`,label:poured?'Concrete matrix recorded':'Concrete needed',value:poured?cubic(lift.actualReadyMixM3!):concreteNeededText(lift),fill:poured?CONCRETE_POURED_FILL:CONCRETE_ESTIMATE_FILL,pattern:poured?'cross':'dots',patternId:concretePatternFor(poured)});
 
   // The legend sits under the drawing, one row per phase, with the value right-aligned so the
   // numbers form a readable column on a narrow screen.
@@ -461,9 +465,16 @@ export function buildLiftDiagram(lift:LiftDiagramLift,options:{contextLabel?:str
     page.write(entry.value,WIDTH-PADDING,cursor,{size:10,weight:700,anchor:'end'});
     cursor+=18;
   }
-  if(lift.variance)legendLine('Variance (actual vs. estimated)',
-    lift.variance.direction==='none'?'Matches estimate':`${lift.variance.direction==='over'?'+':'−'}${cubic(Math.abs(lift.variance.varianceM3))}`,
-    lift.variance.direction==='none'?MUTED:ALERT);
+  if(poured)legendLine('Concrete needed',concreteNeededText(lift));
+  if(lift.variance){
+    const words=describeConcreteVariance(lift.variance);
+    legendLine('Variance',words,words==='Matches'?MUTED:ALERT);
+  }
+  if(stoneOverLiftM3(lift)>0){
+    page.write(`${cubic(stoneOverLiftM3(lift))} more Stone than the lift holds.`,PADDING,cursor,{size:8,weight:700,fill:ALERT});
+    page.write('Correct the Stone quantity or the lift volume.',PADDING,cursor+11,{size:8,fill:ALERT});
+    cursor+=24;
+  }
   if(exaggerated){
     page.write('Thin Stone shown wider than scale so it stays visible.',PADDING,cursor,{size:8,fill:ALERT});
     page.write('The measurements listed are the recorded ones.',PADDING,cursor+11,{size:8,fill:ALERT});
@@ -581,7 +592,7 @@ function drawSelectedDetail(page:Canvas,input:StackDiagramInput,y:number):number
   page.rect(PADDING,y,WIDTH-PADDING*2,44,'#F7F5F0',INK);
   labelText(page,clip(selected.reference,40),PADDING+8,WIDTH-PADDING-8,y+16,{size:10,weight:700});
   page.write(`Lift ${selected.sequence} · ${liftStatusText[selected.status]}`,PADDING+8,y+29,{size:8,fill:MUTED});
-  page.write(`Structural ${cubic(selected.netLiftVolumeM3)} · Stone ${cubic(stoneVolumeOf(selected))} · Concrete ${cubic(selected.actualReadyMixM3??selected.estimatedConcreteM3)}`,PADDING+8,y+40,{size:8,fill:MUTED});
+  page.write(`Structural ${cubic(selected.netLiftVolumeM3)} · Stone ${cubic(stoneVolumeOf(selected))} · Concrete ${selected.actualReadyMixM3==null?`needed: ${concreteNeededText(selected)}`:cubic(selected.actualReadyMixM3)}`,PADDING+8,y+40,{size:8,fill:MUTED});
   return y+54;
 }
 

@@ -6,7 +6,7 @@ import {contractTrackingLabel,type ContractDayReport} from '../domain/contractQu
 import { netWorkMinutes, type DailyProjectReport, type DailyReportSectionOptions, type LinkedFoundationActivity, type LinkedFuelFill, type LinkedProjectLoad, type LinkedQuarryLoad, type LinkedWallWork, type LinkedWasteDump, type ProjectReportSetup, type ReportProject } from '../domain/projectReports';
 import { liftHasManualOverride, type ConstructionLiftReportGroup } from '../domain/constructionLiftReport';
 import { liftStatusText } from '../domain/constructionLiftDiagram';
-import { concreteMatrixVariance } from '../domain/wallConstructionLift';
+import { concreteNeededM3, concreteReferenceM3, liftConcreteVariance, rocksOverLiftIssue, rocksRecorded } from '../domain/wallConstructionLift';
 import { baseStatusLabels } from '../domain/wallBase';
 import { foundationQuantityUnitSymbol, type Foundation } from '../domain/foundations';
 import type { FoundationComposition } from '../domain/wallFoundation';
@@ -96,8 +96,8 @@ export function foundationOnlyRows(activity: LinkedFoundationActivity[]) {
 export function constructionLiftRows(walls: LinkedWallWork[], foundationActivity: LinkedFoundationActivity[], project: ReportProject, workDate: string) {
   const fromGroup = (group: ConstructionLiftReportGroup | null, context: {sectionName: string | null; sectionLocation: string | null; foundationReference: string | null; wallReference: string | null; curingStatus: string | null}) =>
     (group?.lifts ?? []).map((lift) => {
-      const concreteVariance = lift.concretePhase?.actualReadyMixQuantityM3 == null ? null
-        : concreteMatrixVariance(lift.concretePhase.estimatedMatrixVolumeM3, lift.concretePhase.actualReadyMixQuantityM3).varianceM3;
+      const hasRocks = rocksRecorded(lift.stonePhase);
+      const tooMuchRock = rocksOverLiftIssue(lift);
       const actualStone = lift.stonePhase.actualStoneQuantityM3;
       return {
         Project: project.name, 'Report Work Date': workDate,
@@ -110,9 +110,14 @@ export function constructionLiftRows(walls: LinkedWallWork[], foundationActivity
         'Estimated Stone m³': lift.stonePhase.calculatedStoneVolumeM3,
         'Actual Stone m³': actualStone,
         'Stone Variance m³': actualStone == null ? null : Number((actualStone - lift.stonePhase.calculatedStoneVolumeM3).toFixed(9)),
-        'Estimated Concrete Matrix m³': lift.concretePhase?.estimatedMatrixVolumeM3 ?? null,
+        // DEC-602. The matrix column is always volume − rocks; "Concrete Needed" is the figure the
+        // variance is taken from, which differs only when the concrete was calculated independently. A lift
+        // holding more rock than its volume has neither: the cells stay empty and the reason is printed.
+        'Estimated Concrete Matrix m³': hasRocks && !tooMuchRock ? concreteNeededM3(lift) : null,
+        'Concrete Calculation': !hasRocks ? null : tooMuchRock ? tooMuchRock : lift.concretePhase?.calculationMethod === 'independent' ? 'Calculated independently' : 'Lift volume − Stone',
+        'Concrete Needed m³': hasRocks ? concreteReferenceM3(lift) : null,
         'Actual Ready Mix m³': lift.concretePhase?.actualReadyMixQuantityM3 ?? null,
-        'Concrete Variance m³': concreteVariance,
+        'Concrete Variance m³': liftConcreteVariance(lift)?.varianceM3 ?? null,
         'Remaining Volume m³': group!.reconciliation.remainingUnallocatedVolumeM3,
         'Over-Allocation Warning': group!.reconciliation.overAllocated ? `Over-allocated by ${group!.reconciliation.overAllocationM3} m³` : null,
         'Manual Override': liftHasManualOverride(lift) ? 'Yes' : 'No',

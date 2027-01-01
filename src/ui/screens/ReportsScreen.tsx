@@ -20,6 +20,7 @@ import {
   type DailyProjectReport, type DailyProjectReportDraft, type DailyReportMaterial,
   type LinkedFoundationActivity, type LinkedFuelFill, type LinkedProjectLoad, type LinkedQuarryLoad, type LinkedWallWork, type LinkedWasteDump, type ProjectReportSetup, type ReportProject, type SafetyParticipantType, type WorkerSafetyStatus,
 } from '../../domain/projectReports';
+import {liftsLeftOut} from '../../domain/liftEntry';
 import {describeWallConsumptionQuantity,formatCubicMetres,formatVolumeCalculation,supportsVolumeCalculation,wallConsumptionPurposeLabel,wallMaterialLabels,wallSystemLabels} from '../../domain/walls';
 import {baseStatusLabels} from '../../domain/wallBase';
 import {describeFoundationQuantity,hasLegacyMaterialRecord} from '../../domain/foundations';
@@ -548,7 +549,7 @@ function DailyReportEditor({ setup, project, draft, reports, loadLinks={}, linke
           <View style={styles.recordTop}><Text style={styles.recordName}>{activity.foundation.reference}</Text><Text style={styles.recordMeta}>{activity.constructionSectionName||'No Construction Section'}</Text></View>
           <Text style={styles.recordMeta}>Structural envelope {formatCubicMetres(activity.foundation.netVolumeM3)} · {baseStatusLabels[activity.foundationStatusAsOf]}{activity.foundation.location.trim()?` · ${activity.foundation.location}`:''}</Text>
           {activity.lifts?.lifts.length?<Text style={styles.recordMeta}>
-            {activity.lifts.lifts.length} lift{activity.lifts.lifts.length===1?'':'s'} · Stone {formatCubicMetres(activity.lifts.reconciliation.totalActualStoneM3||activity.lifts.reconciliation.totalCalculatedStoneM3)} · Ready Mix {formatCubicMetres(activity.lifts.reconciliation.totalActualReadyMixM3)} · remaining {formatCubicMetres(activity.lifts.reconciliation.remainingUnallocatedVolumeM3)}
+            {activity.lifts.lifts.length} lift{activity.lifts.lifts.length===1?'':'s'} · Stone {formatCubicMetres(activity.lifts.reconciliation.totalRocksUsedM3)} · concrete needed {formatCubicMetres(activity.lifts.reconciliation.totalEstimatedConcreteM3)} · Ready Mix {formatCubicMetres(activity.lifts.reconciliation.totalActualReadyMixM3)} · remaining {formatCubicMetres(activity.lifts.reconciliation.remainingUnallocatedVolumeM3)}{liftsLeftOut(activity.lifts.reconciliation).map(note=>`\n${note}`).join('')}
           </Text>:<Text style={styles.recordMeta}>No Lifts recorded on or before this date.</Text>}
           {hasLegacyMaterialRecord(activity.foundation)?<Text style={styles.recordMeta}>Legacy foundation material record: {describeFoundationQuantity(activity.foundation)}</Text>:null}
           {activity.foundationEvents.length?<Text style={styles.recordMeta}>{activity.foundationEvents.join(' · ')}</Text>:null}

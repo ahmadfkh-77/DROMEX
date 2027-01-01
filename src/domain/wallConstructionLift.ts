@@ -42,6 +42,7 @@ export type StonePhase = {
 export type ConcreteMatrixPhase = {
   liftId: string;
   calculationMethod: ConcreteCalculationMethod;
+  /** Net lift volume − rocks used. Derived whenever the record is read (DEC-602); the stored column is only its last saved copy. */
   estimatedMatrixVolumeM3: number;
   independentCalculation: VolumeSnapshot | null;
   actualReadyMixQuantityM3: number | null;
@@ -81,9 +82,23 @@ export type LiftReconciliation = {
   overAllocationM3: number;
   totalCalculatedStoneM3: number;
   totalActualStoneM3: number;
+  /** DEC-602. What is really in the lifts: each lift's final quantity, or its calculated one when no final was typed. */
+  totalRocksUsedM3: number;
+  /** DEC-602. Concrete needed by every lift with rocks recorded, poured or not. Lifts without rocks, or with more rock than they hold, are counted below instead. */
   totalEstimatedConcreteM3: number;
   totalActualReadyMixM3: number;
+  /** The part of the concrete needed that belongs to lifts with no Ready Mix quantity recorded yet. */
+  totalStillToPourM3: number;
+  /** The sum of the lifts' own variances, so a lift that has not been poured never reads as a shortfall. */
   totalVarianceM3: number;
+  /** The same variances kept apart, so a lift poured over never hides one poured under. */
+  pouredMoreM3: number;
+  pouredLessM3: number;
+  liftsPouredMore: number;
+  liftsPouredLess: number;
+  liftsCompared: number;
+  liftsWithoutRocks: number;
+  liftsWithTooMuchRock: number;
 };
 
 const round = (value: number) => Number(value.toFixed(9));
@@ -111,9 +126,91 @@ export function validateVolumeDimensions(dimensions: VolumeDimensions): string[]
   return issues;
 }
 
-/** `estimated concrete matrix volume = net lift structural volume - calculated Stone volume`, unclamped. */
-export function estimatedConcreteMatrixVolume(netLiftVolumeM3: number, calculatedStoneVolumeM3: number): number {
-  return round(netLiftVolumeM3 - calculatedStoneVolumeM3);
+type RockQuantities = Pick<StonePhase, 'actualStoneQuantityM3' | 'calculatedStoneVolumeM3'>;
+type LiftVolumes = {netLiftVolumeM3: number; stonePhase: RockQuantities};
+
+/**
+ * DEC-602. The one rule for how much rock a lift holds: the final quantity once it is recorded (a
+ * recorded 0 counts as 0), otherwise the calculated volume. Every screen, drawing, total and export
+ * asks this function. The quantity is taken as solid volume, without air gaps (OQ-217).
+ */
+export function rocksUsedM3(stone: RockQuantities): number {
+  return stone.actualStoneQuantityM3 ?? stone.calculatedStoneVolumeM3;
+}
+
+/** Whether this lift's Stone phase has happened at all; the same test `deriveLiftStatus` uses to leave Planned. */
+export function rocksRecorded(stone: Pick<StonePhase, 'actualStoneQuantityM3' | 'workDate'>): boolean {
+  return stone.actualStoneQuantityM3 != null || stone.workDate != null;
+}
+
+/** `estimated concrete matrix volume = net lift structural volume - rocks used`, unclamped. */
+export function estimatedConcreteMatrixVolume(netLiftVolumeM3: number, rocksVolumeM3: number): number {
+  return round(netLiftVolumeM3 - rocksVolumeM3);
+}
+
+/** DEC-602. Concrete needed = net lift volume − rocks used. Negative only for an old record holding more rock than its lift; a difference too small to measure is 0. */
+export function concreteNeededM3(lift: LiftVolumes): number {
+  const needed = estimatedConcreteMatrixVolume(lift.netLiftVolumeM3, rocksUsedM3(lift.stonePhase));
+  return Math.abs(needed) <= EPSILON ? 0 : needed;
+}
+
+/**
+ * DEC-602. What this lift's Ready Mix is compared with: its independent calculation when that method
+ * was chosen, otherwise the concrete needed. Null while the lift holds more rock than its volume: the
+ * record is wrong somewhere, so no figure taken from it can be trusted until it is corrected.
+ */
+export function concreteReferenceM3(lift: LiftVolumes & {concretePhase: Pick<ConcreteMatrixPhase, 'calculationMethod' | 'independentCalculation'> | null}): number | null {
+  if (rocksOverLiftIssue(lift)) return null;
+  const phase = lift.concretePhase;
+  return phase?.calculationMethod === 'independent' && phase.independentCalculation ? phase.independentCalculation.netVolumeM3 : concreteNeededM3(lift);
+}
+
+/** DEC-602. The only way a lift's recorded Ready Mix is compared; null while none is recorded or there is nothing reliable to compare it with. */
+export function liftConcreteVariance(lift: Pick<ConstructionLift, 'netLiftVolumeM3' | 'stonePhase' | 'concretePhase'>): ConcreteVariance | null {
+  const actual = lift.concretePhase?.actualReadyMixQuantityM3;
+  const reference = concreteReferenceM3(lift);
+  return actual == null || reference == null ? null : concreteMatrixVariance(reference, actual);
+}
+
+/** A volume without padding zeros, for use inside a sentence: "2 m³", "2.25 m³". */
+export const plainCubicMetres = (value: number) => `${Number(value.toFixed(3))} m³`;
+
+/** DEC-602. The variance in words instead of a bare negative. Workbooks keep the signed number. */
+export function describeConcreteVariance(variance: ConcreteVariance): string {
+  const size = Number(Math.abs(variance.varianceM3).toFixed(3));
+  if (variance.direction === 'none' || size === 0) return 'Matches';
+  return `${plainCubicMetres(size)} ${variance.direction === 'over' ? 'more' : 'less'} than needed`;
+}
+
+/**
+ * DEC-602. Reads a typed quantity with a dot or a comma as the decimal separator. Blank is "not
+ * entered"; anything unreadable or negative comes back as a message, never as a guessed number.
+ */
+export function parseQuantityM3(text: string, label: string): {value: number | null; issue: string | null} {
+  const typed = text.trim();
+  if (!typed) return {value: null, issue: null};
+  if (/^(\d+[.,]?\d*|[.,]\d+)$/.test(typed)) return {value: Number(typed.replace(',', '.')), issue: null};
+  return {value: null, issue: /^[-−]\s*[\d.,]+$/.test(typed) ? `${label} cannot be negative.` : `${label} must be a number, for example 6.5 or 6,5.`};
+}
+
+/** DEC-602. Refuses more rock than the lift can hold, showing both numbers; never clamped to zero concrete. */
+export function validateRocksAgainstLift(netLiftVolumeM3: number, rocksVolumeM3: number): string[] {
+  if (round(rocksVolumeM3) <= round(netLiftVolumeM3) + EPSILON) return [];
+  // Two numbers that look the same would explain nothing, so a hair's difference is shown in full.
+  const same = plainCubicMetres(rocksVolumeM3) === plainCubicMetres(netLiftVolumeM3);
+  const show = (value: number) => same ? `${round(value)} m³` : plainCubicMetres(value);
+  return [`The rocks (${show(rocksVolumeM3)}) are more than this lift can hold (${show(netLiftVolumeM3)}). Correct the rocks or the lift volume.`];
+}
+
+/** The same message for a record that is already saved that way, so it can be shown as a warning instead of blocking it from opening. */
+export function rocksOverLiftIssue(lift: LiftVolumes): string | null {
+  return validateRocksAgainstLift(lift.netLiftVolumeM3, rocksUsedM3(lift.stonePhase))[0] ?? null;
+}
+
+function validateRecordedQuantity(value: number | null, label: string): string[] {
+  if (value == null) return [];
+  if (!Number.isFinite(value)) return [`${label} must be a number.`];
+  return value < 0 ? [`${label} cannot be negative.`] : [];
 }
 
 /** Refuses a Stone calculation that would exceed the lift's own net structural volume, rather than silently clamping it. */
@@ -141,8 +238,7 @@ export function concreteMatrixVariance(estimatedOrCalculatedM3: number, actualRe
 
 /** Honest lift status: Stone-before-concrete, and a Stone-only lift is never shown as complete. */
 export function deriveLiftStatus(lift: Pick<ConstructionLift, 'stonePhase' | 'concretePhase'>): LiftStatus {
-  const stoneRecorded = lift.stonePhase.actualStoneQuantityM3 != null || lift.stonePhase.workDate != null;
-  if (!stoneRecorded) return 'planned';
+  if (!rocksRecorded(lift.stonePhase)) return 'planned';
   const concreteRecorded = lift.concretePhase != null && (lift.concretePhase.actualReadyMixQuantityM3 != null || lift.concretePhase.workDate != null);
   return concreteRecorded ? 'completed' : 'stone_placed';
 }
@@ -201,9 +297,16 @@ export function reconcileLifts(parentNetVolumeM3: number, lifts: ConstructionLif
   const remainingUnallocatedVolumeM3 = round(parentNetVolumeM3 - totalAllocatedLiftVolumeM3);
   const totalCalculatedStoneM3 = round(lifts.reduce((sum, lift) => sum + lift.stonePhase.calculatedStoneVolumeM3, 0));
   const totalActualStoneM3 = round(lifts.reduce((sum, lift) => sum + (lift.stonePhase.actualStoneQuantityM3 ?? 0), 0));
-  const totalEstimatedConcreteM3 = round(lifts.reduce((sum, lift) => sum + (lift.concretePhase?.estimatedMatrixVolumeM3 ?? 0), 0));
+  const totalRocksUsedM3 = round(lifts.reduce((sum, lift) => sum + rocksUsedM3(lift.stonePhase), 0));
+  const withRocks = lifts.filter(lift => rocksRecorded(lift.stonePhase));
+  const totalEstimatedConcreteM3 = round(withRocks.reduce((sum, lift) => sum + (concreteReferenceM3(lift) ?? 0), 0));
   const totalActualReadyMixM3 = round(lifts.reduce((sum, lift) => sum + (lift.concretePhase?.actualReadyMixQuantityM3 ?? 0), 0));
-  const totalVarianceM3 = round(totalActualReadyMixM3 - totalEstimatedConcreteM3);
+  const totalStillToPourM3 = round(withRocks.reduce((sum, lift) => sum + (lift.concretePhase?.actualReadyMixQuantityM3 == null ? concreteReferenceM3(lift) ?? 0 : 0), 0));
+  const variances = lifts.flatMap(lift => liftConcreteVariance(lift) ?? []);
+  const sum = (values: ConcreteVariance[]) => round(values.reduce((total, value) => total + value.varianceM3, 0));
+  // A difference too small to read is a match here too, exactly as the lift's own line says.
+  const differing = variances.filter(value => describeConcreteVariance(value) !== 'Matches');
+  const more = differing.filter(value => value.direction === 'over'), less = differing.filter(value => value.direction === 'under');
   return {
     totalAllocatedLiftVolumeM3,
     remainingUnallocatedVolumeM3,
@@ -211,9 +314,18 @@ export function reconcileLifts(parentNetVolumeM3: number, lifts: ConstructionLif
     overAllocationM3: remainingUnallocatedVolumeM3 < -EPSILON ? round(-remainingUnallocatedVolumeM3) : 0,
     totalCalculatedStoneM3,
     totalActualStoneM3,
+    totalRocksUsedM3,
     totalEstimatedConcreteM3,
     totalActualReadyMixM3,
-    totalVarianceM3,
+    totalStillToPourM3,
+    totalVarianceM3: sum(variances),
+    pouredMoreM3: sum(more),
+    pouredLessM3: Math.abs(sum(less)),
+    liftsPouredMore: more.length,
+    liftsPouredLess: less.length,
+    liftsCompared: variances.length,
+    liftsWithoutRocks: lifts.length - withRocks.length,
+    liftsWithTooMuchRock: lifts.filter(lift => rocksOverLiftIssue(lift) != null).length,
   };
 }
 
@@ -228,7 +340,7 @@ function correctionFields(lift: ConstructionLift): [string, string | null][] {
     ['Stone actual quantity (m³)', text(lift.stonePhase.actualStoneQuantityM3)],
     ['Stone manual override', text(lift.stonePhase.manualOverride)], ['Stone work date', text(lift.stonePhase.workDate)],
     ['Concrete calculation method', text(lift.concretePhase?.calculationMethod ?? null)],
-    ['Estimated concrete matrix volume (m³)', text(lift.concretePhase?.estimatedMatrixVolumeM3 ?? null)],
+    ['Estimated concrete matrix volume (m³)', text(lift.concretePhase ? concreteNeededM3(lift) : null)],
     ['Ready Mix actual quantity (m³)', text(lift.concretePhase?.actualReadyMixQuantityM3 ?? null)],
     ['Concrete manual override', text(lift.concretePhase?.manualOverride ?? null)],
     ['Concrete purpose', text(lift.concretePhase?.purpose ?? null)], ['Concrete work date', text(lift.concretePhase?.workDate ?? null)],
@@ -275,12 +387,16 @@ export function validateStonePhaseDraft(draft: StonePhaseDraft, netLiftVolumeM3:
     const dimensionIssues = validateVolumeDimensions(draft.calculationDimensions);
     if (dimensionIssues.length) return dimensionIssues;
   }
-  return validateStoneAgainstLiftEnvelope(netLiftVolumeM3, buildStonePhase(draft).calculatedStoneVolumeM3);
+  const quantityIssues = validateRecordedQuantity(draft.actualStoneQuantityM3, 'Final Stone quantity');
+  if (quantityIssues.length) return quantityIssues;
+  // Only the rocks used are checked: once a final quantity is typed, a calculator figure it replaced cannot block it.
+  return draft.actualStoneQuantityM3 != null ? validateRocksAgainstLift(netLiftVolumeM3, draft.actualStoneQuantityM3)
+    : validateStoneAgainstLiftEnvelope(netLiftVolumeM3, buildStonePhase(draft).calculatedStoneVolumeM3);
 }
 
 /** Always resolves the estimated matrix requirement, even when the independent method is used, so both figures stay visible side by side. */
-export function buildConcreteMatrixPhase(liftId: string, draft: ConcreteMatrixPhaseDraft, netLiftVolumeM3: number, calculatedStoneVolumeM3: number): ConcreteMatrixPhase {
-  const estimatedMatrixVolumeM3 = estimatedConcreteMatrixVolume(netLiftVolumeM3, calculatedStoneVolumeM3);
+export function buildConcreteMatrixPhase(liftId: string, draft: ConcreteMatrixPhaseDraft, lift: LiftVolumes): ConcreteMatrixPhase {
+  const estimatedMatrixVolumeM3 = concreteNeededM3(lift);
   const independentCalculation = draft.calculationMethod === 'independent' && draft.independentDimensions ? calculateVolumeSnapshot(draft.independentDimensions) : null;
   return {
     liftId, calculationMethod: draft.calculationMethod, estimatedMatrixVolumeM3, independentCalculation,
@@ -289,13 +405,16 @@ export function buildConcreteMatrixPhase(liftId: string, draft: ConcreteMatrixPh
   };
 }
 
-export function validateConcreteMatrixPhaseDraft(draft: ConcreteMatrixPhaseDraft, netLiftVolumeM3: number, calculatedStoneVolumeM3: number): string[] {
+export function validateConcreteMatrixPhaseDraft(draft: ConcreteMatrixPhaseDraft, lift: LiftVolumes): string[] {
+  const quantityIssues = validateRecordedQuantity(draft.actualReadyMixQuantityM3, 'Final Ready Mix quantity');
+  if (quantityIssues.length) return quantityIssues;
   if (draft.calculationMethod === 'independent') {
     if (!draft.independentDimensions) return ['Enter dimensions for the independent Ready Mix calculation, or switch to the estimated matrix requirement.'];
     const dimensionIssues = validateVolumeDimensions(draft.independentDimensions);
     if (dimensionIssues.length) return dimensionIssues;
   }
-  return validateEstimatedConcreteMatrixVolume(estimatedConcreteMatrixVolume(netLiftVolumeM3, calculatedStoneVolumeM3));
+  const rocksIssue = rocksOverLiftIssue(lift);
+  return rocksIssue ? [rocksIssue] : validateEstimatedConcreteMatrixVolume(concreteNeededM3(lift));
 }
 
 /**
