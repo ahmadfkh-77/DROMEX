@@ -76,7 +76,7 @@ export function BitumenScreen({repository,onBack,initialBatchId,onOpenLoad}:{rep
   if(mode.kind==='fill'&&fillSetup){
     const leave=()=>{setError(null);setMode(mode.backTo==='detail'&&mode.batchId?{kind:'detail',id:mode.batchId}:{kind:'list'});};
     return <AppPage keyboard><PageHeader eyebrow="Bitumen" title="Record Fill" onBack={leave}/>
-      <RecordFillView repository={repository} overview={overview} setup={fillSetup} startBatchId={mode.batchId} busy={busy} error={error} onRecordDelivery={()=>{setError(null);setMode({kind:'record'});}}
+      <RecordFillView onListsChanged={async()=>setFillSetup(await repository.getFillSetup())} repository={repository} overview={overview} setup={fillSetup} startBatchId={mode.batchId} busy={busy} error={error} onRecordDelivery={()=>{setError(null);setMode({kind:'record'});}}
         onSave={draft=>{let text='Fill saved.';void run(async()=>{const saved=await repository.recordFill(draft);text=`Fill saved: ${formatKg(saved.totalKg)} into truck ${saved.truckName}${saved.portions.length>1?` (split across ${saved.portions.length} batches)`:''}.`;setMode(mode.backTo==='detail'&&mode.batchId?{kind:'detail',id:mode.batchId}:{kind:'list'});},()=>text);}}/>
     </AppPage>;
   }

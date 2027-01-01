@@ -283,6 +283,29 @@ test('fuel that is bought and used stands in the ledger and under the project', 
   for (const litres of ['1000.00 L', '60.00 L']) await expect(page.getByText(litres).first()).toBeVisible();
 });
 
+test('a driver and a truck that are missing are added without leaving the form', async () => {
+  await goHome(page);
+  await button(page, /^Add Supplier Load/).click();
+  await choose(page, /^Select saved supplier/, 'Made-up Quarry');
+  await expect(button(page, /^Coast Road/)).toBeVisible();
+  await button(page, 'Next').click();
+  await page.getByRole('radio', { name: 'Our Driver' }).click();
+  await write(page.getByRole('textbox').first(), '7.25');
+  const sheet = page.getByRole('dialog');
+  await button(page, '+ New driver').click();
+  await write(sheet.getByRole('textbox').first(), 'Made-up Karim');
+  await sheet.getByRole('button', { name: 'Add and choose' }).click();
+  await expect(button(page, /^Made-up Karim/)).toBeVisible();
+  // The same plate without its space is the same truck, so no second one is made.
+  await button(page, '+ New truck').click();
+  await write(sheet.getByRole('textbox').first(), 'b777');
+  await expect(sheet.getByText('"B 777" is already saved')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Choose saved' }).click();
+  await expect(button(page, /^B 777/)).toBeVisible();
+  await expect(page.getByRole('textbox').first()).toHaveValue('7.25');
+  await quiet(page);
+});
+
 test('the daily report has the loads and the fuel of the day, and becomes a PDF without prices', async () => {
   await button(page, 'Create').click();
   await button(page, /^Daily Report/).click();

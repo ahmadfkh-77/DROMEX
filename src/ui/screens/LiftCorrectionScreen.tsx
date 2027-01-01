@@ -2,9 +2,10 @@ import {useCallback,useEffect,useState} from 'react';
 import {StyleSheet,Text,View} from 'react-native';
 
 import type {ConstructionLiftRepository} from '../../data/repositories/ConstructionLiftRepository';
-import {calculateVolumeSnapshot,validateConstructionLiftDraft,type ConstructionLift} from '../../domain/wallConstructionLift';
+import {calculateVolumeSnapshot,rocksRecorded,rocksUsedM3,validateConstructionLiftDraft,validateRocksAgainstLift,type ConstructionLift} from '../../domain/wallConstructionLift';
 import {formatCubicMetres} from '../../domain/walls';
 import {AppButton,AppCard,AppField,Feedback,PageHeader} from '../components/AppPrimitives';
+import {LiftConcreteSum} from '../components/LiftConcreteSum';
 import {emptyLiftVolumeForm,LiftVolumeCalculator,liftVolumeDimensionsFrom,liftVolumeFormFrom,type LiftVolumeForm} from '../components/LiftVolumeCalculator';
 import {ParentContextHeader} from '../components/ParentContextHeader';
 import {colors} from '../theme';
@@ -51,6 +52,8 @@ export function LiftCorrectionScreen({repository,liftId,trail,onBack,onCorrected
     ...validateConstructionLiftDraft({reference,geometry:dimensions,sequence:lift.sequence}),
     ...(Number.isFinite(elevation)?[]:['Start elevation must be a number.']),
   ];
+  // The sum above explains this one, so it only holds the Save button back (DEC-602).
+  const tooSmallForRocks=volume.netVolumeM3!==lift.netLiftVolumeM3&&validateRocksAgainstLift(volume.netVolumeM3,rocksUsedM3(lift.stonePhase)).length>0;
 
   async function save(){
     setBusy(true);setError(null);
@@ -77,13 +80,14 @@ export function LiftCorrectionScreen({repository,liftId,trail,onBack,onCorrected
 
     <AppCard title="Lift structural geometry" hint="The lift's own envelope. Recorded Stone and concrete quantities are corrected in their own phase screens.">
       <LiftVolumeCalculator label="Lift geometry" helper="Length × height × average thickness, less deductions." value={geometry} onChange={setGeometry} resultLabel="Net lift volume"/>
-      <Text style={styles.detail}>Currently recorded: {formatCubicMetres(lift.netLiftVolumeM3)} · corrected to {formatCubicMetres(volume.netVolumeM3)}</Text>
+      <Text style={styles.detail}>Currently recorded: {formatCubicMetres(lift.netLiftVolumeM3)} · corrected to {Number.isFinite(volume.netVolumeM3)?formatCubicMetres(volume.netVolumeM3):'not calculated'}</Text>
+      {rocksRecorded(lift.stonePhase)?<LiftConcreteSum netLiftVolumeM3={volume.netVolumeM3} rocksM3={rocksUsedM3(lift.stonePhase)}/>:null}
     </AppCard>
 
     <AppField label="Lift notes" value={notes} onChangeText={setNotes} multiline/>
 
     {issues.length?<View accessibilityLiveRegion="polite">{issues.map(issue=><Text key={issue} style={styles.error}>{issue}</Text>)}</View>:null}
-    <AppButton label="Save Correction" tone="navy" busy={busy} disabled={!correctionReason.trim()||issues.length>0} onPress={()=>void save()}/>
+    <AppButton label="Save Correction" tone="navy" busy={busy} disabled={!correctionReason.trim()||issues.length>0||tooSmallForRocks} onPress={()=>void save()}/>
     <AppButton label="Cancel" tone="secondary" onPress={onBack}/>
   </View>;
 }

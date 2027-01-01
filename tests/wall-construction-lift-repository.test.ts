@@ -146,7 +146,7 @@ describe('Stone-only pending lift and complete lift with concrete', () => {
     await lifts.saveStonePhase(lift.id, stoneDraft({actualStoneQuantityM3: 17, workDate: '2026-09-02'}));
     const completed = await lifts.saveConcreteMatrixPhase(lift.id, concreteDraft({actualReadyMixQuantityM3: 13, workDate: '2026-09-03'}));
     expect(completed.status).toBe('completed');
-    expect(completed.concretePhase).toMatchObject({liftId: lift.id, estimatedMatrixVolumeM3: 12, actualReadyMixQuantityM3: 13});
+    expect(completed.concretePhase).toMatchObject({liftId: lift.id, estimatedMatrixVolumeM3: 13, actualReadyMixQuantityM3: 13});
   });
 });
 

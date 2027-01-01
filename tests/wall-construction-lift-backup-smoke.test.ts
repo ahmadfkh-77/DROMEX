@@ -66,7 +66,7 @@ describe('backup/restore smoke test: whole-database copy preserves Lifts', () =>
     expect(after?.reference).toBe('Lift 1 (corrected)');
     expect(after?.correctionHistory).toHaveLength(1);
     expect(after?.stonePhase).toMatchObject({calculatedStoneVolumeM3: 18, actualStoneQuantityM3: 17.5, manualOverride: true, position: {xNorm: 0.4, yNorm: 0.5}});
-    expect(after?.concretePhase).toMatchObject({estimatedMatrixVolumeM3: 12, actualReadyMixQuantityM3: 11.8, manualOverride: true, purpose: 'structural'});
+    expect(after?.concretePhase).toMatchObject({estimatedMatrixVolumeM3: 12.5, actualReadyMixQuantityM3: 11.8, manualOverride: true, purpose: 'structural'});
     expect(after?.status).toBe('completed');
   });
 });

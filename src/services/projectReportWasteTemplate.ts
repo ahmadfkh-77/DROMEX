@@ -5,8 +5,9 @@ import {clockTime,dumpsByTruck,dumpsSummaryLine,orderedDumps} from '../domain/wa
 import {breakAfterHyphens,colgroup,columnWidths} from './pdfColumns';
 import {consultantSignoffState,netWorkMinutes,type DailyProjectReport,type DailyReportSectionOptions,type LinkedFoundationActivity,type LinkedFuelFill,type LinkedProjectLoad,type LinkedQuarryLoad,type LinkedWallWork,type LinkedWasteDump,type ProjectReportSetup,type ReportProject} from '../domain/projectReports';
 import {buildLiftDiagram,liftDiagramLiftFrom,liftStatusText} from '../domain/constructionLiftDiagram';
-import {liftHasManualOverride,reportStoneVolume,type ConstructionLiftReportGroup} from '../domain/constructionLiftReport';
-import {concreteMatrixVariance,type LegacyCompositeStage} from '../domain/wallConstructionLift';
+import {liftHasManualOverride,type ConstructionLiftReportGroup} from '../domain/constructionLiftReport';
+import {liftsLeftOut} from '../domain/liftEntry';
+import {concreteNeededM3,concreteReferenceM3,describeConcreteVariance,liftConcreteVariance,rocksOverLiftIssue,rocksRecorded,rocksUsedM3,type ConstructionLift,type LegacyCompositeStage} from '../domain/wallConstructionLift';
 import {baseStatusLabels} from '../domain/wallBase';
 import {buildWallDiagram} from '../domain/wallDiagram';
 import {buildFoundationEnvelopeDiagram} from '../domain/foundationEnvelopeDiagram';
@@ -40,6 +41,24 @@ const list=(values:string[])=>values.length?values.map(e).join('; '):'&mdash;';
 const fmt=(value:number)=>Number.isInteger(value)?String(value):value.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
 
 /**
+ * DEC-602. The concrete side of one lift: what it needs, what was recorded, and the difference in
+ * words. An independent calculation prints as the figure it is compared with, and the plain
+ * "lift volume − Stone" result then follows on its own line.
+ */
+function liftConcreteHtml(lift:ConstructionLift){
+  const concrete=lift.concretePhase;
+  if(!rocksRecorded(lift.stonePhase))return '<span class="sub">Concrete not started</span>';
+  const issue=rocksOverLiftIssue(lift),neededM3=concreteReferenceM3(lift);
+  if(neededM3==null)return `<p class="lift-warning">${e(issue)}</p>${concrete?.actualReadyMixQuantityM3==null?'':`<span class="sub">Ready Mix ${e(formatCubicMetres(concrete.actualReadyMixQuantityM3))}</span>`}`;
+  const independent=concrete?.calculationMethod==='independent'&&concrete.independentCalculation!=null;
+  const recorded=!concrete?', not started':concrete.actualReadyMixQuantityM3==null?', Ready Mix not recorded':`, Ready Mix ${e(formatCubicMetres(concrete.actualReadyMixQuantityM3))}`;
+  const variance=liftConcreteVariance(lift);
+  return `<span class="sub">Concrete needed${independent?', calculated independently':''} ${e(formatCubicMetres(neededM3))}${recorded}</span>`
+    +(independent?`<span class="sub">Lift volume &minus; Stone = ${e(formatCubicMetres(concreteNeededM3(lift)))}</span>`:'')
+    +(variance?`<span class="sub">Variance: ${e(describeConcreteVariance(variance))}</span>`:'');
+}
+
+/**
  * DEC-467. One parent's Lifts, in construction order, each with its own deterministic
  * Phase 4 figure beside its own numbers. Every quantity and status arrives already projected to this
  * report's work date, so nothing here filters or recalculates: a lift prints "Concrete fill pending"
@@ -51,21 +70,20 @@ function liftGroupHtml(group:ConstructionLiftReportGroup|null,heading:string){
   const totals=group.reconciliation;
   const summary=[`Allocated ${e(formatCubicMetres(totals.totalAllocatedLiftVolumeM3))} of ${e(formatCubicMetres(group.parentNetVolumeM3))}`,
     `Remaining ${e(formatCubicMetres(totals.remainingUnallocatedVolumeM3))}`,
-    `Stone ${e(formatCubicMetres(totals.totalActualStoneM3||totals.totalCalculatedStoneM3))}`,
-    `Concrete ${e(formatCubicMetres(totals.totalActualReadyMixM3||totals.totalEstimatedConcreteM3))}`].join(' &middot; ');
+    `Stone ${e(formatCubicMetres(totals.totalRocksUsedM3))}`,
+    `Concrete needed ${e(formatCubicMetres(totals.totalEstimatedConcreteM3))}`,
+    `Ready Mix ${e(formatCubicMetres(totals.totalActualReadyMixM3))}`].join(' &middot; ')
+    +liftsLeftOut(totals).map(note=>`<span class="sub">${e(note)}</span>`).join('');
   const warning=totals.overAllocated
     ?`<p class="lift-warning">Over-allocated by ${e(formatCubicMetres(totals.overAllocationM3))} &mdash; the lifts exceed this ${group.parentType==='wall'?'wall':'foundation'}'s structural envelope.</p>`:'';
   const rows=group.lifts.map(lift=>{
     const figure=buildLiftDiagram(liftDiagramLiftFrom(lift)).svg;
     const concrete=lift.concretePhase;
-    const variance=concrete&&concrete.actualReadyMixQuantityM3!=null
-      ?concreteMatrixVariance(concrete.estimatedMatrixVolumeM3,concrete.actualReadyMixQuantityM3):null;
     const lastCorrection=lift.correctionHistory.at(-1);
     const details=[
       `<span class="sub">Structural ${e(formatCubicMetres(lift.netLiftVolumeM3))}</span>`,
-      `<span class="sub">Stone ${lift.status==='planned'?'none recorded yet':`estimated ${e(formatCubicMetres(lift.stonePhase.calculatedStoneVolumeM3))}, actual ${lift.stonePhase.actualStoneQuantityM3==null?'not recorded':e(formatCubicMetres(reportStoneVolume(lift)))}`}</span>`,
-      `<span class="sub">Concrete matrix ${concrete?`estimated ${e(formatCubicMetres(concrete.estimatedMatrixVolumeM3))}${concrete.actualReadyMixQuantityM3==null?'':`, Ready Mix ${e(formatCubicMetres(concrete.actualReadyMixQuantityM3))}`}`:'not started'}</span>`,
-      variance?`<span class="sub">Variance ${variance.direction==='none'?'matches estimate':`${variance.direction==='over'?'+':'&minus;'}${e(formatCubicMetres(Math.abs(variance.varianceM3)))}`}</span>`:'',
+      `<span class="sub">Stone ${lift.status==='planned'?'none recorded yet':`estimated ${e(formatCubicMetres(lift.stonePhase.calculatedStoneVolumeM3))}, actual ${lift.stonePhase.actualStoneQuantityM3==null?'not recorded':e(formatCubicMetres(rocksUsedM3(lift.stonePhase)))}`}</span>`,
+      liftConcreteHtml(lift),
       liftHasManualOverride(lift)?'<span class="lift-override">Manual override</span>':'',
       lastCorrection?`<span class="corrected">Corrected: ${e(lastCorrection.reason)}</span>`:'',
     ].filter(Boolean).join('');
@@ -89,11 +107,12 @@ function foundationMaterialLineHtml(foundation:Foundation,lifts:ConstructionLift
   if(hasLegacyMaterialRecord(foundation))
     parts.push(`<span class="sub legacy-material">Legacy foundation material record: ${e(describeFoundationQuantity(foundation))}${foundation.manualOverride?' (manual override)':''} &middot; ${e(wallMaterialLabels[foundation.materialType!])}${foundation.customPurposeLabel??foundation.concretePurpose?` &middot; ${e(foundation.customPurposeLabel??concretePurposeLabelOf(foundation.concretePurpose))}`:''}</span>`);
   const totals=lifts?.reconciliation;
-  const stone=totals?totals.totalActualStoneM3||totals.totalCalculatedStoneM3:0;
-  const concrete=totals?totals.totalActualReadyMixM3||totals.totalEstimatedConcreteM3:0;
+  const stone=totals?.totalRocksUsedM3??0,concrete=totals?.totalActualReadyMixM3??0;
+  // DEC-602. This line lists what was recorded, so the concrete still needed is never printed as if it had been poured.
+  const poured=lifts?.lifts.some(lift=>lift.concretePhase?.actualReadyMixQuantityM3!=null);
   const liftCount=lifts?.lifts.length??0;
   parts.push(liftCount>0&&(stone>0||concrete>0)
-    ?`<span class="sub">Materials recorded through ${liftCount} ${liftCount===1?'Lift':'Lifts'}: Stone ${e(formatCubicMetres(stone))} &middot; Concrete ${e(formatCubicMetres(concrete))}</span>`
+    ?`<span class="sub">Materials recorded through ${liftCount} ${liftCount===1?'Lift':'Lifts'}: Stone ${e(formatCubicMetres(stone))} &middot; Concrete ${poured?e(formatCubicMetres(concrete)):'not recorded yet'}</span>`
     :'<span class="sub">No Lift materials recorded yet.</span>');
   return parts.join('');
 }

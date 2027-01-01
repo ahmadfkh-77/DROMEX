@@ -146,11 +146,12 @@ describe('defect 5: a previewed Stone recomputes the estimated concrete matrix',
     expect(preview.calculatedStoneVolumeM3+preview.estimatedConcreteM3).toBeCloseTo(9,6);
   });
 
-  it('keeps a recorded concrete phase estimate rather than recomputing over it',()=>{
+  // DEC-602 supersedes DEC-469(3) here: 9 m³ of lift with 5 m³ of Stone needs 4, poured or not.
+  it('recomputes the concrete needed from the previewed Stone even when concrete is already recorded',()=>{
     const withConcrete=lift({actualReadyMixM3:4.8,estimatedConcreteM3:4.5,status:'completed'});
     const preview=withPreviewedStone(withConcrete,{calculatedStoneVolumeM3:5,actualStoneQuantityM3:5,
       stoneGeometry:null,position:null,offsets:null,status:'completed'});
-    expect(preview.estimatedConcreteM3).toBe(4.5);
+    expect(preview.estimatedConcreteM3).toBe(4);
   });
 
   it('shows no Stone and the whole envelope as estimated concrete while still planned',()=>{

@@ -9,6 +9,7 @@ import {deriveLiftStatus,type ConstructionLift, type LegacyCompositeStage, type 
 import {formatCubicMetres} from '../../domain/walls';
 import {AppCard,Feedback,PageHeader} from '../components/AppPrimitives';
 import {ConstructionLiftStackDiagramView} from '../components/ConstructionLiftStackDiagramView';
+import {LiftMaterialLines} from '../components/LiftMaterialLines';
 import {LiftReconciliationPanel} from '../components/LiftReconciliationPanel';
 import {LiftStatusPill} from '../components/LiftStatusPill';
 import {ParentContextHeader} from '../components/ParentContextHeader';
@@ -61,7 +62,8 @@ export function FoundationSummaryScreen({repository,liftRepository,foundationId,
         const status=deriveLiftStatus(lift);
         return <View key={lift.id} style={styles.liftRow}>
           <View style={styles.liftHead}><Text style={styles.liftTitle}>{lift.reference}</Text><LiftStatusPill status={status}/></View>
-          <Text style={styles.detail}>Structural {formatCubicMetres(lift.netLiftVolumeM3)} · Stone {formatCubicMetres(lift.stonePhase.calculatedStoneVolumeM3)} · Concrete {lift.concretePhase?formatCubicMetres(lift.concretePhase.estimatedMatrixVolumeM3):'not started'}</Text>
+          <Text style={styles.detail}>Structural {formatCubicMetres(lift.netLiftVolumeM3)}</Text>
+          <LiftMaterialLines lift={lift}/>
         </View>;
       })}
     </AppCard>

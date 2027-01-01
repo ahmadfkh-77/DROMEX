@@ -1,5 +1,5 @@
 import {
-  deriveLiftStatus,orderLiftsBySequence,reconcileLifts,
+  concreteReferenceM3,deriveLiftStatus,orderLiftsBySequence,reconcileLifts,rocksOverLiftIssue,rocksRecorded,rocksUsedM3,
   type ConstructionLift,type ConstructionLiftParentType,type LiftReconciliation,type StonePhase,
 } from './wallConstructionLift';
 
@@ -19,7 +19,6 @@ const stoneDateOf=(lift:ConstructionLift)=>lift.stonePhase.workDate??dateOf(lift
 /** The date a concrete matrix phase belongs to, with the same fallback. */
 const concreteDateOf=(lift:ConstructionLift)=>lift.concretePhase?.workDate??dateOf(lift.updatedAt??lift.createdAt);
 
-const stoneRecorded=(phase:StonePhase)=>phase.actualStoneQuantityM3!=null||phase.workDate!=null;
 
 /** A Stone phase stripped back to "nothing recorded yet": the lift reads as Planned, with no invented quantity. */
 const plannedStonePhase=(phase:StonePhase):StonePhase=>({
@@ -34,7 +33,7 @@ const plannedStonePhase=(phase:StonePhase):StonePhase=>({
  */
 export function projectLiftAsOf(lift:ConstructionLift,asOf:string):ConstructionLift|null{
   if(dateOf(lift.createdAt)>asOf)return null;
-  const stoneVisible=stoneRecorded(lift.stonePhase)&&stoneDateOf(lift)<=asOf;
+  const stoneVisible=rocksRecorded(lift.stonePhase)&&stoneDateOf(lift)<=asOf;
   const stonePhase=stoneVisible?lift.stonePhase:plannedStonePhase(lift.stonePhase);
   const concreteVisible=stoneVisible&&lift.concretePhase!=null&&concreteDateOf(lift)<=asOf;
   const concretePhase=concreteVisible?lift.concretePhase:null;
@@ -58,7 +57,7 @@ export function liftsAsOf(lifts:ConstructionLift[],asOf:string):ConstructionLift
  */
 export function liftHasActivityOn(lift:ConstructionLift,date:string):boolean{
   if(dateOf(lift.createdAt)===date)return true;
-  if(stoneRecorded(lift.stonePhase)&&stoneDateOf(lift)===date)return true;
+  if(rocksRecorded(lift.stonePhase)&&stoneDateOf(lift)===date)return true;
   if(lift.concretePhase&&concreteDateOf(lift)===date)return true;
   return lift.correctionHistory.some(entry=>dateOf(entry.correctedAt)===date);
 }
@@ -105,17 +104,17 @@ export function liftHistoryEvents(lifts:ConstructionLift[]):LiftHistoryEvent[]{
     const source=`Lift ${lift.reference}`;
     events.push({at:lift.createdAt,source,kind:'created',
       summary:`Lift created with a structural volume of ${cubic(lift.netLiftVolumeM3)}.`,changes:[]});
-    if(stoneRecorded(lift.stonePhase)){
-      const actual=lift.stonePhase.actualStoneQuantityM3;
+    if(rocksRecorded(lift.stonePhase)){
       events.push({at:stoneDateOf(lift),source,kind:'stone',
-        summary:`Stone recorded: ${actual==null?cubic(lift.stonePhase.calculatedStoneVolumeM3):cubic(actual)}`
+        summary:`Stone recorded: ${cubic(rocksUsedM3(lift.stonePhase))}`
           +`${lift.stonePhase.manualOverride?' (manual override)':''}.`,changes:[]});
     }
     const concrete=lift.concretePhase;
+    const neededM3=concreteReferenceM3(lift);
     if(concrete&&(concrete.actualReadyMixQuantityM3!=null||concrete.workDate!=null)){
       events.push({at:concreteDateOf(lift),source,kind:'concrete',
         summary:`Concrete matrix recorded: ${concrete.actualReadyMixQuantityM3==null?'quantity not recorded':cubic(concrete.actualReadyMixQuantityM3)}`
-          +` against an estimate of ${cubic(concrete.estimatedMatrixVolumeM3)}${concrete.purpose?` · ${concrete.purpose}`:''}.`,changes:[]});
+          +`${neededM3==null?'':`, ${cubic(neededM3)} needed`}${concrete.purpose?` · ${concrete.purpose}`:''}.${neededM3==null?` ${rocksOverLiftIssue(lift)}`:''}`,changes:[]});
     }
     for(const entry of lift.correctionHistory){
       events.push({at:entry.correctedAt,source,kind:'correction',summary:`Corrected: ${entry.reason}`,
@@ -125,10 +124,6 @@ export function liftHistoryEvents(lifts:ConstructionLift[]):LiftHistoryEvent[]{
   return events.sort((first,second)=>second.at.localeCompare(first.at));
 }
 
-/** The Stone figure a report shows for a lift: the entered actual when there is one, otherwise the calculated one. */
-export function reportStoneVolume(lift:ConstructionLift):number{
-  return lift.stonePhase.actualStoneQuantityM3??lift.stonePhase.calculatedStoneVolumeM3;
-}
 
 /** True when either phase's quantity was typed rather than taken from its calculator. */
 export function liftHasManualOverride(lift:ConstructionLift):boolean{

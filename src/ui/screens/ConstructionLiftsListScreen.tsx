@@ -2,10 +2,11 @@ import {useCallback,useEffect,useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 
 import type {ConstructionLiftRepository} from '../../data/repositories/ConstructionLiftRepository';
-import {deriveLiftStatus,type ConstructionLift, type ConstructionLiftParentType} from '../../domain/wallConstructionLift';
+import {deriveLiftStatus,rocksOverLiftIssue,type ConstructionLift, type ConstructionLiftParentType} from '../../domain/wallConstructionLift';
 import {formatCubicMetres} from '../../domain/walls';
 import {AppButton,AppCard,AppField,EmptyState,Feedback,PageHeader} from '../components/AppPrimitives';
 import {emptyLiftVolumeForm,LiftVolumeCalculator,liftVolumeDimensionsFrom,type LiftVolumeForm} from '../components/LiftVolumeCalculator';
+import {LiftMaterialLines} from '../components/LiftMaterialLines';
 import {LiftStatusPill} from '../components/LiftStatusPill';
 import {ParentContextHeader} from '../components/ParentContextHeader';
 import {useNews} from '../sharing';
@@ -73,15 +74,15 @@ export function ConstructionLiftsListScreen({repository,parentType,parentId,trai
 
 function LiftRow({lift,onOpenStone,onOpenConcrete,onCorrect}:{lift:ConstructionLift;onOpenStone:()=>void;onOpenConcrete:()=>void;onCorrect:()=>void}){
   const status=deriveLiftStatus(lift);
-  const primary=status==='planned'?{label:'Record Stone Phase',onPress:onOpenStone}:status==='stone_placed'?{label:'Continue to Concrete Matrix',onPress:onOpenConcrete}:{label:'Review Lift',onPress:onOpenStone};
+  // More rock than the lift holds blocks the concrete step, so the way forward is back to the Stone (DEC-602).
+  const primary=status==='stone_placed'&&rocksOverLiftIssue(lift)?{label:'Correct the Stone',onPress:onOpenStone}:status==='planned'?{label:'Record Stone Phase',onPress:onOpenStone}:status==='stone_placed'?{label:'Continue to Concrete Matrix',onPress:onOpenConcrete}:{label:'Review Lift',onPress:onOpenStone};
   return <View style={styles.card}>
     <View style={styles.cardHead}>
       <Text style={styles.cardTitle}>{lift.reference}</Text>
       <LiftStatusPill status={status}/>
     </View>
     <Text style={styles.detail}>Elevation {lift.startElevationM} m · structural volume {formatCubicMetres(lift.netLiftVolumeM3)}</Text>
-    <Text style={styles.detail}>Stone {formatCubicMetres(lift.stonePhase.calculatedStoneVolumeM3)}{lift.stonePhase.actualStoneQuantityM3!=null?` · actual ${formatCubicMetres(lift.stonePhase.actualStoneQuantityM3)}`:''}</Text>
-    <Text style={styles.detail}>Concrete {lift.concretePhase?`estimate ${formatCubicMetres(lift.concretePhase.estimatedMatrixVolumeM3)}${lift.concretePhase.actualReadyMixQuantityM3!=null?` · actual ${formatCubicMetres(lift.concretePhase.actualReadyMixQuantityM3)}`:''}`:'Not started'}</Text>
+    <LiftMaterialLines lift={lift}/>
     <View style={styles.row}>
       <TouchableOpacity style={styles.action} onPress={primary.onPress} accessibilityRole="button"><Text style={styles.actionText}>{primary.label}</Text></TouchableOpacity>
       <TouchableOpacity style={styles.action} onPress={onCorrect} accessibilityRole="button" accessibilityLabel={`Correct lift ${lift.reference} with a reason`}><Text style={styles.secondaryActionText}>Correct…</Text></TouchableOpacity>

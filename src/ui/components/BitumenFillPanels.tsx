@@ -99,7 +99,7 @@ export function emptyFillDraft(batchId=''):BitumenFillDraft{
 }
 
 /** The Record Fill form: Batch, Truck, Destination, Quantity and date, then Before you save. Over the limit, Save stays off and the field stays editable. */
-export function RecordFillView({repository,overview,setup,startBatchId,busy,error,onSave,onRecordDelivery}:{repository:BitumenRepository;overview:BitumenOverview;setup:BitumenFillSetup;startBatchId:string;busy:boolean;error:string|null;onSave:(draft:BitumenFillDraft)=>void;onRecordDelivery:()=>void}){
+export function RecordFillView({repository,overview,setup,startBatchId,busy,error,onSave,onRecordDelivery,onListsChanged}:{/** DEC-601. Reloads the saved lists after "+ New …". */onListsChanged:()=>Promise<unknown>;repository:BitumenRepository;overview:BitumenOverview;setup:BitumenFillSetup;startBatchId:string;busy:boolean;error:string|null;onSave:(draft:BitumenFillDraft)=>void;onRecordDelivery:()=>void}){
   const options=batchChoices(overview),defaultId=overview.usingBatchId&&options.some(option=>option.id===overview.usingBatchId)?overview.usingBatchId:options[0]?.id??'';
   const[draft,setDraft]=useState<BitumenFillDraft>(()=>emptyFillDraft(startBatchId&&startBatchId!==defaultId?startBatchId:''));
   const[plan,setPlan]=useState<FillPlan|null>(null),[note,setNote]=useState<string|null>(null);
@@ -131,11 +131,11 @@ export function RecordFillView({repository,overview,setup,startBatchId,busy,erro
       </>:<View style={styles.empty}><Text style={styles.emptyTitle}>No open batch</Text><Text style={styles.emptyBody}>No bitumen batch has bitumen left. Record a bitumen delivery first.</Text></View>}
     </Step>
     <Step number={2} title="Truck">
-      <RecordSelect kind="truck" label="Truck *" options={setup.trucks.map(truck=>({id:truck.id,label:truck.name,detail:truck.detail??'Saved truck profile'}))} selectedId={draft.truckId} onSelect={truckId=>set({truckId})} placeholder="Select truck"/>
+      <RecordSelect kind="truck" label="Truck *" options={setup.trucks.map(truck=>({id:truck.id,label:truck.name,detail:truck.detail??'Saved truck profile'}))} selectedId={draft.truckId} onSelect={truckId=>set({truckId})} placeholder="Select truck" quickAdd={{kind:'truck',onAdded:onListsChanged}}/>
     </Step>
     <Step number={3} title="Destination">
-      <FuelDestinationFields wording={{label:'Where will it be used *',hints:{project:'Bitumen used on a construction project',company_site:'Bitumen used at a saved company location, such as the plant or yard',unassigned:'Where the bitumen went was not recorded'},siteHelp:'No active company sites are saved yet. Add one from Company Sites, then choose it here.'}}
-        value={{destinationType:draft.destinationType,projectId:draft.projectId,companySiteId:draft.companySiteId}} onChange={next=>set(next)} projects={setup.projects.map(value=>({id:value.id,name:value.name,detail:value.detail}))} companySites={sites}/>
+      <FuelDestinationFields wording={{label:'Where will it be used *',hints:{project:'Bitumen used on a construction project',company_site:'Bitumen used at a saved company location, such as the plant or yard',unassigned:'Where the bitumen went was not recorded'},siteHelp:'No active company sites are saved yet. Add the plant, yard, workshop, or warehouse that receives bitumen.'}}
+        value={{destinationType:draft.destinationType,projectId:draft.projectId,companySiteId:draft.companySiteId}} onChange={next=>set(next)} projects={setup.projects.map(value=>({id:value.id,name:value.name,detail:value.detail}))} companySites={sites} onSiteAdded={onListsChanged}/>
       <AppField label="Layer or use (optional)" value={draft.layerNote} onChangeText={layerNote=>set({layerNote})} placeholder="For example tack coat, prime coat"/>
     </Step>
     <Step number={4} title="Quantity and date">

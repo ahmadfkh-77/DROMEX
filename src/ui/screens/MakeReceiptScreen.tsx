@@ -34,7 +34,7 @@ import { printedProject } from '../../domain/projectPlace';
 import { SignaturePad } from '../components/SignaturePad';
 import Svg, { Path } from 'react-native-svg';
 import { SegmentedChoice } from '../components/SegmentedChoice';
-import { GroupedSearchableSelect } from '../components/GroupedSearchableSelect';
+import { QuickAddItemSelect, QuickAddSelect } from '../components/QuickAdd';
 import { DatePickerField, todayIso } from '../components/DatePickerField';
 import { useReducedMotion } from '../components/ExpandableMenu';
 import { accountVatLabel, resolveVatRate, startingVatChoice } from '../../domain/accountVat';
@@ -122,6 +122,8 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
     });
   }, [initialProjectId, repository]);
   useEffect(() => { loadSetup(); }, [loadSetup]);
+  // DEC-601. After "+ New …" only the saved lists are read again; the draft stays as typed.
+  const reloadLists = useCallback(async () => setOptions(await repository.getSetupOptions()), [repository]);
 
   // DEC-563. Only a convenience: if it cannot be read, the truck list simply has no "Used today" and no driver is filled.
   const [hintsRefresh, setHintsRefresh] = useState(0);
@@ -286,7 +288,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
             {destinationMode === 'project' ? <ProjectPicker variant="open" label="Select project *" options={options.projects.map((value) => ({ id: value.id, label: value.name, detail: `${value.customerName} · ${value.location}` }))} selectedId={draft.projectId} onSelect={selectProject} placeholder={options.projects.length ? 'Search and select a project' : 'Create a project first'} /> : null}
           </View>
           <View style={styles.openGroup}><Text style={styles.openGroupLabel}>WHO</Text>
-            <SearchableSelect variant="open" label="Customer *" options={options.customers.map((value) => ({ id: value.id, label: value.name, detail: value.isOwnCompany ? 'Own company' : value.type }))} selectedId={draft.customerId} onSelect={selectCustomer} />
+            <QuickAddSelect quickAdd={{ kind: 'customer', onAdded: reloadLists }} variant="open" label="Customer *" options={options.customers.map((value) => ({ id: value.id, label: value.name, detail: value.isOwnCompany ? 'Own company' : value.type }))} selectedId={draft.customerId} onSelect={selectCustomer} />
             {project && customer ? <Text style={styles.openHelp}>Filled from the project.</Text> : null}
             {destinationMode === 'address' ? <>
               {customer?.isOwnCompany ? <Text style={styles.openHelp}>Own company: a saved project is required. Choose Project above.</Text> : null}
@@ -299,7 +301,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
           <View style={[styles.openGroup, styles.openGroupFirst]}><Text style={styles.openGroupLabel}>WHAT</Text>
             <OpenSwitch label="Quantity method" options={[{ id: 'weighbridge' as const, label: 'Weighbridge' }, { id: 'direct' as const, label: 'Direct quantity' }]} selectedId={draft.quantityMethod} onSelect={selectQuantityMethod} />
             <Text style={styles.openHelp}>{draft.quantityMethod === 'weighbridge' ? 'Empty and full kg from the weighbridge.' : 'Pieces, metres, bundles or another unit.'}</Text>
-            <GroupedSearchableSelect variant="open" label="Load-enabled item *" groups={itemGroups} selectedId={draft.itemId} onSelect={selectItem} placeholder="Choose category, then item" />
+            <QuickAddItemSelect itemUse="loads" onAdded={reloadLists} variant="open" label="Load-enabled item *" groups={itemGroups} selectedId={draft.itemId} onSelect={selectItem} placeholder="Choose category, then item" />
             {draft.quantityMethod === 'weighbridge' ? <>
               <View style={styles.columns}><View style={styles.column}><AppField variant="open" label="Empty weight kg *" value={draft.emptyWeightKg} onChangeText={(value) => update('emptyWeightKg', value)} keyboardType="number-pad" /></View><View style={styles.column}><AppField variant="open" label="Full weight kg *" value={draft.fullWeightKg} onChangeText={(value) => update('fullWeightKg', value)} keyboardType="number-pad" /></View></View>
               <OpenResult label="Net weight" value={calculation.netWeightKg == null ? '—' : `${calculation.netWeightKg} kg`} />
@@ -313,7 +315,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
           <View style={styles.openGroup}><Text style={styles.openGroupLabel}>WHO CARRIED IT</Text>
             <OpenSwitch label="Truck *" options={[{ id: 'saved' as const, label: 'Saved truck' }, { id: 'typed' as const, label: 'Type a plate' }]} selectedId={truckMode} onSelect={switchTruckMode} />
             {truckMode === 'saved' ? (
-              <RecordSelect kind="truck" pinned={usedTodaySection(crewHints)} variant="open" label="Saved truck" options={options.trucks.map((value) => ({ id: value.id, label: value.plate, detail: [value.makeModel, value.ownerName].filter(Boolean).join(' · ') }))} selectedId={draft.truckId} onSelect={selectTruck} placeholder={options.trucks.length ? 'Choose the truck' : 'No saved trucks yet. Type a plate instead.'} />
+              <RecordSelect quickAdd={{ kind: 'truck', onAdded: reloadLists }} kind="truck" pinned={usedTodaySection(crewHints)} variant="open" label="Saved truck" options={options.trucks.map((value) => ({ id: value.id, label: value.plate, detail: [value.makeModel, value.ownerName].filter(Boolean).join(' · ') }))} selectedId={draft.truckId} onSelect={selectTruck} placeholder={options.trucks.length ? 'Choose the truck' : 'No saved trucks yet. Type a plate instead.'} />
             ) : (
               <>
                 <AppField variant="open" label="Truck plate *" value={typedPlate} onChangeText={typePlate} autoCapitalize="characters" />
@@ -326,7 +328,7 @@ export function MakeReceiptScreen({ repository, onBack, onOpenSetup, onOpenDirec
             {driverMode === 'saved' ? (
               <>
                 <SegmentedChoice mode="tabs" options={crewFilterOptions} selectedId={crewFilter} onSelect={setCrewFilter} />
-                <RecordSelect kind="person" variant="open" label="Saved driver or operator" options={crewOptions} selectedId={draft.driverId} onSelect={selectDriver} placeholder={crew.length ? 'Choose the person driving' : 'No saved drivers yet. Type a name instead.'} />
+                <RecordSelect quickAdd={{ kind: crewFilter === 'all' ? 'crew' : crewFilter, onAdded: reloadLists }} kind="person" variant="open" label="Saved driver or operator" options={crewOptions} selectedId={draft.driverId} onSelect={selectDriver} placeholder={crew.length ? 'Choose the person driving' : 'No saved drivers yet. Type a name instead.'} />
                 {autoDriverId && autoDriverId === draft.driverId ? <View style={styles.notSavedRow}><Text style={styles.filledChip}>FILLED FROM LAST TRIP</Text><Text style={[styles.openHelp, styles.flex]}>Tap the name to change it.</Text></View> : null}
               </>
             ) : (

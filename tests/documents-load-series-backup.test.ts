@@ -68,7 +68,7 @@ describe('backup and restore of documents and load number series',()=>{
     expect(await after.getDocument(cancelled.id)).toMatchObject({status:'Cancelled',cancellationReason:'Wrong period',documentNumber:'SST-2026-001'});
     expect((await after.getDocument(draft.id)).status).toBe('Draft');
     expect(inclusionLabel((await after.listEligibleRecords({side:'customer'})).find(value=>value.key===recordKey('company_load',a.id))!.inclusion)).toBe('Included in INV-2026-001');
-    expect(await after.getSettings()).toMatchObject({legalName:'DROMEX SAL',bankDetails:'IBAN LB00',nextNumbers:{customer_invoice:2,supplier_statement:2}});
+    expect(await after.getSettings(2026)).toMatchObject({legalName:'DROMEX SAL',bankDetails:'IBAN LB00',nextNumbers:{customer_invoice:2,supplier_statement:2}});
     expect(await after.getBillingContact('customer','customer')).toMatchObject({saved:true,billingName:'Road Co SAL',taxRegistrationNumber:'TX-9'});
     expect((await afterSigners.listEvents(signer.id)).map(value=>value.event)).toEqual(['created','signature_changed','used']);
     expect((await afterLoads.listLoads()).map(load=>[load.loadNumber,load.status]).sort()).toEqual([['ASP-00001','Active'],['LOAD-00001','Cancelled']]);

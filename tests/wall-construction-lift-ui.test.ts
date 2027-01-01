@@ -5,7 +5,7 @@ import {describe,expect,it} from 'vitest';
 // Static contract checks, following wall-construction-ui.test.ts: no React Native renderer in this
 // test stack, so these read component source to pin structure, wording, and behaviour that can be
 // verified without one. Calculation/persistence behaviour is covered by the domain and repository tests.
-const source=(path:string)=>readFileSync(join(__dirname,'..',path),'utf8');
+const source=(path:string)=>readFileSync(join(__dirname,'..',path),'utf8').replaceAll('\r\n','\n');
 const exists=(path:string)=>existsSync(join(__dirname,'..',path));
 
 describe('Lift UI: route/screen registration',()=>{
@@ -94,6 +94,9 @@ describe('Lifts list ordering and pending-concrete next action',()=>{
     expect(list).toContain('Continue to Concrete Matrix');
     expect(list).toContain('<LiftStatusPill');
   });
+  it('leads a lift holding more rock than its volume back to the Stone phase, not on to a blocked concrete step (DEC-602)',()=>{
+    expect(list).toContain("status==='stone_placed'&&rocksOverLiftIssue(lift)?{label:'Correct the Stone',onPress:onOpenStone}");
+  });
   it('reuses the shared calculation and status components rather than duplicating them',()=>{
     expect(list).toContain('<LiftVolumeCalculator');
     expect(list).toContain('deriveLiftStatus(');
@@ -133,16 +136,31 @@ describe('Concrete Matrix Editor is linked to the exact lift and shows both calc
     expect(editor).toContain('<LiftVolumeCalculator');
   });
   it('always shows the estimated matrix requirement even when the independent method is used',()=>{
-    expect(editor).toContain('estimatedConcreteMatrixVolume(');
-    expect(editor).toMatch(/Stone[^=]*=\s*estimated matrix/);
+    expect(editor).toContain('concreteEntry(');
+    expect(editor).toContain('<LiftConcreteSum');
+    expect(source('src/ui/components/LiftConcreteSum.tsx')).toContain('Lift volume − Rocks = Concrete needed');
   });
   it('shows variance without ever rejecting an actual quantity for differing from the estimate',()=>{
     expect(editor).toContain('<LiftVarianceRow');
-    expect(editor).toContain('concreteMatrixVariance(');
+    expect(editor).toContain('variance={variance}');
+    expect(editor).toContain('referenceM3=entry?.referenceM3??null,variance=entry?.variance??null');
   });
 });
 
 describe('Save and resume, unsaved-change protection, and validation persistence',()=>{
+  it('brings Save and Back back when the Stone is changed after saving, so the change is never dropped (DEC-602)',()=>{
+    const stone=source('src/ui/screens/StoneLiftEditorScreen.tsx');
+    expect(stone).toContain('const savedAsShown=saved&&!dirty;');
+    expect(stone).toContain("{savedAsShown?<Feedback kind=\"success\">Stone phase saved.</Feedback>:null}");
+    expect(stone).toContain("continueLabel={savedAsShown?'Continue to Concrete Matrix':undefined} onContinue={savedAsShown?()=>onContinueToConcrete(liftId):undefined}");
+    expect(stone).toContain('{!savedAsShown?<AppButton label="Back"');
+    // Everything the form can change marks it as changed.
+    const form=stone.slice(stone.indexOf('return <View style={styles.screen}>\n    <ParentContextHeader'));
+    const setters=form.match(/set(?:Quantity|Geometry|CalculatorOn|Position|Offsets|WorkDate|Notes)\(/g)??[];
+    expect(setters.length).toBeGreaterThanOrEqual(9);
+    for(const handler of form.match(/=>\{[^{}]*set(?:Quantity|Geometry|CalculatorOn|Position|Offsets|WorkDate|Notes)\([^{}]*\}/g)??[])expect(handler).toContain('setDirty(true)');
+    expect(stone).toContain('const useCalculated=()=>{setQuantity(String(calculatedVolume));setManualOverride(false);setDirty(true);};');
+  });
   it('warns with a native Alert before discarding unsaved Stone or Concrete phase changes',()=>{
     const stone=source('src/ui/screens/StoneLiftEditorScreen.tsx');
     const concrete=source('src/ui/screens/ConcreteMatrixEditorScreen.tsx');
